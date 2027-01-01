@@ -4,13 +4,16 @@
 // the planner hears what is wrong with it in the same turn; storing the same
 // version twice (a replayed turn) changes nothing.
 import { isDeepStrictEqual } from "node:util";
-import { taskIdOf } from "../../../core/domain/task.ts";
-import type { AgentSpec, ToolSpec } from "../../../core/domain/types.ts";
+import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
+import type { CheckAgentExistsPort } from "../../../core/agent/ports/in/check-agent-exists.port.ts";
+import { CheckAgentExistsQuery } from "../../../core/agent/queries/check-agent-exists/check-agent-exists.query.ts";
+import type { ToolSpec } from "../../../core/domain/tool.ts";
 import {
   type AdaptiveSettings,
   readAdaptive,
 } from "../../../core/domain/workflows/adaptive-settings.ts";
-import type { Definitions } from "../../../ports/definitions.ts";
+import { Task } from "../../../core/task/domain/model/task.ts";
+import type { WorkflowRepository } from "../../../core/workflow/ports/out/workflow.repository.ts";
 import type { Repositories } from "../../../ports/store/store.ts";
 import type { FeatureAction, FeatureTool } from "../../types.ts";
 import {
@@ -184,7 +187,8 @@ export const PLAN_TOOLS: FeatureTool[] = PLAN_TOOL_SPECS.map(
     execute: (action, ctx) =>
       runPlanTool(asPlan(action), {
         store: ctx.approvals.store,
-        definitions: ctx.definitions,
+        workflows: ctx.workflows,
+        agents: ctx.agents,
         spec: ctx.spec,
         thread: ctx.trigger.thread,
       }),
@@ -193,8 +197,10 @@ export const PLAN_TOOLS: FeatureTool[] = PLAN_TOOL_SPECS.map(
 
 export type PlanToolContext = {
   store: Pick<Repositories, "tasks"> & PlanRepos;
-  /** Loads the workflow and tells whether a step's agent exists. */
-  definitions: Pick<Definitions, "workflow" | "hasAgent">;
+  /** Loads the run's workflow. */
+  workflows: Pick<WorkflowRepository, "workflow">;
+  /** Tells whether a step's agent exists, a broken one too. */
+  agents: { exists: CheckAgentExistsPort };
   spec: AgentSpec;
   /** The thread the call comes from: a task's thread. */
   thread: string;
@@ -227,10 +233,10 @@ export function runPlanTool(action: PlanAction, ctx: PlanToolContext): string {
 }
 
 function run(action: PlanAction, ctx: PlanToolContext): string {
-  const { spec, store, definitions } = ctx;
+  const { spec, store, workflows, agents } = ctx;
   const def = spec.workflows?.find((w) => w.name === action.workflow);
   if (!def) return `error: no workflow '${action.workflow}'`;
-  const wf = definitions.workflow(def.dir);
+  const wf = workflows.workflow(def.dir);
   if (wf.kind !== "adaptive") {
     return `error: workflow ${wf.name} is ${wf.kind}, not adaptive`;
   }
@@ -278,7 +284,7 @@ function run(action: PlanAction, ctx: PlanToolContext): string {
     }
     const errors = checkPlan(draft, {
       settings: st,
-      agentExists: (id) => definitions.hasAgent(id),
+      agentExists: (id) => agents.exists.execute(new CheckAgentExistsQuery(id)),
       ...(plan && { previous: plan }),
       statuses,
     });
@@ -372,7 +378,7 @@ function runTask(
   ctx: PlanToolContext,
   st: AdaptiveSettings,
 ): { id: string } | { error: string } {
-  const own = taskIdOf(ctx.thread);
+  const own = Task.idOf(ctx.thread);
   if (!own) return { error: "the plan tools work only from a task's thread" };
   const chain = ctx.store.tasks.chain(own);
   if (action.taskId !== undefined) {

@@ -1,17 +1,24 @@
+// First: a feature file loaded before the registry is missing from it.
+import { addExternal } from "./support/externals.ts";
+import "../src/features/adapter-registry.ts";
+
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { fsDefinitions } from "../src/adapters/definitions/definitions.ts";
-import type { FakeScript } from "../src/adapters/fake/fake-model.ts";
-import { createApp } from "../src/adapters/http/app.ts";
-import { systemIds } from "../src/adapters/system/ids.ts";
-import { decideApproval } from "../src/core/app/approvals.ts";
-import type { TaskServiceDeps } from "../src/core/app/task-service.ts";
-import { FEEDBACK_CLI } from "../src/features/feedback/adapters/cli.ts";
+import type { FakeScript } from "../src/adapters/out/fake/fake-model.ts";
+import { systemIds } from "../src/adapters/out/system/ids.ts";
+import { GetTaskUseCase } from "../src/core/task/queries/get-task/get-task.use-case.ts";
+import type { FeatureDeps } from "../src/features/feature-deps.ts";
+import { FEEDBACK_CLI } from "../src/features/feedback/adapters/in/cli/cli.ts";
 import { recordReaction } from "../src/features/feedback/app/reaction-rating.ts";
+import { fsProject, projectDeps } from "./support/agents.ts";
+import { decideApproval } from "./support/tasks.ts";
+
+const reads = () => new GetTaskUseCase(h.store.tasks);
+
 import { setNoteReviewer } from "../src/features/feedback/app/review-step.ts";
 import { giveFeedback } from "../src/features/feedback/app/service.ts";
 import { readTopic } from "../src/features/memory/app/files.ts";
@@ -19,6 +26,8 @@ import { systemClock } from "./clock.ts";
 import { Harness, text, toolCall } from "./harness.ts";
 import { hostPorts } from "./ports.ts";
 import { prolog } from "./prolog.ts";
+import { createApp } from "./support/app.ts";
+import { approvalApi, taskPorts, withTasks } from "./support/tasks.ts";
 
 const BASE = "http://127.0.0.1:7777";
 
@@ -59,7 +68,7 @@ function setup(curator: FakeScript = []) {
     port: 7777,
     ...prolog(agentsDir),
   });
-  token = h.store.externals.add("term").token;
+  token = addExternal(h.store.externals, "term").token;
   return out;
 }
 
@@ -247,7 +256,11 @@ describe("triage by the agent with handles_feedback (ADR 0126)", () => {
     });
     expect(h.store.feedback.get(fb)?.actions).toEqual([]);
 
-    decideApproval({ store: h.store }, pending?.id as string, true);
+    decideApproval(
+      { store: h.store, tasks: taskPorts(h.store) },
+      pending?.id as string,
+      true,
+    );
     await runner.runOnce(); // curator retries, resolves
     const topic = readTopic(
       join(h.root, "data", "memory", "writer", "role"),
@@ -342,7 +355,7 @@ describe("ratings read from the human's reactions (ADR 0172)", () => {
   it("stores a noted rating with the lesson and the quote, and never starts a triage", async () => {
     const { id } = await finished();
     const before = h.store.tasks.list().length;
-    const f = recordReaction(h.store, CALLER, {
+    const f = recordReaction(h.store, reads(), CALLER, {
       taskId: id,
       rating: "bad",
       lesson: "keep the changelog short",
@@ -375,9 +388,9 @@ describe("ratings read from the human's reactions (ADR 0172)", () => {
   it("writes nothing when the task already has an explicit rating, from any giver", async () => {
     const { client, id } = await finished();
     await call(client, "give_feedback", { task_id: id, rating: "good" });
-    expect(recordReaction(h.store, CALLER, { taskId: id, rating: "bad" })).toBe(
-      null,
-    );
+    expect(
+      recordReaction(h.store, reads(), CALLER, { taskId: id, rating: "bad" }),
+    ).toBe(null);
     h.store.feedback.upsert({
       taskId: id,
       agent: "writer",
@@ -403,20 +416,20 @@ describe("ratings read from the human's reactions (ADR 0172)", () => {
       categories: [],
       status: "noted",
     });
-    expect(recordReaction(h.store, CALLER, { taskId: id, rating: "bad" })).toBe(
-      null,
-    );
+    expect(
+      recordReaction(h.store, reads(), CALLER, { taskId: id, rating: "bad" }),
+    ).toBe(null);
     expect(h.store.feedback.list({ taskId: id })).toHaveLength(1);
   });
 
   it("keeps one row for a task read twice, and an explicit rating by the same caller replaces it", async () => {
     const { client, id } = await finished();
-    const first = recordReaction(h.store, CALLER, {
+    const first = recordReaction(h.store, reads(), CALLER, {
       taskId: id,
       rating: "mixed",
       quote: QUOTE,
     });
-    const second = recordReaction(h.store, CALLER, {
+    const second = recordReaction(h.store, reads(), CALLER, {
       taskId: id,
       rating: "good",
       lesson: "keep the changelog short",
@@ -433,9 +446,9 @@ describe("ratings read from the human's reactions (ADR 0172)", () => {
     expect(only).toMatchObject({ source: "user", rating: "good" });
     expect(only).not.toHaveProperty("quote");
     // A reaction after the explicit rating does not take it back.
-    expect(recordReaction(h.store, CALLER, { taskId: id, rating: "bad" })).toBe(
-      null,
-    );
+    expect(
+      recordReaction(h.store, reads(), CALLER, { taskId: id, rating: "bad" }),
+    ).toBe(null);
   });
 
   it("only rates a finished task the caller may read", async () => {
@@ -446,14 +459,14 @@ describe("ratings read from the human's reactions (ADR 0172)", () => {
       input: "Draft the outro.",
     })) as { task_id: string };
     expect(
-      recordReaction(h.store, CALLER, {
+      recordReaction(h.store, reads(), CALLER, {
         taskId: created.task_id,
         rating: "bad",
       }),
     ).toBe(null);
     await runner.runOnce();
     expect(() =>
-      recordReaction(h.store, "external:other", {
+      recordReaction(h.store, reads(), "external:other", {
         taskId: created.task_id,
         rating: "bad",
       }),
@@ -492,14 +505,14 @@ describe("ratings read from the human's reactions (ADR 0172)", () => {
 
   it("is refused by giveFeedback itself with a 400", async () => {
     const { id } = await finished();
-    const deps = { store: h.store } as unknown as TaskServiceDeps;
+    const deps = { store: h.store } as unknown as FeatureDeps;
     await expect(
       giveFeedback(deps, "human", {
         taskId: id,
         rating: "good",
         source: "reaction",
       }),
-    ).rejects.toMatchObject({ code: "bad_request" });
+    ).rejects.toMatchObject({ kind: "invalid" });
   });
 });
 
@@ -513,32 +526,34 @@ describe("feedback confirm (ADR 0172)", () => {
     const client = await connect();
     const { id, run } = await finishedTask(client, runner);
     await run();
-    const row = recordReaction(h.store, CALLER, {
+    const row = recordReaction(h.store, reads(), CALLER, {
       taskId: id,
       rating,
       lesson: "keep the changelog short",
       quote: QUOTE,
     });
     const agentsDir = join(h.root, "agents");
-    const definitions = fsDefinitions(agentsDir);
+    const project = fsProject(agentsDir);
     const out: string[] = [];
     const before = h.store.tasks.list().length;
     await FEEDBACK_CLI.run(
       {
         store: h.store,
-        agentsDir,
-        definitions,
+        tasks: taskPorts(h.store),
+        approvals: approvalApi({ store: h.store }),
+        ...projectDeps(project),
         out: (l) => out.push(l),
         err: (l) => out.push(l),
         json: false,
         flags: {},
-        taskDeps: async () => ({
-          clock: systemClock,
-          store: h.store,
-          definitions,
-          ...hostPorts,
-          ...prolog(agentsDir),
-        }),
+        taskDeps: async () =>
+          withTasks({
+            clock: systemClock,
+            store: h.store,
+            project,
+            ...hostPorts,
+            ...prolog(agentsDir),
+          }),
       },
       ["confirm", row?.id ?? "none"],
     );

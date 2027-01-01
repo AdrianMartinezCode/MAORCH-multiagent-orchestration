@@ -1,4 +1,4 @@
-import type { AgentId } from "./message.ts";
+import type { AgentId } from "../agent/domain/model/agent-id.ts";
 import type { ToolCall, ToolSpec } from "./tool.ts";
 
 /** `cancelled`: the human stopped the thread while the turn ran (ADR 0058). */

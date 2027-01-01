@@ -3,7 +3,6 @@
 // router note are core/domain/workflows/kinds/verification-loop.ts.
 
 import type { Repositories } from "../../../ports/store/store.ts";
-import type { Task } from "../../../ports/store/task.ts";
 import {
   type LoopFile,
   type LoopSettings,
@@ -11,6 +10,7 @@ import {
   loopSettings,
 } from "../../domain/workflows/kinds/verification-loop.ts";
 import type { Workflow } from "../../domain/workflows/workflow.ts";
+import type { Task } from "../../task/domain/model/task.ts";
 import {
   type LoopRunView,
   loopIterations,

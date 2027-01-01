@@ -3,18 +3,21 @@
 // feature (phase 8b). GOLDEN_RECORD=1 rewrites
 // test/features/tasks-external-golden.json (then run pnpm format); otherwise
 // any difference fails.
+
 import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, it } from "vitest";
-import { createApp } from "../../src/adapters/http/app.ts";
-import { runStdioBridge } from "../../src/adapters/mcp/stdio-bridge.ts";
-import { systemIds } from "../../src/adapters/system/ids.ts";
-import type { GateResult } from "../../src/core/domain/types.ts";
-import type { GateInput } from "../../src/ports/gate.ts";
+import { runStdioBridge } from "../../src/adapters/in/mcp/stdio-bridge.ts";
+import { systemIds } from "../../src/adapters/out/system/ids.ts";
+import type { GateInput } from "../../src/core/gate/domain/model/gate-input.ts";
+import type { GateResult } from "../../src/core/gate/domain/model/gate-result.ts";
 import { systemClock } from "../clock.ts";
+import { createApp } from "../support/app.ts";
+import { addExternal } from "../support/externals.ts";
+import { moveTask } from "../support/seed-task.ts";
 import { golden } from "./golden.ts";
 import { TasksWorld } from "./tasks-golden-helpers.ts";
 
@@ -96,15 +99,15 @@ async function call(
 
 /** An outside caller `term` and a client for it. */
 async function term(hono: Hono, session?: string) {
-  const token = w.store.externals.add("term").token;
+  const token = addExternal(w.store.externals, "term").token;
   return mcp(hono, token, session);
 }
 
 describe("outside task tools golden (before phase 8b)", () => {
   it("1. tool lists over HTTP and the stdio bridge", async () => {
     const hono = app();
-    const plain = w.store.externals.add("plain").token;
-    const granted = w.store.externals.add("granted", {
+    const plain = addExternal(w.store.externals, "plain").token;
+    const granted = addExternal(w.store.externals, "granted", {
       canApprove: true,
     }).token;
     check(
@@ -140,8 +143,8 @@ describe("outside task tools golden (before phase 8b)", () => {
     const waited = (async () => {
       await new Promise((r) => setTimeout(r, 100));
       const id = w.taskId("Do another thing");
-      w.store.tasks.setState(id, "working");
-      w.store.tasks.setState(id, "completed", { result: "all done" });
+      moveTask(w.store.tasks, id, "working");
+      moveTask(w.store.tasks, id, "completed", { result: "all done" });
     })();
     const ended = await call(c, "create_task", {
       agent: "single",
@@ -180,7 +183,7 @@ describe("outside task tools golden (before phase 8b)", () => {
     w.seed("t_e0000004", "single", "external:term");
     w.seed("t_f0000001", "boss", "human");
     w.seed("t_f0000002", "boss", "human", { state: "input-required" });
-    w.store.tasks.setState("t_e0000003", "completed", { result: "ok" });
+    moveTask(w.store.tasks, "t_e0000003", "completed", { result: "ok" });
     check("get_task", {
       ok: await call(c, "get_task", { task_id: "t_e0000001" }),
       waiting: await call(c, "get_task", { task_id: "t_e0000002" }),
@@ -231,8 +234,8 @@ describe("outside task tools golden (before phase 8b)", () => {
       input: "Ask me something",
     });
     const id = w.taskId("Ask me something");
-    w.store.tasks.setState(id, "working");
-    w.store.tasks.setState(id, "input-required", { question: "Which one?" });
+    moveTask(w.store.tasks, id, "working");
+    moveTask(w.store.tasks, id, "input-required", { question: "Which one?" });
     check("notices", {
       made,
       listed: await call(c, "list_tasks"),
@@ -245,10 +248,12 @@ describe("outside task tools golden (before phase 8b)", () => {
     let deny = false;
     const hono = app({
       taskPollMs: 10,
-      gate: async (input: GateInput): Promise<GateResult> => {
-        if (!deny) return w.gate(input);
-        w.gateLog.push({ term: [], decision: "deny", rule: "test_deny/0" });
-        return { decision: "deny", rule: "test_deny/0" };
+      gate: {
+        decide: async (input: GateInput): Promise<GateResult> => {
+          if (!deny) return w.gate.decide(input);
+          w.gateLog.push({ term: [], decision: "deny", rule: "test_deny/0" });
+          return { decision: "deny", rule: "test_deny/0" };
+        },
       },
     });
     const http = async (path: string, init: RequestInit = {}) => {
@@ -278,7 +283,7 @@ describe("outside task tools golden (before phase 8b)", () => {
     w.seed("t_a0000001", "boss", "human", { state: "input-required" });
     w.seed("t_a0000002", "leaf", "boss", { parent: "t_a0000001" });
     w.seed("t_a0000003", "boss", "human", { state: "completed" });
-    w.store.tasks.setState("t_a0000003", "completed", { result: "fine" });
+    moveTask(w.store.tasks, "t_a0000003", "completed", { result: "fine" });
     check("api.get", {
       list: await http("/api/tasks"),
       limited: await http("/api/tasks?limit=1"),

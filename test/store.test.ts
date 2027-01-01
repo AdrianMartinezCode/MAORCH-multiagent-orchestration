@@ -2,8 +2,20 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { SqliteStore } from "../src/adapters/sqlite/sqlite-store.ts";
-import type { Envelope } from "../src/core/domain/types.ts";
+import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import type { Message } from "../src/core/message/domain/model/message.ts";
+import { enqueue } from "./support/messages.ts";
+import {
+  requestApproval,
+  resolveApproval,
+  spendApproval,
+} from "./support/seed-approval.ts";
+import {
+  resolveQuestion,
+  seedProposal,
+  seedQuestion,
+} from "./support/seed-question.ts";
+import { seedTask } from "./support/seed-task.ts";
 
 let dir: string;
 let path: string;
@@ -12,8 +24,8 @@ let store: SqliteStore;
 const tell = (
   to: string,
   body: string,
-  extra: Partial<Envelope> = {},
-): Omit<Envelope, "id" | "createdAt"> => ({
+  extra: Partial<Message> = {},
+): Omit<Message, "id" | "createdAt"> => ({
   thread: "t1",
   from: "human",
   to,
@@ -36,7 +48,7 @@ afterEach(() => {
 
 describe("SqliteStore", () => {
   it("enqueue → claim → complete, then nothing left", () => {
-    const sent = store.enqueue(tell("planner", "hello"));
+    const sent = enqueue(store, tell("planner", "hello"));
     expect(sent.id).toBeTruthy();
     expect(store.get(sent.id)?.status).toBe("queued");
 
@@ -53,17 +65,17 @@ describe("SqliteStore", () => {
   });
 
   it("keeps optional replyTo through the round trip", () => {
-    const sent = store.enqueue(tell("planner", "re", { replyTo: "m0" }));
+    const sent = enqueue(store, tell("planner", "re", { replyTo: "m0" }));
     expect(store.claimNext()?.replyTo).toBe("m0");
-    const plain = store.enqueue(tell("planner", "plain"));
+    const plain = enqueue(store, tell("planner", "plain"));
     expect(store.get(plain.id)).not.toHaveProperty("replyTo");
     expect(sent.replyTo).toBe("m0");
   });
 
   it("claims FIFO per receiver and ignores other agents", () => {
-    const w1 = store.enqueue(tell("writer", "w1"));
-    const p1 = store.enqueue(tell("planner", "p1"));
-    const w2 = store.enqueue(tell("writer", "w2"));
+    const w1 = enqueue(store, tell("writer", "w1"));
+    const p1 = enqueue(store, tell("planner", "p1"));
+    const w2 = enqueue(store, tell("writer", "w2"));
 
     expect(store.claimNext("planner")?.id).toBe(p1.id);
     expect(store.claimNext("planner")).toBeNull();
@@ -74,7 +86,7 @@ describe("SqliteStore", () => {
 
   describe("instances (ADR 0049)", () => {
     const to = (agent: string, thread: string) =>
-      store.enqueue({ ...tell(agent, thread), thread });
+      enqueue(store, { ...tell(agent, thread), thread });
     const inst = { instantiated: ["researcher"] };
 
     it("never claims a second message for a busy static agent, in any thread", () => {
@@ -108,13 +120,13 @@ describe("SqliteStore", () => {
   });
 
   it("never hands the same message to two claims", () => {
-    store.enqueue(tell("planner", "once"));
+    enqueue(store, tell("planner", "once"));
     expect(store.claimNext()).not.toBeNull();
     expect(store.claimNext()).toBeNull();
   });
 
   it("redelivers a claimed message after a restart", () => {
-    const sent = store.enqueue(tell("planner", "survive"));
+    const sent = enqueue(store, tell("planner", "survive"));
     store.claimNext();
     store.close(); // crash: never completed
 
@@ -127,14 +139,14 @@ describe("SqliteStore", () => {
   });
 
   it("keeps queued messages across a restart", () => {
-    const sent = store.enqueue(tell("planner", "durable"));
+    const sent = enqueue(store, tell("planner", "durable"));
     store.close();
     store = new SqliteStore(path);
     expect(store.claimNext()?.id).toBe(sent.id);
   });
 
   it("release puts the message back with its error", () => {
-    const sent = store.enqueue(tell("planner", "retry me"));
+    const sent = enqueue(store, tell("planner", "retry me"));
     store.claimNext();
     store.release(sent.id, "model timeout");
     expect(store.get(sent.id)).toMatchObject({
@@ -145,7 +157,7 @@ describe("SqliteStore", () => {
   });
 
   it("keeps the reason of every released attempt, across a restart", () => {
-    const sent = store.enqueue(tell("planner", "retry me"));
+    const sent = enqueue(store, tell("planner", "retry me"));
     expect(store.get(sent.id)).not.toHaveProperty("attemptErrors");
     store.claimNext();
     store.release(sent.id, "API overloaded (529)");
@@ -188,7 +200,7 @@ describe("SqliteStore", () => {
   });
 
   it("unclaim puts the message back and gives the attempt back", () => {
-    const sent = store.enqueue(tell("planner", "later"));
+    const sent = enqueue(store, tell("planner", "later"));
     store.claimNext();
     store.unclaim(sent.id);
     expect(store.get(sent.id)).toMatchObject({ status: "queued", attempts: 0 });
@@ -196,9 +208,10 @@ describe("SqliteStore", () => {
   });
 
   it("a thread is tainted once it holds a message from a source", () => {
-    store.enqueue(tell("planner", "hi"));
+    enqueue(store, tell("planner", "hi"));
     expect(store.threadTainted("t1")).toBe(false);
-    store.enqueue(
+    enqueue(
+      store,
       tell("planner", "build failed", {
         from: "source:ci",
         kind: "event",
@@ -211,7 +224,7 @@ describe("SqliteStore", () => {
 
   it("a schedule's message does not taint a thread; a source's still does", () => {
     const from = (thread: string, sender: string) =>
-      store.enqueue(tell("planner", "go", { thread, from: sender }));
+      enqueue(store, tell("planner", "go", { thread, from: sender }));
     from("t1", "schedule:ci");
     expect(store.threadTainted("t1")).toBe(false);
     from("t1", "source:ci");
@@ -224,7 +237,7 @@ describe("SqliteStore", () => {
   it("fails a message once it used every attempt", () => {
     store.close();
     store = new SqliteStore(path, { maxAttempts: 2 });
-    const sent = store.enqueue(tell("planner", "poison"));
+    const sent = enqueue(store, tell("planner", "poison"));
 
     store.claimNext();
     store.release(sent.id, "boom 1");
@@ -240,7 +253,7 @@ describe("SqliteStore", () => {
   });
 
   it("fail marks a message failed and it is never claimed", () => {
-    const sent = store.enqueue(tell("planner", "bad"));
+    const sent = enqueue(store, tell("planner", "bad"));
     store.fail(sent.id, "invalid agent");
     expect(store.claimNext()).toBeNull();
     expect(store.get(sent.id)).toMatchObject({
@@ -250,7 +263,7 @@ describe("SqliteStore", () => {
   });
 
   it("rejects completing a message that is not claimed", () => {
-    const sent = store.enqueue(tell("planner", "x"));
+    const sent = enqueue(store, tell("planner", "x"));
     expect(() => store.complete(sent.id)).toThrow(
       /is queued, expected claimed/,
     );
@@ -258,12 +271,12 @@ describe("SqliteStore", () => {
   });
 
   it("rolls back enqueue, complete and audit together when the transaction throws", () => {
-    const trigger = store.enqueue(tell("planner", "go"));
+    const trigger = enqueue(store, tell("planner", "go"));
     store.claimNext();
 
     expect(() =>
       store.transaction(() => {
-        store.enqueue(tell("writer", "draft", { from: "planner", hops: 1 }));
+        enqueue(store, tell("writer", "draft", { from: "planner", hops: 1 }));
         store.audit({
           agent: "planner",
           action: "send_message",
@@ -283,11 +296,11 @@ describe("SqliteStore", () => {
   });
 
   it("history returns the agent's messages in a thread, oldest first, limited", () => {
-    store.enqueue(tell("planner", "1"));
-    store.enqueue(tell("writer", "2", { from: "planner" }));
-    store.enqueue(tell("planner", "3", { from: "writer" }));
-    store.enqueue(tell("planner", "other thread", { thread: "t2" }));
-    store.enqueue(tell("writer", "not planner", { from: "human" }));
+    enqueue(store, tell("planner", "1"));
+    enqueue(store, tell("writer", "2", { from: "planner" }));
+    enqueue(store, tell("planner", "3", { from: "writer" }));
+    enqueue(store, tell("planner", "other thread", { thread: "t2" }));
+    enqueue(store, tell("writer", "not planner", { from: "human" }));
 
     expect(store.history("planner", "t1", 10).map((m) => m.body)).toEqual([
       "1",
@@ -301,7 +314,7 @@ describe("SqliteStore", () => {
   });
 
   it("log shows messages, a denial with its rule, and turns in order", () => {
-    const m1 = store.enqueue(tell("planner", "write a haiku"));
+    const m1 = enqueue(store, tell("planner", "write a haiku"));
     store.claimNext();
     store.transaction(() => {
       store.audit({
@@ -320,7 +333,7 @@ describe("SqliteStore", () => {
       });
       store.complete(m1.id);
     });
-    store.enqueue(tell("planner", "elsewhere", { thread: "t2" }));
+    enqueue(store, tell("planner", "elsewhere", { thread: "t2" }));
 
     const rows = store.log({ thread: "t1" });
     expect(rows.map((r) => r.type)).toEqual(["message", "audit", "turn"]);
@@ -361,36 +374,38 @@ describe("approvals", () => {
   });
 
   it("reuses a pending request for the same agent, key and thread only", () => {
-    const first = store.approvals.request(req());
+    const first = requestApproval(store.approvals, req());
     expect(first.created).toBe(true);
     expect(first.approval.id).toMatch(/^[0-9a-f]{8}$/);
-    expect(store.approvals.request(req()).created).toBe(false);
-    expect(store.approvals.request(req("k2")).created).toBe(true);
-    expect(store.approvals.request({ ...req(), thread: "t2" }).created).toBe(
-      true,
-    );
-    store.approvals.decide(first.approval.id, false);
-    expect(store.approvals.request(req()).created).toBe(true);
+    expect(requestApproval(store.approvals, req()).created).toBe(false);
+    expect(requestApproval(store.approvals, req("k2")).created).toBe(true);
+    expect(
+      requestApproval(store.approvals, { ...req(), thread: "t2" }).created,
+    ).toBe(true);
+    resolveApproval(store.approvals, first.approval.id, false);
+    expect(requestApproval(store.approvals, req()).created).toBe(true);
   });
 
   it("a grant is used once and only after approval", () => {
-    const { approval } = store.approvals.request(req());
+    const { approval } = requestApproval(store.approvals, req());
     expect(store.approvals.grantFor("coder", "k1")).toBeNull();
-    expect(store.approvals.use(approval.id)).toBe(false);
-    store.approvals.decide(approval.id, true);
+    expect(spendApproval(store.approvals, approval.id)).toBe(false);
+    resolveApproval(store.approvals, approval.id, true);
     expect(store.approvals.grantFor("coder", "k1")?.id).toBe(approval.id);
     expect(store.approvals.grantFor("writer", "k1")).toBeNull();
-    expect(store.approvals.use(approval.id)).toBe(true);
-    expect(store.approvals.use(approval.id)).toBe(false);
+    expect(spendApproval(store.approvals, approval.id)).toBe(true);
+    expect(spendApproval(store.approvals, approval.id)).toBe(false);
     expect(store.approvals.grantFor("coder", "k1")).toBeNull();
-    expect(() => store.approvals.decide(approval.id, true)).toThrow(
+    expect(() => resolveApproval(store.approvals, approval.id, true)).toThrow(
       /is used, not pending/,
     );
-    expect(() => store.approvals.decide("nope", true)).toThrow(/no approval/);
+    expect(() => resolveApproval(store.approvals, "nope", true)).toThrow(
+      /no approval/,
+    );
   });
 
   it("keeps requests across a restart", () => {
-    const { approval } = store.approvals.request(req());
+    const { approval } = requestApproval(store.approvals, req());
     store.close();
     store = new SqliteStore(path);
     expect(store.approvals.pending()).toEqual([approval]);
@@ -418,7 +433,7 @@ describe("schema upgrade", () => {
     const store = new SqliteStore(path);
     expect(store.get("m0")).toMatchObject({ body: "old" });
     expect(store.get("m0")).not.toHaveProperty("cause");
-    const sent = store.enqueue({
+    const sent = enqueue(store, {
       ...tell("writer", "new"),
       from: "planner",
       cause: "m0",
@@ -438,7 +453,7 @@ describe("schema upgrade", () => {
     old.close();
 
     const store = new SqliteStore(path);
-    const msg = store.enqueue(tell("planner", "old"));
+    const msg = enqueue(store, tell("planner", "old"));
     store.saveTurn({
       messageId: msg.id,
       agent: "planner",
@@ -446,7 +461,7 @@ describe("schema upgrade", () => {
       toolCalls: [],
     });
     expect(store.activity("planner").turns[0]).not.toHaveProperty("metrics");
-    const next = store.enqueue(tell("planner", "new"));
+    const next = enqueue(store, tell("planner", "new"));
     const metrics = {
       inputTokens: 1,
       cachedTokens: 0,
@@ -502,7 +517,9 @@ describe("a relayed answer waiting for the human (ADR 0144)", () => {
 
   it("adds the proposal columns to a v17 questions table and keeps its rows", async () => {
     const { default: Database } = await import("better-sqlite3");
-    const { openDatabase } = await import("../src/adapters/sqlite/schema.ts");
+    const { openDatabase } = await import(
+      "../src/adapters/out/sqlite/schema.ts"
+    );
     const path = join(dir, "v17.db");
     const old = new Database(path);
     old.exec(
@@ -533,8 +550,8 @@ describe("a relayed answer waiting for the human (ADR 0144)", () => {
   });
 
   it("stores a proposal on a pending question, replaces it, and refuses an answered one", () => {
-    store.questions.add(question);
-    const first = store.questions.propose("q1", {
+    seedQuestion(store.questions, question);
+    const first = seedProposal(store.questions, "q1", {
       choices: ["Yes"],
       answer: "Yes",
       by: "external:term",
@@ -544,24 +561,28 @@ describe("a relayed answer waiting for the human (ADR 0144)", () => {
       proposal: { choices: ["Yes"], answer: "Yes", by: "external:term" },
     });
     expect(first.proposal?.at).toBeTruthy();
-    const second = store.questions.propose("q1", {
+    const second = seedProposal(store.questions, "q1", {
       text: "later",
       answer: "later",
       by: "external:term",
     });
     expect(second.proposal).toMatchObject({ text: "later", answer: "later" });
     expect(second.proposal).not.toHaveProperty("choices");
-    store.questions.answer("q1", "Yes");
+    resolveQuestion(store.questions, "q1", "Yes");
     expect(store.questions.get("q1")?.proposal?.answer).toBe("later");
     expect(() =>
-      store.questions.propose("q1", {
+      seedProposal(store.questions, "q1", {
         answer: "x",
         text: "x",
         by: "external:t",
       }),
     ).toThrow(/answered/);
     expect(() =>
-      store.questions.propose("nope", { answer: "x", text: "x", by: "x" }),
+      seedProposal(store.questions, "nope", {
+        answer: "x",
+        text: "x",
+        by: "x",
+      }),
     ).toThrow(/no question/);
   });
 });
@@ -569,7 +590,9 @@ describe("a relayed answer waiting for the human (ADR 0144)", () => {
 describe("the team a message or task was addressed to (ADR 0096)", () => {
   it("adds team to v12 messages and tasks tables and keeps their rows", async () => {
     const { default: Database } = await import("better-sqlite3");
-    const { openDatabase } = await import("../src/adapters/sqlite/schema.ts");
+    const { openDatabase } = await import(
+      "../src/adapters/out/sqlite/schema.ts"
+    );
     const path = join(dir, "v12.db");
     const old = new Database(path);
     old.exec(
@@ -611,12 +634,12 @@ describe("the team a message or task was addressed to (ADR 0096)", () => {
   });
 
   it("reads back the team of a message and of a task", () => {
-    const sent = store.enqueue(tell("lead", "hi", { team: "dev" }));
+    const sent = enqueue(store, tell("lead", "hi", { team: "dev" }));
     expect(store.get(sent.id)?.team).toBe("dev");
-    const plain = store.enqueue(tell("lead", "plain"));
+    const plain = enqueue(store, tell("lead", "plain"));
     expect(store.get(plain.id)).not.toHaveProperty("team");
 
-    const task = store.tasks.create({
+    const task = seedTask(store.tasks, {
       agent: "lead",
       requestedBy: "boss",
       input: "do it",

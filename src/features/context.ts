@@ -1,7 +1,7 @@
 // What features add to an agent's context (ADR 0132): each feature's section,
 // in registry order, built at load and again for each turn.
 
-import type { AgentSpec } from "../core/domain/types.ts";
+import type { AgentSpec } from "../core/agent/domain/model/agent-spec.ts";
 import type { Repositories } from "../ports/store/store.ts";
 import { registry } from "./registry.ts";
 import type { TurnContext } from "./types.ts";

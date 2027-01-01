@@ -4,16 +4,17 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { createApp } from "../src/adapters/http/app.ts";
-import { SqliteStore } from "../src/adapters/sqlite/sqlite-store.ts";
-import { systemIds } from "../src/adapters/system/ids.ts";
-import type { Decision, Trace } from "../src/contract/gate.ts";
-import { auditDetail } from "../src/core/domain/gate.ts";
+import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { systemIds } from "../src/adapters/out/system/ids.ts";
+import type { Decision } from "../src/contract/gate.ts";
+import type { GateInput } from "../src/core/gate/domain/model/gate-input.ts";
+import { auditDetail } from "../src/core/gate/domain/model/gate-result.ts";
+import type { Trace } from "../src/core/gate/domain/model/gate-trace.ts";
 import { prologDeps } from "../src/main/deps.ts";
-import type { GateInput } from "../src/ports/gate.ts";
 import { systemClock } from "./clock.ts";
 import { engine, RULES_DIR } from "./prolog.ts";
 import { AGENTS, specs } from "./rules-golden-cases.ts";
+import { createApp } from "./support/app.ts";
 
 const AUTH = { authorization: "Bearer t" };
 const spec = (id: string) => specs.find((s) => s.id === id) as never;
@@ -61,7 +62,7 @@ const bash = (agent: string, command: string, tainted = false): GateInput => ({
 
 /** Decides and audits like the loop does; returns the audit seq. */
 async function decide(input: GateInput): Promise<number> {
-  const result = await deps.gate(input);
+  const result = await deps.gate.decide(input);
   store.audit({
     agent: input.agent,
     action: "tool:Bash",
@@ -70,7 +71,7 @@ async function decide(input: GateInput): Promise<number> {
     rule: result.rule,
     ...auditDetail(result),
   });
-  return store.gateDecisions({ limit: 1 }).rows[0]?.id as number;
+  return store.decisions.list({ limit: 1 }).rows[0]?.id as number;
 }
 
 const get = (path: string, headers: Record<string, string> = AUTH) =>

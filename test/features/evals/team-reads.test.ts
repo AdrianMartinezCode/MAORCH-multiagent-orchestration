@@ -2,10 +2,11 @@
 // run shows its totals and nothing of its cases, and get_task_trace reads a task
 // the caller did not create, except one an eval run's holdout suite made.
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { openDatabase } from "../../../src/adapters/sqlite/schema.ts";
+import { openDatabase } from "../../../src/adapters/out/sqlite/schema.ts";
+import { SqliteDecisionReader } from "../../../src/adapters/out/sqlite/sqlite-decision.reader.ts";
 import type { ChainContext } from "../../../src/core/app/chain/types.ts";
-import { SqliteEvals } from "../../../src/features/evals/adapters/sqlite.ts";
-import { EVALS_TEAM_TOOLS } from "../../../src/features/evals/adapters/team-tools.ts";
+import { EVALS_TEAM_TOOLS } from "../../../src/features/evals/adapters/in/mcp/team-tools.ts";
+import { SqliteEvals } from "../../../src/features/evals/adapters/out/sqlite/sqlite.ts";
 import type {
   ResultRecord,
   RunRecord,
@@ -22,7 +23,7 @@ let evals: SqliteEvals;
 
 beforeEach(() => {
   db = openDatabase(":memory:");
-  evals = new SqliteEvals(db);
+  evals = new SqliteEvals(db, new SqliteDecisionReader(db));
 });
 afterEach(() => db.close());
 

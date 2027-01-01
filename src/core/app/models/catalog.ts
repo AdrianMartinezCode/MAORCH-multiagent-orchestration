@@ -9,7 +9,7 @@ import {
   splitInline,
 } from "../../domain/models/config.ts";
 import { Health } from "../../domain/models/health.ts";
-import type { TurnEvent } from "../../domain/types.ts";
+import type { TurnEvent } from "../../domain/turn.ts";
 import { ChainModel, type Member } from "./chain.ts";
 import { RouterModel } from "./router.ts";
 

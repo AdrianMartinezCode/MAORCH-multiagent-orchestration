@@ -1,0 +1,385 @@
+import { Hono } from "hono";
+import type {
+  ApprovalUseCases,
+  EntityDeps,
+  TaskReads,
+} from "../../../core/app/act.ts";
+import { type CancelRegistry, cancelThread } from "../../../core/app/cancel.ts";
+import type { ModelCatalog } from "../../../core/app/models/catalog.ts";
+import { TurnRegistry } from "../../../core/app/turns.ts";
+import {
+  type AgentRun,
+  type LiveTurn,
+  stateAfter,
+  trackLiveTurns,
+} from "../../../core/domain/events.ts";
+import type { AuthenticateExternalCallerPort } from "../../../core/external-caller/ports/in/authenticate-external-caller.port.ts";
+import type { GetAgentRulesPort } from "../../../core/gate/ports/in/get-agent-rules.port.ts";
+import type { ListReachableAgentsPort } from "../../../core/gate/ports/in/list-reachable-agents.port.ts";
+import type { ActionPolicy } from "../../../core/gate/ports/out/action.policy.ts";
+import type { CountQueuedMessagesPort } from "../../../core/message/ports/in/count-queued-messages.port.ts";
+import type { PostHumanMessagePort } from "../../../core/message/ports/in/post-human-message.port.ts";
+import type { PostWebhookMessagePort } from "../../../core/message/ports/in/post-webhook-message.port.ts";
+import type { ThreadReader } from "../../../core/message/ports/out/thread.reader.ts";
+import type { Webhook } from "../../../core/schedule/domain/model/event-sources.ts";
+import { isSessionId } from "../../../core/subscription/domain/model/subscription.ts";
+import { adapterRegistry } from "../../../features/adapter-registry.ts";
+import type {
+  FeatureDeps,
+  FeatureStore,
+  FeatureSubscriptions,
+} from "../../../features/feature-deps.ts";
+import type { Clock } from "../../../ports/clock.ts";
+import type { EventPublisher } from "../../../ports/events.ts";
+import type { Ids } from "../../../ports/ids.ts";
+import type { AgentDetailsQueries } from "../../../ports/store/agent-activity.ts";
+import type { DbBrowser } from "../../../ports/store/browse.ts";
+import type { LogQueries } from "../../../ports/store/log.ts";
+import type { MetricsQueries } from "../../../ports/store/metrics.ts";
+import type { Repositories } from "../../../ports/store/store.ts";
+import type { Workspace } from "../../../ports/workspace.ts";
+import { gitWorkspace } from "../../out/git/workspace.ts";
+import { EventBus } from "../../out/memory/event-bus.ts";
+import { handleExternal } from "../mcp/external.ts";
+import { handleAgentbus } from "../mcp/server.ts";
+import type { NoticePorts } from "../mcp/subscription/subscription.tools.ts";
+import { agentRoutes } from "./agent/agent.routes.ts";
+import { antigravityGateHook } from "./antigravity-gate-route.ts";
+import { bearer, externalCaller, localAccess } from "./auth.ts";
+import { dbRoutes } from "./db-route.ts";
+import { mapErrors } from "./error.mapper.ts";
+import { type GatePorts, gateRoutes } from "./gate/gate.routes.ts";
+import { gateHook } from "./gate-route.ts";
+import {
+  postMessageRoute,
+  postWebhookMessageRoute,
+  type ThreadPorts,
+  threadRoutes,
+} from "./message/message.routes.ts";
+import { metricsRoutes } from "./metrics-route.ts";
+import { slowRequests } from "./slow-request.ts";
+import { liveEvents } from "./sse.ts";
+import {
+  type SubscriptionRoutePorts,
+  subscriptionRoutes,
+} from "./subscription/subscription.routes.ts";
+import { webRoutes } from "./web.ts";
+
+/** Every port the page and the API read: the service's, and the query ports. */
+export type AppStore = FeatureStore &
+  Pick<Repositories, "steps"> &
+  ThreadReader &
+  MetricsQueries &
+  AgentDetailsQueries &
+  DbBrowser &
+  LogQueries;
+
+export type AppDeps = {
+  store: AppStore;
+  /** What the entry points ask about messages and threads, built in `main/`. */
+  messages: ThreadPorts & {
+    postHumanMessage: PostHumanMessagePort;
+    postWebhookMessage: PostWebhookMessagePort;
+    countQueuedMessages: CountQueuedMessagesPort;
+  };
+  /** The features' task ports, and the reads the tools of an agentbus turn use. */
+  tasks: FeatureDeps["tasks"] & TaskReads;
+  agentsDir: string;
+  token: string;
+  port: number;
+  /** The page and the API need no token from local requests (ADR 0083). */
+  noAuth?: boolean;
+  events?: EventPublisher;
+  /** Claude Code turns in progress; `/gate` and `/mcp` accept only their tokens. */
+  turns?: TurnRegistry;
+  gate: ActionPolicy;
+  /** The use cases about approvals, built in `main/`. */
+  approvals: ApprovalUseCases;
+  /** Checks an outside caller's token, for its own routes (ADR 0066). */
+  authenticateExternalCaller: AuthenticateExternalCallerPort;
+  /** What outside sessions follow and are told (ADR 0118). */
+  subscriptions: FeatureSubscriptions & NoticePorts & SubscriptionRoutePorts;
+  /** Times the task and notice waits. */
+  clock: Clock;
+  /** Makes thread, task and turn ids, and checks tokens. */
+  ids: Ids;
+  /** Normalises the folder a new task names; git on this machine by default. */
+  workspace?: Workspace;
+  /** Whom each agent can reach, by message and by task (ADR 0033, 0104). */
+  listReachableAgents: ListReachableAgentsPort;
+  /** An agent's facts and the rule files, listed in agent details (ADR 0045). */
+  getAgentRules: GetAgentRulesPort;
+  /** Webhook sources from `config/events.json` (ADR 0038); none by default. */
+  webhooks?: Map<string, Webhook>;
+  /** The built page; `dist/web` by default (ADR 0041). */
+  webDir?: string;
+  /** Where Claude worktrees live, listed as instances in agent details; default `data/worktrees` next to the agents folder. */
+  worktreesDir?: string;
+  /** Running turns, so cancelling a thread stops them (ADR 0058). */
+  cancels?: CancelRegistry;
+  /** Models, chains and routers with their health (ADR 0062). */
+  models?: Pick<ModelCatalog, "view" | "kind">;
+  /** How often task streams poll the store; tests make it short (ADR 0070). */
+  taskPollMs?: number;
+  /** Where agents' notes live; default `data/memory` under the process root (ADR 0125). */
+  memoryRoot?: string;
+  /** The plugin registry file, listed by `GET /api/plugins` (ADR 0154); none lists no plugins. */
+  pluginsFile?: string;
+  /** The gate's decisions, rules and trace settings (ADR 0153), built in `main/`. */
+  gateQueries: GatePorts;
+  /** Where the slow request warning goes; stderr by default. */
+  warn?: (line: string) => void;
+  /** Milliseconds after which a request is slow; 1000 by default, tests make it short. */
+  slowRequestMs?: number;
+} & EntityDeps;
+
+/**
+ * Paths that check their own token instead of the page token: per-turn
+ * tokens for Claude Code turns (ADR 0021), an outside caller's for
+ * `/mcp/external` (ADR 0066).
+ */
+const TURN_PATHS = [
+  "/gate",
+  "/gate/antigravity",
+  "/mcp",
+  "/mcp/external",
+  "/external/stream",
+  "/external/notices",
+  "/external/subscriptions",
+  "/external/reactions",
+];
+
+/** The HTTP API. Pure Hono: tests call `app.request()` without opening a port. */
+export function createApp(deps: AppDeps): Hono {
+  const { store, agentsDir, memoryRoot } = deps;
+  const entities: EntityDeps = {
+    agents: deps.agents,
+    listPlugins: deps.listPlugins,
+    workflows: deps.workflows,
+    projectRoot: deps.projectRoot,
+    agentsDir,
+  };
+  const withMemory = memoryRoot !== undefined ? { memoryRoot } : {};
+  const events = deps.events ?? new EventBus();
+  const turns = deps.turns ?? new TurnRegistry(deps.ids);
+  const { gate } = deps;
+  const workspace = deps.workspace ?? gitWorkspace;
+  // The server's view of each agent, kept current from live events.
+  const runs = new Map<string, AgentRun>();
+  const liveTurns = new Map<string, LiveTurn>();
+  events.subscribe((e) => {
+    trackLiveTurns(liveTurns, e);
+    const agent = "agent" in e ? e.agent : undefined;
+    const change = stateAfter(e, agent ? runs.get(agent) : undefined);
+    if (change) runs.set(change.agent, change.run);
+  });
+  const app = new Hono();
+  mapErrors(app);
+  app.use(
+    "*",
+    slowRequests({
+      ...(deps.warn && { warn: deps.warn }),
+      ...(deps.slowRequestMs !== undefined && {
+        thresholdMs: deps.slowRequestMs,
+      }),
+    }),
+  );
+  app.use(
+    "*",
+    localAccess({
+      ...deps,
+      turnPaths: TURN_PATHS,
+      ownAuthPrefixes: ["/hooks/"],
+    }),
+  );
+
+  webRoutes(app, deps.webDir);
+
+  agentRoutes(app, {
+    store,
+    countQueuedMessages: deps.messages.countQueuedMessages,
+    agents: deps.agents,
+    workflows: deps.workflows,
+    listPendingApprovals: deps.approvals.listPending,
+    listPendingQuestions: deps.tasks.listPendingQuestions,
+    agentsDir,
+    listReachableAgents: deps.listReachableAgents,
+    getAgentRules: deps.getAgentRules,
+    ...(deps.models && { models: deps.models }),
+    ...(deps.worktreesDir !== undefined && {
+      worktreesDir: deps.worktreesDir,
+    }),
+    run: (agent) => runs.get(agent),
+    live: (agent) => [...liveTurns.values()].filter((t) => t.agent === agent),
+  });
+
+  // The catalog and live health (ADR 0062); never a key, only whether it is set.
+  app.get("/api/models", (c) =>
+    c.json(
+      deps.models?.view() ?? {
+        providers: [],
+        models: [],
+        chains: [],
+        routers: [],
+        health: {},
+      },
+    ),
+  );
+
+  app.get("/api/log", (c) => {
+    const thread = c.req.query("thread");
+    const rawLimit = c.req.query("limit");
+    const limit = rawLimit === undefined ? undefined : Number(rawLimit);
+    if (limit !== undefined && (!Number.isInteger(limit) || limit <= 0)) {
+      return c.json({ error: "limit must be a positive integer" }, 400);
+    }
+    return c.json(
+      store.log({
+        ...(thread !== undefined && { thread }),
+        ...(limit !== undefined && { limit }),
+      }),
+    );
+  });
+
+  postMessageRoute(app, deps.messages.postHumanMessage);
+
+  app.get("/api/events", (c) => liveEvents(c, events));
+
+  // Stop a thread's flow: queued messages never run, running turns stop (ADR 0058).
+  app.post("/api/threads/:id/cancel", (c) => {
+    const id = c.req.param("id");
+    if (store.threadMessages(id).length === 0) {
+      return c.json({ error: `no thread '${id}'` }, 404);
+    }
+    return c.json(
+      cancelThread(
+        {
+          store,
+          tasks: deps.tasks,
+          events,
+          ...(deps.cancels && { cancels: deps.cancels }),
+        },
+        id,
+      ),
+    );
+  });
+  threadRoutes(app, deps.messages, [store, deps.workflows]);
+  metricsRoutes(app, { store, agents: deps.agents });
+  gateRoutes(app, deps.gateQueries);
+  subscriptionRoutes(app, {
+    authenticateExternalCaller: deps.authenticateExternalCaller,
+    subscriptions: deps.subscriptions,
+    tasks: deps.tasks,
+    ...(deps.taskPollMs !== undefined && { pollMs: deps.taskPollMs }),
+  });
+  // Each feature's routes, with the task service's deps (ADR 0128); the
+  // tasks feature's come first (ADR 0138).
+  for (const { mount } of adapterRegistry.routes) {
+    mount(
+      app,
+      {
+        store,
+        tasks: deps.tasks,
+        approvals: deps.approvals,
+        subscriptions: deps.subscriptions,
+        authenticateExternalCaller: deps.authenticateExternalCaller,
+        gate,
+        ...entities,
+        workspace,
+        clock: deps.clock,
+        ids: deps.ids,
+        events,
+        ...(deps.cancels && { cancels: deps.cancels }),
+        ...(deps.taskPollMs !== undefined && { pollMs: deps.taskPollMs }),
+      },
+      {
+        agentsDir,
+        ...withMemory,
+        ...(deps.pluginsFile !== undefined && {
+          pluginsFile: deps.pluginsFile,
+        }),
+      },
+    );
+  }
+  dbRoutes(app, { store });
+  postWebhookMessageRoute(app, {
+    postWebhookMessage: deps.messages.postWebhookMessage,
+    ids: deps.ids,
+    webhooks: deps.webhooks ?? new Map(),
+  });
+
+  app.post("/gate", (c) =>
+    gateHook(c, { store, gate, approvals: deps.approvals, turns, events }),
+  );
+  app.post("/gate/antigravity", (c) =>
+    antigravityGateHook(c, {
+      store,
+      gate,
+      approvals: deps.approvals,
+      turns,
+      events,
+    }),
+  );
+
+  app.all("/mcp", async (c) => {
+    const turn = turns.get(bearer(c));
+    if (!turn) return c.json({ error: "missing or bad turn token" }, 401);
+    // agy opens an event stream with GET. Ours is stateless and closes it, and
+    // agy then drops the server after a few retries; 405 says there is none.
+    if (c.req.method === "GET" && turn.agent.load().route === "antigravity") {
+      return c.body(null, 405, { Allow: "POST" });
+    }
+    return handleAgentbus(c.req.raw, turn, {
+      store,
+      tasks: deps.tasks,
+      gate,
+      approvals: deps.approvals,
+      events,
+      ...entities,
+      ids: deps.ids,
+      clock: deps.clock,
+      ...(deps.cancels && { cancels: deps.cancels }),
+      ...(deps.pluginsFile !== undefined && {
+        pluginsFile: deps.pluginsFile,
+      }),
+    });
+  });
+
+  app.all("/mcp/external", async (c) => {
+    const external = externalCaller(c, deps.authenticateExternalCaller);
+    if (!external) return c.json({ error: "missing or bad token" }, 401);
+    // The Claude session behind the call, so notices reach only it (ADR 0118).
+    const session = c.req.header("x-agentbus-session") ?? "";
+    if (session && !isSessionId(session)) {
+      return c.json({ error: "bad x-agentbus-session" }, 400);
+    }
+    return handleExternal(
+      c.req.raw,
+      `external:${external.name}`,
+      {
+        store,
+        tasks: deps.tasks,
+        approvals: deps.approvals,
+        subscriptions: deps.subscriptions,
+        authenticateExternalCaller: deps.authenticateExternalCaller,
+        gate,
+        ...entities,
+        workspace,
+        clock: deps.clock,
+        ids: deps.ids,
+        events,
+        ...(deps.cancels && { cancels: deps.cancels }),
+        ...(deps.pluginsFile !== undefined && {
+          pluginsFile: deps.pluginsFile,
+        }),
+        ...(deps.worktreesDir !== undefined && {
+          worktreesDir: deps.worktreesDir,
+        }),
+        ...withMemory,
+      },
+      session,
+    );
+  });
+
+  return app;
+}

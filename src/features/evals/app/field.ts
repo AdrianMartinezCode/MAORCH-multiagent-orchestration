@@ -1,5 +1,5 @@
-import type { Team } from "../../../core/domain/team.ts";
-import type { AgentSpec } from "../../../core/domain/types.ts";
+import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
+import type { Team } from "../../../core/agent/domain/model/team.ts";
 import type { Fact, FieldSpec } from "../../types.ts";
 
 /** The profile an agent without `eval_profile:` gets (ADR 0162 §3). */

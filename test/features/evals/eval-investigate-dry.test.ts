@@ -3,22 +3,26 @@
 // nothing is spent. A builder files a bug report, the server starts the
 // investigation, and the eval-lead reads the report and a trace and closes it as
 // one-off; the report is closed and the verdict reaches the builder's thread.
+
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { FsAgent as Agent } from "../../../src/adapters/definitions/agents.ts";
-import { fsDefinitions } from "../../../src/adapters/definitions/definitions.ts";
-import { workflowSteps } from "../../../src/adapters/definitions/workflows.ts";
-import { FakeModel } from "../../../src/adapters/fake/fake-model.ts";
-import { SqliteStore } from "../../../src/adapters/sqlite/sqlite-store.ts";
+import { FsAgentFolderReader as Agent } from "../../../src/adapters/out/definitions/fs-agent-folder.reader.ts";
+import { workflowSteps } from "../../../src/adapters/out/definitions/workflows.ts";
+import { FakeModel } from "../../../src/adapters/out/fake/fake-model.ts";
+import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
 import { Dispatcher } from "../../../src/core/app/dispatcher.ts";
 import { NativeRunner } from "../../../src/core/app/loop.ts";
-import type { TaskServiceDeps } from "../../../src/core/app/task-service.ts";
-import { setReportDeps } from "../../../src/features/evals/adapters/reports.ts";
+import { setReportDeps } from "../../../src/features/evals/adapters/in/mcp/reports.ts";
+import type { FeatureDeps } from "../../../src/features/feature-deps.ts";
 import { systemClock } from "../../clock.ts";
 import { hostPorts } from "../../ports.ts";
 import { prolog } from "../../prolog.ts";
+import { fsProject, projectDeps } from "../../support/agents.ts";
+import { enqueue } from "../../support/messages.ts";
+import { moveTask, seedTask } from "../../support/seed-task.ts";
+import { approvalApi, taskApi, taskPorts } from "../../support/tasks.ts";
 
 const { toolCall, text } = FakeModel;
 const ROOT = join(import.meta.dirname, "..", "..", "..");
@@ -31,10 +35,11 @@ beforeEach(() => {
   store = new SqliteStore(join(dir, "agents.db"));
   setReportDeps({
     store,
-    definitions: fsDefinitions(AGENTS),
+    tasks: taskPorts(store),
+    ...projectDeps(fsProject(AGENTS)),
     ids: { taskId: () => "t_inv1" },
     events: { emit: () => {} },
-  } as unknown as TaskServiceDeps);
+  } as unknown as FeatureDeps);
 });
 afterEach(() => {
   setReportDeps(null);
@@ -74,7 +79,15 @@ function setup(agentId: string, script: ReturnType<typeof toolCall>[]) {
     gate,
     models: () => fake,
     ...hostPorts,
-    definitions: fsDefinitions(AGENTS),
+    approvals: approvalApi({ store }),
+    tasks: taskApi({
+      store,
+      gate,
+      project: fsProject(AGENTS),
+      clock: systemClock,
+      ...hostPorts,
+    }),
+    ...projectDeps(fsProject(AGENTS)),
   });
   const agent = new Agent({
     dir: join(AGENTS, agentId),
@@ -83,6 +96,7 @@ function setup(agentId: string, script: ReturnType<typeof toolCall>[]) {
   const runner = new Dispatcher({
     clock: systemClock,
     store,
+    tasks: taskPorts(store),
     agents: (id) => (id === agentId ? agent : undefined),
     // The real agents run on claude-sdk; the dry run answers for it.
     runners: { "claude-sdk": native },
@@ -92,7 +106,7 @@ function setup(agentId: string, script: ReturnType<typeof toolCall>[]) {
 }
 
 const tell = (thread: string, to: string) =>
-  store.enqueue({
+  enqueue(store, {
     thread,
     from: "human",
     to,
@@ -110,22 +124,22 @@ const decisions = (action: string) =>
 
 describe("a dry eval-investigate turn of eval-lead", () => {
   it("reads the report and a trace, closes it as one-off, and tells the builder", async () => {
-    store.tasks.create({
+    seedTask(store.tasks, {
       id: "t_b1",
       agent: "builder",
       requestedBy: "human",
       input: "Add slugify",
     });
-    store.tasks.setState("t_b1", "working");
+    moveTask(store.tasks, "t_b1", "working");
     // The builder's task stays open while a subtask runs, so it can hear.
-    store.tasks.create({
+    seedTask(store.tasks, {
       id: "t_sub",
       agent: "ops",
       requestedBy: "builder",
       input: "Check the server",
       parentTaskId: "t_b1",
     });
-    store.tasks.setState("t_sub", "working");
+    moveTask(store.tasks, "t_sub", "working");
 
     const first = setup("builder", [
       toolCall("report_behaviour", {

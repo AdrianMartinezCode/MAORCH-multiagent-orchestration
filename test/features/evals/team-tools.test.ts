@@ -4,15 +4,15 @@ import { describe, expect, it } from "vitest";
 // First: the adapters import core modules that import the feature list, so the
 // feature module must be the first to load or its tools are read as undefined.
 import "../../../src/features/evals/index.ts";
+import type { AgentSpec } from "../../../src/core/agent/domain/model/agent-spec.ts";
 import type { ChainContext } from "../../../src/core/app/chain/types.ts";
-import type { AgentSpec } from "../../../src/core/domain/types.ts";
 import {
   CANCEL_EVAL_RUN,
   liveRuns,
   RUN_EVAL,
   setRunStarter,
-} from "../../../src/features/evals/adapters/run-tool.ts";
-import { EVALS_TEAM_TOOLS } from "../../../src/features/evals/adapters/team-tools.ts";
+} from "../../../src/features/evals/adapters/in/mcp/run-tool.ts";
+import { EVALS_TEAM_TOOLS } from "../../../src/features/evals/adapters/in/mcp/team-tools.ts";
 import {
   evalsFacts,
   RUNS_EVALS,
@@ -327,16 +327,14 @@ describe("propose_change with case changes alone (ADR 0168 §4)", () => {
       "agents/builder/evals/regression/a.md": GOOD_CASE,
     });
     const made = propose.prepare?.(actionOf("propose_change", caseOnly), {
-      definitions: {
-        teams: () => ({ teams: [] }),
-        spec: () => null,
-        root: { definitionsDir: repo.dir },
+      agents: {
+        loadTeams: { execute: () => ({ teams: [] }) },
+        find: { execute: () => null },
       },
+      projectRoot: { definitionsDir: repo.dir },
       approvals: {
-        store: {
-          evals: { getRun: () => null },
-          approvals: { rejectedByPerson: () => [] },
-        },
+        store: { evals: { getRun: () => null } },
+        listRejected: { execute: () => [] },
       },
     } as unknown as ChainContext);
     repo.remove();

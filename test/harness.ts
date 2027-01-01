@@ -3,23 +3,29 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   type CapabilityConnector,
-  capabilityHost,
-} from "../src/adapters/capabilities/session.ts";
-import { FsAgent as Agent } from "../src/adapters/definitions/agents.ts";
-import { fsDefinitions } from "../src/adapters/definitions/definitions.ts";
-import { FakeModel, type FakeScript } from "../src/adapters/fake/fake-model.ts";
-import { SqliteStore } from "../src/adapters/sqlite/sqlite-store.ts";
+  McpCapabilityGateway,
+} from "../src/adapters/out/capabilities/session.ts";
+import { FsAgentFolderReader as Agent } from "../src/adapters/out/definitions/fs-agent-folder.reader.ts";
+import {
+  FakeModel,
+  type FakeScript,
+} from "../src/adapters/out/fake/fake-model.ts";
+import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import type { AgentId } from "../src/core/agent/domain/model/agent-id.ts";
 import type { CancelRegistry } from "../src/core/app/cancel.ts";
 import { Dispatcher } from "../src/core/app/dispatcher.ts";
 import { NativeRunner } from "../src/core/app/loop.ts";
-import type { AgentId, ChatMessage } from "../src/core/domain/types.ts";
+import type { ChatMessage } from "../src/core/domain/turn.ts";
+import type { ActionPolicy } from "../src/core/gate/ports/out/action.policy.ts";
 import type { EventPublisher } from "../src/ports/events.ts";
-import type { Gate } from "../src/ports/gate.ts";
 import type { TurnOutcome } from "../src/ports/runner.ts";
 import type { Store } from "../src/ports/store/store.ts";
 import { systemClock } from "./clock.ts";
 import { hostPorts } from "./ports.ts";
 import { prolog } from "./prolog.ts";
+import { fsProject, projectDeps } from "./support/agents.ts";
+import { enqueue } from "./support/messages.ts";
+import { approvalApi, taskApi, taskPorts } from "./support/tasks.ts";
 
 export const { text, toolCall } = FakeModel;
 export const send = (to: string, body: string) =>
@@ -57,7 +63,7 @@ export class Harness {
       store?: Store;
       events?: EventPublisher;
       /** Wraps the Prolog gate, e.g. to force a turn decision. */
-      gate?: (gate: Gate) => Gate;
+      gate?: (gate: ActionPolicy) => ActionPolicy;
       /** Rules other than rules/ (one folder per test file, see prolog.ts). */
       rulesDir?: string;
       /** Running turns a test can cancel (ADR 0058). */
@@ -93,6 +99,7 @@ export class Harness {
       granted: (agent, key) => store.approvals.grantFor(agent, key) !== null,
     }).gate;
     const gate = opts.gate ? opts.gate(real) : real;
+    const project = fsProject(join(this.root, "agents"));
     const native = new NativeRunner({
       clock: systemClock,
       store,
@@ -104,12 +111,24 @@ export class Harness {
       },
       ...(opts.events && { events: opts.events }),
       ...hostPorts,
-      definitions: fsDefinitions(join(this.root, "agents")),
-      ...(opts.connect && { capabilities: capabilityHost(opts.connect) }),
+      ...projectDeps(project),
+      approvals: approvalApi({ store, events: opts.events }),
+      ...(opts.connect && {
+        capabilities: new McpCapabilityGateway(opts.connect),
+      }),
+      tasks: taskApi({
+        store,
+        gate,
+        project,
+        clock: systemClock,
+        events: opts.events,
+        ...hostPorts,
+      }),
     });
     const runner = new Dispatcher({
       clock: systemClock,
       store,
+      tasks: taskPorts(store, opts.events),
       agents: (id) => agents.get(id),
       runners: { native },
       gate,
@@ -125,7 +144,7 @@ export class Harness {
   }
 
   fromHuman(to: string, body: string, thread = "t1") {
-    return this.store.enqueue({
+    return enqueue(this.store, {
       thread,
       from: "human",
       to,

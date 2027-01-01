@@ -4,10 +4,10 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { loadAgents } from "../src/adapters/definitions/agents.ts";
-import { agentFacts } from "../src/adapters/swipl/facts.ts";
-import type { AgentSpec } from "../src/core/domain/types.ts";
-import { fsClaudeNotes } from "../src/features/memory/adapters/claude-fs.ts";
+import { loadAgents } from "../src/adapters/out/definitions/agents.ts";
+import { agentFacts } from "../src/adapters/out/swipl/facts.ts";
+import type { AgentSpec } from "../src/core/agent/domain/model/agent-spec.ts";
+import { fsClaudeNotes } from "../src/features/memory/adapters/out/fs/claude-fs.ts";
 import { bindClaudeNotes } from "../src/features/memory/app/claude.ts";
 import { claudeMemoryFacts } from "../src/features/memory/app/claude-field.ts";
 import { memoryContext } from "../src/features/memory/app/context.ts";
@@ -93,7 +93,7 @@ describe("the gate for recall(claude)", () => {
     gate = prolog(agents).gate;
   });
   const ask = (agent: string, scope: string) =>
-    gate({
+    gate.decide({
       agent,
       action: { kind: "recall", scope, topic: "a" } as never,
       spec: load(agent),
@@ -142,7 +142,7 @@ describe("the Claude notes block of a turn", () => {
     }) as AgentSpec;
   const turn = () => ({
     memoryRoot: join(root, "mem"),
-    store: { tasks: { get: () => null } } as unknown as Store,
+    store: { tasks: { ofThread: () => null } } as unknown as Store,
     thread: "t-main",
     pluginAgentsOf: () => null,
   });

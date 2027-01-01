@@ -2,25 +2,29 @@
 // in ADR 0126). A builder on a scripted model calls it through the real gate
 // and chain over a temp database; the rating is stored as source agent, status
 // noted, and never starts a triage task. Migration v24 lets the table hold it.
+
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { FsAgent as Agent } from "../../../src/adapters/definitions/agents.ts";
-import { fsDefinitions } from "../../../src/adapters/definitions/definitions.ts";
-import { FakeModel } from "../../../src/adapters/fake/fake-model.ts";
-import { SqliteStore } from "../../../src/adapters/sqlite/sqlite-store.ts";
+import { FsAgentFolderReader as Agent } from "../../../src/adapters/out/definitions/fs-agent-folder.reader.ts";
+import { FakeModel } from "../../../src/adapters/out/fake/fake-model.ts";
+import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
 import { Dispatcher } from "../../../src/core/app/dispatcher.ts";
 import { NativeRunner } from "../../../src/core/app/loop.ts";
 import {
   FEEDBACK_MIGRATION,
   FEEDBACK_MIGRATION_V25,
-} from "../../../src/features/feedback/adapters/migration.ts";
+} from "../../../src/features/feedback/adapters/out/sqlite/migration.ts";
 import { GIVE_FEEDBACK } from "../../../src/features/feedback/app/agent-tool.ts";
 import { systemClock } from "../../clock.ts";
 import { hostPorts } from "../../ports.ts";
 import { prolog } from "../../prolog.ts";
+import { fsProject, projectDeps } from "../../support/agents.ts";
+import { enqueue } from "../../support/messages.ts";
+import { moveTask, seedTask } from "../../support/seed-task.ts";
+import { approvalApi, taskApi, taskPorts } from "../../support/tasks.ts";
 
 const { toolCall, text } = FakeModel;
 const ROOT = join(import.meta.dirname, "..", "..", "..");
@@ -45,15 +49,15 @@ function task(
   state: "working" | "completed",
   parent?: string,
 ) {
-  store.tasks.create({
+  seedTask(store.tasks, {
     id,
     agent,
     requestedBy: by,
     input: "Add slugify",
     ...(parent !== undefined && { parentTaskId: parent }),
   });
-  store.tasks.setState(id, "working");
-  if (state === "completed") store.tasks.setState(id, state);
+  moveTask(store.tasks, id, "working");
+  if (state === "completed") moveTask(store.tasks, id, state);
 }
 
 /** One script step per model request, in order; text once it is spent. */
@@ -68,7 +72,15 @@ function setup(agentId: string, script: ReturnType<typeof toolCall>[]) {
     gate,
     models: () => fake,
     ...hostPorts,
-    definitions: fsDefinitions(AGENTS),
+    approvals: approvalApi({ store }),
+    tasks: taskApi({
+      store,
+      gate,
+      project: fsProject(AGENTS),
+      clock: systemClock,
+      ...hostPorts,
+    }),
+    ...projectDeps(fsProject(AGENTS)),
   });
   const agent = new Agent({
     dir: join(AGENTS, agentId),
@@ -77,6 +89,7 @@ function setup(agentId: string, script: ReturnType<typeof toolCall>[]) {
   const runner = new Dispatcher({
     clock: systemClock,
     store,
+    tasks: taskPorts(store),
     agents: (id) => (id === agentId ? agent : undefined),
     // The real agents run on claude-sdk; the dry run answers for it.
     runners: { "claude-sdk": native },
@@ -86,7 +99,7 @@ function setup(agentId: string, script: ReturnType<typeof toolCall>[]) {
 }
 
 const tell = (thread: string, to: string) =>
-  store.enqueue({
+  enqueue(store, {
     thread,
     from: "human",
     to,

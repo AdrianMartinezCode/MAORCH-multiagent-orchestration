@@ -3,8 +3,8 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { AgentConfigError } from "../../../src/core/domain/agent-config/errors.ts";
-import { loadCases } from "../../../src/features/evals/adapters/cases.ts";
+import { AgentConfigError } from "../../../src/core/shared/agent-config.error.ts";
+import { loadCases } from "../../../src/features/evals/adapters/out/fs/cases.ts";
 import {
   type EvalCase,
   parseCase,

@@ -1,6 +1,6 @@
 # 0076. Agents for everyday development replace the demo agents
 
-- Status: accepted
+- Status: accepted; amended by [0209](0209-reviewer-works-alone.md): the `reviewer` has no subagents
 - Date: 2026-12-08
 - Extends: [0065](0065-tasks-on-the-queue.md), [0073](0073-task-workspace.md), [0074](0074-adding-an-agent-guide.md)
 

@@ -1,6 +1,6 @@
-import type { Agent } from "../core/domain/agent.ts";
+import type { AgentFolderReader } from "../core/agent/ports/out/agent-folder.reader.ts";
 import type { TurnStatus } from "../core/domain/turn.ts";
-import type { Envelope } from "../core/domain/types.ts";
+import type { Message } from "../core/message/domain/model/message.ts";
 
 export type { TurnStatus };
 
@@ -16,7 +16,7 @@ export type TurnResult = {
 
 /** What the dispatcher reports for one claimed message. */
 export type TurnOutcome = {
-  message: Envelope;
+  message: Message;
   status: TurnStatus;
   error?: string;
   timedOut?: true;
@@ -30,8 +30,8 @@ export type TurnOutcome = {
 export interface AgentRunner {
   /** `signal` aborts when the human cancels the thread (ADR 0058). */
   deliver(
-    message: Envelope,
-    agent: Agent,
+    message: Message,
+    agent: AgentFolderReader,
     signal?: AbortSignal,
   ): Promise<TurnResult>;
 }

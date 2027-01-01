@@ -5,9 +5,9 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { loadSpecs } from "../src/adapters/definitions/agents.ts";
-import { describeDecision } from "../src/core/domain/gate.ts";
-import type { FeatureAction } from "../src/core/domain/types.ts";
+import { loadSpecs } from "../src/adapters/out/definitions/agents.ts";
+import type { FeatureAction } from "../src/core/gate/domain/model/action.ts";
+import { describeDecision } from "../src/core/gate/domain/model/gate-result.ts";
 import { prolog } from "./prolog.ts";
 
 const agentsDir = join(import.meta.dirname, "..", "agents");
@@ -44,7 +44,7 @@ afterAll(() => {
 const answer = async (agent: string, command: string) => {
   const spec = specs.find((s) => s.id === agent);
   if (!spec) throw new Error(`no agent ${agent}`);
-  return gate({
+  return gate.decide({
     agent,
     spec,
     action: { kind: "tool", tool: "Bash", input: { command } },
@@ -196,7 +196,7 @@ describe("a git word whose wildcard can become an option", () => {
   });
 
   it("is denied in an eval case's command too", async () => {
-    const result = await gate({
+    const result = await gate.decide({
       agent: "evals:e_1",
       action: {
         kind: "eval_check",

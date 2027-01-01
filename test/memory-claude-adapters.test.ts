@@ -5,16 +5,17 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createApp } from "../src/adapters/http/app.ts";
-import { SqliteStore } from "../src/adapters/sqlite/sqlite-store.ts";
-import { systemIds } from "../src/adapters/system/ids.ts";
-import { fsClaudeNotes } from "../src/features/memory/adapters/claude-fs.ts";
+import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { systemIds } from "../src/adapters/out/system/ids.ts";
+import { fsClaudeNotes } from "../src/features/memory/adapters/out/fs/claude-fs.ts";
 import { bindClaudeNotes } from "../src/features/memory/app/claude.ts";
 import { writeTopic } from "../src/features/memory/app/files.ts";
 import { memoryDir, projectKey } from "../src/features/memory/app/names.ts";
 import { main } from "../src/main/cli-main.ts";
 import { systemClock } from "./clock.ts";
 import { prolog, RULES_DIR } from "./prolog.ts";
+import { createApp } from "./support/app.ts";
+import { seedTask } from "./support/seed-task.ts";
 
 const X = "/r/x";
 const Y = "/r/y";
@@ -111,7 +112,7 @@ describe("API routes", () => {
   });
 
   it("GET /api/memory includes a task's workspace that has Claude notes", async () => {
-    store.tasks.create({
+    seedTask(store.tasks, {
       agent: "coder",
       requestedBy: "human",
       input: "x",

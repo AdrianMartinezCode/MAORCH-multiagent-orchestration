@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_REACTION_SETTINGS } from "../../src/features/feedback/domain/values.ts";
 import { main } from "../../src/main/cli-main.ts";
 import { Harness } from "../harness.ts";
+import { moveTask, seedTask } from "../support/seed-task.ts";
 
 let h: Harness;
 beforeEach(() => {
@@ -223,13 +224,13 @@ describe("pnpm cli feedback confirm", () => {
 
   function finishedTask() {
     h.writeAgent("writer", []);
-    const t = h.store.tasks.create({
+    const t = seedTask(h.store.tasks, {
       agent: "writer",
       requestedBy: "external:term",
       input: "Draft the intro.",
     });
-    h.store.tasks.setState(t.id, "working");
-    h.store.tasks.setState(t.id, "completed", { result: "The draft." });
+    moveTask(h.store.tasks, t.id, "working");
+    moveTask(h.store.tasks, t.id, "completed", { result: "The draft." });
     return t.id;
   }
 

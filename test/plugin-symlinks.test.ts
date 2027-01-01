@@ -2,6 +2,7 @@
 // (ADR 0154): the trust hash and the snapshot copy see paths, not links, so a
 // link in an imported path is a load error and nothing is copied or loaded
 // through it. Fails closed, for a link inside the plugin and one that leaves it.
+
 import {
   cpSync,
   existsSync,
@@ -14,14 +15,14 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { loadAllAgents } from "../src/adapters/definitions/agents.ts";
-import { fsDefinitions } from "../src/adapters/definitions/definitions.ts";
-import { pluginCodeHash } from "../src/adapters/definitions/plugin-code.ts";
+import { loadAllAgents } from "../src/adapters/out/definitions/agents.ts";
+import { pluginCodeHash } from "../src/adapters/out/definitions/plugin-code.ts";
 import {
   snapshotDirOf,
   snapshotPluginCode,
-} from "../src/adapters/definitions/plugin-snapshot.ts";
-import type { PluginRoot } from "../src/core/domain/plugin-root.ts";
+} from "../src/adapters/out/definitions/plugin-snapshot.ts";
+import type { PluginRoot } from "../src/core/plugin/domain/model/plugin-root.ts";
+import { fsProject } from "./support/agents.ts";
 
 const FIXTURE = join(import.meta.dirname, "fixtures", "plugins", "audio");
 
@@ -91,8 +92,8 @@ function errorOf(agentsDir: string, root: PluginRoot): string {
 }
 
 const ids = (agentsDir: string, root: PluginRoot) =>
-  fsDefinitions(agentsDir, [root])
-    .specs()
+  fsProject(agentsDir, [root])
+    .agents.all()
     .map((s) => s.id)
     .sort();
 

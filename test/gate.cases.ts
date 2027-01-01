@@ -1,9 +1,10 @@
 // Gate contract cases. Any gate implementation (rules/gate.pl since
 // iteration 4) must pass all of them unchanged (ADR 0006).
+
+import type { AskHuman } from "../src/core/engine/question-tools/question-action.ts";
 import type { FeedbackSpec } from "../src/features/feedback/app/field.ts";
 import type { FeedbackAction } from "../src/features/feedback/app/tools.ts";
 import type { MemoryAction } from "../src/features/memory/app/act.ts";
-import type { AskHuman } from "../src/features/questions/app/tools.ts";
 import type { FeatureAction } from "../src/features/types.ts";
 
 /** A memory action as the registry's tools make it (ADR 0132). */
@@ -14,12 +15,10 @@ const claudeRecall = () =>
 /** An `ask_human` action as the questions feature makes it (ADR 0133). */
 const question = (a: AskHuman) => a as unknown as FeatureAction;
 
-import type {
-  Action,
-  AgentSpec,
-  GateResult,
-} from "../src/core/domain/types.ts";
-import type { GateInput } from "../src/ports/gate.ts";
+import type { AgentSpec } from "../src/core/agent/domain/model/agent-spec.ts";
+import type { Action } from "../src/core/gate/domain/model/action.ts";
+import type { GateInput } from "../src/core/gate/domain/model/gate-input.ts";
+import type { GateResult } from "../src/core/gate/domain/model/gate-result.ts";
 
 const spec = (
   id: string,

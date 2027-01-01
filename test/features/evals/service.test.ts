@@ -1,8 +1,9 @@
 // The evals service every surface shares (ADR 0162): startRun returns the run id
 // at once, getRun gives the grid, listRuns the rows. Fake ports, a real store.
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { openDatabase } from "../../../src/adapters/sqlite/schema.ts";
-import { SqliteEvals } from "../../../src/features/evals/adapters/sqlite.ts";
+import { openDatabase } from "../../../src/adapters/out/sqlite/schema.ts";
+import { SqliteDecisionReader } from "../../../src/adapters/out/sqlite/sqlite-decision.reader.ts";
+import { SqliteEvals } from "../../../src/features/evals/adapters/out/sqlite/sqlite.ts";
 import {
   createEvalsService,
   type EvalsService,
@@ -34,7 +35,7 @@ beforeEach(() => {
     release = r;
   });
   service = createEvalsService({
-    store: new SqliteEvals(db),
+    store: new SqliteEvals(db, new SqliteDecisionReader(db)),
     clock: { now: () => Date.parse("2026-12-19T10:00:00.000Z") },
     ids: { shortId: () => `id${ids++}` },
     git: {
@@ -95,7 +96,7 @@ describe("evals service", () => {
   it("a run with a ref reads its cases from the ref and the store keeps the ref, the commit and the tree", async () => {
     release();
     const withRef = createEvalsService({
-      store: new SqliteEvals(db),
+      store: new SqliteEvals(db, new SqliteDecisionReader(db)),
       clock: { now: () => Date.parse("2026-12-19T10:00:00.000Z") },
       ids: { shortId: () => `ref${ids++}` },
       git: {

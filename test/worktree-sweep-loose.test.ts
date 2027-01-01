@@ -11,13 +11,15 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { fsDefinitions } from "../src/adapters/definitions/definitions.ts";
-import { applySweep } from "../src/adapters/git/sweep-apply.ts";
-import type { Gh } from "../src/adapters/git/sweep-facts.ts";
-import { planSweep } from "../src/adapters/git/sweep-plan.ts";
-import { ensureWorktree } from "../src/adapters/git/worktree.ts";
-import { SqliteStore } from "../src/adapters/sqlite/sqlite-store.ts";
-import type { Definitions } from "../src/ports/definitions.ts";
+import { FsAgentRepository } from "../src/adapters/out/definitions/fs-agent.repository.ts";
+import { applySweep } from "../src/adapters/out/git/sweep-apply.ts";
+import type { Gh } from "../src/adapters/out/git/sweep-facts.ts";
+import { planSweep } from "../src/adapters/out/git/sweep-plan.ts";
+import { ensureWorktree } from "../src/adapters/out/git/worktree.ts";
+import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { fsProject, type TestProject } from "./support/agents.ts";
+import { enqueue } from "./support/messages.ts";
+import { moveTask, seedTask } from "./support/seed-task.ts";
 import { noProcesses } from "./sweep-processes.ts";
 
 // Local `agent/` branches without the `<agent>@<thread>` form. One named
@@ -95,7 +97,7 @@ beforeEach(() => {
   store = new SqliteStore(join(root, "agents.db"));
   // The sweep finds the repository through a stored task.
   complete(
-    store.tasks.create({
+    seedTask(store.tasks, {
       agent: "res",
       requestedBy: "human",
       input: "do it",
@@ -112,19 +114,21 @@ afterEach(() => {
 });
 
 /** The agents of the folder and one a plugin brings. */
-function definitions(): Definitions {
-  const folder = fsDefinitions(agents);
-  const specs: Definitions["specs"] = (workspace) => {
-    const found = folder.specs(workspace);
-    const coder = folder.spec("coder");
+function project(): TestProject {
+  const folder = fsProject(agents);
+  const repository = new FsAgentRepository(folder.agentsDir);
+  const all = repository.all.bind(repository);
+  repository.all = (workspace) => {
+    const found = all(workspace);
+    const coder = repository.find("coder");
     return coder ? [...found, { ...coder, id: "video.editor" }] : found;
   };
-  return Object.assign(Object.create(folder), { specs });
+  return { ...folder, agents: repository };
 }
 
 function complete(id: string) {
-  store.tasks.setState(id, "working");
-  store.tasks.setState(id, "completed");
+  moveTask(store.tasks, id, "working");
+  moveTask(store.tasks, id, "completed");
 }
 
 function pr(number: number, head: string, headRefName: string) {
@@ -160,7 +164,7 @@ const later = () => Date.now() + 30 * DAY;
 const plan = (gh: Gh, now = later) =>
   planSweep({
     store,
-    definitions: definitions(),
+    specs: () => project().agents.all(),
     worktreesDir: trees,
     gh,
     fetch: true,
@@ -201,7 +205,7 @@ function unpushedBranch(name: string): string {
 
 /** A completed task with one unpushed commit that `other` holds too. */
 function unpushedAlsoOn(other: string) {
-  const id = store.tasks.create({
+  const id = seedTask(store.tasks, {
     agent: "res",
     requestedBy: "human",
     input: "do it",
@@ -314,7 +318,7 @@ describe("the sweep and loose agent branches", () => {
 
   it("keeps a loose branch off a public repository when a thread has its name", async () => {
     unpushedBranch("agent/builder-xyz");
-    const { id } = store.enqueue({
+    const { id } = enqueue(store, {
       thread: "builder-xyz",
       from: "coder",
       to: "res",
@@ -375,7 +379,7 @@ describe("the sweep and loose agent branches", () => {
 
   it("holds a loose branch that an open task names", async () => {
     git(repo, "branch", "agent/builder-old-fix", base);
-    const open = store.tasks.create({
+    const open = seedTask(store.tasks, {
       agent: "res",
       requestedBy: "human",
       input: "look at builder-old-fix",

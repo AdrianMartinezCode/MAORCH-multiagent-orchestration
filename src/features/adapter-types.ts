@@ -1,12 +1,12 @@
 // The adapter slots of a feature module (ADR 0142). Read only by
-// `adapters/http`, `adapters/sqlite`, `adapters/cli` and `main`, through
+// `adapters/in/http`, `adapters/out/sqlite`, `adapters/in/cli` and `main`, through
 // `adapter-registry.ts`; core never imports this file. The core slots are in
 // `types.ts`.
 import type Database from "better-sqlite3";
 import type { Hono } from "hono";
-import type { CommandContext } from "../adapters/cli/commands.ts";
-import type { TaskServiceDeps } from "../core/app/task-service.ts";
+import type { CommandContext } from "../adapters/in/cli/commands.ts";
 import type { FeatureRepositories } from "../ports/store/store.ts";
+import type { FeatureDeps } from "./feature-deps.ts";
 import type { Feature } from "./types.ts";
 
 /** A schema step with its global `user_version` number; runs after the core schema. */
@@ -32,7 +32,7 @@ export type CliCommand = {
        * The task service and the gate of this database and its plugins, for a
        * command that starts work; the rules engine starts on the first call.
        */
-      taskDeps: () => Promise<TaskServiceDeps>;
+      taskDeps: () => Promise<FeatureDeps>;
     },
     args: string[],
   ) => Promise<number | undefined> | Promise<void> | number | undefined | void;
@@ -55,10 +55,10 @@ export type FeatureAdapters = {
    * 0142). Read by the SQLite store only.
    */
   stores?: (db: Database.Database) => Partial<FeatureRepositories>;
-  routes?: (app: Hono, deps: TaskServiceDeps, env: RouteEnv) => void;
+  routes?: (app: Hono, deps: FeatureDeps, env: RouteEnv) => void;
   cli?: CliCommand[];
   /** Called once when the server starts, with the task service's deps; the stack calls it next to the watchdog. */
-  onStart?: (deps: TaskServiceDeps) => void;
+  onStart?: (deps: FeatureDeps) => void;
 };
 
 /** A feature module as its `index.ts` writes it: both kinds of slot. */

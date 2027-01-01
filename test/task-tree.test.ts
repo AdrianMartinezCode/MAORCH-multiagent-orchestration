@@ -1,17 +1,19 @@
 // Cancelling a task stops the tasks below it (ADR 0090).
+
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { EventBus } from "../src/adapters/memory/event-bus.ts";
+import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
 import { CancelRegistry, cancelThread } from "../src/core/app/cancel.ts";
-import { listTasks } from "../src/core/app/queries/task-views.ts";
-import {
-  applyTaskOps,
-  settleAfterFailure,
-  taskRelation,
-} from "../src/core/app/tasks.ts";
+import type { Caller } from "../src/core/domain/caller.ts";
 import type { LiveEvent } from "../src/core/domain/events.ts";
-import type { Caller } from "../src/ports/store/task.ts";
+import { FailTaskRunCommand } from "../src/core/task/commands/fail-task-run/fail-task-run.command.ts";
+import { taskRelation } from "../src/core/task/domain/model/task-relation.ts";
+import { ListTasksQuery } from "../src/core/task/queries/list-tasks/list-tasks.query.ts";
+import { ListTasksUseCase } from "../src/core/task/queries/list-tasks/list-tasks.use-case.ts";
 import { systemClock } from "./clock.ts";
 import { Harness, text, toolCall } from "./harness.ts";
+import { enqueue } from "./support/messages.ts";
+import { moveTask, seedTask } from "./support/seed-task.ts";
+import { applyChanges, taskPorts } from "./support/tasks.ts";
 
 let h: Harness;
 beforeEach(() => {
@@ -21,15 +23,15 @@ afterEach(() => h.cleanup());
 
 /** A task with one queued message in its thread, as if it were running. */
 function task(id: string, agent: string, by: Caller, parent?: string) {
-  const t = h.store.tasks.create({
+  const t = seedTask(h.store.tasks, {
     id,
     agent,
     requestedBy: by,
     input: "work",
     ...(parent && { parentTaskId: parent, replyThread: `task:${parent}` }),
   });
-  h.store.tasks.setState(id, "working");
-  const m = h.store.enqueue({
+  moveTask(h.store.tasks, id, "working");
+  const m = enqueue(h.store, {
     thread: t.thread,
     from: by,
     to: agent,
@@ -46,7 +48,7 @@ function tree() {
   task("t_a", "evaluator", "planner", "t_root");
   task("t_aa", "helper", "evaluator", "t_a");
   task("t_b", "generator", "planner", "t_root");
-  h.store.tasks.setState("t_b", "completed", { result: "ok" });
+  moveTask(h.store.tasks, "t_b", "completed", { result: "ok" });
 }
 
 const state = (id: string) => h.store.tasks.get(id)?.state;
@@ -56,17 +58,19 @@ const queuedIn = (id: string) =>
 describe("cancelling a task tree (ADR 0090)", () => {
   it("relates tasks to callers: own, below, other", () => {
     tree();
-    expect(taskRelation(h.store, "t_root", "external:desk")).toBe("own");
-    expect(taskRelation(h.store, "t_aa", "external:desk")).toBe("below");
-    expect(taskRelation(h.store, "t_aa", "planner")).toBe("below");
-    expect(taskRelation(h.store, "t_root", "planner")).toBe("other");
-    expect(taskRelation(h.store, "t_nope", "planner")).toBeNull();
+    const relation = (id: string, caller: Caller) =>
+      taskRelation(h.store.tasks.chain(id), caller);
+    expect(relation("t_root", "external:desk")).toBe("own");
+    expect(relation("t_aa", "external:desk")).toBe("below");
+    expect(relation("t_aa", "planner")).toBe("below");
+    expect(relation("t_root", "planner")).toBe("other");
+    expect(relation("t_nope", "planner")).toBeNull();
   });
 
   it("a caller's cancel stops every open task below, without notices into them", () => {
     tree();
     const { cancelled } = h.store.transaction(() =>
-      applyTaskOps(h.store, [
+      applyChanges(h.store, [
         { op: "cancel", taskId: "t_root", by: "external:desk" },
       ]),
     );
@@ -92,9 +96,13 @@ describe("cancelling a task tree (ADR 0090)", () => {
     const [running] = h.store.threadMessages("task:t_aa");
     const signal = cancels.start(running?.id as string);
     const events = new EventBus();
+    cancels.follow(events);
     const seen: LiveEvent[] = [];
     events.subscribe((e) => seen.push(e));
-    cancelThread({ store: h.store, cancels, events }, "task:t_a");
+    cancelThread(
+      { store: h.store, tasks: taskPorts(h.store, events), cancels, events },
+      "task:t_a",
+    );
     expect(state("t_a")).toBe("canceled");
     expect(state("t_aa")).toBe("canceled");
     expect(state("t_root")).toBe("working");
@@ -114,7 +122,7 @@ describe("cancelling a task tree (ADR 0090)", () => {
     const [first] = queuedIn("t_root");
     h.store.fail(first?.id as string, "its turn is over");
     const { queued } = h.store.transaction(() =>
-      applyTaskOps(h.store, [
+      applyChanges(h.store, [
         { op: "cancel", taskId: "t_a", by: "external:desk" },
       ]),
     );
@@ -129,7 +137,7 @@ describe("cancelling a task tree (ADR 0090)", () => {
   it("does not tell a requester about its own cancel", () => {
     tree();
     const { queued } = h.store.transaction(() =>
-      applyTaskOps(h.store, [
+      applyChanges(h.store, [
         { op: "cancel", taskId: "t_a", by: "planner", thread: "task:t_root" },
       ]),
     );
@@ -142,7 +150,7 @@ describe("cancelling a task tree (ADR 0090)", () => {
     const [first] = queuedIn("t_root");
     h.store.fail(first?.id as string, "its turn is over");
     const { queued } = h.store.transaction(() =>
-      applyTaskOps(h.store, [
+      applyChanges(h.store, [
         { op: "cancel", taskId: "t_a", by: "planner", thread: "chat" },
       ]),
     );
@@ -160,14 +168,14 @@ describe("cancelling a task tree (ADR 0090)", () => {
         [text("Noted.")],
       ],
     });
-    h.store.tasks.create({
+    seedTask(h.store.tasks, {
       id: "t_mine",
       agent: "writer",
       requestedBy: "planner",
       input: "work",
       replyThread: "t1",
     });
-    h.store.tasks.setState("t_mine", "working");
+    moveTask(h.store.tasks, "t_mine", "working");
     h.fromHuman("planner", "drop that task", "chat");
     await runner.runUntilIdle();
 
@@ -184,7 +192,9 @@ describe("cancelling a task tree (ADR 0090)", () => {
     tree();
     const [m] = h.store.threadMessages("task:t_a");
     h.store.fail(m?.id as string, "boom");
-    settleAfterFailure(h.store, m as never, "failed", "boom");
+    taskPorts(h.store).failTaskRun.execute(
+      new FailTaskRunCommand(m as never, "failed", "boom"),
+    );
     expect(state("t_a")).toBe("failed");
     expect(state("t_aa")).toBe("canceled");
   });
@@ -201,8 +211,9 @@ describe("cancelling a task tree (ADR 0090)", () => {
   it("lists a caller's tasks and those below, or every task", () => {
     tree();
     const ids = (c: Caller, all = false, open = true) =>
-      listTasks(h.store, c, { all, open })
-        .map((t) => t.task_id)
+      new ListTasksUseCase(h.store.tasks)
+        .execute(new ListTasksQuery(c, all, open))
+        .map((t) => t.id)
         .sort();
     expect(ids("external:desk")).toEqual(["t_a", "t_aa", "t_root"]);
     expect(ids("external:desk", false, false)).toEqual([

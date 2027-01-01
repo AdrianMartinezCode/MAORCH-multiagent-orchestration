@@ -1,6 +1,7 @@
 // The root of a plugin (core today): where its definitions, its git repo and
 // its server's own files are. One pure module builds it from an agents dir, so
 // no other file derives a root with `dirname(agentsDir)` (ADR 0154).
+
 import {
   mkdirSync,
   mkdtempSync,
@@ -11,11 +12,11 @@ import {
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, expect, it } from "vitest";
-import { fsDefinitions } from "../src/adapters/definitions/definitions.ts";
 import {
   corePluginRoot,
   pluginRootOfAgent,
-} from "../src/core/domain/plugin-root.ts";
+} from "../src/core/plugin/domain/model/plugin-root.ts";
+import { entityDeps } from "../src/main/deps.ts";
 
 const repo = join(import.meta.dirname, "..");
 const only = (root: string) => ({
@@ -48,14 +49,14 @@ it("pluginRootOfAgent gives the root of the agents dir the agent folder is in", 
   );
 });
 
-it("fsDefinitions carries the core plugin root of its agents dir", () => {
+it("the server's deps carry the core plugin root of its agents dir", () => {
   const agentsDir = join(tmp, "agents");
   mkdirSync(agentsDir);
-  expect(fsDefinitions(agentsDir).root).toEqual(only(tmp));
+  expect(entityDeps(agentsDir, []).projectRoot).toEqual(only(tmp));
 });
 
 it("only plugin-root.ts derives a root with dirname of an agents or agent dir", () => {
-  const owner = "src/core/domain/plugin-root.ts";
+  const owner = "src/core/plugin/domain/model/plugin-root.ts";
   const pattern = /dirname\([^)]*(agentsDir|agentDir|spec\.dir|this\.dir)/;
   const offenders: string[] = [];
   for (const rel of readdirSync(join(repo, "src"), { recursive: true })) {

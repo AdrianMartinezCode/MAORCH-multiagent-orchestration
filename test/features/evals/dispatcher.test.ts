@@ -2,7 +2,8 @@
 // the oldest queued items, within the settings' limits, and retries a failed one.
 import { resolve } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
-import { gitWorkspace } from "../../../src/adapters/git/workspace.ts";
+import { gitWorkspace } from "../../../src/adapters/out/git/workspace.ts";
+import { seedTask } from "../../support/seed-task.ts";
 import {
   deps,
   end,
@@ -244,7 +245,7 @@ describe("labellingTick", () => {
   it("counts what today's finished labelling tasks cost against dailyUsd", async () => {
     queue("t_a");
     settings({ dailyUsd: 2 });
-    store.tasks.create({
+    seedTask(store.tasks, {
       id: "t_spent",
       agent: "eval-labeller",
       requestedBy: "evals:label",

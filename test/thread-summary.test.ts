@@ -2,12 +2,16 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createApp } from "../src/adapters/http/app.ts";
-import { SqliteStore } from "../src/adapters/sqlite/sqlite-store.ts";
-import { systemIds } from "../src/adapters/system/ids.ts";
-import type { Envelope } from "../src/core/domain/types.ts";
+import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { systemIds } from "../src/adapters/out/system/ids.ts";
+import type { Message } from "../src/core/message/domain/model/message.ts";
 import { systemClock } from "./clock.ts";
 import { prolog } from "./prolog.ts";
+import { createApp } from "./support/app.ts";
+import { enqueue } from "./support/messages.ts";
+import { requestApproval, resolveApproval } from "./support/seed-approval.ts";
+import { resolveQuestion, seedQuestion } from "./support/seed-question.ts";
+import { moveTask, seedTask } from "./support/seed-task.ts";
 
 let store: SqliteStore;
 
@@ -26,8 +30,8 @@ const summary = (thread: string) => {
   return found;
 };
 
-const tell = (thread: string, to: string, from = "human"): Envelope =>
-  store.enqueue({ thread, from, to, kind: "tell", body: "Hi", hops: 0 });
+const tell = (thread: string, to: string, from = "human"): Message =>
+  enqueue(store, { thread, from, to, kind: "tell", body: "Hi", hops: 0 });
 
 /** Claims the one queued message to `to` and completes it. */
 const finish = (to: string) => {
@@ -37,7 +41,7 @@ const finish = (to: string) => {
   return claimed;
 };
 
-const turn = (msg: Envelope, agent: string, costUsd?: number) =>
+const turn = (msg: Message, agent: string, costUsd?: number) =>
   store.saveTurn({
     messageId: msg.id,
     agent,
@@ -52,8 +56,8 @@ const turn = (msg: Envelope, agent: string, costUsd?: number) =>
     },
   });
 
-const ask = (msg: Envelope, id: string) =>
-  store.questions.add({
+const ask = (msg: Message, id: string) =>
+  seedQuestion(store.questions, {
     id,
     agent: msg.to,
     thread: msg.thread,
@@ -63,8 +67,8 @@ const ask = (msg: Envelope, id: string) =>
     multiple: false,
   });
 
-const approval = (msg: Envelope, key: string) =>
-  store.approvals.request({
+const approval = (msg: Message, key: string) =>
+  requestApproval(store.approvals, {
     agent: msg.to,
     thread: msg.thread,
     messageId: msg.id,
@@ -75,13 +79,13 @@ const approval = (msg: Envelope, key: string) =>
   }).approval;
 
 const taskWithMessage = (opts: { budgetUsd?: number } = {}) => {
-  const task = store.tasks.create({
+  const task = seedTask(store.tasks, {
     agent: "researcher",
     requestedBy: "human",
     input: "Survey queue designs",
     ...opts,
   });
-  const msg = store.enqueue({
+  const msg = enqueue(store, {
     thread: task.thread,
     from: "human",
     to: "researcher",
@@ -207,8 +211,8 @@ describe("thread summary needs you", () => {
     ask(msg, "q2");
     const a1 = approval(msg, "k1");
     approval(msg, "k2");
-    store.questions.answer("q1", "the first");
-    store.approvals.decide(a1.id, true);
+    resolveQuestion(store.questions, "q1", "the first");
+    resolveApproval(store.approvals, a1.id, true);
     expect(summary("t1").needsYou).toBe(2);
   });
 });
@@ -247,8 +251,8 @@ describe("thread summary failed", () => {
   it("is true when the thread's task failed", () => {
     const { task, msg } = taskWithMessage();
     finish("researcher");
-    store.tasks.setState(task.id, "working");
-    store.tasks.setState(task.id, "failed", { error: "gave up" });
+    moveTask(store.tasks, task.id, "working");
+    moveTask(store.tasks, task.id, "failed", { error: "gave up" });
     expect(store.get(msg.id)?.status).toBe("done");
     expect(summary(task.thread).failed).toBe(true);
   });

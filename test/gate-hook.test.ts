@@ -3,15 +3,16 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { FsAgent as Agent } from "../src/adapters/definitions/agents.ts";
-import { createApp } from "../src/adapters/http/app.ts";
-import { EventBus } from "../src/adapters/memory/event-bus.ts";
-import { SqliteStore } from "../src/adapters/sqlite/sqlite-store.ts";
-import { systemIds } from "../src/adapters/system/ids.ts";
+import { FsAgentFolderReader as Agent } from "../src/adapters/out/definitions/fs-agent-folder.reader.ts";
+import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
+import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { systemIds } from "../src/adapters/out/system/ids.ts";
 import { TurnRegistry } from "../src/core/app/turns.ts";
 import type { LiveEvent } from "../src/core/domain/events.ts";
 import { systemClock } from "./clock.ts";
 import { prolog } from "./prolog.ts";
+import { createApp } from "./support/app.ts";
+import { enqueue } from "./support/messages.ts";
 
 const PAGE_TOKEN = "page-token";
 const PORT = 7777;
@@ -49,7 +50,7 @@ beforeEach(() => {
     turns,
     ...prolog(join(root, "agents")),
   });
-  const message = store.enqueue({
+  const message = enqueue(store, {
     thread: "t1",
     from: "planner",
     to: "coder",
@@ -145,7 +146,7 @@ describe("POST /gate", () => {
 
   /** Makes `hook` speak for a turn a message from `from` started, in thread t2. */
   const turnFrom = (from: string, kind: "tell" | "event") => {
-    const message = store.enqueue({
+    const message = enqueue(store, {
       thread: "t2",
       from,
       to: "coder",

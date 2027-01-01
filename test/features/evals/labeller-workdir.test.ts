@@ -5,8 +5,8 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { turnWorkdir } from "../../../src/adapters/headless/workdir.ts";
-import type { AgentSpec } from "../../../src/core/domain/types.ts";
+import { turnWorkdir } from "../../../src/adapters/out/headless/workdir.ts";
+import type { AgentSpec } from "../../../src/core/agent/domain/model/agent-spec.ts";
 import { gitRepo } from "../../git.ts";
 
 const spec = {
@@ -31,7 +31,7 @@ const git = (cwd: string, ...args: string[]) =>
 /** A store whose every task is the labeller's, naming `workspace`. */
 const storeWith = (workspace?: string) =>
   ({
-    tasks: { get: () => ({ agent: spec.id, workspace }) },
+    tasks: { ofThread: () => ({ agent: spec.id, workspace }) },
   }) as unknown as Parameters<typeof turnWorkdir>[0];
 
 describe("turnWorkdir with worktree: false", () => {

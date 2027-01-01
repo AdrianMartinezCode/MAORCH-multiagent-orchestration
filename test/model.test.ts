@@ -11,8 +11,9 @@ import {
   fromCompletion,
   OpenAICompatibleModel,
   toOpenAIMessage,
-} from "../src/adapters/openai/openai-model.ts";
-import type { ToolSpec, TurnEvent } from "../src/core/domain/types.ts";
+} from "../src/adapters/out/openai/openai-model.ts";
+import type { ToolSpec } from "../src/core/domain/tool.ts";
+import type { TurnEvent } from "../src/core/domain/turn.ts";
 import { createModel } from "../src/main/create-model.ts";
 import {
   loadModelsConfig,

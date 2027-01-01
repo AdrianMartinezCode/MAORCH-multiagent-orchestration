@@ -3,10 +3,10 @@
 // may hand it a task without the judge listing a caller.
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { loadSpecs } from "../../../src/adapters/definitions/agents.ts";
-import type { AgentSpec } from "../../../src/core/domain/types.ts";
+import { loadSpecs } from "../../../src/adapters/out/definitions/agents.ts";
+import type { AgentSpec } from "../../../src/core/agent/domain/model/agent-spec.ts";
+import type { GateInput } from "../../../src/core/gate/domain/model/gate-input.ts";
 import type { FeatureAction } from "../../../src/features/types.ts";
-import type { GateInput } from "../../../src/ports/gate.ts";
 import { prolog } from "../../prolog.ts";
 
 const agentsDir = join(import.meta.dirname, "..", "..", "..", "agents");
@@ -42,12 +42,12 @@ const item = (agent: string): GateInput => ({
 
 describe("get_eval_item", () => {
   it("given eval-judge, when it calls get_eval_item, then allow", async () => {
-    const r = await gate(item("eval-judge"));
+    const r = await gate.decide(item("eval-judge"));
     expect(r).toMatchObject({ decision: "allow", rule: "get_eval_item/1" });
   });
 
   it("given scout, when it calls get_eval_item, then deny get_eval_item/1", async () => {
-    const r = await gate(item("scout"));
+    const r = await gate.decide(item("scout"));
     expect(r).toMatchObject({ decision: "deny", rule: "get_eval_item/1" });
   });
 });
@@ -76,17 +76,17 @@ describe("what else eval-judge may do", () => {
       }),
     ],
   ] as const)("given a %s, then deny", async (_name, action) => {
-    const r = await gate(asJudge(action as GateInput["action"]));
+    const r = await gate.decide(asJudge(action as GateInput["action"]));
     expect(r.decision).toBe("deny");
   });
 
   it("given a turn, then allow", async () => {
-    const r = await gate(asJudge({ kind: "turn" }));
+    const r = await gate.decide(asJudge({ kind: "turn" }));
     expect(r.decision).toBe("allow");
   });
 
   it("given update_task, then allow: that is how it finishes", async () => {
-    const r = await gate(
+    const r = await gate.decide(
       asJudge(feature({ kind: "update_task", state: "completed" })),
     );
     expect(r.decision).toBe("allow");
@@ -95,7 +95,7 @@ describe("what else eval-judge may do", () => {
 
 describe("who may hand eval-judge a task", () => {
   it("given an eval run, then allow by accepts_tasks/2", async () => {
-    const r = await gate({
+    const r = await gate.decide({
       agent: "evals:e_1",
       action: { kind: "create_task", agent: "eval-judge", input: "Judge item" },
     });
@@ -103,7 +103,7 @@ describe("who may hand eval-judge a task", () => {
   });
 
   it("given the builder, then deny: the judge lists no caller", async () => {
-    const r = await gate({
+    const r = await gate.decide({
       agent: "builder",
       spec: spec("builder"),
       action: { kind: "create_task", agent: "eval-judge", input: "Judge it" },

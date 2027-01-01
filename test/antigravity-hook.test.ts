@@ -27,7 +27,7 @@ import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 const HOOK = fileURLToPath(
-  new URL("../src/adapters/antigravity/gate-hook.mjs", import.meta.url),
+  new URL("../src/adapters/out/antigravity/gate-hook.mjs", import.meta.url),
 );
 const TOKEN = "turn-token-123";
 const STDIN = '{"toolCall":{"name":"run_command","args":{}},  "cwd":"/w é"}\n';
@@ -40,7 +40,7 @@ type Module = {
   removeRunFiles(dir: string): void;
 };
 const load = async (): Promise<Module> => {
-  const path = "../src/adapters/antigravity/run-files.ts";
+  const path = "../src/adapters/out/antigravity/run-files.ts";
   return await import(path);
 };
 

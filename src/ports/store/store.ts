@@ -1,5 +1,5 @@
 // Durable store (ADR 0002, ADR 0010): the ports. The SQLite implementation is
-// `SqliteStore` in src/adapters/sqlite/sqlite-store.ts, one object built in
+// `SqliteStore` in src/adapters/out/sqlite/sqlite-store.ts, one object built in
 // `main/` that implements every port below. Each repository and query port, and
 // the data types it names, sit in a file of this folder, one per entity.
 //
@@ -8,23 +8,24 @@
 // query ports) and `Pick<Repositories, "tasks" | ...>` for the entity
 // repositories. `Store` is all of them, for the composition root and tests.
 
+import type { ApprovalRepository } from "../../core/approval/ports/out/approval.repository.ts";
+import type { ExternalCallerRepository } from "../../core/external-caller/ports/out/external-caller.repository.ts";
+import type { AuditLog } from "../../core/gate/ports/out/audit.log.ts";
+import type { DecisionReader } from "../../core/gate/ports/out/decision.reader.ts";
+import type { GateTraceRepository } from "../../core/gate/ports/out/gate-trace.repository.ts";
+import type { TraceSettingsRepository } from "../../core/gate/ports/out/trace-settings.repository.ts";
+import type { MessageQueue } from "../../core/message/ports/out/message.queue.ts";
+import type { ThreadReader } from "../../core/message/ports/out/thread.reader.ts";
+import type { QuestionRepository } from "../../core/question/ports/out/question.repository.ts";
+import type { ScheduleRepository } from "../../core/schedule/ports/out/schedule.repository.ts";
+import type { SubscriptionRepository } from "../../core/subscription/ports/out/subscription.repository.ts";
+import type { TaskRepository } from "../../core/task/ports/out/task.repository.ts";
 import type { AgentDetailsQueries } from "./agent-activity.ts";
-import type { ApprovalStore } from "./approval.ts";
-import type { AuditLog } from "./audit.ts";
 import type { DbBrowser } from "./browse.ts";
-import type { ExternalStore } from "./external.ts";
-import type { GateQueries } from "./gate.ts";
 import type { LogQueries } from "./log.ts";
 import type { MetricsQueries } from "./metrics.ts";
-import type { QuestionStore } from "./question.ts";
-import type { MessageQueue } from "./queue.ts";
-import type { ScheduleStore } from "./schedule.ts";
 import type { SessionRepo } from "./session.ts";
-import type { GateTraceSettings, GateTraces } from "./settings.ts";
 import type { StepStore } from "./step.ts";
-import type { SubscriptionStore } from "./subscription.ts";
-import type { TaskStore } from "./task.ts";
-import type { ThreadQueries } from "./thread.ts";
 import type { TurnRepo } from "./turn.ts";
 
 /** Runs several writes as one: they commit or roll back together. */
@@ -36,23 +37,25 @@ export interface Transactional {
 /** The entity repositories, by the name a caller reads them under. */
 export interface Repositories {
   /** Approval requests and grants (ADR 0037). */
-  readonly approvals: ApprovalStore;
+  readonly approvals: ApprovalRepository;
   /** Questions agents ask the human (ADR 0055). */
-  readonly questions: QuestionStore;
+  readonly questions: QuestionRepository;
   /** Last firing per schedule (ADR 0038). */
-  readonly schedules: ScheduleStore;
+  readonly schedules: ScheduleRepository;
   /** Steps of committed turns (ADR 0045). */
   readonly steps: StepStore;
   /** Tasks and their stored event log (ADR 0064). */
-  readonly tasks: TaskStore;
+  readonly tasks: TaskRepository;
   /** Outside callers and their token hashes (ADR 0066). */
-  readonly externals: ExternalStore;
+  readonly externals: ExternalCallerRepository;
   /** What outside sessions follow (ADR 0118). */
-  readonly subscriptions: SubscriptionStore;
+  readonly subscriptions: SubscriptionRepository;
+  /** The audited decisions, as the gate pages read them (ADR 0153). */
+  readonly decisions: DecisionReader;
   /** Which decisions keep a trace (ADR 0153). */
-  readonly traceSettings: GateTraceSettings;
+  readonly traceSettings: TraceSettingsRepository;
   /** The kept traces (ADR 0153). */
-  readonly gateTraces: GateTraces;
+  readonly gateTraces: GateTraceRepository;
 }
 
 /**
@@ -71,12 +74,11 @@ export interface Store
     AuditLog,
     TurnRepo,
     Transactional,
-    ThreadQueries,
+    ThreadReader,
     MetricsQueries,
     AgentDetailsQueries,
     DbBrowser,
     LogQueries,
-    GateQueries,
     Repositories,
     FeatureRepositories {
   close(): void;

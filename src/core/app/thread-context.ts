@@ -1,11 +1,11 @@
-import type { ThreadContext } from "../../ports/gate.ts";
-import type { ThreadQueries } from "../../ports/store/thread.ts";
-import type { Envelope } from "../domain/types.ts";
+import type { ThreadContext } from "../gate/domain/model/gate-input.ts";
+import type { Message } from "../message/domain/model/message.ts";
+import type { ThreadReader } from "../message/ports/out/thread.reader.ts";
 
 /** The gate's view of the thread a message belongs to (ADR 0035). */
 export function threadContext(
-  store: Pick<ThreadQueries, "threadTurns" | "threadTainted">,
-  message: Envelope,
+  store: Pick<ThreadReader, "threadTurns" | "threadTainted">,
+  message: Message,
 ): ThreadContext {
   return {
     id: message.thread,

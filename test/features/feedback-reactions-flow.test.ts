@@ -1,12 +1,13 @@
 // The server's side of a reaction rating (ADR 0172, step 2): which tasks a
 // message may be about, the cap, the dedupe, and what is stored. The reader is a fake.
+
 import { join } from "node:path";
 import Database from "better-sqlite3";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createApp } from "../../src/adapters/http/app.ts";
-import { systemIds } from "../../src/adapters/system/ids.ts";
-import { setReactionReader } from "../../src/features/feedback/adapters/route.ts";
+import { systemIds } from "../../src/adapters/out/system/ids.ts";
+import { GetTaskUseCase } from "../../src/core/task/queries/get-task/get-task.use-case.ts";
+import { setReactionReader } from "../../src/features/feedback/adapters/in/http/route.ts";
 import {
   parseReactionsBody,
   type ReactionsBody,
@@ -20,6 +21,9 @@ import type {
 import { systemClock, testClock } from "../clock.ts";
 import { Harness } from "../harness.ts";
 import { prolog } from "../prolog.ts";
+import { createApp } from "../support/app.ts";
+import { addExternal } from "../support/externals.ts";
+import { moveTask, seedTask } from "../support/seed-task.ts";
 
 const NOW = Date.parse("2026-12-24T12:00:00.000Z");
 const MIN = 60_000;
@@ -65,13 +69,13 @@ function finished(
     input?: string;
   } = {},
 ) {
-  const t = h.store.tasks.create({
+  const t = seedTask(h.store.tasks, {
     agent: "writer",
     requestedBy: opts.requestedBy ?? CALLER,
     input: opts.input ?? "Draft the intro.",
   });
-  h.store.tasks.setState(t.id, "working");
-  h.store.tasks.setState(t.id, "completed", { result: "The draft." });
+  moveTask(h.store.tasks, t.id, "working");
+  moveTask(h.store.tasks, t.id, "completed", { result: "The draft." });
   touch(t.id, NOW - minutesAgo * MIN);
   return t.id;
 }
@@ -133,6 +137,7 @@ function deps(reader: ReactionReader) {
     log,
     deps: {
       store: h.store,
+      tasks: { getTask: new GetTaskUseCase(h.store.tasks) },
       reader,
       clock: testClock(() => NOW),
       log: (line: string) => log.push(line),
@@ -307,12 +312,12 @@ describe("readReactions", () => {
     });
 
     it("leaves out a task that is not final and one the caller may not read", async () => {
-      const open = h.store.tasks.create({
+      const open = seedTask(h.store.tasks, {
         agent: "writer",
         requestedBy: CALLER,
         input: "Still going.",
       });
-      h.store.tasks.setState(open.id, "working");
+      moveTask(h.store.tasks, open.id, "working");
       touch(open.id, NOW - 5 * MIN);
       const theirs = finished(10, { requestedBy: "external:other" });
       const mine = finished(15);
@@ -443,7 +448,7 @@ describe("POST /external/reactions", () => {
       port: 7777,
       ...prolog(join(h.root, "agents")),
     });
-    token = h.store.externals.add("term").token;
+    token = addExternal(h.store.externals, "term").token;
   });
 
   const post = (payload: unknown, auth: string | null = token) =>
@@ -469,13 +474,13 @@ describe("POST /external/reactions", () => {
   }
 
   function liveTask() {
-    const t = h.store.tasks.create({
+    const t = seedTask(h.store.tasks, {
       agent: "writer",
       requestedBy: CALLER,
       input: "Draft the intro.",
     });
-    h.store.tasks.setState(t.id, "working");
-    h.store.tasks.setState(t.id, "completed", { result: "The draft." });
+    moveTask(h.store.tasks, t.id, "working");
+    moveTask(h.store.tasks, t.id, "completed", { result: "The draft." });
     // Ended one minute ago: inside the window the body names.
     touch(t.id, Date.now() - MIN);
     return t.id;

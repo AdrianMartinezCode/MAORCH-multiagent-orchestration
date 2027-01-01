@@ -13,8 +13,8 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { loadSpecs } from "../src/adapters/definitions/agents.ts";
-import type { GateInput } from "../src/ports/gate.ts";
+import { loadSpecs } from "../src/adapters/out/definitions/agents.ts";
+import type { GateInput } from "../src/core/gate/domain/model/gate-input.ts";
 import { prolog } from "./prolog.ts";
 
 const agentsDir = join(import.meta.dirname, "..", "agents");
@@ -58,7 +58,7 @@ mkdirSync(workdir, { recursive: true });
 const decide = async (agent: string, action: unknown) => {
   const spec = specs.find((s) => s.id === agent);
   if (!spec) throw new Error(`no agent ${agent}`);
-  const r = await gate({
+  const r = await gate.decide({
     agent,
     spec,
     action: action as GateInput["action"],

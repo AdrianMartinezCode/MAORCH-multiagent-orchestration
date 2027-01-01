@@ -3,8 +3,8 @@
 // same action a Claude agent's call is. Called on the turn's server at once
 // (not held for the commit); a throw propagates.
 
-import type { CapabilitySession } from "../../ports/capabilities.ts";
-import type { ToolCall } from "../domain/types.ts";
+import type { CapabilitySession } from "../agent/ports/out/capability.gateway.ts";
+import type { ToolCall } from "../domain/tool.ts";
 
 export function runCapabilityTool(
   session: CapabilitySession,

@@ -13,15 +13,16 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { fsDefinitions } from "../src/adapters/definitions/definitions.ts";
 import {
   applySweep,
   type SweepEntry,
-} from "../src/adapters/git/sweep-apply.ts";
-import type { Gh } from "../src/adapters/git/sweep-facts.ts";
-import { planSweep } from "../src/adapters/git/sweep-plan.ts";
-import { ensureWorktree } from "../src/adapters/git/worktree.ts";
-import { SqliteStore } from "../src/adapters/sqlite/sqlite-store.ts";
+} from "../src/adapters/out/git/sweep-apply.ts";
+import type { Gh } from "../src/adapters/out/git/sweep-facts.ts";
+import { planSweep } from "../src/adapters/out/git/sweep-plan.ts";
+import { ensureWorktree } from "../src/adapters/out/git/worktree.ts";
+import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { fsProject } from "./support/agents.ts";
+import { moveTask, seedTask } from "./support/seed-task.ts";
 import { noProcesses } from "./sweep-processes.ts";
 
 // A worktree's `data/browser/` (screenshots) moves to the files folder, so that
@@ -113,7 +114,7 @@ const now = () => Date.now() + 30 * DAY;
 const plan = () =>
   planSweep({
     store,
-    definitions: fsDefinitions(agents),
+    specs: () => fsProject(agents).agents.all(),
     worktreesDir: trees,
     gh,
     fetch: true,
@@ -139,14 +140,14 @@ async function sweep(removeTimeoutMs?: number) {
 
 /** A done, merged worktree with a screenshot in `data/browser/`. */
 function merged({ screenshot = true } = {}) {
-  const id = store.tasks.create({
+  const id = seedTask(store.tasks, {
     agent: "res",
     requestedBy: "human",
     input: "do it",
     workspace: repo,
   }).id;
-  store.tasks.setState(id, "working");
-  store.tasks.setState(id, "completed");
+  moveTask(store.tasks, id, "working");
+  moveTask(store.tasks, id, "completed");
   const wt = ensureWorktree("res", repo, trees, `task:${id}`);
   commit(wt, { [`${id}.txt`]: "work\n" });
   git(wt, "push", "-q", "origin", "HEAD:main");

@@ -2,7 +2,7 @@
 // return what sorting the whole history returned, in the same order.
 import type Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { readLog } from "../src/adapters/sqlite/queries/log.ts";
+import { readLog } from "../src/adapters/out/sqlite/queries/log.ts";
 import {
   type AuditRow,
   type MessageRow,
@@ -10,8 +10,8 @@ import {
   toAuditEntry,
   toStored,
   toTurn,
-} from "../src/adapters/sqlite/rows.ts";
-import { openDatabase } from "../src/adapters/sqlite/schema.ts";
+} from "../src/adapters/out/sqlite/rows.ts";
+import { openDatabase } from "../src/adapters/out/sqlite/schema.ts";
 import { plansOf, seedHistory, THREADS } from "./history-db.ts";
 
 /** The log as it was read before: every row joined and sorted, then cut. */

@@ -6,16 +6,16 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { createApp } from "../../../src/adapters/http/app.ts";
-import { openDatabase } from "../../../src/adapters/sqlite/schema.ts";
-import { SqliteStore } from "../../../src/adapters/sqlite/sqlite-store.ts";
-import { systemIds } from "../../../src/adapters/system/ids.ts";
+import { openDatabase } from "../../../src/adapters/out/sqlite/schema.ts";
+import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
+import { systemIds } from "../../../src/adapters/out/system/ids.ts";
 import type {
   EvalCalibrationRow,
   EvalLabelQueueItem,
 } from "../../../src/contract/evals.ts";
 import { systemClock } from "../../clock.ts";
 import { prolog } from "../../prolog.ts";
+import { createApp } from "../../support/app.ts";
 import { idsIn, judge, MODEL, rate, SHA, seedTask } from "./label-seed.ts";
 
 const TOKEN = "test-token";

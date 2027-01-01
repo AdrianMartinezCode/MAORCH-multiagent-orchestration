@@ -8,9 +8,10 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { SqliteStore } from "../src/adapters/sqlite/sqlite-store.ts";
+import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { writeTopic } from "../src/features/memory/app/files.ts";
 import { main } from "../src/main/cli-main.ts";
+import { seedTask } from "./support/seed-task.ts";
 
 let root: string;
 let db: string;
@@ -55,7 +56,7 @@ let legacy: string;
 function withLegacy() {
   legacy = join(agents, "builder", "memory", "MEMORY.md");
   const store = new SqliteStore(db);
-  store.tasks.create({
+  seedTask(store.tasks, {
     agent: "builder",
     requestedBy: "human",
     input: "x",

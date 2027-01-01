@@ -3,6 +3,7 @@
 // change waiting for approval. Tasks and plans only; nothing runs.
 import type { PlanStep } from "../src/features/plans/ports/store.ts";
 import type { Store } from "../src/ports/store/store.ts";
+import { moveTask, seedTask } from "../test/support/seed-task.ts";
 
 const WF = "adaptive-change";
 
@@ -15,13 +16,13 @@ const step = (
 ): PlanStep => ({ id, template, title, dependsOn, acceptance: [], ...extra });
 
 function run(store: Store, request: string) {
-  const task = store.tasks.create({
+  const task = seedTask(store.tasks, {
     agent: "lead",
     requestedBy: "human",
     input: `Workflow: ${WF}\nWorkspace: ~/multi-agent-orquestration\n\n${request}`,
     budgetUsd: 14,
   });
-  store.tasks.setState(task.id, "working");
+  moveTask(store.tasks, task.id, "working");
   return task;
 }
 
@@ -33,15 +34,15 @@ function sub(
   stepId: string,
   state: "working" | "completed",
 ) {
-  const t = store.tasks.create({
+  const t = seedTask(store.tasks, {
     agent,
     requestedBy: "lead",
     parentTaskId: parent,
     input: `Workflow: ${WF}, step: ${stepId}\n\nDo ${stepId}.`,
   });
-  store.tasks.setState(t.id, "working");
+  moveTask(store.tasks, t.id, "working");
   if (state === "completed") {
-    store.tasks.setState(t.id, "completed", { result: "Done." });
+    moveTask(store.tasks, t.id, "completed", { result: "Done." });
   }
   store.tasks.addCost(t.id, 0.4);
   return t;
@@ -105,7 +106,7 @@ export function seedPlans(store: Store): void {
     { approval: "not-required" },
   );
   sub(store, trivial.id, "builder", "build", "completed");
-  store.tasks.setState(trivial.id, "completed", {
+  moveTask(store.tasks, trivial.id, "completed", {
     result: "Branch claude/fix-typo.",
   });
 

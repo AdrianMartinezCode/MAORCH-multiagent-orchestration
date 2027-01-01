@@ -1,5 +1,5 @@
 // What the memory feature stores about changes an outside session proposed to an
-// agent's notes (ADR 0169). The SQLite table is `adapters/sqlite-changes.ts`;
+// agent's notes (ADR 0169). The SQLite table is `adapters/out/sqlite/sqlite-changes.ts`;
 // the feature code holds no SQL (ADR 0142).
 
 export type ChangeOp = "edit" | "delete";

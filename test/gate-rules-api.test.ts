@@ -4,20 +4,20 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createApp } from "../src/adapters/http/app.ts";
-import { SqliteStore } from "../src/adapters/sqlite/sqlite-store.ts";
-import { PrologRules } from "../src/adapters/swipl/rules.ts";
-import { systemIds } from "../src/adapters/system/ids.ts";
+import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { PrologRules } from "../src/adapters/out/swipl/rules.ts";
+import { systemIds } from "../src/adapters/out/system/ids.ts";
 import type {
   Affected,
   Entity,
   EntitySummary,
   RulesVersion,
-} from "../src/contract/gate.ts";
+} from "../src/core/gate/domain/model/rule-entity.ts";
 import { prologDeps } from "../src/main/deps.ts";
 import { systemClock } from "./clock.ts";
 import { engine, RULES_DIR } from "./prolog.ts";
 import { AGENTS } from "./rules-golden-cases.ts";
+import { createApp } from "./support/app.ts";
 
 const AUTH = { authorization: "Bearer t" };
 let root: string;

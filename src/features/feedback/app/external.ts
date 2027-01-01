@@ -1,10 +1,10 @@
 // Feedback on `/mcp/external` (ADR 0066, 0126): the tools, what get_task
 // shows for a finished task, and what the session is told.
 
-import { subscribe } from "../../../core/app/notices.ts";
-import { shownTask as shown } from "../../../core/app/queries/task-views.ts";
-import { TaskError } from "../../../core/app/task-service.ts";
-import { isFinal } from "../../../core/domain/task.ts";
+import { taskResponse } from "../../../core/engine/task-tools/task.response.ts";
+import { RefusedError } from "../../../core/shared/refused.error.ts";
+import { SubscribeCommand } from "../../../core/subscription/commands/subscribe/subscribe.command.ts";
+import { Task } from "../../../core/task/domain/model/task.ts";
 import type { ExternalPart } from "../../types.ts";
 import { CATEGORIES, FEEDBACK_STATUSES, RATINGS } from "../domain/values.ts";
 import { giveFeedback, listFeedback } from "./service.ts";
@@ -14,7 +14,7 @@ const taskId = { type: "string", description: "The id create_task returned" };
 
 const str = (v: unknown, name: string): string => {
   if (typeof v !== "string" || v.trim() === "") {
-    throw new TaskError(`'${name}' must be a non-empty string`, "bad_request");
+    throw new RefusedError(`'${name}' must be a non-empty string`, "invalid");
   }
   return v.trim();
 };
@@ -68,15 +68,16 @@ export const FEEDBACK_EXTERNAL: ExternalPart = {
         });
         // The giver hears how its feedback is triaged (ADR 0118, 0126).
         if (out.triageTask)
-          subscribe(
-            deps.store,
-            { caller, session },
-            `task:${out.triageTask.id}`,
+          deps.subscriptions.subscribe.execute(
+            new SubscribeCommand(
+              { caller, session },
+              `task:${out.triageTask.id}`,
+            ),
           );
         return {
           feedback: out.feedback,
           next: out.next,
-          ...(out.triageTask && { triage_task: shown(out.triageTask) }),
+          ...(out.triageTask && { triage_task: taskResponse(out.triageTask) }),
         };
       },
     },
@@ -114,7 +115,7 @@ export const FEEDBACK_EXTERNAL: ExternalPart = {
     // An eval trial is never rated (ADR 0162).
     if (
       !task ||
-      !isFinal(task.state) ||
+      !Task.isFinal(task.state) ||
       task.requestedBy.startsWith("evals:")
     ) {
       return {};

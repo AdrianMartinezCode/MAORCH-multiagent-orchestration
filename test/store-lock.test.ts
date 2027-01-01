@@ -1,10 +1,13 @@
 // A short write by another process makes ours wait, not fail (ADR 0187).
+
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { SqliteStore } from "../src/adapters/sqlite/sqlite-store.ts";
+import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { holdWriteLock } from "./db-lock.ts";
+import { enqueue } from "./support/messages.ts";
+import { moveTask } from "./support/seed-task.ts";
 import { pendingApproval, waitingTask } from "./waits.ts";
 
 let root: string;
@@ -32,14 +35,14 @@ describe("a transaction that reads before it writes, while another process write
           agent: "a",
         }),
     ],
-    ["tasks.setState", () => store.tasks.setState("t_1", "completed")],
+    ["tasks.setState", () => moveTask(store.tasks, "t_1", "completed")],
     ["approvals.request", () => pendingApproval(store, "t1")],
     [
       "store.transaction",
       () =>
         store.transaction(() => {
           store.tasks.get("t_1");
-          store.enqueue({
+          enqueue(store, {
             thread: "t1",
             from: "human",
             to: "a",

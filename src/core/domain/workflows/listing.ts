@@ -1,6 +1,6 @@
 // What a listing of workflow folders (shared, agent, team) holds and what is
-// asked of it (ADR 0108, 0110). The listing is read by the definitions port
-// (adapters/definitions/workflow-listing.ts); shared by `cli workflows` and
+// asked of it (ADR 0108, 0110). The listing is read by the workflow repository
+// (adapters/out/definitions/workflow-listing.ts); shared by `cli workflows` and
 // `GET /api/workflows`. It only reports.
 import type { WorkflowKind } from "./kinds/index.ts";
 import { byOrder } from "./router.ts";

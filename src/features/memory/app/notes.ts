@@ -1,10 +1,12 @@
 // Notes of any agent as an outside session sees them (ADR 0169): a stable id per
 // note, where it came from, and a lookup by id inside one agent's folder.
+
 import { join } from "node:path";
-import { TaskError } from "../../../core/app/task-service.ts";
-import { taskIdOf } from "../../../core/domain/task.ts";
-import type { Definitions } from "../../../ports/definitions.ts";
-import type { MessageQueue } from "../../../ports/store/queue.ts";
+import type { CheckAgentExistsPort } from "../../../core/agent/ports/in/check-agent-exists.port.ts";
+import { CheckAgentExistsQuery } from "../../../core/agent/queries/check-agent-exists/check-agent-exists.query.ts";
+import type { MessageQueue } from "../../../core/message/ports/out/message.queue.ts";
+import { RefusedError } from "../../../core/shared/refused.error.ts";
+import { Task } from "../../../core/task/domain/model/task.ts";
 import type { Transactional } from "../../../ports/store/store.ts";
 import type { MemoryChangeRepos } from "../ports/changes.ts";
 import {
@@ -29,7 +31,10 @@ export type NotesCtx = {
   store: NotesStore;
   /** Where agents' notes live. */
   memoryRoot: string;
-  definitions: Pick<Definitions, "hasAgent" | "agentsDir">;
+  /** Tells an agent's name from any other, a broken agent's too. */
+  agents: { exists: CheckAgentExistsPort };
+  /** The `agents/` folder. */
+  agentsDir: string;
 };
 
 export type NoteView = {
@@ -81,12 +86,12 @@ export function agentFolders(
   ctx: NotesCtx,
   agent: string,
 ): { memDir: string; agentDir: string } {
-  if (!ctx.definitions.hasAgent(agent)) {
-    throw new TaskError(`no agent '${agent}'`, "not_found");
+  if (!ctx.agents.exists.execute(new CheckAgentExistsQuery(agent))) {
+    throw new RefusedError(`no agent '${agent}'`, "not_found");
   }
   return {
     memDir: memoryDir(ctx.memoryRoot, agent),
-    agentDir: join(ctx.definitions.agentsDir, agent),
+    agentDir: join(ctx.agentsDir, agent),
   };
 }
 
@@ -105,7 +110,7 @@ function origin(
   }
   const msg = store.get(tag);
   return msg
-    ? { task: taskIdOf(msg.thread), created: msg.createdAt }
+    ? { task: Task.idOf(msg.thread), created: msg.createdAt }
     : { task: null, created: null };
 }
 

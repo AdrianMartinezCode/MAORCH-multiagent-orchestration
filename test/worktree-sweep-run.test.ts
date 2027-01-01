@@ -13,14 +13,15 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fsDefinitions } from "../src/adapters/definitions/definitions.ts";
-import { FakeModel } from "../src/adapters/fake/fake-model.ts";
-import type { Gh } from "../src/adapters/git/sweep-facts.ts";
-import { ensureWorktree } from "../src/adapters/git/worktree.ts";
-import { SqliteStore } from "../src/adapters/sqlite/sqlite-store.ts";
+import { FakeModel } from "../src/adapters/out/fake/fake-model.ts";
+import type { Gh } from "../src/adapters/out/git/sweep-facts.ts";
+import { ensureWorktree } from "../src/adapters/out/git/worktree.ts";
+import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { type Stack, startStack } from "../src/main/stack.ts";
 import type { Clock } from "../src/ports/clock.ts";
 import { RULES_DIR } from "./prolog.ts";
+import { fsProject } from "./support/agents.ts";
+import { moveTask, seedTask } from "./support/seed-task.ts";
 import { noProcesses } from "./sweep-processes.ts";
 
 // The automatic worktree and branch sweep: one run, the hourly timer and the
@@ -29,7 +30,7 @@ import { noProcesses } from "./sweep-processes.ts";
 const DAY = 24 * 60 * 60 * 1000;
 const HOUR = 60 * 60 * 1000;
 
-const sweepRun = () => import("../src/adapters/git/sweep-run.ts");
+const sweepRun = () => import("../src/adapters/out/git/sweep-run.ts");
 
 let root: string;
 let origin: string;
@@ -127,7 +128,7 @@ function fakeGh(onCall: (args: readonly string[]) => void = () => {}) {
 }
 
 const newTask = () =>
-  store.tasks.create({
+  seedTask(store.tasks, {
     agent: "res",
     requestedBy: "human",
     input: "do it",
@@ -143,8 +144,8 @@ function worktreeOf(id: string) {
 /** A completed task and its worktree. */
 function done() {
   const id = newTask();
-  store.tasks.setState(id, "working");
-  store.tasks.setState(id, "completed");
+  moveTask(store.tasks, id, "working");
+  moveTask(store.tasks, id, "completed");
   return worktreeOf(id);
 }
 
@@ -182,7 +183,7 @@ async function sweep(gh: Gh, signal?: AbortSignal) {
   const { runSweep } = await sweepRun();
   return runSweep({
     store,
-    definitions: fsDefinitions(agents),
+    specs: () => fsProject(agents).agents.all(),
     worktreesDir: trees,
     dataDir,
     gh,
@@ -232,9 +233,9 @@ describe("runSweep", () => {
 
   it("does not remove the worktree of a timed out task", async () => {
     const id = newTask();
-    store.tasks.setState(id, "working");
+    moveTask(store.tasks, id, "working");
     store.tasks.append(id, "run.timeout", {});
-    store.tasks.setState(id, "failed");
+    moveTask(store.tasks, id, "failed");
     const item = worktreeOf(id);
     await sweep(fakeGh().gh);
     expect(existsSync(join(item.wt, ".git"))).toBe(true);

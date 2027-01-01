@@ -4,7 +4,7 @@ import { join } from "node:path";
 import Database from "better-sqlite3";
 import { afterEach, describe, expect, it } from "vitest";
 import { seedEvals } from "../../scripts/seed-evals.ts";
-import { SqliteStore } from "../../src/adapters/sqlite/sqlite-store.ts";
+import { SqliteStore } from "../../src/adapters/out/sqlite/sqlite-store.ts";
 import {
   calibrationRows,
   labelQueue,

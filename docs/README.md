@@ -26,6 +26,10 @@ How to use it.
 
 The `agentbus` Claude Code plugin has its own setup notes in [plugin/README.md](../plugin/README.md).
 
+## Code standards
+
+[Code standards](standards/README.md): layout, component kinds and names, and code patterns for `src/`. Read them before writing server code ([ADR 0206](decisions/0206-entity-first-code-standards.md)).
+
 ## Architecture
 
 [architecture.md](architecture.md) is the design as a whole: the agent contract, the agent definition, components, messaging, persistence and recovery, model routing, the UI, conversations and instances, and the logic programming.
@@ -72,6 +76,7 @@ Background reading done before larger decisions.
 | [Teams](research/teams/README.md): how agent frameworks group agents | [ADR 0096](decisions/0096-teams.md) |
 | [Soul and user](research/agent-soul-user/README.md): splitting who an agent is from who it works for | [ADR 0097](decisions/0097-user-and-soul-files.md) |
 | [Verification loops](research/verification-loops/README.md) and [adaptive workflows](research/adaptive-workflows/README.md): maker and verifier loops, plans sized to the task | [ADR 0119](decisions/0119-verification-loop-workflows.md), [ADR 0120](decisions/0120-adaptive-workflows.md) |
+| [Agent parallelism](research/agent-parallelism/README.md): whether agents should split work into small parallel tasks, with a small benchmark of review helpers | [ADR 0209](decisions/0209-reviewer-works-alone.md) |
 | [Agent memory](research/agent-memory/README.md): memory scopes and selective loading | [ADR 0125](decisions/0125-scoped-agent-memory.md), [ADR 0149](decisions/0149-one-memory-for-claude-agents.md) to [0152](decisions/0152-memory-view.md) |
 | [Feedback](research/feedback/README.md): rating results and turning it into memory or changes safely | [ADR 0126](decisions/0126-feedback-on-task-results.md) |
 | [Software architecture](research/software-architecture/README.md): how to organise the server's own code | [ADR 0128](decisions/0128-feature-modules-tool-call-chain.md), then [ADR 0142](decisions/0142-full-hexagonal.md) |

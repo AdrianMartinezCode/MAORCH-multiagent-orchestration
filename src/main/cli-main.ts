@@ -1,40 +1,48 @@
 import { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { mcpStdio } from "../adapters/cli/bridge-command.ts";
+import { listTeamsCli } from "../adapters/in/cli/agent/list-teams.cli.ts";
+import { mcpStdio } from "../adapters/in/cli/bridge-command.ts";
 import {
   type CommandContext,
   cancel,
-  external,
-  log,
-  send,
   UsageError,
   worktreesPlan,
   worktreesPrune,
   worktreesReport,
   worktreesRestore,
-} from "../adapters/cli/commands.ts";
-import { gate } from "../adapters/cli/gate-command.ts";
-import { models } from "../adapters/cli/models-command.ts";
-import { waitNoticesCommand } from "../adapters/cli/notices-command.ts";
-import { teams } from "../adapters/cli/teams-command.ts";
-import { fsDefinitions } from "../adapters/definitions/definitions.ts";
-import { gitWorkspace } from "../adapters/git/workspace.ts";
-import type { TraceLimits } from "../adapters/sqlite/gate-store.ts";
+} from "../adapters/in/cli/commands.ts";
+import { external } from "../adapters/in/cli/external-caller/external-caller.commands.ts";
+import { gate } from "../adapters/in/cli/gate/gate.commands.ts";
+import { gateErrorResponse } from "../adapters/in/cli/gate/gate-error.response.ts";
+import { log, send } from "../adapters/in/cli/message/message.commands.ts";
+import { models } from "../adapters/in/cli/models-command.ts";
+import { waitNoticesCommand } from "../adapters/in/cli/subscription/notices-command.ts";
+import { gitWorkspace } from "../adapters/out/git/workspace.ts";
+import { EventBus } from "../adapters/out/memory/event-bus.ts";
+import type { TraceLimits } from "../adapters/out/sqlite/sqlite-gate-trace.repository.ts";
 import {
   openReadOnlyStore,
   SqliteStore,
-} from "../adapters/sqlite/sqlite-store.ts";
-import { PrologEngine } from "../adapters/swipl/engine.ts";
-import { lockDatabase } from "../adapters/system/server-lock.ts";
-import type { TaskServiceDeps } from "../core/app/task-service.ts";
-import { corePluginRoot } from "../core/domain/plugin-root.ts";
+} from "../adapters/out/sqlite/sqlite-store.ts";
+import { PrologEngine } from "../adapters/out/swipl/engine.ts";
+import { lockDatabase } from "../adapters/out/system/server-lock.ts";
+import { corePluginRoot } from "../core/plugin/domain/model/plugin-root.ts";
 import { adapterRegistry } from "../features/adapter-registry.ts";
-import { dryRunCommand } from "../features/feedback/adapters/cli.ts";
+import type { FeatureDeps } from "../features/feature-deps.ts";
+import { dryRunCommand } from "../features/feedback/adapters/in/cli/cli.ts";
 import {
   registeredRoots,
   registryFileFor,
-} from "../features/plugins/adapters/wiring.ts";
-import { prologDeps, startExplainer } from "./deps.ts";
+} from "../features/plugins/adapters/out/fs/wiring.ts";
+import { approvalModule } from "./approval.module.ts";
+import { entityDeps, prologDeps, startExplainer } from "./deps.ts";
+import {
+  type ExternalCallerModule,
+  externalCallerModule,
+} from "./external-caller.module.ts";
+import { gateModule, gateQueriesModule } from "./gate.module.ts";
+import { messageEntries, messageModule } from "./message.module.ts";
+import { type QuestionModule, questionModule } from "./question.module.ts";
 import {
   DEFAULT_PARALLEL,
   DEFAULT_PORT,
@@ -43,6 +51,12 @@ import {
   systemClock,
   systemIds,
 } from "./run.ts";
+import { subscriptionModule } from "./subscription.module.ts";
+import { taskModule } from "./task.module.ts";
+import {
+  type TaskLifecycleModule,
+  taskLifecycleModule,
+} from "./task-lifecycle.module.ts";
 
 /** The features' command lines, each on its own line; empty when none. */
 function featureUsage() {
@@ -216,11 +230,50 @@ export async function main(
     return 2;
   }
   const store = new SqliteStore(values.db, limits);
+  // No listeners here: a command's events reach nobody.
+  const events = new EventBus();
+  const message = messageModule({
+    store,
+    events,
+    clock: systemClock,
+    ids: systemIds,
+  });
+  const externalCallers = externalCallerModule({
+    store,
+    clock: systemClock,
+    ids: systemIds,
+  });
+  const question = questionModule({
+    store,
+    events,
+    clock: systemClock,
+    message,
+    externalCallers,
+  });
+  const tasks = {
+    ...taskLifecycleModule({
+      store,
+      events,
+      clock: systemClock,
+      message,
+    }),
+    ...question,
+  };
+  const approvals = approvalModule({
+    store,
+    events,
+    clock: systemClock,
+    ids: systemIds,
+    message,
+    externalCallers,
+  });
+  const entities = entitiesOf(values.agents, values.db, io, values.memory);
   const ctx: CommandContext = {
     store,
+    tasks,
+    approvals,
     db: values.db,
-    agentsDir: values.agents,
-    definitions: definitionsOf(values.agents, values.db, io),
+    ...entities,
     out: io.out,
     // Only the server repairs old steps (strip and VACUUM), once it holds the
     // lock (`start` in run.ts); a CLI command must never.
@@ -235,7 +288,22 @@ export async function main(
         if (!agent || body === undefined || rest.length > 2) {
           throw new UsageError('send needs <agent> "<body>"');
         }
-        send(ctx, systemIds, agent, body, values.thread);
+        const { postHumanMessage } = messageEntries({
+          message,
+          store,
+          ...entities,
+          events,
+          ids: systemIds,
+        });
+        send(
+          postHumanMessage,
+          {
+            to: agent,
+            body,
+            ...(values.thread !== undefined && { thread: values.thread }),
+          },
+          io.out,
+        );
         break;
       }
       case "run":
@@ -276,14 +344,19 @@ export async function main(
         models(ctx, systemClock, values.models);
         break;
       case "teams":
-        teams(ctx, values.json);
+        // Built with no plugin roots: this command shows core's alone.
+        listTeamsCli(
+          { agents: entityDeps(ctx.agentsDir, []).agents, out: ctx.out },
+          values.json,
+        );
         break;
       case "gate":
         await gate(
           {
-            ...ctx,
+            out: ctx.out,
+            ...gateQueriesModule({ store, clock: systemClock, engine: null }),
             // The registry's plugins too, so `gate explain audio.mixer …` works (E6).
-            explainer: () =>
+            explainAction: () =>
               startExplainer(
                 values.agents,
                 undefined,
@@ -298,10 +371,14 @@ export async function main(
         );
         break;
       case "log":
-        log(ctx, {
-          ...(values.thread !== undefined && { thread: values.thread }),
-          ...(values.limit !== undefined && { limit: toLimit(values.limit) }),
-        });
+        log(
+          store,
+          {
+            ...(values.thread !== undefined && { thread: values.thread }),
+            ...(values.limit !== undefined && { limit: toLimit(values.limit) }),
+          },
+          io.out,
+        );
         break;
       case "cancel": {
         const [thread] = rest;
@@ -319,7 +396,7 @@ export async function main(
           );
         }
         external(
-          ctx,
+          { externalCallers, out: io.out },
           action,
           name,
           toPort(values.port),
@@ -340,7 +417,11 @@ export async function main(
             flags: { ...values, fact: undefined },
             err: io.err,
             taskDeps: () =>
-              taskDeps(store, values.agents, values.db, values.worktrees),
+              taskDeps(
+                { store, tasks, approvals, externalCallers, entities },
+                values.db,
+                values.worktrees,
+              ),
           },
           rest,
         );
@@ -350,7 +431,8 @@ export async function main(
     return 0;
   } catch (e) {
     const help = e instanceof UsageError ? `\n\n${usage()}` : "";
-    io.err(`error: ${(e as Error).message}${help}`);
+    const { message } = gateErrorResponse(e) ?? (e as Error);
+    io.err(`error: ${message}${help}`);
     return e instanceof UsageError ? 2 : 1;
   } finally {
     store.close();
@@ -386,8 +468,7 @@ async function worktreesCommand(
     store = openReadOnlyStore(values.db);
     const ctx = {
       store,
-      agentsDir: values.agents,
-      definitions: definitionsOf(values.agents, values.db, io),
+      ...entitiesOf(values.agents, values.db, io, values.memory),
       out: io.out,
     };
     const dir = values.worktrees !== undefined && {
@@ -411,14 +492,19 @@ async function worktreesCommand(
 }
 
 /**
- * The definitions of `agentsDir` and the registry's plugins too, read when a
+ * The agents, teams and workflows of `agentsDir` and the registry's plugins too, read when a
  * command asks, so `send audio.mixer` works as it does on the server (ADR 0154).
  * An unreadable registry loads no plugins and warns once, so core still works,
  * as on the server.
  */
-function definitionsOf(agentsDir: string, db: string, io: MainIO) {
+function entitiesOf(
+  agentsDir: string,
+  db: string,
+  io: MainIO,
+  memoryDir?: string,
+) {
   let registryWarning = "";
-  return fsDefinitions(agentsDir, () => {
+  const roots = () => {
     try {
       return registeredRoots(
         registryFileFor(db),
@@ -430,7 +516,8 @@ function definitionsOf(agentsDir: string, db: string, io: MainIO) {
       registryWarning = message;
       return [];
     }
-  });
+  };
+  return entityDeps(agentsDir, roots, memoryDir);
 }
 
 /**
@@ -438,12 +525,24 @@ function definitionsOf(agentsDir: string, db: string, io: MainIO) {
  * that starts tasks. The tasks run in a `serve` on the same database.
  */
 async function taskDeps(
-  store: SqliteStore,
-  agentsDir: string,
+  {
+    store,
+    tasks,
+    approvals,
+    externalCallers,
+    entities,
+  }: Pick<CommandContext, "store"> & {
+    approvals: FeatureDeps["approvals"];
+    externalCallers: ExternalCallerModule;
+    tasks: TaskLifecycleModule & QuestionModule;
+    entities: ReturnType<typeof entitiesOf>;
+  },
   db: string,
   worktreesDir?: string,
-): Promise<TaskServiceDeps> {
-  const { serverRoot } = corePluginRoot(agentsDir);
+): Promise<FeatureDeps> {
+  const { agentsDir } = entities;
+  const { serverRoot } = entities.projectRoot;
+  // Throws on an unreadable registry: no task starts without its plugins' rules.
   const plugins = registeredRoots(registryFileFor(db), serverRoot);
   const { gate } = prologDeps({
     engine: await PrologEngine.start(),
@@ -452,10 +551,43 @@ async function taskDeps(
     plugins,
     granted: (agent, key) => store.approvals.grantFor(agent, key) !== null,
   });
+  // No listeners here, as above.
+  const taskUseCases = taskModule({
+    lifecycle: tasks,
+    store,
+    ...gateModule({ gate, store }),
+    listAgents: entities.agents.list,
+    resolveTaskTarget: entities.agents.resolveTaskTarget,
+    findAgent: entities.agents.find,
+    projectRoot: entities.projectRoot,
+    workspace: gitWorkspace,
+    clock: systemClock,
+    ids: systemIds,
+    events: new EventBus(),
+  });
   return {
     store,
+    approvals,
+    subscriptions: subscriptionModule({
+      store,
+      clock: systemClock,
+      checkAgentExists: entities.agents.exists,
+      createTask: taskUseCases.createTask,
+      getLatestCursor: taskUseCases.getLatestCursor,
+      listTasks: taskUseCases.listTasks,
+      listPendingApprovals: approvals.listPending,
+      listPendingQuestions: tasks.listPendingQuestions,
+    }),
+    authenticateExternalCaller: externalCallers.authenticate,
+    ...entities,
+    tasks: {
+      ...taskUseCases,
+      answerQuestion: tasks.answerQuestion,
+      confirmAnswer: tasks.confirmAnswer,
+      relayAnswer: tasks.relayAnswer,
+      listPendingQuestions: tasks.listPendingQuestions,
+    },
     gate,
-    definitions: fsDefinitions(agentsDir, plugins),
     workspace: gitWorkspace,
     clock: systemClock,
     ids: systemIds,

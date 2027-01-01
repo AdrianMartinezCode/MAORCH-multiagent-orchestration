@@ -6,6 +6,8 @@ export type Ids = {
   shortId(): string;
   /** A task id: `t_` and 8 hex characters. */
   taskId(): string;
+  /** An approval id, which a human types: 8 hex characters. */
+  approvalId(): string;
   /** A fresh secret token: 32 random bytes, base64url. */
   token(): string;
   /** Constant-time comparison of a presented token with the real one. */

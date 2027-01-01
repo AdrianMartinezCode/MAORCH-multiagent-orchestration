@@ -1,39 +1,54 @@
 import type { Clock } from "../../ports/clock.ts";
 import type { EventPublisher } from "../../ports/events.ts";
-import type { Gate } from "../../ports/gate.ts";
 import type {
   AgentRunner,
   TurnOutcome,
   TurnResult,
 } from "../../ports/runner.ts";
-import type { AuditLog } from "../../ports/store/audit.ts";
-import type { MessageQueue } from "../../ports/store/queue.ts";
-import type { ThreadQueries } from "../../ports/store/thread.ts";
-import type { Agent, LoadedAgent } from "../domain/agent.ts";
-import { turnInfo } from "../domain/agent-code.ts";
-import { auditDetail, describeDecision } from "../domain/gate.ts";
-import type { AgentId, Envelope, RunnerName } from "../domain/types.ts";
+import type { Repositories, Transactional } from "../../ports/store/store.ts";
+import type { LoadedAgent } from "../agent/domain/model/agent-code.ts";
+import { turnInfo } from "../agent/domain/model/agent-code.ts";
+import type { AgentId } from "../agent/domain/model/agent-id.ts";
+import type { RunnerName } from "../agent/domain/model/agent-spec.ts";
+import type { AgentFolderReader } from "../agent/ports/out/agent-folder.reader.ts";
+import {
+  auditDetail,
+  describeDecision,
+} from "../gate/domain/model/gate-result.ts";
+import type { ActionPolicy } from "../gate/ports/out/action.policy.ts";
+import type { AuditLog } from "../gate/ports/out/audit.log.ts";
+import type { Message } from "../message/domain/model/message.ts";
+import type { MessageQueue } from "../message/ports/out/message.queue.ts";
+import type { ThreadReader } from "../message/ports/out/thread.reader.ts";
+import { FailTaskRunCommand } from "../task/commands/fail-task-run/fail-task-run.command.ts";
+import { StartTaskRunCommand } from "../task/commands/start-task-run/start-task-run.command.ts";
+import { overBudget } from "../task/domain/model/task-budget.ts";
+import type { FailTaskRunPort } from "../task/ports/in/fail-task-run.port.ts";
+import type { StartTaskRunPort } from "../task/ports/in/start-task-run.port.ts";
 import { CANCELLED, type CancelRegistry } from "./cancel.ts";
 import { releaseOrCancelled } from "./runners/release.ts";
-import { overBudget } from "./task-guards.ts";
-import {
-  settleAfterFailure,
-  type TaskOpsStore,
-  taskRunStarted,
-} from "./tasks.ts";
 import { threadContext } from "./thread-context.ts";
 import { isBusy, logBusy, whenFree } from "./when-free.ts";
 
 export type DispatcherDeps = {
-  store: TaskOpsStore &
+  store: Transactional &
     Pick<
       MessageQueue,
-      "activeBefore" | "claimNext" | "exhausted" | "get" | "release" | "unclaim"
+      | "activeBefore"
+      | "claimNext"
+      | "exhausted"
+      | "fail"
+      | "get"
+      | "release"
+      | "unclaim"
     > &
+    Pick<Repositories, "tasks"> &
     AuditLog &
-    Pick<ThreadQueries, "threadTurns" | "threadTainted">;
+    Pick<ThreadReader, "threadTurns" | "threadTainted">;
+  /** The task use cases a turn calls when it starts and when it does not commit. */
+  tasks: { startTaskRun: StartTaskRunPort; failTaskRun: FailTaskRunPort };
   /** Looked up on every claim, so an agent folder added while running is found. */
-  agents: (id: AgentId) => Agent | undefined;
+  agents: (id: AgentId) => AgentFolderReader | undefined;
   /** Agents with `kind: instantiated`, read on every claim (ADR 0049). Default: none. */
   instantiated?: () => AgentId[];
   /** Agent → `max_concurrent_tasks`, read on every claim (ADR 0067). Default: none. */
@@ -41,7 +56,7 @@ export type DispatcherDeps = {
   /** A runner per runner kind, picked by `spec.runner` on every turn (ADR 0081). */
   runners: Partial<Record<RunnerName, AgentRunner>>;
   /** Checks each turn before it runs (`turn_limit/1`, ADR 0035). */
-  gate: Gate;
+  gate: ActionPolicy;
   /** Paces the queue poll in `runUntilIdle`. */
   clock: Clock;
   events?: EventPublisher;
@@ -225,17 +240,13 @@ export class Dispatcher {
   }
 
   /** The oldest queued message whose instance is free (ADR 0049). */
-  private claim(): Envelope | null {
+  private claim(): Message | null {
     // A server stop cut off their last attempt, so no turn's end settled their
     // tasks; `claimNext` fails the ones outside a task.
     for (const m of this.deps.store.exhausted()) {
       const error = m.lastError ?? "max attempts reached";
-      settleAfterFailure(
-        this.deps.store,
-        m,
-        "released",
-        error,
-        this.deps.events,
+      this.deps.tasks.failTaskRun.execute(
+        new FailTaskRunCommand(m, "released", error),
       );
     }
     return this.deps.store.claimNext(null, {
@@ -245,8 +256,8 @@ export class Dispatcher {
     });
   }
 
-  private async dispatch(message: Envelope): Promise<TurnOutcome | "paused"> {
-    const { store, agents, runners, events, gate } = this.deps;
+  private async dispatch(message: Message): Promise<TurnOutcome | "paused"> {
+    const { store, tasks, agents, runners, events, gate } = this.deps;
     const agent = agents(message.to);
     if (!agent) {
       const error = `unknown agent '${message.to}'`;
@@ -254,7 +265,7 @@ export class Dispatcher {
       return this.finished(message, { status: "failed", error });
     }
 
-    let spec: ReturnType<Agent["load"]>;
+    let spec: ReturnType<AgentFolderReader["load"]>;
     try {
       spec = agent.load();
     } catch (err) {
@@ -269,13 +280,13 @@ export class Dispatcher {
       return this.finished(message, result);
     }
 
-    const check = await gate({
+    const check = await gate.decide({
       agent: spec.id,
       action: { kind: "turn" },
       spec,
       thread: threadContext(store, message),
       // A task that spent its budget runs no more turns (ADR 0067).
-      ...(overBudget(store, message.thread) && {
+      ...(overBudget(store.tasks.ofThread(message.thread)) && {
         task: { overBudget: true },
       }),
       ...(message.team && { team: message.team }),
@@ -301,7 +312,9 @@ export class Dispatcher {
         ? await this.write("start run", () =>
             store.transaction(() => {
               const stored = store.get(message.id);
-              if (stored?.status === "claimed") taskRunStarted(store, message);
+              if (stored?.status === "claimed") {
+                tasks.startTaskRun.execute(new StartTaskRunCommand(message));
+              }
               return stored;
             }),
           )
@@ -349,7 +362,7 @@ export class Dispatcher {
   }
 
   private async finished(
-    message: Envelope,
+    message: Message,
     result: TurnResult,
   ): Promise<TurnOutcome> {
     const { status, output, error } = result;
@@ -357,13 +370,8 @@ export class Dispatcher {
     const timedOut = status === "released" && result.timedOut === true;
     if (status !== "done") {
       await this.write("settle task", () =>
-        settleAfterFailure(
-          this.deps.store,
-          message,
-          status,
-          error ?? status,
-          this.deps.events,
-          timedOut,
+        this.deps.tasks.failTaskRun.execute(
+          new FailTaskRunCommand(message, status, error ?? status, timedOut),
         ),
       );
     }
@@ -390,8 +398,8 @@ export class Dispatcher {
  * does not run (the turn already reported why).
  */
 async function afterTurn(
-  agent: Agent,
-  message: Envelope,
+  agent: AgentFolderReader,
+  message: Message,
   result: TurnResult,
 ): Promise<void> {
   let loaded: LoadedAgent;

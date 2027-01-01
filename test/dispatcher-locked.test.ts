@@ -3,15 +3,18 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { SqliteStore } from "../src/adapters/sqlite/sqlite-store.ts";
+import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import type { AgentFolderReader } from "../src/core/agent/ports/out/agent-folder.reader.ts";
 import { cancelThread } from "../src/core/app/cancel.ts";
 import { Dispatcher } from "../src/core/app/dispatcher.ts";
 import { isBusy } from "../src/core/app/when-free.ts";
-import type { Agent } from "../src/core/domain/agent.ts";
-import type { Envelope } from "../src/core/domain/types.ts";
-import type { Gate } from "../src/ports/gate.ts";
+import type { ActionPolicy } from "../src/core/gate/ports/out/action.policy.ts";
+import type { Message } from "../src/core/message/domain/model/message.ts";
 import type { TurnOutcome, TurnResult } from "../src/ports/runner.ts";
 import { testClock } from "./clock.ts";
+import { enqueue as put } from "./support/messages.ts";
+import { seedTask } from "./support/seed-task.ts";
+import { taskPorts } from "./support/tasks.ts";
 
 // A locked database around the dispatcher's writes about claimed messages (ADR 0187).
 
@@ -82,17 +85,21 @@ function start(
     parallel?: number;
     rule?: string;
     brokenAgent?: boolean;
-    deliver?: (message: Envelope) => Promise<TurnResult>;
+    deliver?: (message: Message) => Promise<TurnResult>;
   } = {},
 ) {
-  const gate: Gate = async () =>
-    opts.rule
-      ? { decision: "deny", rule: opts.rule }
-      : { decision: "allow", rule: "test" };
+  const gate: ActionPolicy = {
+    decide: async () =>
+      opts.rule
+        ? { decision: "deny", rule: opts.rule }
+        : { decision: "allow", rule: "test" },
+  };
+  const locked = lockedStore();
   const dispatcher = new Dispatcher({
     // Retries and queue polls come around at once.
     clock: { ...testClock(), sleep: () => sleep(1) },
-    store: lockedStore(),
+    store: locked,
+    tasks: taskPorts(locked),
     agents: (id) =>
       ({
         id,
@@ -101,7 +108,7 @@ function start(
           return { id, runner: "native" };
         },
         loadWithCode: () => Promise.reject(new Error("no code")),
-      }) as unknown as Agent,
+      }) as unknown as AgentFolderReader,
     runners: {
       native: {
         deliver: async (message) => {
@@ -124,10 +131,10 @@ function start(
 }
 
 const enqueue = (to: string, body: string, thread = `thread-${body}`) =>
-  store.enqueue({ thread, from: "human", to, kind: "tell", body, hops: 0 });
+  put(store, { thread, from: "human", to, kind: "tell", body, hops: 0 });
 
 function enqueueTask(to: string, body: string) {
-  const task = store.tasks.create({
+  const task = seedTask(store.tasks, {
     agent: to,
     requestedBy: "human",
     input: body,
@@ -145,7 +152,7 @@ async function until(what: string, condition: () => boolean) {
 }
 
 /** A turn the runner ends as failed, which the dispatcher then settles. */
-const failTurn = (message: Envelope): TurnResult => {
+const failTurn = (message: Message): TurnResult => {
   store.fail(message.id, "boom");
   return { status: "failed", error: "boom" };
 };
@@ -226,7 +233,7 @@ describe("dispatcher with a locked database", () => {
     const result = start();
     await until("the start-run write waits", () => hits > 0);
 
-    cancelThread({ store }, message.thread);
+    cancelThread({ store, tasks: taskPorts(store) }, message.thread);
     unlock();
     await result;
 
@@ -241,7 +248,7 @@ describe("dispatcher with a locked database", () => {
     const result = start({ brokenAgent: true });
     await until("the release write waits", () => hits > 0);
 
-    cancelThread({ store }, message.thread);
+    cancelThread({ store, tasks: taskPorts(store) }, message.thread);
     unlock();
 
     await expect(result).resolves.toMatchObject({ stopped: "idle" });
@@ -265,7 +272,10 @@ describe("dispatcher with a locked database", () => {
           tried = true;
           // A CLI cancel right after the read: it must wait for our lock.
           try {
-            cancelThread({ store: other }, message.thread);
+            cancelThread(
+              { store: other, tasks: taskPorts(other) },
+              message.thread,
+            );
           } catch (err) {
             if (!isBusy(err)) throw err;
           }
@@ -290,7 +300,7 @@ describe("dispatcher with a locked database", () => {
     const result = start({ rule: "rules_error/0" });
     await until("the unclaim write waits", () => hits > 0);
 
-    cancelThread({ store }, message.thread);
+    cancelThread({ store, tasks: taskPorts(store) }, message.thread);
     unlock();
 
     await expect(result).resolves.toMatchObject({ stopped: "paused" });

@@ -11,29 +11,30 @@
 // so team_member/2 and team_lead/2 exist. The workdir is fixed, so no
 // machine path reaches a decision. Editing an agent's frontmatter or rules,
 // or a team, changes this golden on purpose: re-record it.
+
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it, vi } from "vitest";
-import { fsDefinitions } from "../src/adapters/definitions/definitions.ts";
+import type { AgentSpec } from "../src/core/agent/domain/model/agent-spec.ts";
+import type { GateInput } from "../src/core/gate/domain/model/gate-input.ts";
 import type {
   PluginRoot,
   PluginRoots,
-} from "../src/core/domain/plugin-root.ts";
-import type { AgentSpec } from "../src/core/domain/types.ts";
-import type { GateInput } from "../src/ports/gate.ts";
+} from "../src/core/plugin/domain/model/plugin-root.ts";
 import { golden } from "./features/golden.ts";
 import { prolog } from "./prolog.ts";
 import { AGENTS, casesFor, specs } from "./rules-golden-cases.ts";
+import { fsProject } from "./support/agents.ts";
 
 // The gate reads every spec on each decision; reading the agents/ folder
 // thousands of times takes minutes, so it is read once here and shared.
 // The gate reads them with loadAllSpecs (core and plugins), which does not
 // call the exported loadSpecs, so both are cached.
-vi.mock("../src/adapters/definitions/agents.ts", async (importOriginal) => {
+vi.mock("../src/adapters/out/definitions/agents.ts", async (importOriginal) => {
   const real =
     await importOriginal<
-      typeof import("../src/adapters/definitions/agents.ts")
+      typeof import("../src/adapters/out/definitions/agents.ts")
     >();
   const cache = new Map<string, AgentSpec[]>();
   const cached = (key: string, read: () => AgentSpec[]): AgentSpec[] => {
@@ -115,7 +116,7 @@ describe("the gate's decisions over the real agents/ and teams/", () => {
           for (const [label, make] of chunk) {
             const { granted = false, ...made } = make(spec);
             grant = granted;
-            const result = await gate({
+            const result = await gate.decide({
               agent: id,
               action: { kind: "turn" },
               spec,
@@ -143,7 +144,7 @@ describe("the gate's decisions over the real agents/ and teams/", () => {
 // edit_only (named audio.mixer:own_area) and the plugin-wide no_verify_skip
 // (firm, so it reaches both agents). Each answer is "<decision> <rule>".
 describe("the gate's decisions over the fixture audio plugin's agents", () => {
-  const defs = fsDefinitions(AGENTS, [AUDIO]);
+  const defs = fsProject(AGENTS, [AUDIO]);
   const edit = (rel: string) => (workspace: string) => ({
     action: {
       kind: "tool" as const,
@@ -180,11 +181,11 @@ describe("the gate's decisions over the fixture audio plugin's agents", () => {
   it.each(["audio.mixer", "audio.reviewer"])(
     "%s",
     async (id) => {
-      const spec = defs.spec(id);
+      const spec = defs.agents.find(id);
       if (!spec?.workspace) throw new Error(`no plugin agent ${id}`);
       const answers: Record<string, string> = {};
       for (const [label, make] of PLUGIN_CASES) {
-        const result = await gate({
+        const result = await gate.decide({
           agent: id,
           spec,
           workdir: spec.workspace,
@@ -194,7 +195,7 @@ describe("the gate's decisions over the fixture audio plugin's agents", () => {
       }
       const withGit = { ...spec, bash: [...(spec.bash ?? []), "git"] };
       for (const [label, make] of GIT_CASES) {
-        const result = await gate({
+        const result = await gate.decide({
           agent: id,
           spec: withGit,
           workdir: spec.workspace,
@@ -222,7 +223,7 @@ describe("the gate's decisions for core agents reaching the audio plugin", () =>
         ["create_task audio.mixer, no task", createTask("audio.mixer")],
         ["send to audio.mixer, no task", send("audio.mixer")],
       ] as const) {
-        const result = await gate({ agent: id, spec, action });
+        const result = await gate.decide({ agent: id, spec, action });
         answers[label] = `${result.decision} ${result.rule}`;
       }
       check(`reach ${id}`, answers);
@@ -267,7 +268,7 @@ describe("the gate's decisions for the onboarding lead's delegation", () => {
     if (!spec) throw new Error(`no agent ${ID}`);
     const answers: Record<string, string> = {};
     for (const [label, registeredPlugins] of CASES) {
-      const result = await pluginGate({
+      const result = await pluginGate.decide({
         agent: ID,
         spec,
         action: createTask("audio.x"),
@@ -275,7 +276,7 @@ describe("the gate's decisions for the onboarding lead's delegation", () => {
       } as GateInput);
       answers[label] = `${result.decision} ${result.rule}`;
     }
-    const advocate = await pluginGate({
+    const advocate = await pluginGate.decide({
       agent: ID,
       spec,
       action: createTask("advocate"),

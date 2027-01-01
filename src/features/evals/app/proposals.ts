@@ -5,10 +5,10 @@
 // only after its allow does `executeProposals` record the rows and make the
 // tasks.
 import { createHash } from "node:crypto";
-import type { TaskOp } from "../../../core/app/tasks.ts";
+import type { Caller } from "../../../core/domain/caller.ts";
+import type { TaskChange } from "../../../core/task/domain/model/task-change.ts";
 import type { Clock } from "../../../ports/clock.ts";
 import type { Ids } from "../../../ports/ids.ts";
-import type { Caller } from "../../../ports/store/task.ts";
 import { LANDING_TESTS } from "../domain/landing-tests.ts";
 import type { EvalsStore } from "../ports/store.ts";
 
@@ -433,7 +433,7 @@ export function executeProposals(
   approved = false,
 ): {
   proposalIds: string[];
-  ops: TaskOp[];
+  ops: TaskChange[];
   landingTask?: string;
   landingState?: string;
 } {
@@ -447,7 +447,7 @@ export function executeProposals(
   }
   const now = new Date(deps.clock.now()).toISOString();
   const proposalIds: string[] = [];
-  const ops: TaskOp[] = [];
+  const ops: TaskChange[] = [];
   for (const p of action.proposals) {
     const lead = p.lead as string;
     const id = deps.ids.uuid();

@@ -2,11 +2,13 @@
 // agent's repo, acting_workspace/1 from the task facts, and the workspace a
 // caller acts in.
 import { describe, expect, it } from "vitest";
-import { agentFacts, contextFacts } from "../src/adapters/swipl/facts.ts";
-import { actingWorkspace, taskFacts } from "../src/core/app/task-guards.ts";
-import type { AgentSpec } from "../src/core/domain/types.ts";
+import { agentFacts, contextFacts } from "../src/adapters/out/swipl/facts.ts";
+import type { AgentSpec } from "../src/core/agent/domain/model/agent-spec.ts";
+import type { Task } from "../src/core/task/domain/model/task.ts";
+import { actingWorkspace } from "../src/core/task/domain/model/task-workspace.ts";
+import { FindDelegationFactsQuery } from "../src/core/task/queries/find-delegation-facts/find-delegation-facts.query.ts";
+import { FindDelegationFactsUseCase } from "../src/core/task/queries/find-delegation-facts/find-delegation-facts.use-case.ts";
 import type { Repositories } from "../src/ports/store/store.ts";
-import type { Task } from "../src/ports/store/task.ts";
 
 const spec = (id: string, extra: Partial<AgentSpec> = {}) =>
   ({
@@ -29,11 +31,21 @@ const store = (...tasks: Task[]) =>
   ({
     tasks: {
       get: (id: string) => tasks.find((t) => t.id === id) ?? null,
+      ofThread: (thread: string) =>
+        tasks.find((t) => `task:${t.id}` === thread) ?? null,
       chain: (id: string) => tasks.filter((t) => t.id === id),
       openCount: () => 0,
       children: () => [],
     },
   }) as unknown as Pick<Repositories, "tasks">;
+
+const delegationFacts = (
+  { tasks }: Pick<Repositories, "tasks">,
+  thread: string,
+) =>
+  new FindDelegationFactsUseCase(tasks).execute(
+    new FindDelegationFactsQuery("builder", thread),
+  );
 
 describe("plugin_repo/2", () => {
   it("is one fact per plugin, from its agents' repo", () => {
@@ -81,29 +93,35 @@ describe("acting_workspace/1", () => {
 describe("the workspace a caller acts in", () => {
   it("is the task's workspace", () => {
     const s = store(task("t_1", "/nowhere/audio"));
-    expect(actingWorkspace(s, "task:t_1", { workspace: "/nowhere/core" })).toBe(
-      "/nowhere/audio",
-    );
-    expect(taskFacts(s, "builder", "task:t_1").workspace).toBe(
-      "/nowhere/audio",
-    );
+    expect(
+      actingWorkspace(s.tasks.ofThread("task:t_1"), {
+        workspace: "/nowhere/core",
+      }),
+    ).toBe("/nowhere/audio");
+    expect(delegationFacts(s, "task:t_1").workspace).toBe("/nowhere/audio");
   });
 
   it("is the agent's default workspace when the task names none", () => {
     const s = store(task("t_1"));
-    expect(actingWorkspace(s, "task:t_1", { workspace: "/nowhere/core" })).toBe(
-      "/nowhere/core",
-    );
-    expect(taskFacts(s, "builder", "task:t_1").workspace).toBeUndefined();
+    expect(
+      actingWorkspace(s.tasks.ofThread("task:t_1"), {
+        workspace: "/nowhere/core",
+      }),
+    ).toBe("/nowhere/core");
+    expect(delegationFacts(s, "task:t_1").workspace).toBeUndefined();
   });
 
   it("is none outside any task", () => {
     const s = store(task("t_1", "/nowhere/audio"));
     expect(
-      actingWorkspace(s, "thread-7", { workspace: "/nowhere/core" }),
+      actingWorkspace(s.tasks.ofThread("thread-7"), {
+        workspace: "/nowhere/core",
+      }),
     ).toBeUndefined();
     expect(
-      actingWorkspace(s, "task:t_9", { workspace: "/nowhere/core" }),
+      actingWorkspace(s.tasks.ofThread("task:t_9"), {
+        workspace: "/nowhere/core",
+      }),
     ).toBeUndefined();
   });
 });

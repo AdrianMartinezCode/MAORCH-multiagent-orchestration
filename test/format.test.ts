@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { formatLogRow } from "../src/adapters/cli/format.ts";
-import type { AuditEntry } from "../src/ports/store/audit.ts";
+import { formatLogRow } from "../src/adapters/in/cli/format.ts";
+import type { AuditEntry } from "../src/core/gate/domain/model/audit-entry.ts";
 
 const row = (entry: Omit<AuditEntry, "agent">) => ({
   type: "audit" as const,

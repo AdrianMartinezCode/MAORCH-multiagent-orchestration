@@ -15,7 +15,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   defaultClaudeConfigDir,
   fsClaudeNotes,
-} from "../src/features/memory/adapters/claude-fs.ts";
+} from "../src/features/memory/adapters/out/fs/claude-fs.ts";
 import { NO_PROJECT, runMemoryTool } from "../src/features/memory/app/act.ts";
 import {
   bindClaudeNotes,
@@ -303,7 +303,7 @@ describe("recall with scope claude", () => {
   it("runs through the memory tool for the turn's project, and says so when there is none", () => {
     const ctx = (workspace?: string) => ({
       spec: { id: "coder", ...(workspace && { workspace }) },
-      store: { tasks: { get: () => null } } as unknown as Store,
+      store: { tasks: { ofThread: () => null } } as unknown as Store,
       thread: "t-main",
       memoryRoot: mem,
     });

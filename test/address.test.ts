@@ -4,13 +4,11 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { teamSource } from "../src/adapters/definitions/teams.ts";
+import { teamSource } from "../src/adapters/out/definitions/teams.ts";
 import {
-  resolveAction,
   resolveTarget,
   TEAM_PREFIX,
-} from "../src/core/domain/address.ts";
-import type { Action } from "../src/core/domain/types.ts";
+} from "../src/core/agent/domain/model/team-address.ts";
 
 const AGENT_MD = "---\nrunner: native\nmodel: fake\n---\nYou are an agent.\n";
 
@@ -34,6 +32,12 @@ function project(): string {
   return agents;
 }
 
+/** The teams of `dir` as resolving takes them: already loaded. */
+function teamsOf(dir: string) {
+  const s = teamSource(dir);
+  return { teamsDir: s.teamsDir, load: s.teams() };
+}
+
 describe("TEAM_PREFIX", () => {
   it("is team:", () => {
     expect(TEAM_PREFIX).toBe("team:");
@@ -42,7 +46,7 @@ describe("TEAM_PREFIX", () => {
 
 describe("resolveTarget", () => {
   it("resolves team:<id> to the team's lead and keeps the team", () => {
-    expect(resolveTarget(teamSource(project()), "team:dev")).toEqual({
+    expect(resolveTarget(teamsOf(project()), "team:dev")).toEqual({
       agent: "a",
       team: "dev",
     });
@@ -50,80 +54,27 @@ describe("resolveTarget", () => {
 
   it("returns a plain id as it is, even when it is not an agent", () => {
     const agents = project();
-    expect(resolveTarget(teamSource(agents), "b")).toEqual({ agent: "b" });
-    expect(resolveTarget(teamSource(agents), "ghost")).toEqual({
+    expect(resolveTarget(teamsOf(agents), "b")).toEqual({ agent: "b" });
+    expect(resolveTarget(teamsOf(agents), "ghost")).toEqual({
       agent: "ghost",
     });
   });
 
   it("errors on an unknown team and on an empty team id", () => {
     const agents = project();
-    expect(resolveTarget(teamSource(agents), "team:nope")).toEqual({
+    expect(resolveTarget(teamsOf(agents), "team:nope")).toEqual({
       error: "unknown team 'nope'",
     });
-    expect(resolveTarget(teamSource(agents), "team:")).toEqual({
+    expect(resolveTarget(teamsOf(agents), "team:")).toEqual({
       error: "unknown team ''",
     });
   });
 
   it("shows why a broken team cannot be addressed", () => {
-    const result = resolveTarget(teamSource(project()), "team:bad");
+    const result = resolveTarget(teamsOf(project()), "team:bad");
     expect(result).toHaveProperty("error");
     const { error } = result as { error: string };
     expect(error.startsWith("unknown team 'bad' (")).toBe(true);
     expect(error).toContain("is not an agent");
-  });
-});
-
-describe("resolveAction", () => {
-  it("rewrites send_message.to to the lead and keeps the team", () => {
-    const action: Action = { kind: "send_message", to: "team:dev", body: "hi" };
-    expect(resolveAction(teamSource(project()), action)).toEqual({
-      action: { kind: "send_message", to: "a", body: "hi" },
-      team: "dev",
-    });
-  });
-
-  it("rewrites create_task.agent to the lead and keeps the team", () => {
-    const action: Action = {
-      kind: "create_task",
-      agent: "team:dev",
-      input: "do it",
-    };
-    expect(resolveAction(teamSource(project()), action)).toEqual({
-      action: { kind: "create_task", agent: "a", input: "do it" },
-      team: "dev",
-    });
-  });
-
-  it("passes other actions through with no team", () => {
-    const action: Action = { kind: "turn" };
-    const result = resolveAction(teamSource(project()), action);
-    expect(result).toEqual({ action });
-    expect(result).not.toHaveProperty("team");
-  });
-
-  it("passes a plain target through with no team", () => {
-    const action: Action = { kind: "send_message", to: "b", body: "hi" };
-    const result = resolveAction(teamSource(project()), action);
-    expect(result).toEqual({ action });
-    expect(result).not.toHaveProperty("team");
-  });
-
-  it("errors on an unknown team", () => {
-    expect(
-      resolveAction(teamSource(project()), {
-        kind: "create_task",
-        agent: "team:nope",
-        input: "x",
-      }),
-    ).toEqual({ error: "unknown team 'nope'" });
-    expect(
-      resolveAction(teamSource(project()), {
-        kind: "send_message",
-        to: "team:nope",
-        body: "x",
-      }),
-    ).toEqual({ error: "unknown team 'nope'" });
   });
 });

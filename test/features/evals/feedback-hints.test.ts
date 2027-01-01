@@ -1,7 +1,7 @@
 // A finished eval trial task gets no "give feedback" hint (ADR 0162 §2): nobody
 // rates a trial, and a rating would put it back in a scorecard.
 import { describe, expect, it } from "vitest";
-import type { TaskServiceDeps } from "../../../src/core/app/task-service.ts";
+import type { FeatureDeps } from "../../../src/features/feature-deps.ts";
 import { FEEDBACK_EXTERNAL } from "../../../src/features/feedback/app/external.ts";
 
 const view = (requestedBy: string) => {
@@ -11,7 +11,7 @@ const view = (requestedBy: string) => {
       tasks: { get: () => task },
       feedback: { of: () => null },
     },
-  } as unknown as TaskServiceDeps;
+  } as unknown as FeatureDeps;
   return FEEDBACK_EXTERNAL.taskView?.(deps, requestedBy, "t_1");
 };
 

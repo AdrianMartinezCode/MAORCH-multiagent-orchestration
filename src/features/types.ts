@@ -1,31 +1,33 @@
+import type { AgentFolder } from "../core/agent/domain/model/agent-folder.ts";
+import type { TeamId } from "../core/agent/domain/model/agent-id.ts";
+import type { AgentSpec } from "../core/agent/domain/model/agent-spec.ts";
+import type { FieldSpec } from "../core/agent/domain/model/field-spec.ts";
 import type {
   BaseContext,
   ChainContext,
   ChainState,
   Interceptor,
 } from "../core/app/chain/types.ts";
-import type { TaskServiceDeps } from "../core/app/task-service.ts";
 import type { KindRuntime } from "../core/app/workflows/kind-runtime.ts";
-import type { Agent } from "../core/domain/agent.ts";
-import type { FieldSpec } from "../core/domain/agent-config/field-spec.ts";
-import type { PlValue, Fact as PrologFact } from "../core/domain/gate.ts";
+import type { Caller } from "../core/domain/caller.ts";
+import type { ToolCall } from "../core/domain/tool.ts";
+import type { FeatureAction } from "../core/gate/domain/model/action.ts";
 import type {
-  AgentSpec,
-  FeatureAction,
-  GateResult,
-  TeamId,
-  ToolCall,
-} from "../core/domain/types.ts";
-import type { GateInput } from "../ports/gate.ts";
+  PlValue,
+  Fact as PrologFact,
+} from "../core/gate/domain/model/fact.ts";
+import type { GateInput } from "../core/gate/domain/model/gate-input.ts";
+import type { GateResult } from "../core/gate/domain/model/gate-result.ts";
+import type { Task } from "../core/task/domain/model/task.ts";
 import type { Repositories, Store } from "../ports/store/store.ts";
-import type { Caller, Task } from "../ports/store/task.ts";
+import type { FeatureDeps } from "./feature-deps.ts";
 
 export type { FieldSpec };
 
 /** One Prolog fact, `{ name, args }`, as the gate asserts it. */
 export type Fact = PrologFact;
 
-/** Defined in `core/domain/action.ts`, so the gate's input type needs no feature file. */
+/** Defined in `core/gate/domain/model/action.ts`, so the gate's input type needs no feature file. */
 export type { FeatureAction };
 
 /** A tool a feature offers agents; `execute` runs only after the chain allows it. */
@@ -74,9 +76,9 @@ export type ExternalTool = {
    * Whether `caller` sees the tool, read on each list (ADR 0134). Such tools
    * follow the notice tools; all callers see the tool when unset.
    */
-  offered?: (deps: TaskServiceDeps, caller: Caller) => boolean;
+  offered?: (deps: FeatureDeps, caller: Caller) => boolean;
   call: (
-    deps: TaskServiceDeps,
+    deps: FeatureDeps,
     caller: Caller,
     args: Record<string, unknown>,
     /** The calling session ("" without one), for subscriptions (ADR 0118). */
@@ -93,7 +95,7 @@ export type ExternalPart = {
   instructions?: string;
   /** Extra keys `get_task` shows for a task. */
   taskView?: (
-    deps: TaskServiceDeps,
+    deps: FeatureDeps,
     caller: Caller,
     taskId: string,
   ) => Record<string, unknown>;
@@ -129,7 +131,7 @@ export type Feature = {
   /** A whole section of the agent's context, heading included, or "" (ADR 0132). */
   context?: (spec: AgentSpec, turn: TurnContext) => string;
   /** Keys `GET /api/agents/:id` shows for an agent, like `ExternalPart.taskView`. */
-  agentView?: (agent: Agent) => Record<string, unknown>;
+  agentView?: (agent: AgentFolder) => Record<string, unknown>;
   tools?: FeatureTool[];
   /**
    * Agents this feature says get no tools and no feature context at all: a

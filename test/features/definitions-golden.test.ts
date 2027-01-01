@@ -9,30 +9,29 @@
 // purpose: re-record it with `pnpm golden:record`.
 //
 // Import surface (retarget these when the modules move):
-//   FsAgent, loadAgents        src/adapters/definitions/agents.ts
-//   loadTeams                  src/adapters/definitions/teams.ts
-//   listWorkflows              src/adapters/definitions/workflow-listing.ts
-//   loadWorkflow               src/adapters/definitions/workflows.ts
+//   FsAgentFolderReader        src/adapters/out/definitions/fs-agent-folder.reader.ts
+//   loadAgents                 src/adapters/out/definitions/agents.ts
+//   loadTeams                  src/adapters/out/definitions/teams.ts
+//   listWorkflows              src/adapters/out/definitions/workflow-listing.ts
+//   loadWorkflow               src/adapters/out/definitions/workflows.ts
 //   renderRouter               src/core/domain/workflows/router.ts
-//   loadModelsConfig           src/adapters/definitions/models.ts
+//   loadModelsConfig           src/adapters/out/definitions/models.ts
 //   ModelCatalog (view)        src/core/app/models/catalog.ts
 //   systemMessage, buildContext src/core/app/context.ts
 import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, it } from "vitest";
-import {
-  FsAgent as Agent,
-  loadAgents,
-} from "../../src/adapters/definitions/agents.ts";
-import { loadModelsConfig } from "../../src/adapters/definitions/models.ts";
-import { loadTeams } from "../../src/adapters/definitions/teams.ts";
-import { listWorkflows } from "../../src/adapters/definitions/workflow-listing.ts";
-import { loadWorkflow } from "../../src/adapters/definitions/workflows.ts";
+import { loadAgents } from "../../src/adapters/out/definitions/agents.ts";
+import { FsAgentFolderReader as Agent } from "../../src/adapters/out/definitions/fs-agent-folder.reader.ts";
+import { loadModelsConfig } from "../../src/adapters/out/definitions/models.ts";
+import { loadTeams } from "../../src/adapters/out/definitions/teams.ts";
+import { listWorkflows } from "../../src/adapters/out/definitions/workflow-listing.ts";
+import { loadWorkflow } from "../../src/adapters/out/definitions/workflows.ts";
 import { buildContext, systemMessage } from "../../src/core/app/context.ts";
 import { ModelCatalog } from "../../src/core/app/models/catalog.ts";
-import type { Envelope } from "../../src/core/domain/types.ts";
 import { renderRouter } from "../../src/core/domain/workflows/router.ts";
+import type { Message } from "../../src/core/message/domain/model/message.ts";
 import { systemClock } from "../clock.ts";
 import { golden, Masker } from "./golden.ts";
 
@@ -87,7 +86,7 @@ function loaded(agent: Agent) {
 const loadAll = () =>
   loadAgents(agentsDir, memoryRoot).map((a) => [a.id, loaded(a)] as const);
 
-const trigger: Envelope = {
+const trigger: Message = {
   id: "m-trigger",
   thread: "thread-1",
   from: "human",

@@ -9,14 +9,14 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { loadAllSpecs } from "../src/adapters/definitions/agents.ts";
+import { loadAllSpecs } from "../src/adapters/out/definitions/agents.ts";
 import {
   cachedSpecs,
   RACY_MARGIN_MS,
   specLoader,
-} from "../src/adapters/definitions/spec-cache.ts";
-import type { PluginRoot } from "../src/core/domain/plugin-root.ts";
-import type { AgentSpec } from "../src/core/domain/types.ts";
+} from "../src/adapters/out/definitions/spec-cache.ts";
+import type { AgentSpec } from "../src/core/agent/domain/model/agent-spec.ts";
+import type { PluginRoot } from "../src/core/plugin/domain/model/plugin-root.ts";
 import { prolog } from "./prolog.ts";
 
 const agentMd = (canMessage: string, extra = "") =>
@@ -75,7 +75,7 @@ describe("the gate's specs", () => {
     const { gate } = prolog(p.agents);
     const spec = head(loadAllSpecs(p.agents, []));
     const send = () =>
-      gate({
+      gate.decide({
         agent: "a",
         spec,
         action: { kind: "create_task", agent: "b", input: "x" },

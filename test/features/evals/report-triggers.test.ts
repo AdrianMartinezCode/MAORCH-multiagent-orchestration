@@ -3,28 +3,37 @@
 // over a temp database; the evals lead closes the report with close_report and
 // the verdict reaches the builder's thread. The hub is the real one over the
 // store, so the investigation is a real task.
+
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { FsAgent as Agent } from "../../../src/adapters/definitions/agents.ts";
-import { fsDefinitions } from "../../../src/adapters/definitions/definitions.ts";
-import { FakeModel } from "../../../src/adapters/fake/fake-model.ts";
-import { SqliteStore } from "../../../src/adapters/sqlite/sqlite-store.ts";
-import { systemIds } from "../../../src/adapters/system/ids.ts";
+import { FsAgentFolderReader as Agent } from "../../../src/adapters/out/definitions/fs-agent-folder.reader.ts";
+import { FakeModel } from "../../../src/adapters/out/fake/fake-model.ts";
+import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
+import { systemIds } from "../../../src/adapters/out/system/ids.ts";
 import { Dispatcher } from "../../../src/core/app/dispatcher.ts";
 import { NativeRunner } from "../../../src/core/app/loop.ts";
-import type { TaskServiceDeps } from "../../../src/core/app/task-service.ts";
-import { EVALS_EXTERNAL } from "../../../src/features/evals/adapters/mcp.ts";
+import { EVALS_EXTERNAL } from "../../../src/features/evals/adapters/in/mcp/mcp.ts";
 import {
   REPORT_BEHAVIOUR,
   REPORTS_PER_TASK,
   setReportDeps,
-} from "../../../src/features/evals/adapters/reports.ts";
-import { checkSignals } from "../../../src/features/evals/adapters/signal-check.ts";
+} from "../../../src/features/evals/adapters/in/mcp/reports.ts";
+import { checkSignals } from "../../../src/features/evals/adapters/in/timer/signal-check.ts";
+import type { FeatureDeps } from "../../../src/features/feature-deps.ts";
 import { systemClock } from "../../clock.ts";
 import { hostPorts } from "../../ports.ts";
 import { prolog } from "../../prolog.ts";
+import { fsProject, projectDeps } from "../../support/agents.ts";
+import { enqueue } from "../../support/messages.ts";
+import { moveTask, seedTask } from "../../support/seed-task.ts";
+import {
+  approvalApi,
+  subscriptionsApi,
+  taskApi,
+  taskPorts,
+} from "../../support/tasks.ts";
 
 const { toolCall, text } = FakeModel;
 const ROOT = join(import.meta.dirname, "..", "..", "..");
@@ -40,10 +49,11 @@ beforeEach(() => {
   let n = 0;
   setReportDeps({
     store,
-    definitions: fsDefinitions(AGENTS),
+    tasks: taskPorts(store),
+    ...projectDeps(fsProject(AGENTS)),
     ids: { taskId: () => `t_inv${++n}` },
     events: { emit: (e: unknown) => void events.push(e) },
-  } as unknown as TaskServiceDeps);
+  } as unknown as FeatureDeps);
 });
 afterEach(() => {
   setReportDeps(null);
@@ -53,14 +63,14 @@ afterEach(() => {
 
 /** A task of `agent` asked by `by`, working. */
 function task(id: string, agent: string, by: string, parent?: string) {
-  store.tasks.create({
+  seedTask(store.tasks, {
     id,
     agent,
     requestedBy: by,
     input: "Add slugify",
     ...(parent !== undefined && { parentTaskId: parent }),
   });
-  store.tasks.setState(id, "working");
+  moveTask(store.tasks, id, "working");
 }
 
 /** One script step per model request, in order; text once it is spent. */
@@ -75,7 +85,15 @@ function setup(agentId: string, script: ReturnType<typeof toolCall>[]) {
     gate,
     models: () => fake,
     ...hostPorts,
-    definitions: fsDefinitions(AGENTS),
+    approvals: approvalApi({ store }),
+    tasks: taskApi({
+      store,
+      gate,
+      project: fsProject(AGENTS),
+      clock: systemClock,
+      ...hostPorts,
+    }),
+    ...projectDeps(fsProject(AGENTS)),
   });
   const agent = new Agent({
     dir: join(AGENTS, agentId),
@@ -84,6 +102,7 @@ function setup(agentId: string, script: ReturnType<typeof toolCall>[]) {
   const runner = new Dispatcher({
     clock: systemClock,
     store,
+    tasks: taskPorts(store),
     agents: (id) => (id === agentId ? agent : undefined),
     // The real agents run on claude-sdk; the dry run answers for it.
     runners: { "claude-sdk": native },
@@ -93,7 +112,7 @@ function setup(agentId: string, script: ReturnType<typeof toolCall>[]) {
 }
 
 const tell = (thread: string, to: string, body = "Go on.") =>
-  store.enqueue({ thread, from: "human", to, kind: "tell", body, hops: 0 });
+  enqueue(store, { thread, from: "human", to, kind: "tell", body, hops: 0 });
 
 /** The audit decisions of one action, in order. */
 const decisions = (action: string) =>
@@ -231,7 +250,7 @@ describe("the agent trigger: report_behaviour", () => {
   });
 
   it("is denied by the gate to an eval-judge and to an eval caller, with no row", async () => {
-    const real = fsDefinitions(AGENTS).spec("eval-judge");
+    const real = fsProject(AGENTS).agents.find("eval-judge");
     expect(real).toMatchObject({ judgesEvals: true });
     // The tool is not offered to a judge, so the gate is asked directly.
     const gate = prolog(AGENTS).gate;
@@ -242,7 +261,7 @@ describe("the agent trigger: report_behaviour", () => {
     });
     if ("error" in action) throw new Error(action.error);
     for (const agent of ["eval-judge", "evals:e_1"]) {
-      const decision = await gate({
+      const decision = await gate.decide({
         agent,
         action: action.action,
         spec: { ...(real as object), id: agent } as never,
@@ -261,11 +280,16 @@ describe("the outside session trigger: report_behaviour and list_reports on /mcp
   const deps = () =>
     ({
       store,
-      definitions: fsDefinitions(AGENTS),
+      tasks: taskPorts(store),
+      subscriptions: subscriptionsApi(
+        store,
+        projectDeps(fsProject(AGENTS)).agents.exists,
+      ),
+      ...projectDeps(fsProject(AGENTS)),
       clock: systemClock,
       ids: systemIds,
       events: { emit: (e: unknown) => void events.push(e) },
-    }) as unknown as TaskServiceDeps;
+    }) as unknown as FeatureDeps;
   const call = (
     caller: string,
     name: string,
@@ -390,11 +414,12 @@ describe("the automatic trigger: the daily signal check", () => {
   const deps = (now: number) =>
     ({
       store,
-      definitions: fsDefinitions(AGENTS),
+      tasks: taskPorts(store),
+      ...projectDeps(fsProject(AGENTS)),
       ids: systemIds,
       events: { emit: (e: unknown) => void events.push(e) },
       clock: { now: () => now, every: () => () => {} },
-    }) as unknown as TaskServiceDeps;
+    }) as unknown as FeatureDeps;
 
   it("opens one system report for two bad ratings in a week, and none the second time", () => {
     task("t_b1", "builder", "human");
@@ -488,8 +513,8 @@ describe("closing a report through close_report", () => {
 
   it("is denied to a designer", async () => {
     const gate = prolog(AGENTS).gate;
-    const spec = fsDefinitions(AGENTS).spec("eval-designer");
-    const decision = await gate({
+    const spec = fsProject(AGENTS).agents.find("eval-designer");
+    const decision = await gate.decide({
       agent: "eval-designer",
       action: { kind: "close_report", reportId: "rp_1" } as never,
       spec: spec as never,

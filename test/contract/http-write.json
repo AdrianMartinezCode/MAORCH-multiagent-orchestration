@@ -1,0 +1,1300 @@
+{
+  "POST /api/approvals/:id :: [wrong-shape]": {
+    "body": {
+      "error": "expected JSON { \"approve\": boolean, \"reason\"?: string }"
+    },
+    "status": 400
+  },
+  "POST /api/approvals/:id :: already decided": {
+    "body": {
+      "error": "approval <id0> is approved"
+    },
+    "status": 409
+  },
+  "POST /api/approvals/:id :: approve": {
+    "after": {
+      "pending": []
+    },
+    "body": {
+      "action": "tool:Bash",
+      "agent": "builder",
+      "args": {
+        "command": "git push -u origin fix/greet-typo"
+      },
+      "createdAt": "2026-12-21T12:00:09.000Z",
+      "decidedAt": "2026-12-22T12:00:00.000Z",
+      "decidedBy": "human",
+      "id": "<id0>",
+      "key": "tool:Bash git push",
+      "messageId": "<uuid0>",
+      "rule": "tainted_thread/1",
+      "status": "approved",
+      "thread": "t-demo-code"
+    },
+    "status": 200
+  },
+  "POST /api/approvals/:id :: deny with a reason": {
+    "after": {
+      "pending": [],
+      "thread": [
+        {
+          "body": "Now push it to a new branch.",
+          "from": "human",
+          "kind": "tell",
+          "status": "done",
+          "to": "builder"
+        },
+        {
+          "body": "Rejected: Bash `git push -u origin fix/greet-typo` (request <id0>): Not now..",
+          "from": "human",
+          "kind": "reply",
+          "status": "queued",
+          "to": "builder"
+        }
+      ]
+    },
+    "body": {
+      "action": "tool:Bash",
+      "agent": "builder",
+      "args": {
+        "command": "git push -u origin fix/greet-typo"
+      },
+      "createdAt": "2026-12-21T12:00:09.000Z",
+      "decidedAt": "2026-12-22T12:00:00.000Z",
+      "decidedBy": "human",
+      "id": "<id0>",
+      "key": "tool:Bash git push",
+      "messageId": "<uuid0>",
+      "reason": "Not now.",
+      "rule": "tainted_thread/1",
+      "status": "rejected",
+      "thread": "t-demo-code"
+    },
+    "status": 200
+  },
+  "POST /api/approvals/:id :: unknown id": {
+    "body": {
+      "error": "no approval none"
+    },
+    "status": 404
+  },
+  "POST /api/evals/labels :: [wrong-shape]": {
+    "body": {
+      "error": "task_id is required"
+    },
+    "status": 400
+  },
+  "POST /api/evals/labels :: a queued item": {
+    "after": {
+      "total": 96
+    },
+    "body": {
+      "split": "train"
+    },
+    "status": 200
+  },
+  "POST /api/evals/labels :: bad verdict [wrong-shape]": {
+    "body": {
+      "error": "verdict must be pass or fail"
+    },
+    "status": 400
+  },
+  "POST /api/evals/labels :: not JSON [wrong-shape]": {
+    "body": {
+      "error": "body must be JSON"
+    },
+    "status": 400
+  },
+  "POST /api/evals/labels :: unknown id": {
+    "body": {
+      "error": "task_id: no task <task0>"
+    },
+    "status": 400
+  },
+  "POST /api/evals/reports :: [wrong-shape]": {
+    "body": {
+      "error": "report_behaviour needs a non-empty 'target' and 'what'"
+    },
+    "status": 400
+  },
+  "POST /api/evals/reports :: a bug": {
+    "after": {
+      "reports": [
+        {
+          "created_at": "2026-12-22T12:00:00.000Z",
+          "expected": "Remove it.",
+          "id": "<id0>",
+          "investigation_task": null,
+          "kind": "bug",
+          "reporter": "human",
+          "status": "open",
+          "target": "builder",
+          "tasks": [],
+          "verdict": null,
+          "what": "Left a file behind."
+        }
+      ]
+    },
+    "body": {
+      "outcome": "opened",
+      "report": {
+        "created_at": "2026-12-22T12:00:00.000Z",
+        "expected": "Remove it.",
+        "id": "<id0>",
+        "investigation_task": null,
+        "kind": "bug",
+        "reporter": "human",
+        "status": "open",
+        "target": "builder",
+        "tasks": [],
+        "verdict": null,
+        "what": "Left a file behind."
+      },
+      "warning": "recorded, but its investigation did not start: no agent eval-lead to investigate"
+    },
+    "status": 200
+  },
+  "POST /api/evals/reports :: not JSON [wrong-shape]": {
+    "body": {
+      "error": "body must be JSON"
+    },
+    "status": 400
+  },
+  "POST /api/evals/reports :: unknown id": {
+    "body": {
+      "error": "no agent or team nobody"
+    },
+    "status": 400
+  },
+  "POST /api/gate/decisions/:id/reevaluate :: a stored decision": {
+    "body": {
+      "decision": "ask",
+      "reEvaluation": {
+        "at": "2026-12-22T12:00:00.000Z",
+        "changedFiles": [
+          "agents/audio.mixer/rules/agentbus-rules.pl",
+          "agents/audio.reviewer/rules/agentbus-rules.pl"
+        ],
+        "originalRulesVersion": "<hash>",
+        "rulesVersion": "<hash>",
+        "sameResult": true,
+        "storedFacts": [
+          "thread_hops(0)",
+          "thread_turns(0)",
+          "tainted",
+          "capability_denied(browser,browser_run_code_unsafe)",
+          "capability_risky(browser,browser_file_upload)",
+          "capability_risky(browser,browser_fill_form)",
+          "capability_risky(browser,browser_type)",
+          "capability_risky(devserver,devserver_start)"
+        ]
+      },
+      "rule": "tainted_thread/1",
+      "trace": {
+        "decisionId": "number",
+        "facts": "object",
+        "nodeCount": "number",
+        "root": "object",
+        "rulesVersion": "string",
+        "steps": "array"
+      }
+    },
+    "status": 200
+  },
+  "POST /api/gate/decisions/:id/reevaluate :: body ignored [wrong-shape]": {
+    "body": {
+      "decision": "ask",
+      "reEvaluation": {
+        "at": "2026-12-22T12:00:00.000Z",
+        "changedFiles": [
+          "agents/audio.mixer/rules/agentbus-rules.pl",
+          "agents/audio.reviewer/rules/agentbus-rules.pl"
+        ],
+        "originalRulesVersion": "<hash>",
+        "rulesVersion": "<hash>",
+        "sameResult": true,
+        "storedFacts": [
+          "thread_hops(0)",
+          "thread_turns(0)",
+          "tainted",
+          "capability_denied(browser,browser_run_code_unsafe)",
+          "capability_risky(browser,browser_file_upload)",
+          "capability_risky(browser,browser_fill_form)",
+          "capability_risky(browser,browser_type)",
+          "capability_risky(devserver,devserver_start)"
+        ]
+      },
+      "rule": "tainted_thread/1",
+      "trace": {
+        "decisionId": "number",
+        "facts": "object",
+        "nodeCount": "number",
+        "root": "object",
+        "rulesVersion": "string",
+        "steps": "array"
+      }
+    },
+    "status": 200
+  },
+  "POST /api/gate/decisions/:id/reevaluate :: no action stored": {
+    "body": {
+      "error": "no_action",
+      "message": "the decision stored no action term"
+    },
+    "status": 409
+  },
+  "POST /api/gate/decisions/:id/reevaluate :: unknown id": {
+    "body": {
+      "error": "not_found"
+    },
+    "status": 404
+  },
+  "POST /api/gate/explain :: [wrong-shape]": {
+    "body": {
+      "error": "body",
+      "message": "agent and action must be strings"
+    },
+    "status": 400
+  },
+  "POST /api/gate/explain :: a stored action": {
+    "body": {
+      "decision": "allow",
+      "rule": "bash_allowed/2",
+      "trace": {
+        "facts": "object",
+        "nodeCount": "number",
+        "root": "object",
+        "rulesVersion": "string",
+        "steps": "array"
+      }
+    },
+    "status": 200
+  },
+  "POST /api/gate/explain :: bad action": {
+    "body": {
+      "column": 3,
+      "error": "syntax",
+      "message": "end_of_clause"
+    },
+    "status": 400
+  },
+  "POST /api/gate/explain :: unknown id": {
+    "body": {
+      "error": "unknown_agent",
+      "message": "no agent 'nobody'"
+    },
+    "status": 404
+  },
+  "POST /api/gate/matrix :: [wrong-shape]": {
+    "body": {
+      "error": "body",
+      "message": "actions must be a list of { label, term }"
+    },
+    "status": 400
+  },
+  "POST /api/gate/matrix :: two agents": {
+    "body": {
+      "columns": [
+        {
+          "label": "bash",
+          "term": "tool('Bash',bash('git diff','git diff'))"
+        }
+      ],
+      "rows": [
+        {
+          "agent": "builder",
+          "cells": [
+            {
+              "decision": "allow",
+              "rule": "bash_allowed/2"
+            }
+          ]
+        },
+        {
+          "agent": "reviewer",
+          "cells": [
+            {
+              "decision": "deny",
+              "rule": "bash_allowed/2"
+            }
+          ]
+        }
+      ],
+      "rulesVersion": "<hash>"
+    },
+    "status": 200
+  },
+  "POST /api/gate/matrix :: unknown id": {
+    "body": {
+      "error": "unknown_agent",
+      "message": "no agent 'nobody'"
+    },
+    "status": 404
+  },
+  "POST /api/memory/changes/:id/confirm :: a pending change": {
+    "after": {
+      "change": {
+        "agent": "builder",
+        "decidedAt": "2026-12-22T12:00:01.000Z",
+        "decidedBy": "human",
+        "id": "<id0>",
+        "newText": "Run the whole suite before a commit.",
+        "noteId": "<id1>",
+        "oldText": "Push only to claude/ branches; never force.",
+        "op": "edit",
+        "projectKey": null,
+        "proposedAt": "2026-12-22T12:00:01.000Z",
+        "proposedBy": "external:term",
+        "reason": null,
+        "scope": "role",
+        "status": "applied",
+        "topic": "git"
+      },
+      "memory": {
+        "agent": "builder",
+        "topics": [
+          {
+            "always": false,
+            "description": "branches and commit messages",
+            "modified": "2026-12-22T12:00:01.000Z",
+            "name": "git",
+            "notes": ["Run the whole suite before a commit."],
+            "readOnly": false
+          },
+          {
+            "always": true,
+            "description": "how to run and trust the checks",
+            "modified": "2026-12-01T10:00:00.000Z",
+            "name": "testing",
+            "notes": [
+              "Run the single test file first, then the full suite before a commit.",
+              "A red test is information: report it, never skip it."
+            ],
+            "readOnly": false
+          }
+        ]
+      }
+    },
+    "body": {
+      "agent": "builder",
+      "decidedAt": "2026-12-22T12:00:01.000Z",
+      "decidedBy": "human",
+      "id": "<id0>",
+      "newText": "Run the whole suite before a commit.",
+      "noteId": "<id1>",
+      "oldText": "Push only to claude/ branches; never force.",
+      "op": "edit",
+      "projectKey": null,
+      "proposedAt": "2026-12-22T12:00:01.000Z",
+      "proposedBy": "external:term",
+      "reason": null,
+      "scope": "role",
+      "status": "applied",
+      "topic": "git"
+    },
+    "status": 200
+  },
+  "POST /api/memory/changes/:id/confirm :: already rejected": {
+    "body": {
+      "error": "change <id0> is rejected, not pending"
+    },
+    "status": 409
+  },
+  "POST /api/memory/changes/:id/confirm :: body ignored [wrong-shape]": {
+    "body": {
+      "agent": "builder",
+      "decidedAt": "2026-12-22T12:00:01.000Z",
+      "decidedBy": "human",
+      "id": "<id0>",
+      "newText": "Run the whole suite before a commit.",
+      "noteId": "<id1>",
+      "oldText": "Push only to claude/ branches; never force.",
+      "op": "edit",
+      "projectKey": null,
+      "proposedAt": "2026-12-22T12:00:01.000Z",
+      "proposedBy": "external:term",
+      "reason": null,
+      "scope": "role",
+      "status": "applied",
+      "topic": "git"
+    },
+    "status": 200
+  },
+  "POST /api/memory/changes/:id/confirm :: unknown id": {
+    "body": {
+      "error": "change none not found"
+    },
+    "status": 404
+  },
+  "POST /api/memory/changes/:id/reject :: [wrong-shape]": {
+    "body": {
+      "error": "expected JSON { \"reason\"?: string }"
+    },
+    "status": 400
+  },
+  "POST /api/memory/changes/:id/reject :: already rejected": {
+    "body": {
+      "error": "change <id0> is rejected, not pending"
+    },
+    "status": 409
+  },
+  "POST /api/memory/changes/:id/reject :: unknown id": {
+    "body": {
+      "error": "change none not found"
+    },
+    "status": 404
+  },
+  "POST /api/memory/changes/:id/reject :: with a reason": {
+    "after": {
+      "change": {
+        "agent": "builder",
+        "decidedAt": "2026-12-22T12:00:01.000Z",
+        "decidedBy": "human",
+        "id": "<id0>",
+        "newText": "Run the whole suite before a commit.",
+        "noteId": "<id1>",
+        "oldText": "Push only to claude/ branches; never force.",
+        "op": "edit",
+        "projectKey": null,
+        "proposedAt": "2026-12-22T12:00:01.000Z",
+        "proposedBy": "external:term",
+        "reason": "Keep it.",
+        "scope": "role",
+        "status": "rejected",
+        "topic": "git"
+      },
+      "memory": {
+        "agent": "builder",
+        "topics": [
+          {
+            "always": false,
+            "description": "branches and commit messages",
+            "modified": "2026-12-01T10:00:00.000Z",
+            "name": "git",
+            "notes": ["Push only to claude/ branches; never force."],
+            "readOnly": false
+          },
+          {
+            "always": true,
+            "description": "how to run and trust the checks",
+            "modified": "2026-12-01T10:00:00.000Z",
+            "name": "testing",
+            "notes": [
+              "Run the single test file first, then the full suite before a commit.",
+              "A red test is information: report it, never skip it."
+            ],
+            "readOnly": false
+          }
+        ]
+      }
+    },
+    "body": {
+      "agent": "builder",
+      "decidedAt": "2026-12-22T12:00:01.000Z",
+      "decidedBy": "human",
+      "id": "<id0>",
+      "newText": "Run the whole suite before a commit.",
+      "noteId": "<id1>",
+      "oldText": "Push only to claude/ branches; never force.",
+      "op": "edit",
+      "projectKey": null,
+      "proposedAt": "2026-12-22T12:00:01.000Z",
+      "proposedBy": "external:term",
+      "reason": "Keep it.",
+      "scope": "role",
+      "status": "rejected",
+      "topic": "git"
+    },
+    "status": 200
+  },
+  "POST /api/messages :: [wrong-shape]": {
+    "body": {
+      "error": "expected JSON { \"to\": string, \"body\": string, \"thread\"?: string }"
+    },
+    "status": 400
+  },
+  "POST /api/messages :: into a thread": {
+    "after": [
+      {
+        "body": "Fix the typo in `greet.js` and run the tests.",
+        "from": "human",
+        "kind": "tell",
+        "status": "done",
+        "to": "builder"
+      },
+      {
+        "body": "Now push it to a new branch.",
+        "from": "human",
+        "kind": "tell",
+        "status": "done",
+        "to": "builder"
+      },
+      {
+        "body": "Again.",
+        "from": "human",
+        "kind": "tell",
+        "status": "queued",
+        "to": "builder"
+      }
+    ],
+    "body": {
+      "id": "<uuid0>",
+      "thread": "t-demo-code"
+    },
+    "status": 201
+  },
+  "POST /api/messages :: no token": {
+    "body": {
+      "error": "missing or bad token"
+    },
+    "status": 401
+  },
+  "POST /api/messages :: not JSON [wrong-shape]": {
+    "body": {
+      "error": "expected JSON { \"to\": string, \"body\": string, \"thread\"?: string }"
+    },
+    "status": 400
+  },
+  "POST /api/messages :: to an agent": {
+    "after": {
+      "queued": [
+        {
+          "at": "2026-12-21T12:03:48.000Z",
+          "entry": {
+            "action": "tool:Bash",
+            "agent": "builder",
+            "args": {
+              "command": "pnpm test && rm -rf build"
+            },
+            "decision": "deny",
+            "rule": "bash_simple/1"
+          },
+          "type": "audit"
+        },
+        {
+          "at": "2026-12-21T12:03:48.000Z",
+          "entry": {
+            "action": "tool:Bash",
+            "agent": "builder",
+            "args": {
+              "command": "git diff"
+            },
+            "decision": "ask",
+            "rule": "tainted_thread/1"
+          },
+          "type": "audit"
+        },
+        {
+          "at": "2026-12-22T12:00:02.000Z",
+          "message": {
+            "attempts": 0,
+            "body": "Hello.",
+            "createdAt": "2026-12-22T12:00:02.000Z",
+            "from": "human",
+            "hops": 0,
+            "id": "<uuid0>",
+            "kind": "tell",
+            "status": "queued",
+            "thread": "<id0>",
+            "to": "lead"
+          },
+          "type": "message"
+        }
+      ]
+    },
+    "body": {
+      "id": "<uuid0>",
+      "thread": "<id0>"
+    },
+    "status": 201
+  },
+  "POST /api/messages :: unknown id": {
+    "body": {
+      "error": "unknown agent 'nobody' (no nobody/agent.md in <root>/agents)"
+    },
+    "status": 404
+  },
+  "POST /api/questions/:id :: [wrong-shape]": {
+    "body": {
+      "error": "expected JSON { \"choices\"?: string[], \"text\"?: string }"
+    },
+    "status": 400
+  },
+  "POST /api/questions/:id :: a choice": {
+    "after": {
+      "question": {
+        "agent": "lead",
+        "answer": "Build",
+        "answeredAt": "2026-12-22T12:00:00.000Z",
+        "answeredBy": "human",
+        "createdAt": "2026-12-21T12:00:06.000Z",
+        "id": "q-demo1",
+        "messageId": "<uuid0>",
+        "multiple": false,
+        "options": ["Build", "Revise the spec", "Keep as a draft"],
+        "question": "The spec is ready. Build it now?",
+        "status": "answered",
+        "thread": "t-demo-plan"
+      },
+      "thread": [
+        {
+          "body": "## Spec: login rate limit\n\n**Goal**: after 5 failed logins in 15 minutes for an ",
+          "from": "architect",
+          "kind": "tell",
+          "status": "done",
+          "to": "lead"
+        },
+        {
+          "body": "Answer to your question q-demo1 (\"The spec is ready. Build it now?\"): Build",
+          "from": "human",
+          "kind": "reply",
+          "status": "queued",
+          "to": "lead"
+        }
+      ]
+    },
+    "body": {
+      "agent": "lead",
+      "answer": "Build",
+      "answeredAt": "2026-12-22T12:00:00.000Z",
+      "answeredBy": "human",
+      "createdAt": "2026-12-21T12:00:06.000Z",
+      "id": "q-demo1",
+      "messageId": "<uuid0>",
+      "multiple": false,
+      "options": ["Build", "Revise the spec", "Keep as a draft"],
+      "question": "The spec is ready. Build it now?",
+      "status": "answered",
+      "thread": "t-demo-plan"
+    },
+    "status": 200
+  },
+  "POST /api/questions/:id :: already answered": {
+    "body": {
+      "error": "question q-demo1 is already answered"
+    },
+    "status": 409
+  },
+  "POST /api/questions/:id :: not an option": {
+    "body": {
+      "error": "'Nope' is not an option of question q-demo1"
+    },
+    "status": 400
+  },
+  "POST /api/questions/:id :: unknown id": {
+    "body": {
+      "error": "no question none"
+    },
+    "status": 404
+  },
+  "POST /api/questions/:id/confirm :: [wrong-shape]": {
+    "body": {
+      "error": "expected JSON { \"proposedAt\": string }"
+    },
+    "status": 400
+  },
+  "POST /api/questions/:id/confirm :: a proposal": {
+    "after": {
+      "question": {
+        "agent": "lead",
+        "answer": "Build",
+        "answeredAt": "2026-12-22T12:00:00.000Z",
+        "answeredBy": "human",
+        "createdAt": "2026-12-21T12:00:06.000Z",
+        "id": "q-demo1",
+        "messageId": "<uuid0>",
+        "multiple": false,
+        "options": ["Build", "Revise the spec", "Keep as a draft"],
+        "proposal": {
+          "answer": "Build",
+          "at": "2026-12-22T12:00:00.000Z",
+          "by": "external:term",
+          "choices": ["Build"]
+        },
+        "question": "The spec is ready. Build it now?",
+        "status": "answered",
+        "thread": "t-demo-plan"
+      },
+      "thread": [
+        {
+          "body": "## Spec: login rate limit\n\n**Goal**: after 5 failed logins in 15 minutes for an ",
+          "from": "architect",
+          "kind": "tell",
+          "status": "done",
+          "to": "lead"
+        },
+        {
+          "body": "Answer to your question q-demo1 (\"The spec is ready. Build it now?\"): Build (rel",
+          "from": "human",
+          "kind": "reply",
+          "status": "queued",
+          "to": "lead"
+        }
+      ]
+    },
+    "body": {
+      "agent": "lead",
+      "answer": "Build",
+      "answeredAt": "2026-12-22T12:00:00.000Z",
+      "answeredBy": "human",
+      "createdAt": "2026-12-21T12:00:06.000Z",
+      "id": "q-demo1",
+      "messageId": "<uuid0>",
+      "multiple": false,
+      "options": ["Build", "Revise the spec", "Keep as a draft"],
+      "proposal": {
+        "answer": "Build",
+        "at": "2026-12-22T12:00:00.000Z",
+        "by": "external:term",
+        "choices": ["Build"]
+      },
+      "question": "The spec is ready. Build it now?",
+      "status": "answered",
+      "thread": "t-demo-plan"
+    },
+    "status": 200
+  },
+  "POST /api/questions/:id/confirm :: a swapped proposal": {
+    "body": {
+      "error": "the proposal on question q-demo1 changed; look at it again"
+    },
+    "status": 409
+  },
+  "POST /api/questions/:id/confirm :: no proposal": {
+    "body": {
+      "error": "question q-demo1 has no proposal"
+    },
+    "status": 409
+  },
+  "POST /api/questions/:id/confirm :: unknown id": {
+    "body": {
+      "error": "no question none"
+    },
+    "status": 404
+  },
+  "POST /api/tasks :: [wrong-shape]": {
+    "body": {
+      "error": "expected JSON { \"agent\": string, \"input\": string, \"workspace\"?: string }"
+    },
+    "status": 400
+  },
+  "POST /api/tasks :: blank input": {
+    "body": {
+      "error": "input is empty"
+    },
+    "status": 400
+  },
+  "POST /api/tasks :: refused by the gate": {
+    "body": {
+      "error": "denied by rules_error"
+    },
+    "status": 403
+  },
+  "POST /api/tasks :: refused workspace": {
+    "body": {
+      "error": "no folder /home/demo/nowhere"
+    },
+    "status": 400
+  },
+  "POST /api/tasks :: to an agent": {
+    "after": {
+      "events": [
+        {
+          "at": "2026-12-22T12:00:01.000Z",
+          "data": {
+            "state": "submitted"
+          },
+          "seq": 1,
+          "taskId": "<task0>",
+          "type": "task.state"
+        }
+      ],
+      "task": {
+        "agent": "researcher",
+        "budgetUsd": 3,
+        "costUsd": 0,
+        "createdAt": "2026-12-22T12:00:01.000Z",
+        "id": "<task0>",
+        "input": "Find the limits.",
+        "requestedBy": "human",
+        "state": "submitted",
+        "thread": "task:<task0>",
+        "updatedAt": "2026-12-22T12:00:01.000Z"
+      }
+    },
+    "body": {
+      "agent": "researcher",
+      "budgetUsd": 3,
+      "costUsd": 0,
+      "createdAt": "2026-12-22T12:00:01.000Z",
+      "id": "<task0>",
+      "input": "Find the limits.",
+      "requestedBy": "human",
+      "state": "submitted",
+      "thread": "task:<task0>",
+      "updatedAt": "2026-12-22T12:00:01.000Z"
+    },
+    "status": 201
+  },
+  "POST /api/tasks :: unknown id": {
+    "body": {
+      "error": "unknown agent 'nobody'"
+    },
+    "status": 404
+  },
+  "POST /api/tasks :: with a workspace": {
+    "after": {
+      "events": [
+        {
+          "at": "2026-12-22T12:00:01.000Z",
+          "data": {
+            "state": "submitted"
+          },
+          "seq": 1,
+          "taskId": "<task0>",
+          "type": "task.state"
+        }
+      ],
+      "task": {
+        "agent": "builder",
+        "budgetUsd": 6,
+        "costUsd": 0,
+        "createdAt": "2026-12-22T12:00:01.000Z",
+        "id": "<task0>",
+        "input": "Fix the parser.",
+        "requestedBy": "human",
+        "state": "submitted",
+        "thread": "task:<task0>",
+        "updatedAt": "2026-12-22T12:00:01.000Z",
+        "workspace": "/home/demo/app"
+      }
+    },
+    "body": {
+      "agent": "builder",
+      "budgetUsd": 6,
+      "costUsd": 0,
+      "createdAt": "2026-12-22T12:00:01.000Z",
+      "id": "<task0>",
+      "input": "Fix the parser.",
+      "requestedBy": "human",
+      "state": "submitted",
+      "thread": "task:<task0>",
+      "updatedAt": "2026-12-22T12:00:01.000Z",
+      "workspace": "/home/demo/app"
+    },
+    "status": 201
+  },
+  "POST /api/tasks/:id/cancel :: a finished task": {
+    "body": {
+      "agent": "researcher",
+      "budgetUsd": 3,
+      "costUsd": 1.84,
+      "createdAt": "2026-12-21T12:00:14.000Z",
+      "id": "<task0>",
+      "input": "Compare durable queues for local agents: SQLite, Redis streams, NATS. Which fits a single-machine setup?",
+      "requestedBy": "external:term",
+      "result": "Report: `runs/<task0>/report.md`.\n\n**SQLite** fits: one file, no daemon, WAL gives enough throughput; Redis and NATS add a process to run.",
+      "state": "completed",
+      "thread": "task:<task0>",
+      "updatedAt": "2026-12-21T12:00:14.000Z"
+    },
+    "status": 200
+  },
+  "POST /api/tasks/:id/cancel :: a working task": {
+    "after": {
+      "events": [
+        {
+          "at": "2026-12-21T12:00:15.000Z",
+          "data": {
+            "agent": "researcher",
+            "messageId": "m-demo-r2"
+          },
+          "seq": 3,
+          "taskId": "<task0>",
+          "type": "run.started"
+        },
+        {
+          "at": "2026-12-21T12:00:15.000Z",
+          "data": {
+            "description": "Read the A2A spec's task lifecycle",
+            "subagent": "research-worker",
+            "toolUseId": "tu-4"
+          },
+          "seq": 4,
+          "taskId": "<task0>",
+          "type": "subagent.started"
+        },
+        {
+          "at": "2026-12-22T12:00:00.000Z",
+          "data": {
+            "error": "canceled by the human",
+            "from": "working",
+            "state": "canceled"
+          },
+          "seq": 5,
+          "taskId": "<task0>",
+          "type": "task.state"
+        }
+      ],
+      "task": {
+        "agent": "researcher",
+        "budgetUsd": 3,
+        "costUsd": 0.42,
+        "createdAt": "2026-12-21T12:00:15.000Z",
+        "error": "canceled by the human",
+        "id": "<task0>",
+        "input": "What do A2A task states map to in our queue?",
+        "requestedBy": "human",
+        "state": "canceled",
+        "thread": "task:<task0>",
+        "updatedAt": "2026-12-22T12:00:00.000Z"
+      }
+    },
+    "body": {
+      "agent": "researcher",
+      "budgetUsd": 3,
+      "costUsd": 0.42,
+      "createdAt": "2026-12-21T12:00:15.000Z",
+      "error": "canceled by the human",
+      "id": "<task0>",
+      "input": "What do A2A task states map to in our queue?",
+      "requestedBy": "human",
+      "state": "canceled",
+      "thread": "task:<task0>",
+      "updatedAt": "2026-12-22T12:00:00.000Z"
+    },
+    "status": 200
+  },
+  "POST /api/tasks/:id/cancel :: body ignored [wrong-shape]": {
+    "body": {
+      "agent": "researcher",
+      "budgetUsd": 3,
+      "costUsd": 0.42,
+      "createdAt": "2026-12-21T12:00:15.000Z",
+      "error": "canceled by the human",
+      "id": "<task0>",
+      "input": "What do A2A task states map to in our queue?",
+      "requestedBy": "human",
+      "state": "canceled",
+      "thread": "task:<task0>",
+      "updatedAt": "2026-12-22T12:00:00.000Z"
+    },
+    "status": 200
+  },
+  "POST /api/tasks/:id/cancel :: unknown id": {
+    "body": {
+      "error": "no such task"
+    },
+    "status": 404
+  },
+  "POST /api/tasks/:id/feedback :: [wrong-shape]": {
+    "body": {
+      "error": "expected JSON { \"rating\": \"good\"|\"mixed\"|\"bad\", \"categories\"?: string[], \"comment\"?: string, \"expected\"?: string }"
+    },
+    "status": 400
+  },
+  "POST /api/tasks/:id/feedback :: a finished task": {
+    "after": [
+      {
+        "actions": [],
+        "agent": "researcher",
+        "categories": [],
+        "comment": "Missed NATS.",
+        "createdAt": "2026-12-22T12:00:00.000Z",
+        "expected": "All three.",
+        "givenBy": "human",
+        "id": "<fb0>",
+        "rating": "bad",
+        "source": "user",
+        "status": "new",
+        "taskId": "<task0>",
+        "updatedAt": "2026-12-22T12:00:00.000Z"
+      }
+    ],
+    "body": {
+      "feedback": {
+        "actions": [],
+        "agent": "researcher",
+        "categories": [],
+        "comment": "Missed NATS.",
+        "createdAt": "2026-12-22T12:00:00.000Z",
+        "expected": "All three.",
+        "givenBy": "human",
+        "id": "<fb0>",
+        "rating": "bad",
+        "source": "user",
+        "status": "new",
+        "taskId": "<task0>",
+        "updatedAt": "2026-12-22T12:00:00.000Z"
+      },
+      "next": "Stored as new: no agent handles feedback on this server, so nobody triages it yet."
+    },
+    "status": 201
+  },
+  "POST /api/tasks/:id/feedback :: an unfinished task": {
+    "body": {
+      "error": "task <task0> is working; give feedback once it has ended"
+    },
+    "status": 400
+  },
+  "POST /api/tasks/:id/feedback :: bad rating [wrong-shape]": {
+    "body": {
+      "error": "'rating' must be one of good, mixed, bad"
+    },
+    "status": 400
+  },
+  "POST /api/tasks/:id/feedback :: unknown id": {
+    "body": {
+      "error": "no task <task0>"
+    },
+    "status": 404
+  },
+  "POST /api/tasks/:id/reply :: [wrong-shape]": {
+    "body": {
+      "error": "expected JSON { \"message\": string }"
+    },
+    "status": 400
+  },
+  "POST /api/tasks/:id/reply :: a finished task": {
+    "after": {
+      "events": [
+        {
+          "at": "2026-12-21T12:00:14.000Z",
+          "data": {
+            "status": "completed",
+            "subagent": "citation-checker",
+            "summary": "Added 9 citations.",
+            "toolUseId": "tu-3"
+          },
+          "seq": 9,
+          "taskId": "<task0>",
+          "type": "subagent.done"
+        },
+        {
+          "at": "2026-12-21T12:00:14.000Z",
+          "data": {
+            "agent": "researcher",
+            "messageId": "m-demo-r1",
+            "status": "done"
+          },
+          "seq": 10,
+          "taskId": "<task0>",
+          "type": "run.done"
+        },
+        {
+          "at": "2026-12-21T12:00:14.000Z",
+          "data": {
+            "from": "working",
+            "result": "Report: `runs/<task0>/report.md`.\n\n**SQLite** fits: one file, no daemon, WAL gives enough throughput; Redis and NATS add a process to run.",
+            "state": "completed"
+          },
+          "seq": 11,
+          "taskId": "<task0>",
+          "type": "task.state"
+        }
+      ],
+      "task": {
+        "agent": "researcher",
+        "budgetUsd": 3,
+        "costUsd": 1.84,
+        "createdAt": "2026-12-21T12:00:14.000Z",
+        "id": "<task0>",
+        "input": "Compare durable queues for local agents: SQLite, Redis streams, NATS. Which fits a single-machine setup?",
+        "requestedBy": "external:term",
+        "result": "Report: `runs/<task0>/report.md`.\n\n**SQLite** fits: one file, no daemon, WAL gives enough throughput; Redis and NATS add a process to run.",
+        "state": "completed",
+        "thread": "task:<task0>",
+        "updatedAt": "2026-12-21T12:00:14.000Z"
+      }
+    },
+    "body": {
+      "error": "task <task0> is completed, not waiting for input"
+    },
+    "status": 400
+  },
+  "POST /api/tasks/:id/reply :: asked not a number [wrong-shape]": {
+    "body": {
+      "error": "asked must be an integer"
+    },
+    "status": 400
+  },
+  "POST /api/tasks/:id/reply :: refused by the gate": {
+    "body": {
+      "error": "denied by rules_error"
+    },
+    "status": 403
+  },
+  "POST /api/tasks/:id/reply :: stale question": {
+    "body": {
+      "error": "task <task0> no longer asks the question you answered"
+    },
+    "status": 409
+  },
+  "POST /api/tasks/:id/reply :: to a question": {
+    "after": {
+      "events": [
+        {
+          "at": "2026-12-21T12:00:16.000Z",
+          "data": {
+            "from": "working",
+            "question": "Routers for what: cost, latency, or task type? And open-source only?",
+            "state": "input-required"
+          },
+          "seq": 5,
+          "taskId": "<task0>",
+          "type": "task.state"
+        },
+        {
+          "at": "2026-12-22T12:00:00.000Z",
+          "data": {
+            "from": "input-required",
+            "state": "working"
+          },
+          "seq": 6,
+          "taskId": "<task0>",
+          "type": "task.state"
+        },
+        {
+          "at": "2026-12-22T12:00:00.000Z",
+          "data": {
+            "body": "Cost, and any licence.",
+            "from": "human"
+          },
+          "seq": 7,
+          "taskId": "<task0>",
+          "type": "message"
+        }
+      ],
+      "task": {
+        "agent": "researcher",
+        "budgetUsd": 3,
+        "costUsd": 0.05,
+        "createdAt": "2026-12-21T12:00:16.000Z",
+        "id": "<task0>",
+        "input": "Research model routers.",
+        "requestedBy": "human",
+        "state": "working",
+        "thread": "task:<task0>",
+        "updatedAt": "2026-12-22T12:00:00.000Z"
+      }
+    },
+    "body": {
+      "agent": "researcher",
+      "budgetUsd": 3,
+      "costUsd": 0.05,
+      "createdAt": "2026-12-21T12:00:16.000Z",
+      "id": "<task0>",
+      "input": "Research model routers.",
+      "requestedBy": "human",
+      "state": "working",
+      "thread": "task:<task0>",
+      "updatedAt": "2026-12-22T12:00:00.000Z"
+    },
+    "status": 200
+  },
+  "POST /api/tasks/:id/reply :: unknown id": {
+    "body": {
+      "error": "no task <task0>"
+    },
+    "status": 400
+  },
+  "POST /api/threads/:id/cancel :: a thread": {
+    "after": [
+      {
+        "body": "Fix the typo in `greet.js` and run the tests.",
+        "from": "human",
+        "kind": "tell",
+        "status": "done",
+        "to": "builder"
+      },
+      {
+        "body": "Now push it to a new branch.",
+        "from": "human",
+        "kind": "tell",
+        "status": "done",
+        "to": "builder"
+      }
+    ],
+    "body": {
+      "dismissed": 1,
+      "messageIds": [],
+      "stopped": 0
+    },
+    "status": 200
+  },
+  "POST /api/threads/:id/cancel :: body ignored [wrong-shape]": {
+    "body": {
+      "dismissed": 1,
+      "messageIds": [],
+      "stopped": 0
+    },
+    "status": 200
+  },
+  "POST /api/threads/:id/cancel :: unknown id": {
+    "body": {
+      "error": "no thread 'none'"
+    },
+    "status": 404
+  },
+  "PUT /api/evals/labelling/settings :: [wrong-shape]": {
+    "body": {
+      "error": "maxRunning must be a whole number above 0",
+      "field": "maxRunning"
+    },
+    "status": 400
+  },
+  "PUT /api/evals/labelling/settings :: not JSON [wrong-shape]": {
+    "body": {
+      "error": "body must be JSON"
+    },
+    "status": 400
+  },
+  "PUT /api/evals/labelling/settings :: switch on": {
+    "after": {
+      "dailyUsd": 3,
+      "enabled": true,
+      "maxRunning": 2,
+      "taskUsd": 0.5
+    },
+    "body": {
+      "dailyUsd": 3,
+      "enabled": true,
+      "maxRunning": 2,
+      "taskUsd": 0.5
+    },
+    "status": 200
+  },
+  "PUT /api/settings/gate-traces :: [wrong-shape]": {
+    "body": {
+      "error": "settings",
+      "message": "expected exactly { \"default\": mode, \"agents\": { id: mode } }"
+    },
+    "status": 400
+  },
+  "PUT /api/settings/gate-traces :: new settings": {
+    "after": {
+      "agents": {
+        "builder": "off"
+      },
+      "default": "all"
+    },
+    "body": {
+      "agents": {
+        "builder": "off"
+      },
+      "default": "all"
+    },
+    "status": 200
+  },
+  "PUT /api/settings/gate-traces :: unknown id": {
+    "after": {
+      "agents": {},
+      "default": "non_allow"
+    },
+    "body": {
+      "error": "settings",
+      "message": "unknown agent 'nobody'"
+    },
+    "status": 400
+  }
+}

@@ -1,18 +1,21 @@
 // Ops's `apply_update` says when the restart it asked for is held (ADR 0091).
 import { afterEach, describe, expect, it, vi } from "vitest";
 import ops from "../agents/ops/agent.ts";
-import { restart } from "../src/adapters/system/self-update.ts";
+import { restart } from "../src/adapters/out/system/self-update.ts";
 
-vi.mock("../src/adapters/system/self-update.ts", async (importOriginal) => ({
-  ...(await importOriginal<object>()),
-  pullUpdate: () => ({
-    status: "pulled",
-    from: "aaaaaaaa",
-    to: "bbbbbbbb",
-    commits: ["b x"],
-    steps: [],
+vi.mock(
+  "../src/adapters/out/system/self-update.ts",
+  async (importOriginal) => ({
+    ...(await importOriginal<object>()),
+    pullUpdate: () => ({
+      status: "pulled",
+      from: "aaaaaaaa",
+      to: "bbbbbbbb",
+      commits: ["b x"],
+      steps: [],
+    }),
   }),
-}));
+);
 
 afterEach(() => {
   restart.clear();

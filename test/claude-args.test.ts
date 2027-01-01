@@ -8,9 +8,10 @@ import {
   claudeSettings,
   claudeSystemPrompt,
   TOKEN_ENV,
-} from "../src/adapters/claude/args.ts";
-import { promptFileSections } from "../src/core/domain/prompt-files.ts";
-import type { AgentSpec, Envelope } from "../src/core/domain/types.ts";
+} from "../src/adapters/out/claude/args.ts";
+import type { AgentSpec } from "../src/core/agent/domain/model/agent-spec.ts";
+import { promptFileSections } from "../src/core/agent/domain/model/prompt-files.ts";
+import type { Message } from "../src/core/message/domain/model/message.ts";
 
 const spec: AgentSpec = {
   id: "coder",
@@ -143,7 +144,7 @@ describe("claudeArgs", () => {
 });
 
 describe("claudePrompt", () => {
-  const message = { from: "planner", body: "fix it" } as Envelope;
+  const message = { from: "planner", body: "fix it" } as Message;
   it("is the message alone, or the new instructions first when they changed", () => {
     expect(claudePrompt(message)).toBe("[from planner] fix it");
     const updated = claudePrompt(message, "New rules.");
@@ -277,7 +278,7 @@ describe("prompts", () => {
   });
 
   it("renders the incoming message like a native turn", () => {
-    const msg = { from: "planner", body: "fix the bug" } as Envelope;
+    const msg = { from: "planner", body: "fix the bug" } as Message;
     expect(claudePrompt(msg)).toBe("[from planner] fix the bug");
   });
 

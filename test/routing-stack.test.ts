@@ -3,12 +3,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { type FakeOpenAI, startFakeOpenAI } from "../scripts/fake-openai.ts";
-import type { AgentDetails } from "../src/adapters/http/agent-route.ts";
-import { SqliteStore } from "../src/adapters/sqlite/sqlite-store.ts";
+import type { AgentDetails } from "../src/adapters/in/http/agent/agent-details.response.ts";
+import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import type { TurnStep } from "../src/core/domain/steps.ts";
 import { type Stack, startStack } from "../src/main/stack.ts";
 import type { TurnOutcome } from "../src/ports/runner.ts";
 import { RULES_DIR } from "./prolog.ts";
+import { enqueue } from "./support/messages.ts";
 
 // The real stack and catalog against an OpenAI-compatible HTTP server (ADR 0062).
 
@@ -103,7 +104,7 @@ const stepsOf = async (agent: string, index = 0): Promise<TurnStep[]> => {
 };
 
 const tell = (to: string, body: string) =>
-  store.enqueue({
+  enqueue(store, {
     thread: `t-${to}`,
     from: "human",
     to,

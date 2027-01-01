@@ -1,8 +1,9 @@
 // Where a calibration's labels come from: the human's (and feedback) or an
 // agent's, and which judge rows an agent label may be compared with.
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { openDatabase } from "../../../src/adapters/sqlite/schema.ts";
-import { SqliteEvals } from "../../../src/features/evals/adapters/sqlite.ts";
+import { openDatabase } from "../../../src/adapters/out/sqlite/schema.ts";
+import { SqliteDecisionReader } from "../../../src/adapters/out/sqlite/sqlite-decision.reader.ts";
+import { SqliteEvals } from "../../../src/features/evals/adapters/out/sqlite/sqlite.ts";
 import { calibrationRows } from "../../../src/features/evals/app/labels.ts";
 import { calibrationLines } from "../../../src/features/evals/app/render.ts";
 import {
@@ -19,7 +20,7 @@ let store: SqliteEvals;
 
 beforeEach(() => {
   db = openDatabase(":memory:");
-  store = new SqliteEvals(db);
+  store = new SqliteEvals(db, new SqliteDecisionReader(db));
 });
 afterEach(() => db.close());
 

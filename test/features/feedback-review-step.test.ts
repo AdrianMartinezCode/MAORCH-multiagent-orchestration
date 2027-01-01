@@ -5,14 +5,11 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import Database from "better-sqlite3";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { FsAgent } from "../../src/adapters/definitions/agents.ts";
-import { fsDefinitions } from "../../src/adapters/definitions/definitions.ts";
-import type { FakeScript } from "../../src/adapters/fake/fake-model.ts";
-import { createApp } from "../../src/adapters/http/app.ts";
-import { systemIds } from "../../src/adapters/system/ids.ts";
+import { FsAgentFolderReader } from "../../src/adapters/out/definitions/fs-agent-folder.reader.ts";
+import type { FakeScript } from "../../src/adapters/out/fake/fake-model.ts";
+import { systemIds } from "../../src/adapters/out/system/ids.ts";
 import { type ActContext, runTool } from "../../src/core/app/act.ts";
-import { decideApproval } from "../../src/core/app/approvals.ts";
-import type { PluginRoot } from "../../src/core/domain/plugin-root.ts";
+import type { PluginRoot } from "../../src/core/plugin/domain/model/plugin-root.ts";
 import type {
   NoteReview,
   NoteReviewInput,
@@ -24,6 +21,17 @@ import { gitRepo } from "../git.ts";
 import { Harness, text, toolCall } from "../harness.ts";
 import { hostPorts } from "../ports.ts";
 import { prolog } from "../prolog.ts";
+import { fsProject, projectDeps } from "../support/agents.ts";
+import { createApp } from "../support/app.ts";
+import { addExternal } from "../support/externals.ts";
+import { enqueue } from "../support/messages.ts";
+import { seedTask } from "../support/seed-task.ts";
+import {
+  approvalApi,
+  decideApproval,
+  taskApi,
+  taskPorts,
+} from "../support/tasks.ts";
 
 const BASE = "http://127.0.0.1:7777";
 const NOTE = "End every intro with a one-line summary.";
@@ -100,7 +108,7 @@ async function setup(curator: FakeScript = [], count = 1) {
     port: 7777,
     ...prolog(agentsDir),
   });
-  token = h.store.externals.add("term").token;
+  token = addExternal(h.store.externals, "term").token;
   const transport = new StreamableHTTPClientTransport(
     new URL(`${BASE}/mcp/external`),
     {
@@ -152,9 +160,13 @@ function propose(
 ) {
   const agentsDir = join(h.root, "agents");
   const thread = h.store.tasks.get(triage)?.thread as string;
-  const definitions = fsDefinitions(agentsDir, plugins);
+  const project = fsProject(agentsDir, plugins);
+  const gate = prolog(agentsDir, {
+    plugins,
+    granted: (a, key) => h.store.approvals.grantFor(a, key) !== null,
+  }).gate;
   const ctx: ActContext = {
-    trigger: h.store.enqueue({
+    trigger: enqueue(h.store, {
       thread,
       from: "human",
       to: agent,
@@ -162,21 +174,24 @@ function propose(
       body: "triage",
       hops: 0,
     }),
-    spec: definitions.spec(agent) as ActContext["spec"],
-    agent: new FsAgent({
+    spec: project.agents.find(agent) as ActContext["spec"],
+    agent: new FsAgentFolderReader({
       dir: join(agentsDir, agent),
       memoryRoot: join(h.root, "data", "memory"),
     }),
-    gate: prolog(agentsDir, {
-      plugins,
-      granted: (a, key) => h.store.approvals.grantFor(a, key) !== null,
-    }).gate,
-    workspace: hostPorts.workspace,
-    definitions,
+    gate,
+    ...projectDeps(project),
+    tasks: taskApi({
+      store: h.store,
+      gate,
+      project,
+      clock: systemClock,
+      ...hostPorts,
+    }),
     ids: systemIds,
     clock: systemClock,
     thread: { id: thread, hops: 0, turns: 0 },
-    approvals: { store: h.store, actionKey: hostPorts.actionKey },
+    approvals: { ...approvalApi({ store: h.store }), store: h.store },
     audit: (entry) => {
       audited.push(entry);
     },
@@ -209,14 +224,14 @@ describe("the rated agent's review of a proposed note (ADR 0184)", () => {
     const curator: FakeScript = [];
     const { runner, fb, triage, note } = await setup(curator);
     curator.push([toolCall("amend_memory", note())], [text("Done.")]);
-    const decide = vi.spyOn(h.store.approvals, "decide");
+    const add = vi.spyOn(h.store.approvals, "add");
     const before = h.store.tasks.get(triage)?.costUsd ?? 0;
     await runner.runOnce();
 
     expect(notes()).toEqual([tagged(fb)]);
     expect(pending()).toEqual([]);
     expect(calls).toHaveLength(1);
-    const id = decide.mock.calls[0]?.[0] as string;
+    const id = add.mock.calls[0]?.[0].id as string;
     expect(h.store.approvals.get(id)).toMatchObject({
       status: "used",
       decidedBy: "writer",
@@ -294,7 +309,7 @@ describe("the rated agent's review of a proposed note (ADR 0184)", () => {
 
   it("adds the review's cost to the triage task's parent too", async () => {
     const { triage, note } = await setup();
-    const parent = h.store.tasks.create({
+    const parent = seedTask(h.store.tasks, {
       agent: "curator",
       requestedBy: "human",
       input: "Parent.",
@@ -411,7 +426,11 @@ describe("the rated agent's review of a proposed note (ADR 0184)", () => {
         },
       ]);
       expect(notes()).toEqual([]);
-      decideApproval({ store: h.store }, pending()[0]?.id as string, true);
+      decideApproval(
+        { store: h.store, tasks: taskPorts(h.store) },
+        pending()[0]?.id as string,
+        true,
+      );
       await propose(triage, note());
       expect(notes()).toEqual([tagged(fb)]);
       expect(calls).toHaveLength(1);
@@ -436,7 +455,7 @@ describe("the rated agent's review of a proposed note (ADR 0184)", () => {
     const { triage, note } = await setup();
     await propose(triage, note());
     const first = pending()[0]?.id as string;
-    decideApproval({ store: h.store }, first, false);
+    decideApproval({ store: h.store, tasks: taskPorts(h.store) }, first, false);
     await propose(triage, note());
     expect(calls).toHaveLength(1);
     expect(pending()).toHaveLength(1);
@@ -451,7 +470,7 @@ describe("the rated agent's review of a proposed note (ADR 0184)", () => {
     answers = ["unsure"];
     await propose(triage, note({ op: "forget", note: "five lines" }));
     const first = pending()[0]?.id as string;
-    decideApproval({ store: h.store }, first, false);
+    decideApproval({ store: h.store, tasks: taskPorts(h.store) }, first, false);
     await propose(triage, note({ op: "forget", note: "under five lines" }));
     expect(calls).toHaveLength(2);
     expect(notes()).toEqual([tagged(fb, full)]);
@@ -477,6 +496,8 @@ describe("the rated agent's review of a proposed note (ADR 0184)", () => {
     release();
     await first;
     expect(calls).toHaveLength(1);
+    await propose(triage, note({ note: "Another." }));
+    expect(calls).toHaveLength(2);
   });
 
   it("grants and writes nothing when the triage task is cancelled during the review", async () => {
@@ -569,7 +590,7 @@ describe("the rated agent's review of a proposed note (ADR 0184)", () => {
     rate(fb, "writer");
     await propose(triage, note({ note: "Another." }));
     expect(calls.map((c) => c.systemPrompt)).toEqual([
-      fsDefinitions(join(h.root, "agents"), [audio]).spec("audio.mixer")
+      fsProject(join(h.root, "agents"), [audio]).agents.find("audio.mixer")
         ?.systemPrompt,
       "You are writer.",
     ]);
@@ -622,7 +643,11 @@ describe("the rated agent's review of a proposed note (ADR 0184)", () => {
       const { triage, note } = await setup();
       await propose(triage, note({ note: "Always X." }));
       const first = pending()[0]?.id as string;
-      decideApproval({ store: h.store }, first, false);
+      decideApproval(
+        { store: h.store, tasks: taskPorts(h.store) },
+        first,
+        false,
+      );
       await propose(triage, note({ note: again }));
       expect(calls).toHaveLength(1);
       expect(pending()).toMatchObject([{ args: { note: "Always X." } }]);
@@ -680,7 +705,7 @@ describe("the rated agent's review of a proposed note (ADR 0184)", () => {
     await propose(triage, note({ op: "forget", note: "five lines" }));
     const first = pending()[0]?.id as string;
     await propose(triage, note({ op: "forget", note: "under five lines" }));
-    decideApproval({ store: h.store }, first, true);
+    decideApproval({ store: h.store, tasks: taskPorts(h.store) }, first, true);
     await propose(triage, note({ op: "forget", note: "five lines" }));
     expect(notes()).toEqual([]);
     expect(pending()).toEqual([]);
@@ -805,7 +830,7 @@ describe("the rated agent's review of a proposed note (ADR 0184)", () => {
     await propose(b.triage, inB);
     expect(pending().map((p) => p.args.feedbackId)).toEqual([a.fb, b.fb]);
     const [first, second] = pending().map((p) => p.id) as [string, string];
-    decideApproval({ store: h.store }, first, true);
+    decideApproval({ store: h.store, tasks: taskPorts(h.store) }, first, true);
     await propose(b.triage, inB);
     expect(notes()).toEqual([]);
     expect(pending().map((p) => p.id)).toEqual([second]);
@@ -850,5 +875,65 @@ describe("the rated agent's review of a proposed note (ADR 0184)", () => {
     expect(pending()[0]?.args.feedbackId).toBe(a.fb);
     expect(calls).toHaveLength(2);
     expect(notes()).toEqual([tagged(a.fb, full)]);
+  });
+
+  /** A call that failed is no accept: nothing granted, recorded or written. */
+  function nothingAccepted(fb: string) {
+    expect(notes()).toEqual([]);
+    expect(h.store.approvals.open()).toEqual([]);
+    expect(actions(fb)).toEqual([]);
+  }
+
+  it("reviews the same note again after preparing its review threw", async () => {
+    const { fb, triage, note } = await setup();
+    const get = h.store.feedback.get.bind(h.store.feedback);
+    // Only the review's input reads the categories.
+    const broken = vi
+      .spyOn(h.store.feedback, "get")
+      .mockImplementation((id) => {
+        const found = get(id);
+        return (
+          found &&
+          Object.defineProperty({ ...found }, "categories", {
+            get: () => {
+              throw new Error("boom");
+            },
+          })
+        );
+      });
+    await expect(propose(triage, note())).rejects.toThrow("boom");
+    broken.mockRestore();
+    expect(calls).toEqual([]);
+    nothingAccepted(fb);
+    expect(await propose(triage, note())).not.toContain("under review");
+    expect(calls).toHaveLength(1);
+    expect(notes()).toEqual([tagged(fb)]);
+  });
+
+  it("reviews the same note again after the reviewer threw synchronously", async () => {
+    let thrown = false;
+    setNoteReviewer({
+      review(input) {
+        if (thrown) return fake.review(input);
+        thrown = true;
+        throw new Error("boom");
+      },
+    });
+    const { fb, triage, note } = await setup();
+    await expect(propose(triage, note())).rejects.toThrow("boom");
+    nothingAccepted(fb);
+    expect(await propose(triage, note())).not.toContain("under review");
+    expect(calls).toHaveLength(1);
+    expect(notes()).toEqual([tagged(fb)]);
+  });
+
+  it("reviews the same note again after the reviewer's promise rejected", async () => {
+    answers = [() => Promise.reject(new Error("boom"))];
+    const { fb, triage, note } = await setup();
+    await expect(propose(triage, note())).rejects.toThrow("boom");
+    nothingAccepted(fb);
+    expect(await propose(triage, note())).not.toContain("under review");
+    expect(calls).toHaveLength(2);
+    expect(notes()).toEqual([tagged(fb)]);
   });
 });

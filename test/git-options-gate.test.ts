@@ -4,7 +4,7 @@
 // (test/rules-golden.json has a few of these for each of them).
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { loadSpecs } from "../src/adapters/definitions/agents.ts";
+import { loadSpecs } from "../src/adapters/out/definitions/agents.ts";
 import { prolog } from "./prolog.ts";
 
 const agentsDir = join(import.meta.dirname, "..", "agents");
@@ -14,7 +14,7 @@ const { gate } = prolog(agentsDir);
 const ask = async (agent: string, command: string, extra: string[] = []) => {
   const spec = specs.find((s) => s.id === agent);
   if (!spec) throw new Error(`no agent ${agent}`);
-  const r = await gate({
+  const r = await gate.decide({
     agent,
     spec: { ...spec, bash: [...spec.bash, ...extra] },
     action: { kind: "tool", tool: "Bash", input: { command } },

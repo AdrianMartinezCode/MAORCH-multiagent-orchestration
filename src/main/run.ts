@@ -1,18 +1,18 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
-import type { CommandContext } from "../adapters/cli/commands.ts";
-import { formatOutcome } from "../adapters/cli/format.ts";
-import { stopAllProcesses } from "../adapters/headless/process.ts";
-import { systemClock } from "../adapters/system/clock.ts";
-import { systemIds } from "../adapters/system/ids.ts";
+import type { CommandContext } from "../adapters/in/cli/commands.ts";
+import { formatOutcome } from "../adapters/in/cli/format.ts";
+import { stopAllProcesses } from "../adapters/out/headless/process.ts";
+import { systemClock } from "../adapters/out/system/clock.ts";
+import { systemIds } from "../adapters/out/system/ids.ts";
 import {
   closeWithin,
   DRAIN_MS,
   respawn,
   restart,
-} from "../adapters/system/self-update.ts";
-import { lockDatabase } from "../adapters/system/server-lock.ts";
-import { registryFileFor } from "../features/plugins/adapters/wiring.ts";
+} from "../adapters/out/system/self-update.ts";
+import { lockDatabase } from "../adapters/out/system/server-lock.ts";
+import { registryFileFor } from "../features/plugins/adapters/out/fs/wiring.ts";
 import { type Stack, startStack } from "./stack.ts";
 
 /** The CLI adapter takes its clock and ids from here until `main/` builds them (phase 6). */

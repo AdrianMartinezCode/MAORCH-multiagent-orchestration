@@ -1,8 +1,9 @@
 // The reports inbox: one service behind every trigger (ADR 0173, E7 piece 1).
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { openDatabase } from "../../../src/adapters/sqlite/schema.ts";
-import { EVALS_MIGRATION_V24 } from "../../../src/features/evals/adapters/migration.ts";
-import { SqliteEvals } from "../../../src/features/evals/adapters/sqlite.ts";
+import { openDatabase } from "../../../src/adapters/out/sqlite/schema.ts";
+import { SqliteDecisionReader } from "../../../src/adapters/out/sqlite/sqlite-decision.reader.ts";
+import { EVALS_MIGRATION_V24 } from "../../../src/features/evals/adapters/out/sqlite/migration.ts";
+import { SqliteEvals } from "../../../src/features/evals/adapters/out/sqlite/sqlite.ts";
 import {
   closeReport,
   openReport,
@@ -68,7 +69,7 @@ const task = (
 
 beforeEach(() => {
   db = openDatabase(":memory:");
-  store = new SqliteEvals(db);
+  store = new SqliteEvals(db, new SqliteDecisionReader(db));
   now = Date.parse("2026-12-19T10:00:00.000Z");
   n = 0;
   starts.length = 0;

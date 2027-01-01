@@ -1,15 +1,15 @@
 // The cases of the gate's golden decisions (test/rules-golden.test.ts) over the
 // project's real agents/ and teams/: every agent folder (sorted) is asked
 // every case, and each answer is "<decision> <rule>". The tracer test
-// (test/gate-trace-golden.test.ts) asks the same cases. The specs are read as
+// (test/gate-trace-golden.ts) asks the same cases. The specs are read as
 // the server reads them, so team_member/2 and team_lead/2 exist; the workdir
 // is fixed, so no machine path reaches a decision. Editing an agent's
 // frontmatter or rules, or a team, changes the golden on purpose: re-record it.
 import { join } from "node:path";
-import { loadSpecs } from "../src/adapters/definitions/agents.ts";
-import type { AgentSpec } from "../src/core/domain/types.ts";
+import { loadSpecs } from "../src/adapters/out/definitions/agents.ts";
+import type { AgentSpec } from "../src/core/agent/domain/model/agent-spec.ts";
+import type { GateInput } from "../src/core/gate/domain/model/gate-input.ts";
 import type { FeatureAction } from "../src/features/types.ts";
-import type { GateInput } from "../src/ports/gate.ts";
 
 export const AGENTS = join(import.meta.dirname, "..", "agents");
 

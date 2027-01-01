@@ -1,7 +1,7 @@
 // How feedback reads in tool results, the API and the CLI (ADR 0126).
 
+import type { TaskState } from "../../../core/task/domain/model/task-state.ts";
 import type { Repositories } from "../../../ports/store/store.ts";
-import type { TaskState } from "../../../ports/store/task.ts";
 import type { Feedback } from "../ports/store.ts";
 
 export type FeedbackView = Feedback & {

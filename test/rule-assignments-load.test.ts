@@ -20,9 +20,9 @@ import {
   loadRuleAssignments,
   type RuleAssignments,
   readCatalogue,
-} from "../src/adapters/definitions/rule-assignments.ts";
-import type { PluginRoot } from "../src/core/domain/plugin-root.ts";
-import type { Catalogue } from "../src/core/domain/rule-assignments.ts";
+} from "../src/adapters/out/definitions/rule-assignments.ts";
+import type { Catalogue } from "../src/core/gate/domain/model/rule-assignments.ts";
+import type { PluginRoot } from "../src/core/plugin/domain/model/plugin-root.ts";
 import { RULES_DIR } from "./prolog.ts";
 
 const repo = join(import.meta.dirname, "..");

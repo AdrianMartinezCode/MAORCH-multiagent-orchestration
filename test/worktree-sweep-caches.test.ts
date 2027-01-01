@@ -11,11 +11,15 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { fsDefinitions } from "../src/adapters/definitions/definitions.ts";
-import type { Gh } from "../src/adapters/git/sweep-facts.ts";
-import { folderBlockers, planSweep } from "../src/adapters/git/sweep-plan.ts";
-import { ensureWorktree } from "../src/adapters/git/worktree.ts";
-import { SqliteStore } from "../src/adapters/sqlite/sqlite-store.ts";
+import type { Gh } from "../src/adapters/out/git/sweep-facts.ts";
+import {
+  folderBlockers,
+  planSweep,
+} from "../src/adapters/out/git/sweep-plan.ts";
+import { ensureWorktree } from "../src/adapters/out/git/worktree.ts";
+import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { fsProject } from "./support/agents.ts";
+import { moveTask, seedTask } from "./support/seed-task.ts";
 import { noProcesses } from "./sweep-processes.ts";
 
 // Files inside a tool cache that ignores itself do not keep a worktree.
@@ -112,14 +116,14 @@ describe("planSweep and tool caches", () => {
       "res/agent.md",
       "---\nroute: claude-code\nworkspace: repo\nkind: instantiated\n---\nRead.\n",
     );
-    const id = store.tasks.create({
+    const id = seedTask(store.tasks, {
       agent: "res",
       requestedBy: "human",
       input: "do it",
       workspace: repo,
     }).id;
-    store.tasks.setState(id, "working");
-    store.tasks.setState(id, "completed");
+    moveTask(store.tasks, id, "working");
+    moveTask(store.tasks, id, "completed");
     const wt = ensureWorktree("res", repo, trees, `task:${id}`);
     write(wt, ".pytest_cache/.gitignore", "*\n");
     write(wt, ".pytest_cache/README.md", "cache\n");
@@ -128,7 +132,7 @@ describe("planSweep and tool caches", () => {
 
     const planned = await planSweep({
       store,
-      definitions: fsDefinitions(agents),
+      specs: () => fsProject(agents).agents.all(),
       worktreesDir: trees,
       gh,
       fetch: true,

@@ -1,9 +1,11 @@
-import type { Approval } from "./approval.ts";
-import type { StepDecision } from "./gate.ts";
+import type { AgentId } from "../agent/domain/model/agent-id.ts";
+import type { Approval } from "../approval/domain/model/approval.ts";
+import type { StepDecision } from "../gate/domain/model/gate-result.ts";
+import type { Message } from "../message/domain/model/message.ts";
+import type { Question } from "../question/domain/model/question.ts";
 import type { TurnMetrics } from "./metrics.ts";
-import type { Question } from "./question.ts";
+import type { ToolCall } from "./tool.ts";
 import type { TurnStatus } from "./turn.ts";
-import type { AgentId, Envelope, ToolCall } from "./types.ts";
 
 /**
  * What the loop is doing right now. Not stored: the store keeps the durable record
@@ -11,8 +13,8 @@ import type { AgentId, Envelope, ToolCall } from "./types.ts";
  */
 export type LiveEventBody =
   /** A message became durable: posted by the human or committed by a turn. */
-  | { type: "message_queued"; message: Envelope }
-  | { type: "turn_started"; agent: AgentId; message: Envelope }
+  | { type: "message_queued"; message: Message }
+  | { type: "turn_started"; agent: AgentId; message: Message }
   | {
       type: "model_call";
       agent: AgentId;

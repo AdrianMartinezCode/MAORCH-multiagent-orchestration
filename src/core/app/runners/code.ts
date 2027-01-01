@@ -4,21 +4,23 @@
 // the turn in one transaction.
 
 import type { Clock } from "../../../ports/clock.ts";
-import type { Definitions } from "../../../ports/definitions.ts";
 import type { EventPublisher } from "../../../ports/events.ts";
-import type { Gate } from "../../../ports/gate.ts";
 import type { Ids } from "../../../ports/ids.ts";
 import type { AgentRunner, TurnResult } from "../../../ports/runner.ts";
-import type { MessageQueue } from "../../../ports/store/queue.ts";
-import type { ThreadQueries } from "../../../ports/store/thread.ts";
-import type { Workspace } from "../../../ports/workspace.ts";
-import type { Agent } from "../../domain/agent.ts";
-import { turnInfo } from "../../domain/agent-code.ts";
-import type { Envelope } from "../../domain/types.ts";
-import type { ActStore } from "../act.ts";
-import type { ActionKey } from "../approvals.ts";
+import { turnInfo } from "../../agent/domain/model/agent-code.ts";
+import type { AgentFolderReader } from "../../agent/ports/out/agent-folder.reader.ts";
+import type { ActionPolicy } from "../../gate/ports/out/action.policy.ts";
+import type { Message } from "../../message/domain/model/message.ts";
+import type { MessageQueue } from "../../message/ports/out/message.queue.ts";
+import type { ThreadReader } from "../../message/ports/out/thread.reader.ts";
+import type {
+  ActStore,
+  ApprovalUseCases,
+  EntityDeps,
+  TaskReads,
+} from "../act.ts";
 import type { CancelRegistry } from "../cancel.ts";
-import { type CommitStore, commitTurn } from "../commit.ts";
+import { type CommitStore, type CommitTasks, commitTurn } from "../commit.ts";
 import { HISTORY_LIMIT } from "../context.ts";
 import { threadContext } from "../thread-context.ts";
 import { whenFree } from "../when-free.ts";
@@ -29,25 +31,25 @@ export type CodeRunnerDeps = {
   store: CommitStore &
     ActStore &
     Pick<MessageQueue, "release" | "history"> &
-    Pick<ThreadQueries, "threadTurns" | "threadTainted">;
-  gate: Gate;
-  actionKey: ActionKey;
+    Pick<ThreadReader, "threadTurns" | "threadTainted">;
+  /** What the turn's commit and its tools ask of the task entity. */
+  tasks: CommitTasks & TaskReads;
+  gate: ActionPolicy;
+  approvals: ApprovalUseCases;
   ids: Ids;
   clock: Clock;
-  workspace: Workspace;
-  definitions: Definitions;
   events?: EventPublisher;
   /** For the plugin tools (ADR 0160). */
   pluginsFile?: string;
   cancels?: CancelRegistry;
-};
+} & EntityDeps;
 
 export class CodeRunner implements AgentRunner {
   constructor(private readonly deps: CodeRunnerDeps) {}
 
   async deliver(
-    message: Envelope,
-    agent: Agent,
+    message: Message,
+    agent: AgentFolderReader,
     signal?: AbortSignal,
   ): Promise<TurnResult> {
     const { store, events, clock } = this.deps;
@@ -98,7 +100,7 @@ export class CodeRunner implements AgentRunner {
         taskOps: fx.taskOps,
       };
       await whenFree(clock, "commit turn", () =>
-        commitTurn(store, commit, events),
+        commitTurn(store, commit, this.deps.tasks, events),
       );
       return { status: "done", output };
     } catch (err) {

@@ -1,6 +1,6 @@
-import { emitCancelled } from "../../../core/app/dismiss.ts";
-import { applyTaskOps } from "../../../core/app/tasks.ts";
-import { isFinal } from "../../../core/domain/task.ts";
+import { AnnounceEndedThreadsCommand } from "../../../core/message/commands/announce-ended-threads/announce-ended-threads.command.ts";
+import { ApplyTaskChangesCommand } from "../../../core/task/commands/apply-task-changes/apply-task-changes.command.ts";
+import { Task } from "../../../core/task/domain/model/task.ts";
 import { PluginError } from "../domain/plugin.ts";
 import { entryOf, type PluginsDeps } from "./deps.ts";
 
@@ -22,7 +22,7 @@ export function unregister(
   const { store } = deps.tasks;
   const open = store.tasks
     .list({ limit: 1_000_000 })
-    .filter((t) => t.agent.startsWith(`${id}.`) && !isFinal(t.state))
+    .filter((t) => t.agent.startsWith(`${id}.`) && !Task.isFinal(t.state))
     .map((t) => t.id);
   if (open.length > 0 && !opts.force) {
     throw new PluginError(
@@ -32,17 +32,20 @@ export function unregister(
     );
   }
   const { queued, cancelled } = store.transaction(() =>
-    applyTaskOps(
-      store,
-      open.map((taskId) => ({
-        op: "cancel" as const,
-        taskId,
-        by: "human" as const,
-        reason: PLUGIN_REMOVED,
-      })),
+    deps.tasks.applyTaskChanges.execute(
+      new ApplyTaskChangesCommand(
+        open.map((taskId) => ({
+          op: "cancel" as const,
+          taskId,
+          by: "human" as const,
+          reason: PLUGIN_REMOVED,
+        })),
+      ),
     ),
   );
-  emitCancelled(deps.tasks, cancelled);
+  deps.tasks.announceEndedThreads.execute(
+    new AnnounceEndedThreadsCommand(cancelled),
+  );
   for (const message of queued) {
     deps.tasks.events?.emit({ type: "message_queued", message });
   }

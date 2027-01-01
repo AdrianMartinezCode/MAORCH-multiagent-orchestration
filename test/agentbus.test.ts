@@ -11,16 +11,18 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { FsAgent as Agent } from "../src/adapters/definitions/agents.ts";
-import { createApp } from "../src/adapters/http/app.ts";
-import { EventBus } from "../src/adapters/memory/event-bus.ts";
-import { SqliteStore } from "../src/adapters/sqlite/sqlite-store.ts";
-import { systemIds } from "../src/adapters/system/ids.ts";
+import { FsAgentFolderReader as Agent } from "../src/adapters/out/definitions/fs-agent-folder.reader.ts";
+import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
+import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { systemIds } from "../src/adapters/out/system/ids.ts";
 import { commitTurn } from "../src/core/app/commit.ts";
 import { type OpenTurn, TurnRegistry } from "../src/core/app/turns.ts";
 import type { LiveEvent } from "../src/core/domain/events.ts";
 import { systemClock } from "./clock.ts";
 import { prolog } from "./prolog.ts";
+import { createApp } from "./support/app.ts";
+import { enqueue } from "./support/messages.ts";
+import { taskPorts } from "./support/tasks.ts";
 
 const PORT = 7777;
 const BASE = `http://127.0.0.1:${PORT}`;
@@ -58,7 +60,7 @@ beforeEach(() => {
     turns,
     ...prolog(join(root, "agents")),
   });
-  store.enqueue({
+  enqueue(store, {
     thread: "t1",
     from: "planner",
     to: "coder",
@@ -196,6 +198,7 @@ describe("agentbus MCP endpoint", () => {
         toolCalls: turn.toolCalls,
         outgoing: turn.outgoing,
       },
+      taskPorts(store, bus),
       bus,
     );
     turns.close(turn.token);

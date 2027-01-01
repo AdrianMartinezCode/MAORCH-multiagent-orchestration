@@ -1,14 +1,27 @@
 import { isFeatureAction, registry } from "../../../features/registry.ts";
 import type { FeatureAction } from "../../../features/types.ts";
-import type { GateInput } from "../../../ports/gate.ts";
-import { resolveAction } from "../../domain/address.ts";
-import { auditDetail } from "../../domain/gate.ts";
-import type { Action, Envelope, GateResult } from "../../domain/types.ts";
+import type { Repositories } from "../../../ports/store/store.ts";
+import { UnknownTeamError } from "../../agent/domain/errors/unknown-team.error.ts";
+import {
+  addressedTo,
+  addressOf,
+  type Target,
+} from "../../agent/domain/model/team-address.ts";
+import { ResolveAddressQuery } from "../../agent/queries/resolve-address/resolve-address.query.ts";
+import { SettleApprovalCommand } from "../../approval/commands/settle-approval/settle-approval.command.ts";
+import type { SettleApprovalPort } from "../../approval/ports/in/settle-approval.port.ts";
+import type { Action } from "../../gate/domain/model/action.ts";
+import {
+  actionLabel,
+  auditEntry,
+} from "../../gate/domain/model/audit-entry.ts";
+import type { GateInput } from "../../gate/domain/model/gate-input.ts";
+import type { GateResult } from "../../gate/domain/model/gate-result.ts";
+import type { Message } from "../../message/domain/model/message.ts";
+import { actingWorkspace } from "../../task/domain/model/task-workspace.ts";
 import type { ToolOutcome } from "../act.ts";
-import { type SettleDeps, settle } from "../approvals.ts";
 import { runCapabilityTool } from "../capability-tool.ts";
 import { runCodeTool } from "../code-tool.ts";
-import { actingWorkspace } from "../task-guards.ts";
 import { toAction } from "../tools.ts";
 import type {
   BaseContext,
@@ -23,9 +36,10 @@ const stop = (state: ChainState, error: string) => {
 
 /** How approvals and audit name the call: its label, or the action's kind and arguments. */
 function labelOf<C extends BaseContext>(state: ChainState<C>) {
-  if (state.label) return state.label;
-  const { kind, ...args } = state.action as NonNullable<ChainState["action"]>;
-  return { action: kind, args };
+  return (
+    state.label ??
+    actionLabel(state.action as NonNullable<ChainState["action"]>)
+  );
 }
 
 /** Parse the call; `team:<id>` becomes the team's lead before any check looks at the target (ADR 0096). */
@@ -67,10 +81,21 @@ const resolve: Interceptor = {
       state.action = parsed.action;
       return next();
     }
-    const addressed = resolveAction(state.ctx.definitions, parsed.action);
-    if ("error" in addressed) return stop(state, addressed.error);
-    state.action = addressed.action;
-    if (addressed.team) state.team = addressed.team;
+    const address = addressOf(parsed.action);
+    if (address === undefined) {
+      state.action = parsed.action;
+      return next();
+    }
+    let target: Target;
+    try {
+      const query = new ResolveAddressQuery(address);
+      target = ctx.agents.resolveAddress.execute(query);
+    } catch (e) {
+      if (!(e instanceof UnknownTeamError)) throw e;
+      return stop(state, e.message);
+    }
+    state.action = addressedTo(parsed.action, target);
+    if (target.team) state.team = target.team;
     await next();
   },
 };
@@ -88,7 +113,8 @@ const guards: Interceptor = {
     // A message to a plugin's agent needs the task's workspace (ADR 0164).
     if (action.kind === "send_message") {
       const { spec, trigger, approvals } = state.ctx;
-      const workspace = actingWorkspace(approvals.store, trigger.thread, spec);
+      const task = approvals.store.tasks.ofThread(trigger.thread);
+      const workspace = actingWorkspace(task, spec);
       if (workspace) state.facts = { workspace };
     }
     await next();
@@ -136,15 +162,18 @@ export const gate: Interceptor<BaseContext> = {
       ...(team && { team }),
     };
     state.input = input;
-    state.gateResult = await state.ctx.gate(input);
+    state.gateResult = await state.ctx.gate.decide(input);
     await next();
   },
 };
 
 /** A path whose calls an approval can settle: it has the store and a trigger. */
 export type ApprovalContext = BaseContext & {
-  approvals: SettleDeps;
-  trigger: Envelope;
+  approvals: {
+    settle: SettleApprovalPort;
+    store: Pick<Repositories, "tasks">;
+  };
+  trigger: Message;
 };
 
 /** Record an `ask` or use a grant (ADR 0037). */
@@ -153,11 +182,13 @@ export const approvals: Interceptor<ApprovalContext> = {
   id: "core:approvals",
   core: true,
   async run(state, next) {
-    const settled = settle(
-      state.ctx.approvals,
-      state.input as NonNullable<ChainState["input"]>,
-      state.gateResult as NonNullable<ChainState["gateResult"]>,
-      { ...labelOf(state), trigger: state.ctx.trigger },
+    const settled = state.ctx.approvals.settle.execute(
+      new SettleApprovalCommand(
+        state.input as NonNullable<ChainState["input"]>,
+        state.gateResult as NonNullable<ChainState["gateResult"]>,
+        labelOf(state),
+        state.ctx.trigger,
+      ),
     );
     state.result = settled.result;
     state.text = settled.text;
@@ -234,15 +265,8 @@ export const audit: Interceptor<BaseContext> = {
   core: true,
   async run(state, next) {
     const result = state.result as NonNullable<ChainState["result"]>;
-    const { messageId } = state.ctx;
-    state.ctx.audit({
-      agent: state.ctx.agentId,
-      ...labelOf(state),
-      decision: result.decision,
-      rule: result.rule,
-      ...(messageId !== undefined && { messageId }),
-      ...auditDetail(result),
-    });
+    const { agentId, messageId } = state.ctx;
+    state.ctx.audit(auditEntry(agentId, labelOf(state), result, messageId));
     await next();
   },
 };

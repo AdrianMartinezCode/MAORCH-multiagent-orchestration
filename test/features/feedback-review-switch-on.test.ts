@@ -3,13 +3,11 @@ import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { FsAgent } from "../../src/adapters/definitions/agents.ts";
-import { fsDefinitions } from "../../src/adapters/definitions/definitions.ts";
-import { createApp } from "../../src/adapters/http/app.ts";
-import { systemIds } from "../../src/adapters/system/ids.ts";
+import { FsAgentFolderReader } from "../../src/adapters/out/definitions/fs-agent-folder.reader.ts";
+import { systemIds } from "../../src/adapters/out/system/ids.ts";
 import { type ActContext, runTool } from "../../src/core/app/act.ts";
-import { createClaudeReviewer } from "../../src/features/feedback/adapters/claude-reviewer.ts";
-import { FEEDBACK_CLI } from "../../src/features/feedback/adapters/cli.ts";
+import { FEEDBACK_CLI } from "../../src/features/feedback/adapters/in/cli/cli.ts";
+import { createClaudeReviewer } from "../../src/features/feedback/adapters/out/claude/claude-reviewer.ts";
 import type {
   NoteReview,
   NoteReviewInput,
@@ -21,11 +19,16 @@ import { systemClock } from "../clock.ts";
 import { Harness, text } from "../harness.ts";
 import { hostPorts } from "../ports.ts";
 import { prolog } from "../prolog.ts";
+import { fsProject, projectDeps } from "../support/agents.ts";
+import { createApp } from "../support/app.ts";
+import { addExternal } from "../support/externals.ts";
+import { enqueue } from "../support/messages.ts";
+import { approvalApi, taskApi } from "../support/tasks.ts";
 
 /** What the stand-in for the Claude reviewer was asked: no test starts `claude`. */
 const claude = vi.hoisted(() => ({ calls: [] as unknown[] }));
 vi.mock(
-  "../../src/features/feedback/adapters/claude-reviewer.ts",
+  "../../src/features/feedback/adapters/out/claude/claude-reviewer.ts",
   async (original) => ({
     ...(await original<object>()),
     createClaudeReviewer: vi.fn(() => ({
@@ -92,7 +95,7 @@ async function setup() {
     port: 7777,
     ...prolog(agentsDir),
   });
-  const token = h.store.externals.add("term").token;
+  const token = addExternal(h.store.externals, "term").token;
   const transport = new StreamableHTTPClientTransport(
     new URL(`${BASE}/mcp/external`),
     {
@@ -119,9 +122,13 @@ async function setup() {
 function propose(fb: string, triage: string) {
   const agentsDir = join(h.root, "agents");
   const thread = h.store.tasks.get(triage)?.thread as string;
-  const definitions = fsDefinitions(agentsDir, []);
+  const project = fsProject(agentsDir, []);
+  const gate = prolog(agentsDir, {
+    plugins: [],
+    granted: (a, key) => h.store.approvals.grantFor(a, key) !== null,
+  }).gate;
   const ctx: ActContext = {
-    trigger: h.store.enqueue({
+    trigger: enqueue(h.store, {
       thread,
       from: "human",
       to: "curator",
@@ -129,21 +136,24 @@ function propose(fb: string, triage: string) {
       body: "triage",
       hops: 0,
     }),
-    spec: definitions.spec("curator") as ActContext["spec"],
-    agent: new FsAgent({
+    spec: project.agents.find("curator") as ActContext["spec"],
+    agent: new FsAgentFolderReader({
       dir: join(agentsDir, "curator"),
       memoryRoot: join(h.root, "data", "memory"),
     }),
-    gate: prolog(agentsDir, {
-      plugins: [],
-      granted: (a, key) => h.store.approvals.grantFor(a, key) !== null,
-    }).gate,
-    workspace: hostPorts.workspace,
-    definitions,
+    gate,
+    ...projectDeps(project),
+    tasks: taskApi({
+      store: h.store,
+      gate,
+      project,
+      clock: systemClock,
+      ...hostPorts,
+    }),
     ids: systemIds,
     clock: systemClock,
     thread: { id: thread, hops: 0, turns: 0 },
-    approvals: { store: h.store, actionKey: hostPorts.actionKey },
+    approvals: { ...approvalApi({ store: h.store }), store: h.store },
     audit: () => {},
     outgoing: [],
     questions: [],

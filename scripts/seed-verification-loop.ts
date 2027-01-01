@@ -3,22 +3,23 @@
 // asks the human. Tasks and results only; their threads hold no messages, so
 // nothing runs.
 
+import type { Task } from "../src/core/task/domain/model/task.ts";
 import type { Store } from "../src/ports/store/store.ts";
-import type { Task } from "../src/ports/store/task.ts";
+import { moveTask, seedTask } from "../test/support/seed-task.ts";
 
 const W = "verify-change";
 
 export function seedVerificationLoop(store: Store): void {
   const t = store.tasks;
   const run = (request: string, cost: number): Task => {
-    const task = t.create({
+    const task = seedTask(t, {
       agent: "lead",
       team: "dev",
       requestedBy: "external:term",
       input: `Workflow: ${W}\nWorkspace: /home/demo/app\n\n${request}`,
       budgetUsd: 8,
     });
-    t.setState(task.id, "working");
+    moveTask(t, task.id, "working");
     t.addCost(task.id, cost);
     return task;
   };
@@ -30,16 +31,16 @@ export function seedVerificationLoop(store: Store): void {
     result?: string,
     cost = 0.3,
   ) => {
-    const c = t.create({
+    const c = seedTask(t, {
       agent,
       requestedBy: "lead",
       parentTaskId: parent.id,
       input: `Workflow: ${W}, file: ${file}, iteration: ${n}/3\nWorkspace: /home/demo/app\n\nCheck branch claude/demo against the criteria.`,
       budgetUsd: 1,
     });
-    t.setState(c.id, "working");
+    moveTask(t, c.id, "working");
     t.addCost(c.id, cost);
-    if (result !== undefined) t.setState(c.id, "completed", { result });
+    if (result !== undefined) moveTask(t, c.id, "completed", { result });
   };
 
   const passed = run("Add a --json flag to `pnpm cli teams`.", 0.4);
@@ -89,7 +90,7 @@ export function seedVerificationLoop(store: Store): void {
     "Verdict: pass\n- [minor] the help text does not name --json",
     0.5,
   );
-  t.setState(passed.id, "completed", {
+  moveTask(t, passed.id, "completed", {
     result:
       "Passed in 2 iterations on `claude/teams-json`; one minor finding left.",
   });
@@ -172,7 +173,7 @@ export function seedVerificationLoop(store: Store): void {
     "Verdict: fail\n- [blocking] src/webhooks.ts:91 — the stored attempt count is never reset after a success (criterion 2)",
     0.5,
   );
-  t.setState(asking.id, "input-required", {
+  moveTask(t, asking.id, "input-required", {
     question:
       "verify-change ran out of iterations (3/3): one blocking finding is open (src/webhooks.ts:91, attempt count never reset). Accept, one more iteration, or stop?",
   });

@@ -9,20 +9,22 @@ import {
 import { join } from "node:path";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { waitNoticesCommand } from "../src/adapters/cli/notices-command.ts";
+import { waitNoticesCommand } from "../src/adapters/in/cli/subscription/notices-command.ts";
 import {
   LOG_MAX_BYTES,
   logFile,
   logWaiter,
-} from "../src/adapters/cli/notices-log.ts";
-import { pidFile } from "../src/adapters/cli/notices-pids.ts";
-import { createApp } from "../src/adapters/http/app.ts";
-import { systemIds } from "../src/adapters/system/ids.ts";
-import { subscribe } from "../src/core/app/notices.ts";
-import type { Subscriber } from "../src/ports/store/subscription.ts";
+} from "../src/adapters/in/cli/subscription/notices-log.ts";
+import { pidFile } from "../src/adapters/in/cli/subscription/notices-pids.ts";
+import { systemIds } from "../src/adapters/out/system/ids.ts";
+import type { Subscriber } from "../src/core/subscription/domain/model/subscription.ts";
 import { systemClock } from "./clock.ts";
 import { Harness, text } from "./harness.ts";
 import { prolog } from "./prolog.ts";
+import { createApp } from "./support/app.ts";
+import { addExternal } from "./support/externals.ts";
+import { moveTask, seedTask } from "./support/seed-task.ts";
+import { subscribe } from "./support/subscriptions.ts";
 
 const A: Subscriber = { caller: "external:term", session: "sess-a" };
 const STDIN = '{"session_id":"sess-a","hook_event_name":"Stop"}';
@@ -46,7 +48,7 @@ beforeEach(() => {
     taskPollMs: 10,
     ...prolog(agentsDir),
   });
-  token = h.store.externals.add("term").token;
+  token = addExternal(h.store.externals, "term").token;
 });
 afterEach(() => h.cleanup());
 
@@ -59,15 +61,15 @@ const fetchVia: typeof fetch = async (url, init) =>
 
 /** A followed task whose last notice wakes the session. */
 const followWithWakingNotice = () => {
-  h.store.tasks.create({
+  seedTask(h.store.tasks, {
     id: "t_1",
     agent: "writer",
     requestedBy: "external:term",
     input: "Draft.",
   });
   subscribe(h.store, A, "task:t_1");
-  h.store.tasks.setState("t_1", "working");
-  h.store.tasks.setState("t_1", "input-required", { question: "Tone?" });
+  moveTask(h.store.tasks, "t_1", "working");
+  moveTask(h.store.tasks, "t_1", "input-required", { question: "Tone?" });
 };
 
 const run = (fetchImpl: typeof fetch = fetchVia) => {

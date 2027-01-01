@@ -3,20 +3,20 @@
 // something (not a plain good rating) becomes a triage task for the agent
 // with handles_feedback, in the giver's own task tree, so the giver follows it.
 
-import {
-  createTask,
-  readableTask,
-  TaskError,
-  type TaskServiceDeps,
-} from "../../../core/app/task-service.ts";
-import { isFinal } from "../../../core/domain/task.ts";
-import type { AgentId } from "../../../core/domain/types.ts";
-import type { Definitions } from "../../../ports/definitions.ts";
+import type { AgentId } from "../../../core/agent/domain/model/agent-id.ts";
+import type { ListAgentSpecsPort } from "../../../core/agent/ports/in/list-agent-specs.port.ts";
+import { ListAgentSpecsQuery } from "../../../core/agent/queries/list-agent-specs/list-agent-specs.query.ts";
+import type { Caller } from "../../../core/domain/caller.ts";
+import { DomainError } from "../../../core/shared/domain.error.ts";
+import { RefusedError } from "../../../core/shared/refused.error.ts";
+import { CreateTaskCommand } from "../../../core/task/commands/create-task/create-task.command.ts";
+import { Task } from "../../../core/task/domain/model/task.ts";
+import { GetTaskQuery } from "../../../core/task/queries/get-task/get-task.query.ts";
 import type {
   Repositories,
   Transactional,
 } from "../../../ports/store/store.ts";
-import type { Caller, Task } from "../../../ports/store/task.ts";
+import type { FeatureDeps } from "../../feature-deps.ts";
 import {
   CATEGORIES,
   FEEDBACK_STATUSES,
@@ -58,7 +58,7 @@ export type GivenFeedback = {
   triageTask?: Task;
 };
 
-const bad = (msg: string) => new TaskError(msg, "bad_request");
+const bad = (msg: string) => new RefusedError(msg, "invalid");
 
 function text(v: unknown, name: string): string | undefined {
   if (v === undefined || v === null) return undefined;
@@ -82,17 +82,20 @@ function categoriesOf(v: unknown): FeedbackCategory[] {
 }
 
 /** The agent that triages feedback: the first with handles_feedback, by id. */
-export function feedbackAgent(
-  definitions: Pick<Definitions, "specs">,
-): AgentId | null {
-  return definitions.specs().find(handlesFeedback)?.id ?? null;
+export function feedbackAgent(agents: {
+  listSpecs: ListAgentSpecsPort;
+}): AgentId | null {
+  const specs = agents.listSpecs.execute(new ListAgentSpecsQuery());
+  return specs.find(handlesFeedback)?.id ?? null;
 }
 
 /** The task, if `caller` may rate it: its own tree, or any task for the human. */
-function ratedTask(deps: TaskServiceDeps, caller: Caller, id: string): Task {
-  if (caller !== "human") return readableTask(deps.store, caller, id);
+function ratedTask(deps: FeatureDeps, caller: Caller, id: string): Task {
+  if (caller !== "human") {
+    return deps.tasks.getTask.execute(new GetTaskQuery(caller, id, 0)).task;
+  }
   const task = deps.store.tasks.get(id);
-  if (!task) throw new TaskError(`no task ${id}`, "not_found");
+  if (!task) throw new RefusedError(`no task ${id}`, "not_found");
   return task;
 }
 
@@ -111,13 +114,13 @@ function triageInput(f: Feedback, task: Task): string {
  * and starts its triage when it asks for something.
  */
 export async function giveFeedback(
-  deps: TaskServiceDeps,
+  deps: FeatureDeps,
   caller: Caller,
   req: GiveFeedback,
 ): Promise<GivenFeedback> {
   const { store } = deps;
   const task = ratedTask(deps, caller, req.taskId);
-  if (!isFinal(task.state)) {
+  if (!Task.isFinal(task.state)) {
     throw bad(
       `task ${task.id} is ${task.state}; give feedback once it has ended`,
     );
@@ -136,7 +139,7 @@ export async function giveFeedback(
   const running = earlier?.triageTaskId
     ? store.tasks.get(earlier.triageTaskId)
     : null;
-  if (running && !isFinal(running.state)) {
+  if (running && !Task.isFinal(running.state)) {
     throw bad(
       `your feedback ${earlier?.id} is being triaged in task ${running.id}; answer or cancel that task first`,
     );
@@ -173,7 +176,7 @@ export async function giveFeedback(
         : "Noted; a plain good rating changes nothing. Add a comment if something should change.",
     };
   }
-  const curator = feedbackAgent(deps.definitions);
+  const curator = feedbackAgent(deps.agents);
   if (!curator) {
     return {
       feedback: feedbackView(store, fb),
@@ -181,10 +184,9 @@ export async function giveFeedback(
     };
   }
   try {
-    const triage = await createTask(deps, caller, {
-      agent: curator,
-      input: triageInput(fb, task),
-    });
+    const triage = await deps.tasks.createTask.execute(
+      new CreateTaskCommand(caller, curator, triageInput(fb, task)),
+    );
     const f = store.feedback.setTriage(fb.id, triage.id, "triaging");
     return {
       feedback: feedbackView(store, f),
@@ -192,7 +194,7 @@ export async function giveFeedback(
       triageTask: triage,
     };
   } catch (e) {
-    if (!(e instanceof TaskError)) throw e;
+    if (!(e instanceof DomainError)) throw e;
     return {
       feedback: feedbackView(store, fb),
       next: `Stored as new, but its triage did not start: ${e.message}. Send it again later to retry.`,
@@ -228,13 +230,13 @@ export function rateSubtask(
   req: Omit<GiveFeedback, "source">,
 ): FeedbackView {
   const task = store.tasks.get(req.taskId);
-  if (!task) throw new TaskError(`no task ${req.taskId}`, "not_found");
+  if (!task) throw new RefusedError(`no task ${req.taskId}`, "not_found");
   if (task.parentTaskId !== currentTask) {
     throw bad(
       `task ${task.id} is not a subtask of your task ${currentTask}; rate only the subtasks you asked for`,
     );
   }
-  if (!isFinal(task.state)) {
+  if (!Task.isFinal(task.state)) {
     throw bad(
       `task ${task.id} is ${task.state}; give feedback once it has ended`,
     );

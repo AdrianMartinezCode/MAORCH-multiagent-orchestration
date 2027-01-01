@@ -11,8 +11,8 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { GitEvalGit } from "../../../src/features/evals/adapters/eval-git.ts";
-import { GitWorkspaces } from "../../../src/features/evals/adapters/workspaces.ts";
+import { GitEvalGit } from "../../../src/features/evals/adapters/out/git/eval-git.ts";
+import { GitWorkspaces } from "../../../src/features/evals/adapters/out/git/workspaces.ts";
 
 let tmp: string;
 let fixtures: string;

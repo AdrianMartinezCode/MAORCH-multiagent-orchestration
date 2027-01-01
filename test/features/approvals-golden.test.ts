@@ -3,30 +3,34 @@
 // (then run pnpm format); otherwise any difference fails. Every entry point is
 // reached through what stays: runTool, the MCP endpoints, the stdio bridge,
 // the CLI's main(), the HTTP app, decideApproval and store.approvals.
+
 import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, it } from "vitest";
-import { FsAgent as Agent } from "../../src/adapters/definitions/agents.ts";
-import { createApp } from "../../src/adapters/http/app.ts";
-import { runStdioBridge } from "../../src/adapters/mcp/stdio-bridge.ts";
-import { EventBus } from "../../src/adapters/memory/event-bus.ts";
-import { actionKey } from "../../src/adapters/swipl/facts.ts";
-import { systemIds } from "../../src/adapters/system/ids.ts";
+import { runStdioBridge } from "../../src/adapters/in/mcp/stdio-bridge.ts";
+import { FsAgentFolderReader as Agent } from "../../src/adapters/out/definitions/fs-agent-folder.reader.ts";
+import { EventBus } from "../../src/adapters/out/memory/event-bus.ts";
+import { systemIds } from "../../src/adapters/out/system/ids.ts";
 import { runTool } from "../../src/core/app/act.ts";
-import { decideApproval } from "../../src/core/app/approvals.ts";
 import { threadContext } from "../../src/core/app/thread-context.ts";
 import { TurnRegistry } from "../../src/core/app/turns.ts";
+import type { Caller } from "../../src/core/domain/caller.ts";
 import type { LiveEvent } from "../../src/core/domain/events.ts";
-import type { GateResult } from "../../src/core/domain/types.ts";
+import type { GateInput } from "../../src/core/gate/domain/model/gate-input.ts";
+import type { GateResult } from "../../src/core/gate/domain/model/gate-result.ts";
 import { main, usage } from "../../src/main/cli-main.ts";
-import type { GateInput } from "../../src/ports/gate.ts";
-import type { Caller } from "../../src/ports/store/task.ts";
 import { ASK, GRANTED, World } from "../chain/world.ts";
 import { systemClock } from "../clock.ts";
 import { prolog } from "../prolog.ts";
+import { createApp } from "../support/app.ts";
+import { addExternal } from "../support/externals.ts";
+import { enqueue } from "../support/messages.ts";
+import { requestApproval } from "../support/seed-approval.ts";
+import { moveTask, seedTask } from "../support/seed-task.ts";
+import { approvalApi, decideApproval, taskPorts } from "../support/tasks.ts";
 import { golden, Masker } from "./golden.ts";
 
 const BASE = "http://127.0.0.1:7777";
@@ -89,7 +93,7 @@ function requestOf(text: string): string {
 
 /** A pending approval for `agent`'s Bash `command` in `thread`. */
 function pending(thread: string, agent = "writer", command = "git push") {
-  const { approval } = w.store.approvals.request({
+  const { approval } = requestApproval(w.store.approvals, {
     agent,
     thread,
     messageId: w.trigger(thread, agent).id,
@@ -109,21 +113,21 @@ function task(
   states = ["working"],
   parent?: string,
 ) {
-  w.store.tasks.create({
+  seedTask(w.store.tasks, {
     id,
     agent,
     requestedBy: by,
     input: "Draft the docs",
     ...(parent && { parentTaskId: parent, replyThread: `task:${parent}` }),
   });
-  for (const s of states) w.store.tasks.setState(id, s as "working");
+  for (const s of states) moveTask(w.store.tasks, id, s as "working");
 }
 
 /** The human decides: the approval, the wake message and the events. */
 function decide(id: string, approve: boolean, reason?: string) {
   events.length = 0;
   const { approval, message } = decideApproval(
-    { store: w.store, events: bus },
+    { store: w.store, tasks: taskPorts(w.store, bus), events: bus },
     id,
     approve,
     reason,
@@ -271,7 +275,11 @@ function nativeCall(): PathCall {
     const ctx = {
       ...r.ctx,
       thread: threadContext(w.store, r.ctx.trigger),
-      approvals: { store: w.store, actionKey, events: bus },
+      approvals: {
+        ...approvalApi({ store: w.store, events: bus }),
+        store: w.store,
+        events: bus,
+      },
     };
     const outcome = await runTool(
       { id: "c1", name: "send_message", args: SEND },
@@ -304,9 +312,11 @@ async function agentbusCall(thread = "t1"): Promise<PathCall> {
   const hono = app({
     store: w.auditedStore(audit),
     turns,
-    gate: async (input: GateInput) => {
-      gateInputs.push(input);
-      return result;
+    gate: {
+      decide: async (input: GateInput) => {
+        gateInputs.push(input);
+        return result;
+      },
     },
   });
   const turn = turns.open({
@@ -375,7 +385,7 @@ describe("approvals golden (before approvals become a feature module)", () => {
 
   it("4. a tainted thread asks on the native and agentbus paths", async () => {
     const thread = "chat-taint";
-    w.store.enqueue({
+    enqueue(w.store, {
       thread,
       from: "source:github",
       to: "lead",
@@ -394,12 +404,18 @@ describe("approvals golden (before approvals become a feature module)", () => {
       const inputs: GateInput[] = [];
       const ctx = {
         ...r.ctx,
-        gate: async (input: GateInput) => {
-          inputs.push(input);
-          return onTaint(input);
+        gate: {
+          decide: async (input: GateInput) => {
+            inputs.push(input);
+            return onTaint(input);
+          },
         },
         thread: threadContext(w.store, r.ctx.trigger),
-        approvals: { store: w.store, actionKey, events: bus },
+        approvals: {
+          ...approvalApi({ store: w.store, events: bus }),
+          store: w.store,
+          events: bus,
+        },
       };
       const outcome = await runTool(
         { id: "c1", name: "send_message", args: SEND },
@@ -421,9 +437,11 @@ describe("approvals golden (before approvals become a feature module)", () => {
       const hono = app({
         store: w.auditedStore(audit),
         turns,
-        gate: async (input: GateInput) => {
-          inputs.push(input);
-          return onTaint(input);
+        gate: {
+          decide: async (input: GateInput) => {
+            inputs.push(input);
+            return onTaint(input);
+          },
         },
       });
       const turn = turns.open({
@@ -451,8 +469,10 @@ describe("approvals golden (before approvals become a feature module)", () => {
 
   it("5. an outside caller lists and decides over /mcp/external and stdio", async () => {
     const hono = app();
-    const term = w.store.externals.add("term", { canApprove: true }).token;
-    const plain = w.store.externals.add("plain").token;
+    const term = addExternal(w.store.externals, "term", {
+      canApprove: true,
+    }).token;
+    const plain = addExternal(w.store.externals, "plain").token;
     task("t_ext00001", "external:term");
     task("t_ext00002", "writer", "scribe", ["working"], "t_ext00001");
     task("t_oth00001", "external:plain", "builder");
@@ -651,7 +671,9 @@ describe("approvals golden (before approvals become a feature module)", () => {
   it("9. cancelling a task dismisses its approval", async () => {
     const hono = app();
     const { post } = api(hono);
-    const term = w.store.externals.add("term", { canApprove: true }).token;
+    const term = addExternal(w.store.externals, "term", {
+      canApprove: true,
+    }).token;
     const granted = await mcp(hono, "/mcp/external", term);
     task("t_dis00001", "external:term");
     const gone = pending("task:t_dis00001");

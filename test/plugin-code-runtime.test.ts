@@ -17,13 +17,13 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { loadAllAgents } from "../src/adapters/definitions/agents.ts";
-import { pluginCodeHash } from "../src/adapters/definitions/plugin-code.ts";
+import { loadAllAgents } from "../src/adapters/out/definitions/agents.ts";
+import { pluginCodeHash } from "../src/adapters/out/definitions/plugin-code.ts";
 import {
   loadPluginAgentCode,
   snapshotPluginCode,
-} from "../src/adapters/definitions/plugin-snapshot.ts";
-import type { PluginRoot } from "../src/core/domain/plugin-root.ts";
+} from "../src/adapters/out/definitions/plugin-snapshot.ts";
+import type { PluginRoot } from "../src/core/plugin/domain/model/plugin-root.ts";
 
 const FIXTURE = join(import.meta.dirname, "fixtures", "plugins", "audio");
 const tmp = mkdtempSync(join(tmpdir(), "plugin-runtime-"));
@@ -194,7 +194,7 @@ describe("the snapshot", () => {
       "throw new Error('edited agent.ts ran');\n",
     );
     const { loadAgentCode } = await import(
-      "../src/adapters/definitions/agent-code.ts"
+      "../src/adapters/out/definitions/agent-code.ts"
     );
     await expect(
       loadAgentCode(join(snap, "agents", "coder")),
@@ -306,7 +306,7 @@ describe("the import guard at runtime", () => {
   );
 
   it("leaves imports outside a snapshot alone", async () => {
-    const mod = await import("../src/adapters/definitions/plugin-code.ts");
+    const mod = await import("../src/adapters/out/definitions/plugin-code.ts");
     expect(typeof mod.pluginCodeHash).toBe("function");
   });
 });

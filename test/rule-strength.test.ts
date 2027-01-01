@@ -3,7 +3,7 @@
 // name then says what it loosened. A firm rule above may only be tightened
 // from below, an invariant one not even that, and whatever fails denies.
 import { describe, expect, it } from "vitest";
-import type { Action } from "../src/core/domain/types.ts";
+import type { Action } from "../src/core/gate/domain/model/action.ts";
 import { ruleFixture } from "./rule-fixture.ts";
 
 const fx = ruleFixture();

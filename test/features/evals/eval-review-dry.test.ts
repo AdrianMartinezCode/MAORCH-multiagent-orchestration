@@ -3,27 +3,35 @@
 // model, so nothing is spent. The lead reads, records, concludes and makes one
 // propose_change call of two items; the gate asks once, nothing is written
 // until the human's grant, and the replay records both proposals and their tasks.
+
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { FsAgent as Agent } from "../../../src/adapters/definitions/agents.ts";
-import { fsDefinitions } from "../../../src/adapters/definitions/definitions.ts";
-import { workflowSteps } from "../../../src/adapters/definitions/workflows.ts";
-import { FakeModel } from "../../../src/adapters/fake/fake-model.ts";
-import { SqliteStore } from "../../../src/adapters/sqlite/sqlite-store.ts";
-import { decideApproval } from "../../../src/core/app/approvals.ts";
+import { FsAgentFolderReader as Agent } from "../../../src/adapters/out/definitions/fs-agent-folder.reader.ts";
+import { workflowSteps } from "../../../src/adapters/out/definitions/workflows.ts";
+import { FakeModel } from "../../../src/adapters/out/fake/fake-model.ts";
+import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
 import { Dispatcher } from "../../../src/core/app/dispatcher.ts";
 import { NativeRunner } from "../../../src/core/app/loop.ts";
 import {
   liveRuns,
   type RunStarter,
   setRunStarter,
-} from "../../../src/features/evals/adapters/run-tool.ts";
+} from "../../../src/features/evals/adapters/in/mcp/run-tool.ts";
 import { systemClock } from "../../clock.ts";
 import { hostPorts } from "../../ports.ts";
 import { prolog } from "../../prolog.ts";
+import { fsProject, projectDeps } from "../../support/agents.ts";
+import { enqueue } from "../../support/messages.ts";
+import { moveTask, seedTask } from "../../support/seed-task.ts";
+import {
+  approvalApi,
+  decideApproval,
+  taskApi,
+  taskPorts,
+} from "../../support/tasks.ts";
 import { branchRepo, GOOD_CASE } from "./branch-repo.ts";
 
 const { toolCall, text } = FakeModel;
@@ -102,14 +110,14 @@ const SCRIPT = [
 ];
 
 function seed() {
-  store.tasks.create({
+  seedTask(store.tasks, {
     id: "t_dry00001",
     agent: "builder",
     requestedBy: "human",
     input: "Add slugify",
   });
-  store.tasks.setState("t_dry00001", "working");
-  store.tasks.setState("t_dry00001", "completed", { result: "done" });
+  moveTask(store.tasks, "t_dry00001", "working");
+  moveTask(store.tasks, "t_dry00001", "completed", { result: "done" });
   store.evals.createRun({
     id: "e_1",
     target: "builder",
@@ -138,17 +146,25 @@ function setup(script = SCRIPT) {
   const gate = prolog(AGENTS, {
     granted: (agent, key) => store.approvals.grantFor(agent, key) !== null,
   }).gate;
-  const definitions = fsDefinitions(AGENTS);
+  const project = fsProject(AGENTS);
   const native = new NativeRunner({
     clock: systemClock,
     store,
     gate,
     models: () => fake,
     ...hostPorts,
-    definitions: {
-      ...definitions,
-      root: { ...definitions.root, definitionsDir: repo.dir },
-    },
+    approvals: approvalApi({ store }),
+    tasks: taskApi({
+      store,
+      gate,
+      project,
+      clock: systemClock,
+      ...hostPorts,
+    }),
+    ...projectDeps({
+      ...project,
+      root: { ...project.root, definitionsDir: repo.dir },
+    }),
   });
   const agent = new Agent({
     dir: join(AGENTS, "eval-lead"),
@@ -157,6 +173,7 @@ function setup(script = SCRIPT) {
   const runner = new Dispatcher({
     clock: systemClock,
     store,
+    tasks: taskPorts(store),
     agents: (id) => (id === "eval-lead" ? agent : undefined),
     // The real eval-lead runs on claude-sdk; the dry run answers for it.
     runners: { "claude-sdk": native },
@@ -234,7 +251,7 @@ const resultsOf = (fake: FakeModel) =>
     .map((m) => m.content);
 
 const tell = () =>
-  store.enqueue({
+  enqueue(store, {
     thread: "t1",
     from: "human",
     to: "eval-lead",
@@ -250,14 +267,14 @@ describe("a dry eval-review turn on the flow of ADR 0168", () => {
     stopped = [];
     started = [];
     seed();
-    store.tasks.create({
+    seedTask(store.tasks, {
       id: "t_dry00002",
       agent: "builder",
       requestedBy: "human",
       input: "Add titleCase",
     });
-    store.tasks.setState("t_dry00002", "working");
-    store.tasks.setState("t_dry00002", "failed", { error: "tests failed" });
+    moveTask(store.tasks, "t_dry00002", "working");
+    moveTask(store.tasks, "t_dry00002", "failed", { error: "tests failed" });
     store.evals.createRun(runRow("e_live", "eval-lead"));
     store.evals.createRun(runRow("e_other", "human"));
     liveRuns.set("e_live", () => stopped.push("e_live"));
@@ -403,7 +420,7 @@ describe("propose_change checks what the branch holds before it asks", () => {
     await runner.runOnce();
     const first = store.approvals.pending()[0]?.id as string;
 
-    decideApproval({ store }, first, true);
+    decideApproval({ store, tasks: taskPorts(store) }, first, true);
     repo.onBranch(BRANCH, { [TESTS_FIRST]: `${GOOD_CASE}Changed since.\n` });
     await runner.runOnce(); // the lead makes the same call
 
@@ -420,7 +437,7 @@ describe("a dry eval-review turn of eval-lead", () => {
   it("asks once for the batch, writes nothing, then records both proposals and their tasks and the landing task after the grant", async () => {
     seed();
     const { runner } = setup();
-    store.enqueue({
+    enqueue(store, {
       thread: "t1",
       from: "human",
       to: "eval-lead",
@@ -452,7 +469,11 @@ describe("a dry eval-review turn of eval-lead", () => {
     expect(store.tasks.list().map((t) => t.id)).toEqual(["t_dry00001"]);
     expect(sums()).toEqual({ tasks: { c: 0 }, runs: { c: 0 } });
 
-    decideApproval({ store }, pending[0]?.id as string, true);
+    decideApproval(
+      { store, tasks: taskPorts(store) },
+      pending[0]?.id as string,
+      true,
+    );
     await runner.runOnce(); // the lead calls propose_change again
 
     const proposals = store.evals.listProposals();

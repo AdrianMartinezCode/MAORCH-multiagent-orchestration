@@ -2,14 +2,15 @@
 // decision 7, epic E4): what is consulted into each agent's and team's module,
 // and what it decides. One engine per file, and modules outlive a test, so each
 // plugin has an id of its own.
+
 import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
-import { fsDefinitions } from "../src/adapters/definitions/definitions.ts";
-import type { PluginRoot } from "../src/core/domain/plugin-root.ts";
-import type { Action } from "../src/core/domain/types.ts";
+import type { Action } from "../src/core/gate/domain/model/action.ts";
+import type { PluginRoot } from "../src/core/plugin/domain/model/plugin-root.ts";
 import { engine, prolog } from "./prolog.ts";
+import { fsProject } from "./support/agents.ts";
 
 const repo = join(import.meta.dirname, "..");
 const FIXTURE = join(import.meta.dirname, "fixtures", "plugins", "audio");
@@ -78,9 +79,9 @@ async function decide(
   agent: string,
   action: (workspace: string) => Action,
 ): Promise<string> {
-  const spec = fsDefinitions(agentsDir, roots).spec(agent);
+  const spec = fsProject(agentsDir, roots).agents.find(agent);
   if (!spec?.workspace) throw new Error(`no agent ${agent} with a workspace`);
-  const r = await gate({
+  const r = await gate.decide({
     agent,
     spec,
     action: action(spec.workspace),
@@ -459,9 +460,9 @@ describe("a rules: that is not a list fails closed", () => {
         .mockImplementation(() => true);
       const { gate } = prolog(dir, { plugins: [] });
       const run = async (agent: string) => {
-        const spec = fsDefinitions(dir, []).spec(agent);
+        const spec = fsProject(dir, []).agents.find(agent);
         if (!spec?.workspace) throw new Error(`no agent ${agent}`);
-        const r = await gate({
+        const r = await gate.decide({
           agent,
           spec,
           action: bash("git status")(spec.workspace),

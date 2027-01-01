@@ -3,10 +3,10 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { openDatabase } from "../../../src/adapters/sqlite/schema.ts";
-import { SqliteStore } from "../../../src/adapters/sqlite/sqlite-store.ts";
-import type { Team } from "../../../src/core/domain/team.ts";
-import type { AgentSpec } from "../../../src/core/domain/types.ts";
+import { openDatabase } from "../../../src/adapters/out/sqlite/schema.ts";
+import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
+import type { AgentSpec } from "../../../src/core/agent/domain/model/agent-spec.ts";
+import type { Team } from "../../../src/core/agent/domain/model/team.ts";
 import { scorecardLines } from "../../../src/features/evals/app/render.ts";
 import {
   buildScorecard,

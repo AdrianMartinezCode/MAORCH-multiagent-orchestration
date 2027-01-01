@@ -1,0 +1,48 @@
+import { describe, expect, it } from "vitest";
+import { DecisionNotFoundError } from "../../../src/core/gate/domain/errors/decision-not-found.error.ts";
+import { ReadDecisionTraceQuery } from "../../../src/core/gate/queries/read-decision-trace/read-decision-trace.query.ts";
+import { ReadDecisionTraceUseCase } from "../../../src/core/gate/queries/read-decision-trace/read-decision-trace.use-case.ts";
+import { aDecision, aTrace } from "../fakes/a-decision.ts";
+import { FakeDecisionReader } from "../fakes/fake-decision.reader.ts";
+import { FakeGateTraceRepository } from "../fakes/fake-gate-trace.repository.ts";
+import { FakeTraceSettingsRepository } from "../fakes/fake-trace-settings.repository.ts";
+
+function setup() {
+  const traces = new FakeGateTraceRepository();
+  traces.traces.set(9, JSON.stringify(aTrace()));
+  const useCase = new ReadDecisionTraceUseCase(
+    new FakeDecisionReader([
+      aDecision({ id: 1, traceId: 9 }),
+      aDecision({ id: 2, traceId: null }),
+      aDecision({ id: 3, traceId: 4, agent: "worker" }),
+    ]),
+    traces,
+    new FakeTraceSettingsRepository({
+      default: "off",
+      agents: { worker: "all" },
+    }),
+  );
+  return (id: number) => useCase.execute(new ReadDecisionTraceQuery(id));
+}
+
+describe("ReadDecisionTraceUseCase", () => {
+  it("returns the recorded trace with the decision's id", () => {
+    expect(setup()(1)).toEqual({
+      kind: "recorded",
+      trace: { ...aTrace(), decisionId: 1 },
+    });
+  });
+
+  it("says not recorded, with the default mode, for a decision without a trace", () => {
+    expect(setup()(2)).toEqual({ kind: "not_recorded", mode: "off" });
+  });
+
+  it("says not recorded, with the agent's mode, for a pruned trace", () => {
+    expect(setup()(3)).toEqual({ kind: "not_recorded", mode: "all" });
+  });
+
+  it("throws for an unknown decision", () => {
+    const read = setup();
+    expect(() => read(99)).toThrow(DecisionNotFoundError);
+  });
+});

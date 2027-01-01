@@ -4,6 +4,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   realpathSync,
   rmSync,
   writeFileSync,
@@ -11,16 +12,19 @@ import {
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { fsDefinitions } from "../src/adapters/definitions/definitions.ts";
 import {
   applySweep,
   type SweepEntry,
-} from "../src/adapters/git/sweep-apply.ts";
-import type { Gh } from "../src/adapters/git/sweep-facts.ts";
-import { planSweep } from "../src/adapters/git/sweep-plan.ts";
-import { ensureWorktree } from "../src/adapters/git/worktree.ts";
-import { SqliteStore } from "../src/adapters/sqlite/sqlite-store.ts";
+} from "../src/adapters/out/git/sweep-apply.ts";
+import type { Gh } from "../src/adapters/out/git/sweep-facts.ts";
+import { planSweep } from "../src/adapters/out/git/sweep-plan.ts";
+import { ensureWorktree } from "../src/adapters/out/git/worktree.ts";
+import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { sameRepo } from "../src/core/domain/worktree-sweep.ts";
+import type { NewTask } from "../src/core/task/domain/model/task.ts";
+import { fsProject } from "./support/agents.ts";
+import { enqueue } from "./support/messages.ts";
+import { moveTask, seedTask } from "./support/seed-task.ts";
 import { noProcesses } from "./sweep-processes.ts";
 
 // The pushes and pull requests of the worktree and branch sweep
@@ -142,7 +146,7 @@ const now = () => Date.now() + 30 * DAY;
 const plan = (gh: Gh) =>
   planSweep({
     store,
-    definitions: fsDefinitions(agents),
+    specs: () => fsProject(agents).agents.all(),
     worktreesDir: trees,
     gh,
     fetch: true,
@@ -166,15 +170,13 @@ const apply = (planned: Awaited<ReturnType<typeof plan>>, gh: Gh) =>
 const sweep = async (gh: Gh) => apply(await plan(gh), gh);
 
 function complete(id: string) {
-  store.tasks.setState(id, "working");
-  store.tasks.setState(id, "completed");
+  moveTask(store.tasks, id, "working");
+  moveTask(store.tasks, id, "completed");
 }
 
 /** A completed task with one unpushed commit in its worktree. */
-function unpushed(
-  task: Partial<Parameters<typeof store.tasks.create>[0]> = {},
-) {
-  const id = store.tasks.create({
+function unpushed(task: Partial<NewTask> = {}) {
+  const id = seedTask(store.tasks, {
     agent: "res",
     requestedBy: "human",
     input: "do it",
@@ -221,7 +223,7 @@ const publicGh = () => fakeGh([], false);
 
 /** A worktree item whose task is a child of a bug hunt team's task. */
 function huntChild() {
-  const lead = store.tasks.create({
+  const lead = seedTask(store.tasks, {
     agent: "bughunt-lead",
     team: "bughunt",
     requestedBy: "human",
@@ -361,7 +363,7 @@ describe("another repository's name in the thread", () => {
     const other = join(root, "zebraproj");
     git(root, "init", "-q", "-b", "main", other);
     complete(
-      store.tasks.create({
+      seedTask(store.tasks, {
         agent: "res",
         requestedBy: "human",
         input: "do it",
@@ -373,7 +375,7 @@ describe("another repository's name in the thread", () => {
   /** A finished chat thread named after another known repository. */
   function namedThread() {
     knownOther();
-    store.enqueue({
+    enqueue(store, {
       thread: "zebraproj-notes",
       from: "human",
       to: "res",
@@ -547,7 +549,7 @@ describe("applySweep push and pull request", () => {
     const item = unpushed();
     const { gh, created } = fakeGh();
     const planned = await plan(gh);
-    store.enqueue({
+    enqueue(store, {
       thread: `task:${item.id}`,
       from: "human",
       to: "res",
@@ -640,5 +642,99 @@ describe("applySweep push and pull request", () => {
     expect(entryOf(entries, item.folder).action).toBe("waiting");
     expect(originHeads()).not.toContain(item.target);
     expect(created).toEqual([]);
+  });
+});
+
+describe("the pre-push hook", () => {
+  const REFUSE = 'echo "no push today" >&2\nexit 1';
+
+  /** An executable shell script, in one of this file's throwaway repositories. */
+  function hook(cwd: string, path: string, script: string) {
+    write(cwd, path, `#!/bin/sh\n${script}\n`);
+    chmodSync(join(cwd, path), 0o755);
+  }
+
+  /** The file a passing hook writes to. */
+  const hookLog = () => join(root, "hook-ran");
+
+  const hookRanIn = () =>
+    existsSync(hookLog()) ? readFileSync(hookLog(), "utf8").trim() : null;
+
+  async function expectNothingPublished(item: Item, reason: RegExp) {
+    const before = originHeads();
+    const { gh, created } = fakeGh();
+    const entry = entryOf((await sweep(gh)).entries, item.folder);
+    expect(originHeads()).toEqual(before);
+    expect(created).toEqual([]);
+    expect(entry.action).toBe("kept");
+    expect(entry.reason).toMatch(reason);
+    expectIntact(item);
+  }
+
+  async function expectPublished(item: Item) {
+    const { gh, created } = fakeGh();
+    const entry = entryOf((await sweep(gh)).entries, item.folder);
+    expect(entry.action, entry.reason).toBe("pr-opened");
+    expect(git(origin, "rev-parse", item.target)).toBe(item.sha);
+    expect(created).toHaveLength(1);
+  }
+
+  it("keeps an item that a hook of a relative core.hooksPath refuses", async () => {
+    const item = unpushed();
+    git(repo, "config", "core.hooksPath", ".husky/_");
+    hook(repo, ".husky/_/pre-push", REFUSE);
+    await expectNothingPublished(item, /no push today/);
+  });
+
+  it("runs a hook of a relative core.hooksPath in the main checkout", async () => {
+    const item = unpushed();
+    git(repo, "config", "core.hooksPath", ".husky/_");
+    hook(repo, ".husky/_/pre-push", `pwd >> "${hookLog()}"`);
+    await expectPublished(item);
+    expect(hookRanIn()).toBe(repo);
+  });
+
+  it("runs the default hook in the main checkout", async () => {
+    const item = unpushed();
+    hook(
+      repo,
+      ".git/hooks/pre-push",
+      `git rev-parse --show-toplevel >> "${hookLog()}" || exit 1`,
+    );
+    await expectPublished(item);
+    expect(hookRanIn()).toBe(repo);
+  });
+
+  it("keeps an item when the hooks folder is missing in the main checkout", async () => {
+    const item = unpushed();
+    git(repo, "config", "core.hooksPath", ".husky/_");
+    await expectNothingPublished(item, /hooks folder .* is missing/);
+  });
+
+  it("keeps an item when only its worktree has a pre-push hook", async () => {
+    const first = unpushed();
+    hook(first.wt, ".githooks/pre-push", REFUSE);
+    const sha = commit(first.wt, {});
+    const target = `agentbus/${first.id}-${sha.slice(0, 7)}`;
+    git(repo, "config", "core.hooksPath", ".githooks");
+    hook(repo, ".githooks/pre-commit", "exit 0");
+    await expectNothingPublished(
+      { ...first, sha, target },
+      /only the item's worktree has a pre-push hook/,
+    );
+  });
+
+  it("keeps an item of a bare repository with a relative hooks path", async () => {
+    const item = unpushed();
+    git(repo, "config", "core.bare", "true");
+    git(repo, "config", "core.hooksPath", ".husky/_");
+    hook(repo, ".husky/_/pre-push", REFUSE);
+    await expectNothingPublished(item, /hooks folder .* is missing/);
+  });
+
+  it("publishes an item of a bare repository without hooks", async () => {
+    const item = unpushed();
+    git(repo, "config", "core.bare", "true");
+    await expectPublished(item);
   });
 });

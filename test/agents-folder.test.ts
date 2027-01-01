@@ -2,20 +2,20 @@
 // `agents/` folder (ADR 0074) and over the agents of the fixture plugin
 // (ADR 0154). The server leaves a broken agent out without failing, so a
 // mistake in a new agent would otherwise go unnoticed.
-import { readdirSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
-  type FsAgent,
   loadAgents,
   loadAllAgents,
-} from "../src/adapters/definitions/agents.ts";
-import { loadTeams } from "../src/adapters/definitions/teams.ts";
-import { loadWorkflow } from "../src/adapters/definitions/workflows.ts";
+} from "../src/adapters/out/definitions/agents.ts";
+import type { FsAgentFolderReader } from "../src/adapters/out/definitions/fs-agent-folder.reader.ts";
+import { loadTeams } from "../src/adapters/out/definitions/teams.ts";
+import { loadWorkflow } from "../src/adapters/out/definitions/workflows.ts";
+import type { AgentSpec } from "../src/core/agent/domain/model/agent-spec.ts";
 import { systemMessage } from "../src/core/app/context.ts";
-import type { PluginRoot } from "../src/core/domain/plugin-root.ts";
-import type { AgentSpec } from "../src/core/domain/types.ts";
 import { renderRouter } from "../src/core/domain/workflows/router.ts";
+import type { PluginRoot } from "../src/core/plugin/domain/model/plugin-root.ts";
 import { prolog } from "./prolog.ts";
 
 const ROOT = join(import.meta.dirname, "..");
@@ -35,7 +35,7 @@ type Subject = {
   /** The id prefix of the agents: empty for core, `<plugin>.` for a plugin. */
   prefix: string;
   plugins: PluginRoot[];
-  agents: FsAgent[];
+  agents: FsAgentFolderReader[];
 };
 
 const subjects: Subject[] = [
@@ -50,7 +50,7 @@ const subjects: Subject[] = [
   },
 ];
 
-function loadable(list: FsAgent[]): AgentSpec[] {
+function loadable(list: FsAgentFolderReader[]): AgentSpec[] {
   return list.flatMap((a) => {
     try {
       return [a.load()];
@@ -78,7 +78,11 @@ describe.each(subjects)("$label agents", (subject) => {
     async (id, agent) => {
       const { gate } = prolog(AGENTS, { plugins });
       const spec = agent.load();
-      const result = await gate({ agent: id, action: { kind: "turn" }, spec });
+      const result = await gate.decide({
+        agent: id,
+        action: { kind: "turn" },
+        spec,
+      });
       expect(result.rule).not.toBe("rules_error/0");
     },
   );
@@ -183,6 +187,28 @@ describe("agents/ onboarding", () => {
     expect(team?.members).toEqual(
       expect.arrayContaining(["advocate", "onboard-researcher"]),
     );
+  });
+});
+
+describe("agents/ reviewer", () => {
+  const reviewer = loadable(agents).find((s) => s.id === "reviewer");
+
+  it("works alone: no subagents in its spec, folder, prompt or review method", () => {
+    const dir = join(AGENTS, "reviewer");
+    const method = readFileSync(
+      join(dir, "skills", "review-method", "SKILL.md"),
+      "utf8",
+    );
+    const helpers = /subagent|bug-hunter|finding-validator|hunter/i;
+    expect(reviewer?.subagents ?? false).toBe(false);
+    expect(reviewer?.subagentDefs ?? []).toEqual([]);
+    expect(existsSync(join(dir, "subagents"))).toBe(false);
+    expect(reviewer?.systemPrompt).not.toMatch(helpers);
+    expect(method).not.toMatch(helpers);
+  });
+
+  it("can run two reviews at once", () => {
+    expect(reviewer?.maxConcurrentTasks).toBeGreaterThanOrEqual(2);
   });
 });
 

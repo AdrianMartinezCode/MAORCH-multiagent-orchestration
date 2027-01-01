@@ -11,10 +11,10 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, vi } from "vitest";
-import { FsAgent as Agent } from "../src/adapters/definitions/agents.ts";
-import type { TraceMode } from "../src/adapters/swipl/gate.ts";
-import type { Action } from "../src/core/domain/types.ts";
-import type { GateInput } from "../src/ports/gate.ts";
+import { FsAgentFolderReader as Agent } from "../src/adapters/out/definitions/fs-agent-folder.reader.ts";
+import type { TraceMode } from "../src/adapters/out/swipl/prolog-action.policy.ts";
+import type { Action } from "../src/core/gate/domain/model/action.ts";
+import type { GateInput } from "../src/core/gate/domain/model/gate-input.ts";
 import { engine, prolog } from "./prolog.ts";
 import { tracedGate, traceOf } from "./trace-gate.ts";
 
@@ -64,7 +64,7 @@ export function ruleFixture() {
       granted: () => fx.granted,
       ...opts,
     });
-    return gate({
+    return gate.decide({
       agent,
       action,
       spec: new Agent({ dir: join(fx.agentsDir, agent) }).load(),
@@ -100,7 +100,7 @@ export function ruleFixture() {
         teamsDir: fx.teamsDir,
         granted: () => fx.granted,
       });
-      const r = await gate({
+      const r = await gate.decide({
         agent,
         action,
         spec: new Agent({ dir: join(fx.agentsDir, agent) }).load(),

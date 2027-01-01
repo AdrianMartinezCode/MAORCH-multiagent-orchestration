@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { PrologEngine } from "../src/adapters/swipl/engine.ts";
+import { PrologEngine } from "../src/adapters/out/swipl/engine.ts";
 
 let engine: PrologEngine;
 beforeAll(async () => {

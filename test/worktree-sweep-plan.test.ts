@@ -10,16 +10,18 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { fsDefinitions } from "../src/adapters/definitions/definitions.ts";
-import type { Gh } from "../src/adapters/git/sweep-facts.ts";
+import type { Gh } from "../src/adapters/out/git/sweep-facts.ts";
 import {
   planSweep,
   type SweepItem,
   type SweepPlan,
-} from "../src/adapters/git/sweep-plan.ts";
-import { ensureWorktree } from "../src/adapters/git/worktree.ts";
-import { SqliteStore } from "../src/adapters/sqlite/sqlite-store.ts";
-import type { NewTask } from "../src/ports/store/task.ts";
+} from "../src/adapters/out/git/sweep-plan.ts";
+import { ensureWorktree } from "../src/adapters/out/git/worktree.ts";
+import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import type { NewTask } from "../src/core/task/domain/model/task.ts";
+import { fsProject } from "./support/agents.ts";
+import { enqueue } from "./support/messages.ts";
+import { moveTask, seedTask } from "./support/seed-task.ts";
 import { noProcesses } from "./sweep-processes.ts";
 
 // The plan of the worktree and branch sweep (docs/plan/worktree-sweep/spec.md).
@@ -114,7 +116,7 @@ function pr(number: number, head: string, headRefName = `pr-${number}`) {
 }
 
 const newTask = (extra: Partial<NewTask> = {}) =>
-  store.tasks.create({
+  seedTask(store.tasks, {
     agent: "res",
     requestedBy: "human",
     input: "do it",
@@ -131,8 +133,8 @@ function worktree(id: string) {
 /** A completed task and its worktree. */
 function done(extra: Partial<NewTask> = {}) {
   const id = newTask(extra);
-  store.tasks.setState(id, "working");
-  store.tasks.setState(id, "completed");
+  moveTask(store.tasks, id, "working");
+  moveTask(store.tasks, id, "completed");
   return worktree(id);
 }
 
@@ -147,7 +149,7 @@ function unpushed(extra: Partial<NewTask> = {}) {
 const plan = (days = 30, gh: Gh = fakeGh()) =>
   planSweep({
     store,
-    definitions: fsDefinitions(agents),
+    specs: () => fsProject(agents).agents.all(),
     worktreesDir: trees,
     gh,
     fetch: false,
@@ -197,10 +199,10 @@ describe("planSweep", () => {
 
   it("holds an item while a sibling task is working", async () => {
     const parentTaskId = newTask();
-    store.tasks.setState(parentTaskId, "working");
-    store.tasks.setState(parentTaskId, "completed");
+    moveTask(store.tasks, parentTaskId, "working");
+    moveTask(store.tasks, parentTaskId, "completed");
     const { folder } = unpushed({ parentTaskId });
-    store.tasks.setState(newTask({ parentTaskId }), "working");
+    moveTask(store.tasks, newTask({ parentTaskId }), "working");
     expectHeld(find(await plan(), folder));
   });
 
@@ -218,7 +220,7 @@ describe("planSweep", () => {
 
   it("holds an item with a queued message, or started by an eval", async () => {
     const queued = unpushed();
-    store.enqueue({
+    enqueue(store, {
       thread: `task:${queued.id}`,
       from: "human",
       to: "res",
@@ -345,9 +347,9 @@ describe("planSweep", () => {
   it("keeps the folder of a timed out task but still pushes its commits", async () => {
     const timedOut = () => {
       const id = newTask();
-      store.tasks.setState(id, "working");
+      moveTask(store.tasks, id, "working");
       store.tasks.append(id, "run.timeout", {});
-      store.tasks.setState(id, "failed");
+      moveTask(store.tasks, id, "failed");
       return worktree(id);
     };
     const work = timedOut();

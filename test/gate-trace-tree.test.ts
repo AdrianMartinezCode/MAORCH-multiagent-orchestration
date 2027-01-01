@@ -1,12 +1,12 @@
 // The pure parts of the trace: the repo path and origin of a clause, and the
-// tree built from a fixed list of rows (src/adapters/swipl/trace.ts).
+// tree built from a fixed list of rows (src/adapters/out/swipl/trace.ts).
 import { describe, expect, it } from "vitest";
 import {
   buildTree,
   clauseRefOf,
   type RawTrace,
-} from "../src/adapters/swipl/trace.ts";
-import { layerOf } from "../src/core/domain/gate.ts";
+} from "../src/adapters/out/swipl/trace.ts";
+import { layerOf } from "../src/core/gate/domain/model/gate-result.ts";
 
 describe("clauseRefOf", () => {
   it("maps the wasm paths to repo paths and origins", () => {

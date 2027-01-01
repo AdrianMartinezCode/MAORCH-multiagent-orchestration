@@ -1,6 +1,6 @@
-import { AgentConfigError } from "../../../core/domain/agent-config/errors.ts";
-import type { Team } from "../../../core/domain/team.ts";
-import type { AgentSpec } from "../../../core/domain/types.ts";
+import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
+import type { Team } from "../../../core/agent/domain/model/team.ts";
+import { AgentConfigError } from "../../../core/shared/agent-config.error.ts";
 import type { Profile } from "../domain/profile.ts";
 import { profileOf, teamProfileOf } from "./field.ts";
 

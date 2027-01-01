@@ -3,8 +3,13 @@
 
 import type { Clock } from "../../ports/clock.ts";
 import type { EventPublisher } from "../../ports/events.ts";
-import { emitCancelled, endThread } from "./dismiss.ts";
-import { type TaskOpsStore, taskThreadCancelled } from "./tasks.ts";
+import type { Transactional } from "../../ports/store/store.ts";
+import { AnnounceEndedThreadsCommand } from "../message/commands/announce-ended-threads/announce-ended-threads.command.ts";
+import { EndThreadCommand } from "../message/commands/end-thread/end-thread.command.ts";
+import type { AnnounceEndedThreadsPort } from "../message/ports/in/announce-ended-threads.port.ts";
+import type { EndThreadPort } from "../message/ports/in/end-thread.port.ts";
+import { CancelThreadTaskCommand } from "../task/commands/cancel-thread-task/cancel-thread-task.command.ts";
+import type { CancelThreadTaskPort } from "../task/ports/in/cancel-thread-task.port.ts";
 
 export const CANCELLED = "cancelled by the human";
 
@@ -65,7 +70,7 @@ export class CancelRegistry {
   }
 
   /** Aborts the running turns among `messageIds`; returns how many there were. */
-  abort(messageIds: string[], reason = CANCELLED): number {
+  abort(messageIds: readonly string[], reason = CANCELLED): number {
     let n = 0;
     for (const id of messageIds) {
       const c = this.running.get(id);
@@ -86,23 +91,32 @@ export class CancelRegistry {
  */
 export function cancelThread(
   deps: {
-    store: TaskOpsStore;
+    store: Transactional;
+    tasks: {
+      cancelThreadTask: CancelThreadTaskPort;
+      endThread: EndThreadPort;
+      announceEndedThreads: AnnounceEndedThreadsPort;
+    };
     cancels?: CancelRegistry;
     events?: EventPublisher;
   },
   thread: string,
 ): { messageIds: string[]; stopped: number; dismissed: number } {
   const own = deps.store.transaction(() =>
-    endThread(deps.store, thread, CANCELLED),
+    deps.tasks.endThread.execute(new EndThreadCommand(thread, CANCELLED)),
   );
   const stopped = deps.cancels?.abort(own.ids) ?? 0;
   // Tasks below this one stop too (ADR 0090).
-  const subtasks = taskThreadCancelled(deps.store, thread, deps.events);
+  const subtasks = deps.tasks.cancelThreadTask.execute(
+    new CancelThreadTaskCommand(thread),
+  );
   const ended = [own, ...subtasks];
-  emitCancelled(deps, ended);
+  deps.tasks.announceEndedThreads.execute(
+    new AnnounceEndedThreadsCommand(ended),
+  );
   const dismissed = ended.reduce(
     (n, c) => n + c.approvals.length + c.questions.length,
     0,
   );
-  return { messageIds: own.ids, stopped, dismissed };
+  return { messageIds: [...own.ids], stopped, dismissed };
 }

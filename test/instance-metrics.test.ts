@@ -2,13 +2,14 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { createApp } from "../src/adapters/http/app.ts";
-import { SqliteStore } from "../src/adapters/sqlite/sqlite-store.ts";
-import { systemIds } from "../src/adapters/system/ids.ts";
-import { instanceMetrics } from "../src/core/app/queries/instance-metrics.ts";
+import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { systemIds } from "../src/adapters/out/system/ids.ts";
 import type { TurnMetrics } from "../src/core/domain/metrics.ts";
+import { instanceMetrics } from "../src/core/turn/domain/model/instance-metrics.ts";
 import { systemClock } from "./clock.ts";
 import { prolog } from "./prolog.ts";
+import { createApp } from "./support/app.ts";
+import { enqueue } from "./support/messages.ts";
 
 const m = (over: Partial<TurnMetrics> = {}): TurnMetrics => ({
   inputTokens: 10,
@@ -77,7 +78,7 @@ describe("GET /api/threads/:id/metrics", () => {
 
   it("returns totals per agent of that thread only, and 404 for an unknown thread", async () => {
     const turn = (thread: string, to: string, metrics: TurnMetrics) => {
-      const msg = store.enqueue({
+      const msg = enqueue(store, {
         thread,
         from: "human",
         to,

@@ -1,26 +1,29 @@
-// Adapters that read a plugin's agents through the `Definitions` port, not the
+// Adapters that read a plugin's agents through the agent repository, not the
 // core `agents/` folder alone (ADR 0154): the metrics rows, an agent's details,
 // the worktree instances and the CLI's `send`. Plugin agents are
 // `<plugin>.<name>`; the fixture is `test/fixtures/plugins/audio`.
+
 import { execFileSync } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { listInstances } from "../src/adapters/claude/instances.ts";
-import { fsDefinitions } from "../src/adapters/definitions/definitions.ts";
-import { ensureWorktree } from "../src/adapters/git/worktree.ts";
-import { createApp } from "../src/adapters/http/app.ts";
-import { SqliteStore } from "../src/adapters/sqlite/sqlite-store.ts";
-import { systemIds } from "../src/adapters/system/ids.ts";
-import type { PluginRoot } from "../src/core/domain/plugin-root.ts";
-import { FilePluginRegistry } from "../src/features/plugins/adapters/file-registry.ts";
+import { listInstances } from "../src/adapters/out/claude/instances.ts";
+import { ensureWorktree } from "../src/adapters/out/git/worktree.ts";
+import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { systemIds } from "../src/adapters/out/system/ids.ts";
+import type { PluginRoot } from "../src/core/plugin/domain/model/plugin-root.ts";
+import { FilePluginRegistry } from "../src/features/plugins/adapters/out/fs/file-registry.ts";
 import { main } from "../src/main/cli-main.ts";
 import type { MetricsResult } from "../src/ports/store/metrics.ts";
 import { systemClock } from "./clock.ts";
 import { gitRepo } from "./git.ts";
 import { pluginRepo, tempHome } from "./plugins-repo.ts";
 import { prolog } from "./prolog.ts";
+import { fsProject } from "./support/agents.ts";
+import { createApp } from "./support/app.ts";
+import { enqueue } from "./support/messages.ts";
+import { seedTask } from "./support/seed-task.ts";
 
 const FIXTURE = join(
   import.meta.dirname,
@@ -84,7 +87,7 @@ function appWith(plugin: PluginRoot) {
     agentsDir,
     token: "test-token",
     port: 7777,
-    definitions: fsDefinitions(agentsDir, [plugin]),
+    project: fsProject(agentsDir, [plugin]),
     ...prolog(agentsDir),
   });
   return async <T>(path: string): Promise<T> =>
@@ -99,7 +102,7 @@ describe("GET /api/metrics?by=agent", () => {
   it("gives a plugin agent's row the model it is configured with", async () => {
     const { plugin } = audioRepo();
     const get = appWith(plugin);
-    const msg = store.enqueue({
+    const msg = enqueue(store, {
       thread: "t1",
       from: "human",
       to: "audio.mixer",
@@ -172,7 +175,7 @@ describe("listInstances of a plugin agent's worktrees", () => {
     const agentsDir = coreAgents();
     return listInstances({
       store,
-      definitions: fsDefinitions(agentsDir, [plugin]),
+      specs: fsProject(agentsDir, [plugin]).agents.all(),
       worktreesDir: worktreesDir(),
     });
   };
@@ -198,7 +201,7 @@ describe("listInstances of a plugin agent's worktrees", () => {
       ensureWorktree("audio.mixer", repo, worktreesDir(), t);
     }
     writeFileSync(join(worktreesDir(), "audio.mixer@dirty", "x.txt"), "x\n");
-    store.enqueue({
+    enqueue(store, {
       thread: "busy",
       from: "human",
       to: "audio.mixer",
@@ -359,7 +362,7 @@ describe("pnpm cli with a registered plugin", () => {
       "---\nname: build\ndescription: Build it\nwhen: always\nagent: mixer\nwrites: true\n---\n",
     );
     const db = new SqliteStore(join(root, "data", "agents.db"));
-    const task = db.tasks.create({
+    const task = seedTask(db.tasks, {
       agent: "audio.mixer",
       requestedBy: "human",
       input: "Workflow: audio.flow\n\nAdd a filter",

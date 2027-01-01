@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { goldenFiles } from "../scripts/golden-record.ts";
-import { loadSpecs } from "../src/adapters/definitions/agents.ts";
+import { loadSpecs } from "../src/adapters/out/definitions/agents.ts";
 import { golden } from "./features/golden.ts";
 import { prolog } from "./prolog.ts";
 
@@ -32,7 +32,7 @@ describe("pnpm inventory:record", () => {
     const spec = loadSpecs(agentsDir).find((s) => s.id === "builder");
     if (!spec) throw new Error("no builder");
     const command = "pnpm inventory:record";
-    const r = await prolog(agentsDir).gate({
+    const r = await prolog(agentsDir).gate.decide({
       agent: "builder",
       spec,
       action: { kind: "tool", tool: "Bash", input: { command } },

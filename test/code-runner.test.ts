@@ -1,22 +1,23 @@
 // runner: code, the agent's own run(turn) from agent.ts (ADR 0084).
+
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import {
-  FsAgent as Agent,
-  loadAgents,
-} from "../src/adapters/definitions/agents.ts";
-import { fsDefinitions } from "../src/adapters/definitions/definitions.ts";
-import { EventBus } from "../src/adapters/memory/event-bus.ts";
-import { SqliteStore } from "../src/adapters/sqlite/sqlite-store.ts";
-import { systemIds } from "../src/adapters/system/ids.ts";
+import { loadAgents } from "../src/adapters/out/definitions/agents.ts";
+import { FsAgentFolderReader as Agent } from "../src/adapters/out/definitions/fs-agent-folder.reader.ts";
+import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
+import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { systemIds } from "../src/adapters/out/system/ids.ts";
 import { Dispatcher } from "../src/core/app/dispatcher.ts";
 import { CodeRunner } from "../src/core/app/runners/code.ts";
 import type { LiveEvent } from "../src/core/domain/events.ts";
 import { systemClock } from "./clock.ts";
 import { hostPorts } from "./ports.ts";
 import { prolog } from "./prolog.ts";
+import { fsProject, projectDeps } from "./support/agents.ts";
+import { enqueue } from "./support/messages.ts";
+import { approvalApi, taskApi, taskPorts } from "./support/tasks.ts";
 
 let root: string;
 let agentsDir: string;
@@ -41,6 +42,7 @@ beforeEach(() => {
   dispatcher = new Dispatcher({
     clock: systemClock,
     store,
+    tasks: taskPorts(store, bus),
     agents: (id) => loadAgents(agentsDir).find((a) => a.id === id),
     runners: {
       code: new CodeRunner({
@@ -48,10 +50,17 @@ beforeEach(() => {
         clock: systemClock,
         store,
         gate,
-        actionKey: hostPorts.actionKey,
-        workspace: hostPorts.workspace,
-        definitions: fsDefinitions(agentsDir),
+        approvals: approvalApi({ store, events: bus }),
+        ...projectDeps(fsProject(agentsDir)),
         events: bus,
+        tasks: taskApi({
+          store,
+          gate,
+          project: fsProject(agentsDir),
+          clock: systemClock,
+          events: bus,
+          ...hostPorts,
+        }),
       }),
     },
     gate,
@@ -80,7 +89,7 @@ const run = (body: string) =>
   );
 
 const toBot = (body: string, thread = "t1") =>
-  store.enqueue({
+  enqueue(store, {
     thread,
     from: "human",
     to: "bot",

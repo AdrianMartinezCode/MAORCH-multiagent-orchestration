@@ -1,18 +1,21 @@
 // A wake the session never showed is told by the next waiter (ADR 0174), also
 // when its task was the last one followed or the server was down in between.
+
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import {
   waitNoticesCommand,
   wakeFile,
-} from "../src/adapters/cli/notices-command.ts";
-import { createApp } from "../src/adapters/http/app.ts";
-import { systemIds } from "../src/adapters/system/ids.ts";
-import { subscribe } from "../src/core/app/notices.ts";
+} from "../src/adapters/in/cli/subscription/notices-command.ts";
+import { systemIds } from "../src/adapters/out/system/ids.ts";
 import { systemClock } from "./clock.ts";
 import { Harness, text } from "./harness.ts";
 import { prolog } from "./prolog.ts";
+import { createApp } from "./support/app.ts";
+import { addExternal } from "./support/externals.ts";
+import { moveTask, seedTask } from "./support/seed-task.ts";
+import { subscribe } from "./support/subscriptions.ts";
 
 let h: Harness;
 beforeEach(() => {
@@ -34,10 +37,10 @@ function world() {
     taskPollMs: 10,
     ...prolog(agentsDir),
   });
-  const token = h.store.externals.add("term").token;
+  const token = addExternal(h.store.externals, "term").token;
   mkdirSync(join(h.root, "data", "externals"), { recursive: true });
   writeFileSync(join(h.root, "data", "externals", "term.token"), `${token}\n`);
-  h.store.tasks.create({
+  seedTask(h.store.tasks, {
     id: "t_1",
     agent: "writer",
     requestedBy: "external:term",
@@ -48,8 +51,8 @@ function world() {
     { caller: "external:term", session: "sess-a" },
     "task:t_1",
   );
-  h.store.tasks.setState("t_1", "working");
-  h.store.tasks.setState("t_1", "completed", { result: "Done." });
+  moveTask(h.store.tasks, "t_1", "working");
+  moveTask(h.store.tasks, "t_1", "completed", { result: "Done." });
   const transcript = join(h.root, "transcript.jsonl");
   writeFileSync(transcript, '{"type":"user"}\n');
   const up: typeof fetch = async (url, init) =>

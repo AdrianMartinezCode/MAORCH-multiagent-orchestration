@@ -1,21 +1,25 @@
 // GET /api/metrics with &bucket= (series, failures, budgets) and
 // GET /api/metrics/turns (redesign step 12; ADR 0115 addendum).
+
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createApp } from "../src/adapters/http/app.ts";
-import { SqliteStore } from "../src/adapters/sqlite/sqlite-store.ts";
-import { systemIds } from "../src/adapters/system/ids.ts";
+import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { systemIds } from "../src/adapters/out/system/ids.ts";
 import type { TurnMetrics } from "../src/core/domain/metrics.ts";
-import type { Attempt, Envelope } from "../src/core/domain/types.ts";
+import type { Attempt } from "../src/core/domain/turn.ts";
+import type { Message } from "../src/core/message/domain/model/message.ts";
 import type {
   MetricsResult,
   MetricsTurnRow,
 } from "../src/ports/store/metrics.ts";
 import { systemClock } from "./clock.ts";
 import { prolog } from "./prolog.ts";
+import { createApp } from "./support/app.ts";
+import { enqueue } from "./support/messages.ts";
+import { seedTask } from "./support/seed-task.ts";
 
 let store: SqliteStore;
 
@@ -31,8 +35,8 @@ afterEach(() => {
 
 const at = (iso: string) => vi.setSystemTime(new Date(iso));
 
-const tell = (thread: string, to: string): Envelope =>
-  store.enqueue({
+const tell = (thread: string, to: string): Message =>
+  enqueue(store, {
     thread,
     from: "human",
     to,
@@ -42,7 +46,7 @@ const tell = (thread: string, to: string): Envelope =>
   });
 
 const turn = (
-  msg: Envelope,
+  msg: Message,
   metrics: Partial<TurnMetrics> = {},
   attempts?: Attempt[],
 ) => {
@@ -70,7 +74,7 @@ const turn = (
   ]);
 };
 
-const die = (msg: Envelope, reason = "boom") => {
+const die = (msg: Message, reason = "boom") => {
   store.claimNext(msg.to);
   store.fail(msg.id, reason);
 };
@@ -260,21 +264,21 @@ describe("metrics failures", () => {
 describe("metrics budgets", () => {
   it("lists the tasks in range that have a budget, by cost", () => {
     at("2026-12-09T10:00:00.000Z");
-    const a = store.tasks.create({
+    const a = seedTask(store.tasks, {
       agent: "researcher",
       requestedBy: "human",
       input: "A",
       budgetUsd: 2,
     });
     store.tasks.addCost(a.id, 0.5);
-    const b = store.tasks.create({
+    const b = seedTask(store.tasks, {
       agent: "researcher",
       requestedBy: "human",
       input: "B",
       budgetUsd: 1,
     });
     store.tasks.addCost(b.id, 0.9);
-    store.tasks.create({
+    seedTask(store.tasks, {
       agent: "researcher",
       requestedBy: "human",
       input: "No budget",

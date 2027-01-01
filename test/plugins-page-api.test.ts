@@ -2,18 +2,19 @@
 // epic E5): `plugin` on `/api/agents` and `/api/teams`, and `codeOff` on
 // `/api/plugins` for the agents whose code is not trusted; `plugin` on
 // `/api/workflows` and plugin agents' notes on `/api/memory` (ADR 0158).
+
 import { cpSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { fsDefinitions } from "../src/adapters/definitions/definitions.ts";
-import { pluginCodeHash } from "../src/adapters/definitions/plugin-code.ts";
-import { createApp } from "../src/adapters/http/app.ts";
-import { systemIds } from "../src/adapters/system/ids.ts";
-import type { PluginRoot } from "../src/core/domain/plugin-root.ts";
-import { FilePluginRegistry } from "../src/features/plugins/adapters/file-registry.ts";
+import { pluginCodeHash } from "../src/adapters/out/definitions/plugin-code.ts";
+import { systemIds } from "../src/adapters/out/system/ids.ts";
+import type { PluginRoot } from "../src/core/plugin/domain/model/plugin-root.ts";
+import { FilePluginRegistry } from "../src/features/plugins/adapters/out/fs/file-registry.ts";
 import { systemClock } from "./clock.ts";
 import { Harness } from "./harness.ts";
 import { prolog } from "./prolog.ts";
+import { fsProject } from "./support/agents.ts";
+import { createApp } from "./support/app.ts";
 
 const TOKEN = "page-token";
 const BASE = "http://127.0.0.1:7777";
@@ -56,7 +57,7 @@ function appOver(entries: ReturnType<typeof entry>[], memoryRoot?: string) {
     token: TOKEN,
     port: 7777,
     pluginsFile: file,
-    definitions: fsDefinitions(agentsDir, roots),
+    project: fsProject(agentsDir, roots),
     ...(memoryRoot !== undefined && { memoryRoot }),
     ...prolog(agentsDir),
   });

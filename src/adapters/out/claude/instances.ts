@@ -1,0 +1,108 @@
+import { existsSync } from "node:fs";
+import { join, relative } from "node:path";
+import type { InstanceInfo } from "../../../contract/views.ts";
+import type { AgentId } from "../../../core/agent/domain/model/agent-id.ts";
+import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
+import type { ThreadReader } from "../../../core/message/ports/out/thread.reader.ts";
+import { corePluginRoot } from "../../../core/plugin/domain/model/plugin-root.ts";
+import { workspaceOf } from "../../../core/task/domain/model/task-workspace.ts";
+import type { Repositories } from "../../../ports/store/store.ts";
+import { git, instanceWorktrees } from "../git/worktree.ts";
+
+/** `data/worktrees` next to the agents folder, as the runner uses it. */
+export const defaultWorktreesDir = (agentsDir: string) =>
+  join(corePluginRoot(agentsDir).serverRoot, "data", "worktrees");
+
+export type { InstanceInfo };
+
+/** Whether the thread's task is failed and has a `run.timeout` or `run.stalled` event. */
+export function keptAfterTimeout(
+  store: Pick<Repositories, "tasks">,
+  thread: string,
+): boolean {
+  const task = store.tasks.ofThread(thread);
+  return (
+    task?.state === "failed" &&
+    (store.tasks.eventsOfType(task.id, "run.timeout").length > 0 ||
+      store.tasks.eventsOfType(task.id, "run.stalled").length > 0)
+  );
+}
+
+const tryGit = (cwd: string, args: string[]): string | null => {
+  try {
+    return git(cwd, args);
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * A worktree's commit and whether it has uncommitted changes, from one git
+ * process; the commit is null when git cannot say.
+ */
+function headAndStatus(path: string): { head: string | null; dirty: boolean } {
+  const out = tryGit(path, ["status", "--porcelain=v2", "--branch"]);
+  // A worktree git cannot read counts as dirty, never as clean.
+  if (out === null) return { head: null, dirty: true };
+  const lines = out.split("\n");
+  const oid = lines.find((l) => l.startsWith("# branch.oid "))?.split(" ")[2];
+  return {
+    head: oid && oid !== "(initial)" ? oid : null,
+    dirty: lines.some((l) => l !== "" && !l.startsWith("#")),
+  };
+}
+
+/** Every instance worktree, with what it holds and whether its thread has work. */
+export function listInstances(deps: {
+  store: Pick<Repositories, "tasks"> & Pick<ThreadReader, "threadMessages">;
+  /** Core's agents and each plugin's (ADR 0154). */
+  specs: readonly AgentSpec[];
+  worktreesDir: string;
+  /** Only this agent's instances. */
+  agent?: AgentId;
+}): InstanceInfo[] {
+  // A broken agent.md is left out: its instances show with an unknown workspace.
+  const specs = new Map<string, AgentSpec>(
+    deps.specs.map((spec) => [spec.id, spec]),
+  );
+  const all = instanceWorktrees(deps.worktreesDir);
+  const chosen = deps.agent ? all.filter((w) => w.agent === deps.agent) : all;
+  return chosen.map((w) => {
+    // The task's repo when it named one (ADR 0073), else the agent's default.
+    const spec = specs.get(w.agent);
+    const workspace = spec
+      ? (workspaceOf(deps.store.tasks.ofThread(w.thread), spec)?.repo ?? null)
+      : null;
+    const { head, dirty } = existsSync(w.path)
+      ? headAndStatus(w.path)
+      : { head: null, dirty: false };
+    // Both the worktree's HEAD and its branch: a detached or switched HEAD
+    // holds commits the branch does not.
+    const ahead =
+      workspace === null || head === null
+        ? null
+        : tryGit(workspace, [
+            "rev-list",
+            "--count",
+            head,
+            w.branch,
+            "--not",
+            "HEAD",
+          ]);
+    const mine = deps.store
+      .threadMessages(w.thread)
+      .filter((m) => m.to === w.agent);
+    return {
+      ...w,
+      folder: relative(deps.worktreesDir, w.path),
+      ahead: ahead === null ? null : Number(ahead),
+      dirty,
+      pending: mine.filter(
+        (m) => m.status === "queued" || m.status === "claimed",
+      ).length,
+      running: mine.some((m) => m.status === "claimed"),
+      workspace,
+      kept: keptAfterTimeout(deps.store, w.thread),
+    };
+  });
+}

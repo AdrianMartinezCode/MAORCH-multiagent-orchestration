@@ -2,7 +2,7 @@
 // other file.
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { loadSpecs } from "../src/adapters/definitions/agents.ts";
+import { loadSpecs } from "../src/adapters/out/definitions/agents.ts";
 import { prolog } from "./prolog.ts";
 
 const agentsDir = join(import.meta.dirname, "..", "agents");
@@ -13,7 +13,7 @@ const W = "/srv/app/data/worktrees/w";
 
 const decide = async (url: string) => {
   if (!spec) throw new Error("no ui-designer");
-  const r = await gate({
+  const r = await gate.decide({
     agent: "ui-designer",
     spec,
     action: {

@@ -1,16 +1,15 @@
 // Outside sessions list and read any agent's notes and propose an edit or a
 // delete of one note; the note changes only when the human confirms that one
 // change (ADR 0169).
+
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { fsDefinitions } from "../src/adapters/definitions/definitions.ts";
-import { createApp } from "../src/adapters/http/app.ts";
-import { EventBus } from "../src/adapters/memory/event-bus.ts";
-import { SqliteStore } from "../src/adapters/sqlite/sqlite-store.ts";
-import { systemIds } from "../src/adapters/system/ids.ts";
+import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
+import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { systemIds } from "../src/adapters/out/system/ids.ts";
 import {
   ChangeConflictError,
   confirmChange,
@@ -24,6 +23,10 @@ import { main } from "../src/main/cli-main.ts";
 import { systemClock } from "./clock.ts";
 import { Harness } from "./harness.ts";
 import { prolog } from "./prolog.ts";
+import { fsProject, projectDeps } from "./support/agents.ts";
+import { createApp } from "./support/app.ts";
+import { addExternal, trustExternal } from "./support/externals.ts";
+import { enqueue } from "./support/messages.ts";
 
 let h: Harness;
 let app: Hono;
@@ -45,7 +48,7 @@ beforeEach(() => {
     memoryRoot,
     ...prolog(agentsDir),
   });
-  term = h.store.externals.add("term").token;
+  term = addExternal(h.store.externals, "term").token;
 });
 afterEach(() => h.cleanup());
 
@@ -90,7 +93,7 @@ const page = (path: string, init: RequestInit = {}, bearer = "page-token") =>
 const ctx = () => ({
   store: h.store,
   memoryRoot,
-  definitions: fsDefinitions(join(h.root, "agents")),
+  ...projectDeps(fsProject(join(h.root, "agents"))),
 });
 
 // ---- notes on disk ----
@@ -242,7 +245,7 @@ describe("list_memory", () => {
   });
 
   it("takes the origin task and time of a note from the message its tag names", async () => {
-    const m = h.store.enqueue({
+    const m = enqueue(h.store, {
       thread: "task:t_x",
       from: "human",
       to: "writer",
@@ -622,7 +625,7 @@ describe("refusals store nothing and touch no file", () => {
 
 describe("no shortcut for a trusted or approving caller", () => {
   it("a caller the human trusts with relayed answers still only proposes", async () => {
-    h.store.externals.setTrustAnswers("term", true);
+    trustExternal(h.store, "term", true);
     const file = seed();
     const before = bytes(file);
     const out = await edit(idOf("Short"), "Brief");
@@ -632,8 +635,10 @@ describe("no shortcut for a trusted or approving caller", () => {
   });
 
   it("a caller that may decide approvals still only proposes", async () => {
-    const boss = h.store.externals.add("boss", { canApprove: true }).token;
-    h.store.externals.setTrustAnswers("boss", true);
+    const boss = addExternal(h.store.externals, "boss", {
+      canApprove: true,
+    }).token;
+    trustExternal(h.store, "boss", true);
     const file = seed();
     const before = bytes(file);
     const out = await propose(
@@ -650,7 +655,9 @@ describe("no shortcut for a trusted or approving caller", () => {
   });
 
   it("list_approvals does not list the change and decide_approval cannot confirm it", async () => {
-    const boss = h.store.externals.add("boss", { canApprove: true }).token;
+    const boss = addExternal(h.store.externals, "boss", {
+      canApprove: true,
+    }).token;
     const file = seed();
     const out = await edit(idOf("Short"), "Brief");
     const before = bytes(file);

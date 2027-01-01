@@ -1,8 +1,9 @@
 // The labelling view (L2 P4): the state of each judged item (task, rubric), its
 // order, filters and counts, and which items the dispatcher may take.
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { openDatabase } from "../../../src/adapters/sqlite/schema.ts";
-import { SqliteEvals } from "../../../src/features/evals/adapters/sqlite.ts";
+import { openDatabase } from "../../../src/adapters/out/sqlite/schema.ts";
+import { SqliteDecisionReader } from "../../../src/adapters/out/sqlite/sqlite-decision.reader.ts";
+import { SqliteEvals } from "../../../src/features/evals/adapters/out/sqlite/sqlite.ts";
 import {
   dispatchable,
   labellingView,
@@ -23,7 +24,7 @@ let costs: Map<string, number>;
 
 beforeEach(() => {
   db = openDatabase(":memory:");
-  store = new SqliteEvals(db);
+  store = new SqliteEvals(db, new SqliteDecisionReader(db));
   shas = {};
   held = new Set();
   costs = new Map();

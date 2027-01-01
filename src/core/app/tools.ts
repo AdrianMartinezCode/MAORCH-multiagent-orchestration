@@ -1,7 +1,9 @@
 import { isMemoryless, isToolless } from "../../features/context.ts";
 import { registry } from "../../features/registry.ts";
 import type { FeatureAction } from "../../features/types.ts";
-import type { Action, AgentSpec, ToolCall, ToolSpec } from "../domain/types.ts";
+import type { AgentSpec } from "../agent/domain/model/agent-spec.ts";
+import type { ToolCall, ToolSpec } from "../domain/tool.ts";
+import type { Action } from "../gate/domain/model/action.ts";
 
 /**
  * The built-in tools every native agent has; Claude agents get them through

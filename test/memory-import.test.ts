@@ -9,8 +9,8 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { SqliteStore } from "../src/adapters/sqlite/sqlite-store.ts";
-import type { AgentSpec } from "../src/core/domain/types.ts";
+import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import type { AgentSpec } from "../src/core/agent/domain/model/agent-spec.ts";
 import { readTopic } from "../src/features/memory/app/files.ts";
 import {
   applyImport,
@@ -18,6 +18,7 @@ import {
   planImport,
 } from "../src/features/memory/app/import.ts";
 import { memoryDir } from "../src/features/memory/app/names.ts";
+import { seedTask } from "./support/seed-task.ts";
 
 let root: string;
 let agentDir: string;
@@ -37,7 +38,7 @@ afterEach(() => {
 });
 
 const task = (workspace: string) =>
-  store.tasks.create({
+  seedTask(store.tasks, {
     agent: "coder",
     requestedBy: "human",
     input: "x",

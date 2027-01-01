@@ -1,12 +1,14 @@
 // A server restart waits while an eval run of this server is in progress.
+
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { hostname, tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { fsDefinitions } from "../../../src/adapters/definitions/definitions.ts";
-import { SqliteStore } from "../../../src/adapters/sqlite/sqlite-store.ts";
-import { restart } from "../../../src/adapters/system/self-update.ts";
+import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
+import { restart } from "../../../src/adapters/out/system/self-update.ts";
 import { run } from "../../../src/main/run.ts";
+import { fsProject, projectDeps } from "../../support/agents.ts";
+import { approvalApi, taskPorts } from "../../support/tasks.ts";
 
 let root: string;
 
@@ -33,9 +35,10 @@ describe("server start", () => {
       await run(
         {
           store,
+          tasks: taskPorts(store),
+          approvals: approvalApi({ store }),
           db,
-          agentsDir: agents,
-          definitions: fsDefinitions(agents),
+          ...projectDeps(fsProject(agents)),
           out: () => {},
           repair: () => {},
         },

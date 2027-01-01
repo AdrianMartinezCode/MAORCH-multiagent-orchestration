@@ -1,14 +1,24 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { FakeModel, type FakeScript } from "../src/adapters/fake/fake-model.ts";
-import { SqliteStore } from "../src/adapters/sqlite/sqlite-store.ts";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  FakeModel,
+  type FakeScript,
+} from "../src/adapters/out/fake/fake-model.ts";
+import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { type Stack, startStack } from "../src/main/stack.ts";
 import type { TurnOutcome } from "../src/ports/runner.ts";
 import { gitRepo } from "./git.ts";
 import { lastToolResult } from "./harness.ts";
 import { RULES_DIR } from "./prolog.ts";
+import { enqueue } from "./support/messages.ts";
 
 const FAKE = join(import.meta.dirname, "fixtures", "fake-claude.mjs");
 
@@ -42,6 +52,38 @@ afterEach(async () => {
 });
 
 describe("startStack (serve wiring)", () => {
+  it("claims with the kinds and task limits the agent files have now", async () => {
+    const file = join(root, "agents", "coder", "agent.md");
+    const original = readFileSync(file, "utf8");
+    const claim = vi.spyOn(store, "claimNext");
+    stack = await startStack({
+      store,
+      agentsDir: join(root, "agents"),
+      rulesDir: RULES_DIR,
+      port: 0,
+      models: () => new FakeModel([]),
+    });
+
+    await stack.dispatcher.runUntilIdle();
+    expect(claim.mock.lastCall?.[1]).toMatchObject({
+      instantiated: [],
+      taskLimits: {},
+    });
+
+    writeFileSync(
+      file,
+      original.replace(
+        "---\n",
+        "---\nkind: instantiated\nmax_concurrent_tasks: 2\n",
+      ),
+    );
+    await stack.dispatcher.runUntilIdle();
+    expect(claim.mock.lastCall?.[1]).toMatchObject({
+      instantiated: ["coder"],
+      taskLimits: { coder: 2 },
+    });
+  });
+
   it("runs planner → coder (fake claude via /gate and /mcp) → planner end to end", async () => {
     const worktree = join(root, "data", "worktrees", "coder");
     const planner = new FakeModel([
@@ -95,7 +137,7 @@ describe("startStack (serve wiring)", () => {
       }),
     );
 
-    store.enqueue({
+    enqueue(store, {
       thread: "t1",
       from: "human",
       to: "planner",
@@ -144,7 +186,7 @@ describe("startStack (serve wiring)", () => {
           [FakeModel.text("Could not.")],
         ]),
     });
-    store.enqueue({
+    enqueue(store, {
       thread: "t3",
       from: "human",
       to: "planner",
@@ -362,7 +404,7 @@ describe("startStack (serve wiring)", () => {
       join(root, "agents", "helper", "agent.md"),
       "---\nmodel: default\n---\nPrompt.\n",
     );
-    const msg = store.enqueue({
+    const msg = enqueue(store, {
       thread: "t2",
       from: "human",
       to: "helper",

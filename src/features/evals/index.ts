@@ -1,15 +1,31 @@
 // Evals (ADR 0162) as a feature module (ADR 0128).
-import { restart } from "../../adapters/system/self-update.ts";
+import { SqliteDecisionReader } from "../../adapters/out/sqlite/sqlite-decision.reader.ts";
+import { restart } from "../../adapters/out/system/self-update.ts";
 import { defineFeature } from "../adapter-types.ts";
-import { EVALS_CLI } from "./adapters/cli.ts";
-import { GET_EVAL_ITEM } from "./adapters/item-tool.ts";
+import { EVALS_CLI } from "./adapters/in/cli/cli.ts";
+import { evalsRoutes } from "./adapters/in/http/route.ts";
+import { GET_EVAL_ITEM } from "./adapters/in/mcp/item-tool.ts";
 import {
   GET_LABEL_ITEM,
   SUBMIT_LABEL,
   setLabelDeps,
-} from "./adapters/label-tools.ts";
-import { startLabelling } from "./adapters/labelling.ts";
-import { EVALS_EXTERNAL } from "./adapters/mcp.ts";
+} from "./adapters/in/mcp/label-tools.ts";
+import { EVALS_EXTERNAL } from "./adapters/in/mcp/mcp.ts";
+import { REPORT_BEHAVIOUR, setReportDeps } from "./adapters/in/mcp/reports.ts";
+import {
+  CANCEL_EVAL_RUN,
+  RUN_EVAL,
+  runStarterFor,
+  setRunStarter,
+  tellLostRuns,
+} from "./adapters/in/mcp/run-tool.ts";
+import { EVALS_TEAM_TOOLS } from "./adapters/in/mcp/team-tools.ts";
+import {
+  interruptDeadRuns,
+  liveRunsHold,
+} from "./adapters/in/server/recover.ts";
+import { startLabelling } from "./adapters/in/timer/labelling.ts";
+import { startSignalCheck } from "./adapters/in/timer/signal-check.ts";
 import {
   EVALS_MIGRATION,
   EVALS_MIGRATION_V21,
@@ -17,21 +33,9 @@ import {
   EVALS_MIGRATION_V24,
   EVALS_MIGRATION_V27,
   EVALS_MIGRATION_V28,
-} from "./adapters/migration.ts";
-import { interruptDeadRuns, liveRunsHold } from "./adapters/recover.ts";
-import { REPORT_BEHAVIOUR, setReportDeps } from "./adapters/reports.ts";
-import { evalsRoutes } from "./adapters/route.ts";
-import {
-  CANCEL_EVAL_RUN,
-  RUN_EVAL,
-  runStarterFor,
-  setRunStarter,
-  tellLostRuns,
-} from "./adapters/run-tool.ts";
-import { setServerParallel } from "./adapters/service.ts";
-import { startSignalCheck } from "./adapters/signal-check.ts";
-import { SqliteEvals } from "./adapters/sqlite.ts";
-import { EVALS_TEAM_TOOLS } from "./adapters/team-tools.ts";
+} from "./adapters/out/sqlite/migration.ts";
+import { SqliteEvals } from "./adapters/out/sqlite/sqlite.ts";
+import { setServerParallel } from "./adapters/out/system/service.ts";
 import { EVALS_TOOLS } from "./app/check-action.ts";
 import {
   EVAL_PROFILE,
@@ -72,7 +76,9 @@ export const evals = defineFeature({
     EVALS_MIGRATION_V27,
     EVALS_MIGRATION_V28,
   ],
-  stores: (db) => ({ evals: new SqliteEvals(db) }),
+  stores: (db) => ({
+    evals: new SqliteEvals(db, new SqliteDecisionReader(db)),
+  }),
   external: EVALS_EXTERNAL,
   routes: evalsRoutes,
   cli: [EVALS_CLI],

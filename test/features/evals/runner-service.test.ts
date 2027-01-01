@@ -1,5 +1,6 @@
 // The runner's real ports over the task service and the Prolog gate (ADR 0162 §4):
 // a trial task as `evals:<run>`, its worktree, and a case's command through eval_check.
+
 import { execFileSync } from "node:child_process";
 import {
   mkdirSync,
@@ -11,17 +12,19 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { fsDefinitions } from "../../../src/adapters/definitions/definitions.ts";
-import { SqliteStore } from "../../../src/adapters/sqlite/sqlite-store.ts";
-import { systemIds } from "../../../src/adapters/system/ids.ts";
+import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
+import { systemIds } from "../../../src/adapters/out/system/ids.ts";
 import {
   evalCommands,
   evalTasks,
-} from "../../../src/features/evals/adapters/runner-ports.ts";
+} from "../../../src/features/evals/adapters/out/system/runner-ports.ts";
 import { systemClock } from "../../clock.ts";
 import { gitRepo } from "../../git.ts";
 import { hostPorts } from "../../ports.ts";
 import { prolog } from "../../prolog.ts";
+import { fsProject } from "../../support/agents.ts";
+import { moveTask } from "../../support/seed-task.ts";
+import { withTasks } from "../../support/tasks.ts";
 
 let root: string;
 let store: SqliteStore;
@@ -61,14 +64,15 @@ afterEach(() => {
   rmSync(root, { recursive: true, force: true });
 });
 
-const deps = () => ({
-  clock: systemClock,
-  ids: systemIds,
-  store,
-  definitions: fsDefinitions(agentsDir),
-  workspace: hostPorts.workspace,
-  ...prolog(agentsDir),
-});
+const deps = () =>
+  withTasks({
+    clock: systemClock,
+    ids: systemIds,
+    store,
+    project: fsProject(agentsDir),
+    workspace: hostPorts.workspace,
+    ...prolog(agentsDir),
+  });
 const trial = () => join(root, "data", "evals", "workspaces", "e_1", "case-1");
 
 describe("evalTasks", () => {
@@ -126,8 +130,8 @@ describe("evalTasks", () => {
       requestedBy: "evals:e_1",
     })) as { id: string };
     expect(tasks.workdir(made.id)).toBeNull();
-    store.tasks.setState(made.id, "working");
-    store.tasks.setState(made.id, "completed", { result: "all done" });
+    moveTask(store.tasks, made.id, "working");
+    moveTask(store.tasks, made.id, "completed", { result: "all done" });
     store.tasks.addCost(made.id, 0.25);
     const snap = await tasks.waitFinal(made.id, 1000);
     expect(snap).toEqual({

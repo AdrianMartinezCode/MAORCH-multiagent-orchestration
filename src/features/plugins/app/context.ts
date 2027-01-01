@@ -1,8 +1,8 @@
 // The `## This workspace's plugin` section of a core agent's context (ADR 0164,
 // 0132): the agents of the plugin whose repo the current task works in. A
 // plugin's own agent, a task outside any plugin's repo, or no task show nothing.
-import { actingWorkspace } from "../../../core/app/task-guards.ts";
-import type { AgentSpec } from "../../../core/domain/types.ts";
+import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
+import { actingWorkspace } from "../../../core/task/domain/model/task-workspace.ts";
 import type { TurnContext } from "../../types.ts";
 
 const LEAD_HINT =
@@ -14,7 +14,8 @@ export function pluginAgentsContext(
   turn: TurnContext,
 ): string {
   if (spec.plugin || !turn.store || turn.thread === null) return "";
-  const workspace = actingWorkspace(turn.store, turn.thread, spec);
+  const task = turn.store.tasks.ofThread(turn.thread);
+  const workspace = actingWorkspace(task, spec);
   const agents = workspace ? turn.pluginAgentsOf(workspace) : null;
   if (!agents?.length) return "";
   // One section per plugin: an agent id is `<plugin>.<agent>`.

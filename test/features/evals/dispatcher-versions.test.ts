@@ -5,10 +5,11 @@ import type { ChainContext } from "../../../src/core/app/chain/types.ts";
 import {
   SUBMIT_LABEL,
   setLabelDeps,
-} from "../../../src/features/evals/adapters/label-tools.ts";
+} from "../../../src/features/evals/adapters/in/mcp/label-tools.ts";
 import { splitOf } from "../../../src/features/evals/domain/judge.ts";
 import { itemState } from "../../../src/features/evals/domain/labelling.ts";
 import type { LabelJob } from "../../../src/features/evals/ports/store.ts";
+import { moveTask } from "../../support/seed-task.ts";
 import {
   CURRENT,
   deps,
@@ -133,7 +134,7 @@ describe("labellingTick across rubric versions", () => {
   it("makes no task for an item with a working job at another version", async () => {
     queue("t_a");
     job(SHA, "working");
-    store.tasks.setState("t_old", "working");
+    moveTask(store.tasks, "t_old", "working");
     settings({ maxRunning: 5 });
     await tick();
     expect(made()).toEqual([]);
@@ -153,12 +154,13 @@ describe("submit_label from a job at an older version", () => {
       },
     });
     if ("error" in made) throw new Error(made.error);
-    const { definitions, ids, clock } = deps();
+    const { agents, projectRoot, ids, clock } = deps();
     const ctx = {
       spec: { id: "eval-labeller", labelsEvals: true },
       trigger: { thread: "task:t_label" },
       approvals: { store },
-      definitions,
+      agents,
+      projectRoot,
       ids,
       clock,
     } as unknown as ChainContext;

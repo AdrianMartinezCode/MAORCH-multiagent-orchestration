@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FakeModel } from "../src/adapters/fake/fake-model.ts";
+import { FakeModel } from "../src/adapters/out/fake/fake-model.ts";
 import {
   ChainError,
   ChainModel,
@@ -15,7 +15,7 @@ import type {
   RouteContext,
   TurnEvent,
   TurnRequest,
-} from "../src/core/domain/types.ts";
+} from "../src/core/domain/turn.ts";
 import type { ModelAdapter } from "../src/ports/model.ts";
 import { systemClock, testClock } from "./clock.ts";
 

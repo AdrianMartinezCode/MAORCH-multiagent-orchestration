@@ -2,6 +2,7 @@
 // turns run one at a time on the native path (runTool) or the agentbus path
 // (the MCP endpoint), committed as the runner commits them, with a gate that
 // records the action term and task facts it decided on.
+
 import {
   existsSync,
   mkdirSync,
@@ -16,35 +17,42 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import type { Hono } from "hono";
-import {
-  FsAgent as Agent,
-  loadSpecs,
-} from "../../src/adapters/definitions/agents.ts";
-import { fsDefinitions } from "../../src/adapters/definitions/definitions.ts";
-import { createApp } from "../../src/adapters/http/app.ts";
-import { SqliteStore } from "../../src/adapters/sqlite/sqlite-store.ts";
-import type { PlValue } from "../../src/adapters/swipl/engine.ts";
-import { actionTerm } from "../../src/adapters/swipl/facts.ts";
-import { systemIds } from "../../src/adapters/system/ids.ts";
+import { loadSpecs } from "../../src/adapters/out/definitions/agents.ts";
+import { FsAgentFolderReader as Agent } from "../../src/adapters/out/definitions/fs-agent-folder.reader.ts";
+import { SqliteStore } from "../../src/adapters/out/sqlite/sqlite-store.ts";
+import type { PlValue } from "../../src/adapters/out/swipl/engine.ts";
+import { actionTerm } from "../../src/adapters/out/swipl/facts.ts";
+import { systemIds } from "../../src/adapters/out/system/ids.ts";
 import { type ActContext, runTool } from "../../src/core/app/act.ts";
 import { commitTurn } from "../../src/core/app/commit.ts";
 import { Dispatcher } from "../../src/core/app/dispatcher.ts";
-import {
-  TaskError,
-  type TaskServiceDeps,
-} from "../../src/core/app/task-service.ts";
-import { type TaskOp, taskRunStarted } from "../../src/core/app/tasks.ts";
 import { threadContext } from "../../src/core/app/thread-context.ts";
 import { TurnRegistry } from "../../src/core/app/turns.ts";
-import type { Envelope } from "../../src/core/domain/types.ts";
-import type { Gate } from "../../src/ports/gate.ts";
+import type { AuditEntry } from "../../src/core/gate/domain/model/audit-entry.ts";
+import type { ActionPolicy } from "../../src/core/gate/ports/out/action.policy.ts";
+import type { Message } from "../../src/core/message/domain/model/message.ts";
+import { DomainError } from "../../src/core/shared/domain.error.ts";
+import { StartTaskRunCommand } from "../../src/core/task/commands/start-task-run/start-task-run.command.ts";
+import type { Task } from "../../src/core/task/domain/model/task.ts";
+import type { TaskChange as QueuedChange } from "../../src/core/task/domain/model/task-change.ts";
+import type { TaskEvent } from "../../src/core/task/domain/model/task-event.ts";
+import type { TaskState } from "../../src/core/task/domain/model/task-state.ts";
+import type { FeatureDeps } from "../../src/features/feature-deps.ts";
 import type { AgentRunner } from "../../src/ports/runner.ts";
-import type { AuditEntry } from "../../src/ports/store/audit.ts";
-import type { Task, TaskEvent, TaskState } from "../../src/ports/store/task.ts";
 import { systemClock } from "../clock.ts";
 import { gitRepo } from "../git.ts";
 import { hostPorts } from "../ports.ts";
 import { prolog } from "../prolog.ts";
+import { fsProject, projectDeps } from "../support/agents.ts";
+import { createApp } from "../support/app.ts";
+import { enqueue } from "../support/messages.ts";
+import { moveTask, seedTask } from "../support/seed-task.ts";
+import {
+  approvalApi,
+  taskApi,
+  taskPorts,
+  withTasks,
+} from "../support/tasks.ts";
 import { Masker } from "./golden.ts";
 
 export type Args = Record<string, unknown>;
@@ -124,16 +132,18 @@ export class TasksWorld {
   }
 
   /** The real gate, recording the action term and facts of each decision. */
-  readonly gate: Gate = async (input) => {
-    const result = await this.rules.gate(input);
-    this.gateLog.push({
-      term: actionTerm(input),
-      ...(input.task && { task: input.task }),
-      ...(input.team && { team: input.team }),
-      decision: result.decision,
-      rule: result.rule,
-    });
-    return result;
+  readonly gate: ActionPolicy = {
+    decide: async (input) => {
+      const result = await this.rules.gate.decide(input);
+      this.gateLog.push({
+        term: actionTerm(input),
+        ...(input.task && { task: input.task }),
+        ...(input.team && { team: input.team }),
+        decision: result.decision,
+        rule: result.rule,
+      });
+      return result;
+    },
   };
 
   /** Git repos for the workspace cases (ADR 0073). */
@@ -162,7 +172,7 @@ export class TasksWorld {
     } = {},
   ) {
     const tasks = this.store.tasks;
-    tasks.create({
+    seedTask(tasks, {
       id,
       agent,
       requestedBy,
@@ -174,9 +184,9 @@ export class TasksWorld {
       ...(opts.budgetUsd !== undefined && { budgetUsd: opts.budgetUsd }),
     });
     const state = opts.state ?? "working";
-    if (state !== "submitted") tasks.setState(id, "working");
+    if (state !== "submitted") moveTask(tasks, id, "working");
     if (state === "input-required") {
-      tasks.setState(id, state, { question: "Seeded question?" });
+      moveTask(tasks, id, state, { question: "Seeded question?" });
     }
     if (opts.costUsd) tasks.addCost(id, opts.costUsd);
     this.changed();
@@ -213,7 +223,7 @@ export class TasksWorld {
   }
 
   /** A claimed trigger for `agent` in `thread`, started as the dispatcher starts it. */
-  private trigger(agent: string, thread: string): Envelope {
+  private trigger(agent: string, thread: string): Message {
     // What an earlier turn left queued for the agent has run.
     for (
       let m = this.store.claimNext(agent);
@@ -222,7 +232,7 @@ export class TasksWorld {
     ) {
       this.store.complete(m.id);
     }
-    this.store.enqueue({
+    enqueue(this.store, {
       thread,
       from: "human",
       to: agent,
@@ -230,8 +240,8 @@ export class TasksWorld {
       body: "go",
       hops: 0,
     });
-    const msg = this.store.claimNext(agent) as Envelope;
-    taskRunStarted(this.store, msg);
+    const msg = this.store.claimNext(agent) as Message;
+    taskPorts(this.store).startTaskRun.execute(new StartTaskRunCommand(msg));
     return msg;
   }
 
@@ -256,12 +266,12 @@ export class TasksWorld {
   }
 
   private finish(
-    trigger: Envelope,
+    trigger: Message,
     agent: string,
     commit: boolean,
     held: {
       outgoing: ActContext["outgoing"];
-      taskOps: TaskOp[];
+      taskOps: QueuedChange[];
       audit?: AuditEntry[];
     },
   ) {
@@ -269,13 +279,17 @@ export class TasksWorld {
       this.store.complete(trigger.id);
       return {};
     }
-    commitTurn(this.store, {
-      trigger,
-      agent,
-      output: "",
-      toolCalls: [],
-      ...held,
-    });
+    commitTurn(
+      this.store,
+      {
+        trigger,
+        agent,
+        output: "",
+        toolCalls: [],
+        ...held,
+      },
+      taskPorts(this.store),
+    );
     return { committed: this.changed() };
   }
 
@@ -288,17 +302,24 @@ export class TasksWorld {
     const trigger = this.trigger(agent, thread);
     const a = this.loadAgent(agent);
     const audit: AuditEntry[] = [];
+    const project = fsProject(this.agentsDir);
     const ctx: ActContext = {
       trigger,
       spec: a.load(),
       agent: a,
       gate: this.gate,
       thread: threadContext(this.store, trigger),
-      workspace: hostPorts.workspace,
-      definitions: fsDefinitions(this.agentsDir),
+      ...projectDeps(project),
+      tasks: taskApi({
+        store: this.store,
+        gate: this.gate,
+        project,
+        clock: systemClock,
+        ...hostPorts,
+      }),
       ids: systemIds,
       clock: systemClock,
-      approvals: { store: this.store, actionKey: hostPorts.actionKey },
+      approvals: { ...approvalApi({ store: this.store }), store: this.store },
       audit: (e) => audit.push(e),
       outgoing: [],
       questions: [],
@@ -414,18 +435,19 @@ export class TasksWorld {
   }
 
   /** Task-service deps with the recording gate and audit (ADR 0066). */
-  serviceDeps(): TaskServiceDeps {
-    return {
+  serviceDeps(): FeatureDeps {
+    const store = this.auditedStore();
+    return withTasks({
       clock: systemClock,
       ids: systemIds,
-      store: this.auditedStore(),
+      store,
       gate: this.gate,
       workspace: hostPorts.workspace,
-      definitions: fsDefinitions(this.agentsDir),
-    };
+      project: fsProject(this.agentsDir),
+    });
   }
 
-  /** One task-service call: its task or its error, the gate and audit rows, what changed. */
+  /** One task use case call: its task or its error, the gate and audit rows, what changed. */
   async service(label: string, run: () => Promise<Task>) {
     const g = this.gateLog.length;
     const au = this.storeAudit.length;
@@ -433,8 +455,11 @@ export class TasksWorld {
     try {
       result = { task: await run() };
     } catch (err) {
-      if (!(err instanceof TaskError)) throw err;
-      result = { error: err.message, code: err.code };
+      if (!(err instanceof DomainError)) throw err;
+      result = {
+        error: err.message,
+        code: err.kind === "invalid" ? "bad_request" : err.kind,
+      };
     }
     return {
       call: label,
@@ -467,13 +492,17 @@ export class TasksWorld {
           });
         }
         const output = `done by ${agent.id}`;
-        commitTurn(store, {
-          trigger: message,
-          agent: agent.id,
-          output,
-          toolCalls: [],
-          outgoing: [],
-        });
+        commitTurn(
+          store,
+          {
+            trigger: message,
+            agent: agent.id,
+            output,
+            toolCalls: [],
+            outgoing: [],
+          },
+          taskPorts(store),
+        );
         return { status: "done", output };
       },
     };
@@ -481,6 +510,7 @@ export class TasksWorld {
     const dispatcher = new Dispatcher({
       clock: systemClock,
       store,
+      tasks: taskPorts(store),
       agents: (id) =>
         existsSync(join(this.agentsDir, id)) ? this.loadAgent(id) : undefined,
       instantiated: () =>

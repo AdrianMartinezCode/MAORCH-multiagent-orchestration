@@ -5,11 +5,11 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { readPluginManifest } from "../src/adapters/definitions/plugin-manifest.ts";
-import { loadPlugins } from "../src/adapters/definitions/plugins.ts";
-import { AgentConfigError } from "../src/core/domain/agent-config/errors.ts";
-import { parsePluginManifest } from "../src/core/domain/plugin-manifest.ts";
-import type { PluginRoot } from "../src/core/domain/plugin-root.ts";
+import { readPluginManifest } from "../src/adapters/out/definitions/plugin-manifest.ts";
+import { loadPlugins } from "../src/adapters/out/definitions/plugins.ts";
+import { parsePluginManifest } from "../src/core/plugin/domain/model/plugin-manifest.ts";
+import type { PluginRoot } from "../src/core/plugin/domain/model/plugin-root.ts";
+import { AgentConfigError } from "../src/core/shared/agent-config.error.ts";
 
 const repo = join(import.meta.dirname, "..");
 const FIXTURE = join(import.meta.dirname, "fixtures", "plugins", "audio");

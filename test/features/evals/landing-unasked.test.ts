@@ -1,22 +1,31 @@
 // `propose_change` with case changes alone lands without asking (ADR 0200/0201):
 // the repo's real definitions and rules, a temp database and git repo, and every
 // call made by a model turn through the real gate.
+
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { FsAgent as Agent } from "../../../src/adapters/definitions/agents.ts";
-import { fsDefinitions } from "../../../src/adapters/definitions/definitions.ts";
-import { FakeModel } from "../../../src/adapters/fake/fake-model.ts";
-import { SqliteStore } from "../../../src/adapters/sqlite/sqlite-store.ts";
-import { decideApproval } from "../../../src/core/app/approvals.ts";
+import { FsAgentFolderReader as Agent } from "../../../src/adapters/out/definitions/fs-agent-folder.reader.ts";
+import { FakeModel } from "../../../src/adapters/out/fake/fake-model.ts";
+import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
 import { Dispatcher } from "../../../src/core/app/dispatcher.ts";
 import { NativeRunner } from "../../../src/core/app/loop.ts";
-import type { TurnEvent } from "../../../src/core/domain/types.ts";
+import type { TurnEvent } from "../../../src/core/domain/turn.ts";
 import { systemClock } from "../../clock.ts";
 import { hostPorts } from "../../ports.ts";
 import { prolog } from "../../prolog.ts";
+import { fsProject, projectDeps } from "../../support/agents.ts";
+import { enqueue } from "../../support/messages.ts";
+import { dismissApprovals } from "../../support/seed-approval.ts";
+import { moveTask } from "../../support/seed-task.ts";
+import {
+  approvalApi,
+  decideApproval,
+  taskApi,
+  taskPorts,
+} from "../../support/tasks.ts";
 import { branchRepo, GOOD_CASE } from "./branch-repo.ts";
 
 const { toolCall, text } = FakeModel;
@@ -47,17 +56,25 @@ function setup(steps: TurnEvent[][], agentId = "eval-lead") {
   const gate = prolog(AGENTS, {
     granted: (agent, key) => store.approvals.grantFor(agent, key) !== null,
   }).gate;
-  const definitions = fsDefinitions(AGENTS);
+  const project = fsProject(AGENTS);
   const native = new NativeRunner({
     clock: systemClock,
     store,
     gate,
     models: () => fake,
     ...hostPorts,
-    definitions: {
-      ...definitions,
-      root: { ...definitions.root, definitionsDir: repo.dir },
-    },
+    approvals: approvalApi({ store }),
+    tasks: taskApi({
+      store,
+      gate,
+      project,
+      clock: systemClock,
+      ...hostPorts,
+    }),
+    ...projectDeps({
+      ...project,
+      root: { ...project.root, definitionsDir: repo.dir },
+    }),
   });
   const agent = new Agent({
     dir: join(AGENTS, agentId),
@@ -66,6 +83,7 @@ function setup(steps: TurnEvent[][], agentId = "eval-lead") {
   const runner = new Dispatcher({
     clock: systemClock,
     store,
+    tasks: taskPorts(store),
     agents: (id) => (id === agentId ? agent : undefined),
     runners: { "claude-sdk": native },
     gate,
@@ -80,7 +98,7 @@ const propose = (files: string[] = [CASE], branch = BRANCH) =>
 const twice = () => [[propose()], [text("done")], [propose()], [text("done")]];
 
 const tell = (from: "human" | "source:ci" = "human", to = "eval-lead") =>
-  store.enqueue({
+  enqueue(store, {
     thread: "t1",
     from,
     to,
@@ -164,7 +182,11 @@ describe("the landing task's brief", () => {
     await runner.runOnce();
     expect(opsTasks()).toEqual([]);
 
-    decideApproval({ store }, store.approvals.pending()[0]?.id as string, true);
+    decideApproval(
+      { store, tasks: taskPorts(store) },
+      store.approvals.pending()[0]?.id as string,
+      true,
+    );
     await runner.runOnce();
 
     expect(opsTasks()).toHaveLength(1);
@@ -184,7 +206,11 @@ describe("the landing task's brief", () => {
       { action: "propose_change", rule: "tainted_thread/1" },
     ]);
 
-    decideApproval({ store }, store.approvals.pending()[0]?.id as string, true);
+    decideApproval(
+      { store, tasks: taskPorts(store) },
+      store.approvals.pending()[0]?.id as string,
+      true,
+    );
     await runner.runOnce();
 
     expect(opsTasks()).toHaveLength(1);
@@ -336,8 +362,8 @@ describe("a repeated case-only call", () => {
     "names the first task as %s once it ended that way",
     async (state) => {
       const { runner, fake, id } = await firstTurn();
-      if (state === "failed") store.tasks.setState(id, "working");
-      store.tasks.setState(id, state, { error: "it ended" });
+      if (state === "failed") moveTask(store.tasks, id, "working");
+      moveTask(store.tasks, id, state, { error: "it ended" });
       await runner.runOnce();
 
       expect(opsTasks().map((t) => t.id)).toEqual([id]);
@@ -380,7 +406,7 @@ describe("cases the human rejected with their batch", () => {
     tell();
     await made.runner.runOnce();
     const id = store.approvals.pending()[0]?.id as string;
-    decideApproval({ store }, id, false);
+    decideApproval({ store, tasks: taskPorts(store) }, id, false);
     return made;
   };
 
@@ -448,7 +474,7 @@ describe("cases the human rejected with their batch", () => {
     tell();
     await runner.runOnce();
     expect(store.approvals.pending()).toHaveLength(1);
-    store.approvals.dismissThread("t1", "canceled");
+    dismissApprovals(store.approvals, "t1", "canceled");
     tell();
     await runner.runOnce();
 

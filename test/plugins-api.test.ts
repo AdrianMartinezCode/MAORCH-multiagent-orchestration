@@ -2,6 +2,7 @@
 // read only; no HTTP route or agentbus tool trusts a plugin, so `trust` is
 // reachable from the CLI alone; a registry write emits `plugins_changed`; and
 // a sandbox's own data folder sees none of the main server's plugins.
+
 import {
   mkdirSync,
   readdirSync,
@@ -13,15 +14,14 @@ import {
 import { join, relative } from "node:path";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { loadAgents } from "../src/adapters/definitions/agents.ts";
-import { createApp } from "../src/adapters/http/app.ts";
-import { EventBus } from "../src/adapters/memory/event-bus.ts";
-import { systemIds } from "../src/adapters/system/ids.ts";
+import { loadAgents } from "../src/adapters/out/definitions/agents.ts";
+import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
+import { systemIds } from "../src/adapters/out/system/ids.ts";
 import { agentToolSpecs } from "../src/core/app/tools.ts";
 import type { LiveEvent } from "../src/core/domain/events.ts";
-import { EmittingRegistry } from "../src/features/plugins/adapters/emitting-registry.ts";
-import { FilePluginRegistry } from "../src/features/plugins/adapters/file-registry.ts";
-import { watchRegistryFile } from "../src/features/plugins/adapters/watch.ts";
+import { watchRegistryFile } from "../src/features/plugins/adapters/in/timer/watch.ts";
+import { EmittingRegistry } from "../src/features/plugins/adapters/out/fs/emitting-registry.ts";
+import { FilePluginRegistry } from "../src/features/plugins/adapters/out/fs/file-registry.ts";
 import { registry as featureRegistry } from "../src/features/registry.ts";
 import { main } from "../src/main/cli-main.ts";
 import { wireFeatures } from "../src/main/features.ts";
@@ -29,6 +29,8 @@ import { systemClock } from "./clock.ts";
 import { Harness } from "./harness.ts";
 import { pluginRepo, tempHome } from "./plugins-repo.ts";
 import { prolog } from "./prolog.ts";
+import { createApp } from "./support/app.ts";
+import { addExternal } from "./support/externals.ts";
 
 const TOKEN = "page-token";
 const BASE = "http://127.0.0.1:7777";
@@ -208,7 +210,7 @@ describe("trust is reachable from the CLI alone", () => {
 
   it("tools/list on /mcp/external has the six plugin tools and no trust tool", async () => {
     const app = appWith(dataFile("plugins.json"));
-    const token = h.store.externals.add("term").token;
+    const token = addExternal(h.store.externals, "term").token;
     const res = await app.request(`${BASE}/mcp/external`, {
       method: "POST",
       headers: {
@@ -241,7 +243,7 @@ describe("trust is reachable from the CLI alone", () => {
       .filter((f) => statSync(f).isFile())
       .filter((f) => /\/app\/trust(\.ts)?"/.test(readFileSync(f, "utf8")))
       .map((f) => relative(root, f));
-    expect(users).toEqual(["features/plugins/adapters/cli.ts"]);
+    expect(users).toEqual(["features/plugins/adapters/in/cli/cli.ts"]);
   });
 });
 

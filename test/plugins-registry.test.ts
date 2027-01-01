@@ -2,6 +2,7 @@
 // register, unregister, enable, disable, trust, untrust, list, validate. The
 // real file registry and disk source run on temp folders; `home` is a temp
 // folder too, because the temp dir itself is outside the real home.
+
 import {
   cpSync,
   existsSync,
@@ -17,10 +18,10 @@ import {
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { EventBus } from "../src/adapters/memory/event-bus.ts";
+import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
 import type { LiveEvent } from "../src/core/domain/events.ts";
-import { DiskPluginSource } from "../src/features/plugins/adapters/disk-source.ts";
-import { FilePluginRegistry } from "../src/features/plugins/adapters/file-registry.ts";
+import { DiskPluginSource } from "../src/features/plugins/adapters/out/fs/disk-source.ts";
+import { FilePluginRegistry } from "../src/features/plugins/adapters/out/fs/file-registry.ts";
 import type { PluginsDeps } from "../src/features/plugins/app/deps.ts";
 import { disable, enable } from "../src/features/plugins/app/enable.ts";
 import { list } from "../src/features/plugins/app/list.ts";
@@ -32,6 +33,9 @@ import { validate } from "../src/features/plugins/app/validate.ts";
 import { PluginError } from "../src/features/plugins/domain/plugin.ts";
 import { testClock } from "./clock.ts";
 import { Harness } from "./harness.ts";
+import { enqueue } from "./support/messages.ts";
+import { moveTask, seedTask } from "./support/seed-task.ts";
+import { taskPorts } from "./support/tasks.ts";
 
 const FIXTURE = join(
   import.meta.dirname,
@@ -55,7 +59,7 @@ beforeEach(() => {
     clock: testClock(() => Date.parse("2026-12-18T10:00:00Z")),
     serverRoot: h.root,
     coreAgents: () => [],
-    tasks: { store: h.store },
+    tasks: { store: h.store, ...taskPorts(h.store) },
   };
 });
 afterEach(() => {
@@ -405,15 +409,15 @@ describe("validate", () => {
 describe("unregister", () => {
   /** An open task for `agent`, with a subtask under it for core's helper. */
   function openTask(id: string, agent: string, parent?: string) {
-    const t = h.store.tasks.create({
+    const t = seedTask(h.store.tasks, {
       id,
       agent,
       requestedBy: parent ? "audio.mixer" : "external:desk",
       input: "work",
       ...(parent && { parentTaskId: parent, replyThread: `task:${parent}` }),
     });
-    h.store.tasks.setState(id, "working");
-    h.store.enqueue({
+    moveTask(h.store.tasks, id, "working");
+    enqueue(h.store, {
       thread: t.thread,
       from: "external:desk",
       to: agent,
@@ -441,14 +445,14 @@ describe("unregister", () => {
   it("refuses while an agent of the plugin has an open task, listing it", () => {
     register(deps, { path: repo() });
     openTask("t_open", "audio.mixer");
-    h.store.tasks.create({
+    seedTask(h.store.tasks, {
       id: "t_done",
       agent: "audio.reviewer",
       requestedBy: "external:desk",
       input: "old",
     });
-    h.store.tasks.setState("t_done", "working");
-    h.store.tasks.setState("t_done", "completed", { result: "ok" });
+    moveTask(h.store.tasks, "t_done", "working");
+    moveTask(h.store.tasks, "t_done", "completed", { result: "ok" });
     const err = refusal(() => unregister(deps, "audio", {}));
     expect(err.code).toBe("open_tasks");
     expect(err.tasks).toEqual(["t_open"]);
@@ -486,18 +490,19 @@ describe("unregister", () => {
 
   it("with force announces the notice it queues for a core agent that asked", () => {
     register(deps, { path: repo() });
-    h.store.tasks.create({
+    seedTask(h.store.tasks, {
       id: "t_asked",
       agent: "audio.mixer",
       requestedBy: "planner",
       input: "work",
       replyThread: "chat",
     });
-    h.store.tasks.setState("t_asked", "working");
+    moveTask(h.store.tasks, "t_asked", "working");
     const events = new EventBus();
     const seen: LiveEvent[] = [];
     events.subscribe((e) => seen.push(e));
-    unregister({ ...deps, tasks: { store: h.store, events } }, "audio", {
+    const tasks = { store: h.store, events, ...taskPorts(h.store, events) };
+    unregister({ ...deps, tasks }, "audio", {
       force: true,
     });
     expect(

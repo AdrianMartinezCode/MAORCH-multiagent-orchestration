@@ -1,41 +1,55 @@
 import { withTurnContext } from "../../../features/context.ts";
-import type {
-  CapabilityHost,
-  CapabilitySession,
-} from "../../../ports/capabilities.ts";
 import type { Clock } from "../../../ports/clock.ts";
-import type { Definitions } from "../../../ports/definitions.ts";
 import type { EventPublisher } from "../../../ports/events.ts";
-import type { Gate, ThreadContext } from "../../../ports/gate.ts";
 import type { Ids } from "../../../ports/ids.ts";
 import type { ModelAdapter } from "../../../ports/model.ts";
-import type { AuditEntry } from "../../../ports/store/audit.ts";
-import type { NewQuestion } from "../../../ports/store/question.ts";
-import type { MessageQueue } from "../../../ports/store/queue.ts";
-import type { ThreadQueries } from "../../../ports/store/thread.ts";
-import type { Workspace } from "../../../ports/workspace.ts";
-import type { Agent } from "../../domain/agent.ts";
-import { type AgentTool, contextText } from "../../domain/agent-code.ts";
-import { stepDecision } from "../../domain/gate.ts";
+import {
+  type AgentTool,
+  contextText,
+} from "../../agent/domain/model/agent-code.ts";
+import type { AgentSpec } from "../../agent/domain/model/agent-spec.ts";
+import type { AgentFolderReader } from "../../agent/ports/out/agent-folder.reader.ts";
+import type {
+  CapabilityGateway,
+  CapabilitySession,
+} from "../../agent/ports/out/capability.gateway.ts";
 import { MetricsTracker } from "../../domain/metrics.ts";
 import type { TurnStep } from "../../domain/steps.ts";
+import type { ToolCall } from "../../domain/tool.ts";
 import type {
-  AgentSpec,
   Attempt,
   ChatMessage,
-  Envelope,
   Served,
-  ToolCall,
   TurnEvent,
   Usage,
-} from "../../domain/types.ts";
-import { type ActStore, type Outgoing, runTool } from "../act.ts";
-import type { ActionKey } from "../approvals.ts";
+} from "../../domain/turn.ts";
+import type { AuditEntry } from "../../gate/domain/model/audit-entry.ts";
+import type { ThreadContext } from "../../gate/domain/model/gate-input.ts";
+import { stepDecision } from "../../gate/domain/model/gate-result.ts";
+import type { ActionPolicy } from "../../gate/ports/out/action.policy.ts";
+import type { Message } from "../../message/domain/model/message.ts";
+import type { MessageQueue } from "../../message/ports/out/message.queue.ts";
+import type { ThreadReader } from "../../message/ports/out/thread.reader.ts";
+import type { NewQuestion } from "../../question/domain/model/question.ts";
+import { ChargeTaskCommand } from "../../task/commands/charge-task/charge-task.command.ts";
+import type { TaskChange } from "../../task/domain/model/task-change.ts";
+import type { ChargeTaskPort } from "../../task/ports/in/charge-task.port.ts";
+import {
+  type ActStore,
+  type ApprovalUseCases,
+  type EntityDeps,
+  type Outgoing,
+  runTool,
+  type TaskReads,
+} from "../act.ts";
 import type { CancelRegistry } from "../cancel.ts";
-import { type CommitStore, commitTurn } from "../commit.ts";
+import { type CommitStore, type CommitTasks, commitTurn } from "../commit.ts";
 import { buildContext, HISTORY_LIMIT } from "../context.ts";
-import { pluginsEnv, taskOfThread } from "../plugins-env.ts";
-import { chargeTask, type TaskOp } from "../tasks.ts";
+import {
+  type PluginsEnvSource,
+  pluginsEnv,
+  taskOfThread,
+} from "../plugins-env.ts";
 import { threadContext } from "../thread-context.ts";
 import { agentToolSpecs } from "../tools.ts";
 import { whenFree } from "../when-free.ts";
@@ -49,27 +63,25 @@ export type TurnDeps = {
   store: CommitStore &
     ActStore &
     Pick<MessageQueue, "release" | "history"> &
-    Pick<ThreadQueries, "threadTurns" | "threadTainted">;
-  gate: Gate;
-  /** The key a grant matches, from the Prolog action term (ADR 0037). */
-  actionKey: ActionKey;
+    Pick<ThreadReader, "threadTurns" | "threadTainted">;
+  /** What the turn's commit and its tools ask of the task entity. */
+  tasks: CommitTasks & TaskReads & { chargeTask: ChargeTaskPort };
+  gate: ActionPolicy;
+  /** What settles an `ask` or a grant (ADR 0037). */
+  approvals: ApprovalUseCases;
   models: (alias: string) => ModelAdapter;
   /** Times the turn for its metrics. */
   clock: Clock;
   /** Optional live events for a UI; the turn works the same without them. */
   events?: EventPublisher;
   /** Starts capability servers and writes their prompt (ADR 0100). */
-  capabilities: CapabilityHost;
-  /** Normalises the folder a `create_task` names (ADR 0073). */
-  workspace: Workspace;
-  /** Teams for `team:<id>` addresses, read fresh each call (ADR 0096). */
-  definitions: Definitions;
+  capabilities: CapabilityGateway;
   /** Fresh ids for what a tool call creates, such as a task. */
   ids: Ids;
   /** The plugin registry file and the cancel registry, for the plugin tools (ADR 0160). */
   pluginsFile?: string;
   cancels?: CancelRegistry;
-};
+} & EntityDeps;
 
 /** Everything a turn produces, committed together at the end. */
 export type Effects = {
@@ -79,7 +91,7 @@ export type Effects = {
   toolCalls: ToolCall[];
   steps: TurnStep[];
   questions: NewQuestion[];
-  taskOps: TaskOp[];
+  taskOps: TaskChange[];
 };
 
 export const newEffects = (): Effects => ({
@@ -94,9 +106,9 @@ export const newEffects = (): Effects => ({
 
 /** What a turn's tool calls act for: the trigger, the agent, its code tools. */
 export type ToolScope = {
-  trigger: Envelope;
+  trigger: Message;
   spec: AgentSpec;
-  agent: Agent;
+  agent: AgentFolderReader;
   tools: Map<string, AgentTool>;
   thread: ThreadContext;
   /** The turn's capability servers, for native turns (ADR 0100). */
@@ -116,15 +128,14 @@ export async function callTool(
     TurnDeps,
     | "store"
     | "gate"
-    | "actionKey"
+    | "approvals"
     | "events"
-    | "workspace"
-    | "definitions"
+    | keyof EntityDeps
     | "ids"
     | "clock"
     | "pluginsFile"
     | "cancels"
-  >,
+  > & { tasks: PluginsEnvSource["tasks"] & TaskReads },
 ): Promise<string> {
   const { trigger, spec, agent, tools, thread, capabilities } = scope;
   const plugins = pluginsEnv(deps);
@@ -136,14 +147,18 @@ export async function callTool(
       spec,
       agent,
       gate: deps.gate,
-      workspace: deps.workspace,
-      definitions: deps.definitions,
+      agents: deps.agents,
+      listPlugins: deps.listPlugins,
+      workflows: deps.workflows,
+      projectRoot: deps.projectRoot,
+      agentsDir: deps.agentsDir,
       ids: deps.ids,
       clock: deps.clock,
       thread,
+      tasks: deps.tasks,
       approvals: {
+        ...deps.approvals,
         store: deps.store,
-        actionKey: deps.actionKey,
         ...(deps.events && { events: deps.events }),
       },
       audit: (entry) => {
@@ -220,8 +235,8 @@ async function collect(events: AsyncIterable<TurnEvent>): Promise<Reply> {
  * Returns the turn's final text.
  */
 export async function runTurn(
-  trigger: Envelope,
-  agent: Agent,
+  trigger: Message,
+  agent: AgentFolderReader,
   deps: TurnDeps,
   /** Aborted when the human cancels the thread (ADR 0058): no more rounds. */
   signal?: AbortSignal,
@@ -280,7 +295,9 @@ export async function runTurn(
   // A run that does not commit still spent its model calls (ADR 0192).
   const charged = async (err: unknown): Promise<never> => {
     await whenFree(deps.clock, "charge run", () =>
-      chargeTask(deps.store, trigger.thread, tracker.snapshot().costUsd),
+      deps.tasks.chargeTask.execute(
+        new ChargeTaskCommand(trigger.thread, tracker.snapshot().costUsd),
+      ),
     );
     throw err;
   };
@@ -371,7 +388,7 @@ export async function runTurn(
     taskOps: fx.taskOps,
   };
   await whenFree(deps.clock, "commit turn", () =>
-    commitTurn(deps.store, commit, deps.events),
+    commitTurn(deps.store, commit, deps.tasks, deps.events),
   ).catch(charged);
   return { output };
 }

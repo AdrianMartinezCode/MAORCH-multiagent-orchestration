@@ -1,6 +1,7 @@
 // biome-ignore-all lint/suspicious/noTemplateCurlyInString: shell syntax under test
 // agy may not reach its secrets through shell spellings the literal path rules
 // miss: braces, $'..' and $"..", a path glued to a short flag, and variables.
+
 import {
   mkdirSync,
   mkdtempSync,
@@ -12,14 +13,15 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { FsAgent as Agent } from "../src/adapters/definitions/agents.ts";
-import { createApp } from "../src/adapters/http/app.ts";
-import { EventBus } from "../src/adapters/memory/event-bus.ts";
-import { SqliteStore } from "../src/adapters/sqlite/sqlite-store.ts";
-import { systemIds } from "../src/adapters/system/ids.ts";
+import { FsAgentFolderReader as Agent } from "../src/adapters/out/definitions/fs-agent-folder.reader.ts";
+import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
+import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { systemIds } from "../src/adapters/out/system/ids.ts";
 import { TurnRegistry } from "../src/core/app/turns.ts";
 import { systemClock } from "./clock.ts";
 import { prolog } from "./prolog.ts";
+import { createApp } from "./support/app.ts";
+import { enqueue } from "./support/messages.ts";
 
 const PORT = 7777;
 const BASE = `http://127.0.0.1:${PORT}`;
@@ -75,7 +77,7 @@ afterEach(() => {
 const open = (to: keyof typeof dirs) =>
   turns.open({
     agent: new Agent({ dir: dirs[to] }),
-    message: store.enqueue({
+    message: enqueue(store, {
       thread: "t1",
       from: "planner",
       to,

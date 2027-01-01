@@ -3,8 +3,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { loadTeams } from "../src/adapters/definitions/teams.ts";
-import { loadWorkflow } from "../src/adapters/definitions/workflows.ts";
+import { loadTeams } from "../src/adapters/out/definitions/teams.ts";
+import { loadWorkflow } from "../src/adapters/out/definitions/workflows.ts";
 import { renderRouter } from "../src/core/domain/workflows/router.ts";
 
 const ROOT = join(import.meta.dirname, "..");

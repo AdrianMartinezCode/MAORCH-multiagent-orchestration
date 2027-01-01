@@ -12,18 +12,20 @@ import {
   type QueryFn,
   sdkOptions,
   WRAP_UP_PROMPT,
-} from "../src/adapters/claude/sdk-runner.ts";
-import { loadAgents } from "../src/adapters/definitions/agents.ts";
-import { SqliteStore } from "../src/adapters/sqlite/sqlite-store.ts";
-import { actionKey } from "../src/adapters/swipl/facts.ts";
-import { systemIds } from "../src/adapters/system/ids.ts";
+} from "../src/adapters/out/claude/sdk-runner.ts";
+import { loadAgents } from "../src/adapters/out/definitions/agents.ts";
+import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { systemIds } from "../src/adapters/out/system/ids.ts";
+import type { AgentSpec } from "../src/core/agent/domain/model/agent-spec.ts";
 import { Dispatcher } from "../src/core/app/dispatcher.ts";
 import { type OpenTurn, TurnRegistry } from "../src/core/app/turns.ts";
-import type { AgentSpec } from "../src/core/domain/types.ts";
 import type { AgentRunner, TurnOutcome } from "../src/ports/runner.ts";
 import { systemClock } from "./clock.ts";
 import { gitRepo } from "./git.ts";
 import { prolog } from "./prolog.ts";
+import { enqueue } from "./support/messages.ts";
+import { moveTask, seedTask } from "./support/seed-task.ts";
+import { approvalApi, taskPorts } from "./support/tasks.ts";
 
 let root: string;
 let agentsDir: string;
@@ -127,16 +129,18 @@ function setup(script: Script, opts: { timeoutMs?: number } = {}) {
     store,
     turns: new TurnRegistry(systemIds),
     gate,
-    actionKey,
+    approvals: approvalApi({ store }),
     port: 7777,
     worktreesDir: join(root, "worktrees"),
     query: fn,
+    tasks: taskPorts(store),
     ...(opts.timeoutMs !== undefined && { timeoutMs: opts.timeoutMs }),
   });
   const outcomes: TurnOutcome[] = [];
   const dispatcher = new Dispatcher({
     clock: systemClock,
     store,
+    tasks: taskPorts(store),
     agents: (id) => loadAgents(agentsDir).find((a) => a.id === id),
     runners: { "claude-sdk": runner },
     gate,
@@ -146,7 +150,7 @@ function setup(script: Script, opts: { timeoutMs?: number } = {}) {
 }
 
 const send = (body: string, thread = "t1") =>
-  store.enqueue({
+  enqueue(store, {
     thread,
     from: "human",
     to: "coder",
@@ -206,7 +210,7 @@ describe("Agent SDK runner (ADR 0068)", () => {
       yield { ...init(), mcp_servers: [] } as unknown as SDKMessage;
       yield result('{"verdict":"pass"}');
     });
-    const sent = store.enqueue({
+    const sent = enqueue(store, {
       thread: "t1",
       from: "human",
       to: "judge",
@@ -293,7 +297,7 @@ describe("Agent SDK runner (ADR 0068)", () => {
   });
 
   it("logs a task run's subagents as task events and tags their steps", async () => {
-    const task = store.tasks.create({
+    const task = seedTask(store.tasks, {
       agent: "coder",
       requestedBy: "human",
       input: "research",
@@ -322,7 +326,7 @@ describe("Agent SDK runner (ADR 0068)", () => {
       } as unknown as SDKMessage;
       yield result("Report ready.");
     });
-    store.enqueue({
+    enqueue(store, {
       thread: task.thread,
       from: "human",
       to: "coder",
@@ -365,7 +369,7 @@ describe("Agent SDK runner (ADR 0068)", () => {
   });
 
   it("asks a task's run stopped at its soft limit to finish, on the rest of its budget (ADR 0079)", async () => {
-    const task = store.tasks.create({
+    const task = seedTask(store.tasks, {
       agent: "coder",
       requestedBy: "human",
       input: "research",
@@ -385,7 +389,7 @@ describe("Agent SDK runner (ADR 0068)", () => {
         yield result("Partial report: two parts missing.");
       }
     });
-    store.enqueue({
+    enqueue(store, {
       thread: task.thread,
       from: "human",
       to: "coder",
@@ -517,12 +521,12 @@ describe("Agent SDK runner (ADR 0068)", () => {
   });
 
   it("puts the resume note before the prompt of a message that already timed out once", async () => {
-    const task = store.tasks.create({
+    const task = seedTask(store.tasks, {
       agent: "coder",
       requestedBy: "human",
       input: "build it",
     });
-    const msg = store.enqueue({
+    const msg = enqueue(store, {
       thread: task.thread,
       from: "human",
       to: "coder",
@@ -574,20 +578,20 @@ describe("Agent SDK runner (ADR 0068)", () => {
 
   /** A working task for the coder under a parent task, its message queued. */
   function subtask(budgetUsd?: number) {
-    const parent = store.tasks.create({
+    const parent = seedTask(store.tasks, {
       agent: "planner",
       requestedBy: "human",
       input: "work",
     });
-    const child = store.tasks.create({
+    const child = seedTask(store.tasks, {
       agent: "coder",
       requestedBy: "planner",
       input: "work",
       parentTaskId: parent.id,
       ...(budgetUsd !== undefined && { budgetUsd }),
     });
-    store.tasks.setState(child.id, "working");
-    const message = store.enqueue({
+    moveTask(store.tasks, child.id, "working");
+    const message = enqueue(store, {
       thread: child.thread,
       from: "planner",
       to: "coder",
@@ -663,6 +667,7 @@ describe("runner kinds", () => {
     const dispatcher = new Dispatcher({
       clock: systemClock,
       store,
+      tasks: taskPorts(store),
       agents: (id) => loadAgents(agentsDir).find((a) => a.id === id),
       runners: { "claude-cli": fake("cli"), "claude-sdk": fake("sdk") },
       gate: prolog(agentsDir).gate,

@@ -1,9 +1,10 @@
 // The scorecards the route and the CLI show (ADR 0162 §2): which targets exist,
 // which profile scores each, and a scorecard per target. Pure; the folders and
 // git are read by the caller.
-import type { AgentConfigError } from "../../../core/domain/agent-config/errors.ts";
-import type { Team } from "../../../core/domain/team.ts";
-import type { AgentSpec } from "../../../core/domain/types.ts";
+
+import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
+import type { Team } from "../../../core/agent/domain/model/team.ts";
+import type { AgentConfigError } from "../../../core/shared/agent-config.error.ts";
 import type { Profile } from "../domain/profile.ts";
 import type { Scorecard, ScorecardsView } from "../domain/scorecard.ts";
 import type { VersionSource } from "../ports/versions.ts";
@@ -26,7 +27,7 @@ export class ScorecardsError extends Error {
   }
 }
 
-/** What the scorecards are built from: the definitions, the profiles, the facts and the versions. */
+/** What the scorecards are built from: the agents and teams, the profiles, the facts and the versions. */
 export type ScorecardsInput = {
   specs: AgentSpec[];
   teams: Team[];

@@ -1,5 +1,6 @@
 // runner: antigravity-cli: its frontmatter, the folder it works in, and the
 // stub the stack registers until the real runner exists.
+
 import {
   mkdirSync,
   mkdtempSync,
@@ -10,18 +11,17 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import {
-  FsAgent as Agent,
-  loadAllAgents,
-} from "../src/adapters/definitions/agents.ts";
-import { FakeModel } from "../src/adapters/fake/fake-model.ts";
-import { taskWorkspace } from "../src/adapters/git/workspace.ts";
-import { SqliteStore } from "../src/adapters/sqlite/sqlite-store.ts";
-import { AgentConfigError } from "../src/core/domain/agent-config/errors.ts";
+import { loadAllAgents } from "../src/adapters/out/definitions/agents.ts";
+import { FsAgentFolderReader as Agent } from "../src/adapters/out/definitions/fs-agent-folder.reader.ts";
+import { FakeModel } from "../src/adapters/out/fake/fake-model.ts";
+import { taskWorkspace } from "../src/adapters/out/git/workspace.ts";
+import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { AgentConfigError } from "../src/core/shared/agent-config.error.ts";
 import { startStack } from "../src/main/stack.ts";
 import type { TurnOutcome } from "../src/ports/runner.ts";
 import { gitRepo } from "./git.ts";
 import { RULES_DIR } from "./prolog.ts";
+import { enqueue } from "./support/messages.ts";
 
 const AGY = "runner: antigravity-cli\nmodel: gemini-3-pro\n";
 
@@ -173,7 +173,7 @@ describe("runner: antigravity-cli", () => {
           home: join(root, "home"),
         },
       });
-      const trigger = store.enqueue({
+      const trigger = enqueue(store, {
         thread: "t1",
         from: "human",
         to: "agy",

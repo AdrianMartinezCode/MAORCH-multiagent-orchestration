@@ -53,7 +53,7 @@ How they resolve, team first and then agent, over the core's answer:
 
 Worked examples (a team `t`, a member `m`):
 
-- Core denies `ls` by `bash_allowed/2` (a `default`), and the team has `rule(tool(_, bash(_, ls)), allow, default, allow_ls)`: `allow team:t:allow_ls[loosens:bash_allowed/2]`. The marker names what was loosened (`loosenedRule` in `src/core/domain/gate.ts` parses it).
+- Core denies `ls` by `bash_allowed/2` (a `default`), and the team has `rule(tool(_, bash(_, ls)), allow, default, allow_ls)`: `allow team:t:allow_ls[loosens:bash_allowed/2]`. The marker names what was loosened (`loosenedRule` in `src/core/gate/domain/model/gate-result.ts` parses it).
 - Core allows a read, and the team has `restrict(tool('Read', _), deny, no_read)`: `deny team:t:no_read`.
 - The team has `uses(no_verify_skip, firm)` and the agent `rule(tool(_, bash(_, _)), allow, default, yolo)`: `git commit --no-verify` is still `deny team:t:no_verify_skip`, because the agent would loosen a `firm` rule.
 - A compound command stays `deny bash_simple/1` whatever a team or agent allows, and a secret path stays `deny secret_path/1`.

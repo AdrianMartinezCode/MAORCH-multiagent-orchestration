@@ -3,16 +3,18 @@
 // accept is a one-shot grant for that exact note, a reject is a deny, and
 // anything else goes to the human as before.
 
+import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
+import { FindAgentQuery } from "../../../core/agent/queries/find-agent/find-agent.query.ts";
 import type {
   BaseContext,
   ChainContext,
   ChainState,
   Interceptor,
 } from "../../../core/app/chain/types.ts";
-import { siblingSpec } from "../../../core/app/task-guards.ts";
-import { isFinal } from "../../../core/domain/task.ts";
-import type { AgentSpec } from "../../../core/domain/types.ts";
-import type { GateInput } from "../../../ports/gate.ts";
+import { GrantApprovalCommand } from "../../../core/approval/commands/grant-approval/grant-approval.command.ts";
+import { ListPendingApprovalsQuery } from "../../../core/approval/queries/list-pending-approvals/list-pending-approvals.query.ts";
+import type { GateInput } from "../../../core/gate/domain/model/gate-input.ts";
+import { Task } from "../../../core/task/domain/model/task.ts";
 import {
   listTopics,
   matchingNotes,
@@ -22,7 +24,11 @@ import {
 import { memoryDir, scopeDir } from "../../memory/app/names.ts";
 import { projectOf } from "../../memory/app/scope.ts";
 import type { Feedback, FeedbackAction as Recorded } from "../ports/store.ts";
-import type { NoteReviewer, NoteReviewInput } from "./note-review.ts";
+import type {
+  NoteReview,
+  NoteReviewer,
+  NoteReviewInput,
+} from "./note-review.ts";
 import type { AmendMemory, FeedbackAction } from "./tools.ts";
 
 /** After this many rejected notes in one triage task, no more are reviewed. */
@@ -91,15 +97,15 @@ async function review(
   next: () => Promise<void>,
 ) {
   const { ctx } = state;
-  const { store, actionKey } = ctx.approvals;
+  const { store, actionKeys, listPending, grant } = ctx.approvals;
   const input = state.input as GateInput;
   const feedback = store.feedback.get(action.feedbackId);
   const task = feedback?.triageTaskId;
   if (!feedback || !task) return next();
 
-  const key = actionKey(input);
-  const cards = store.approvals
-    .pending()
+  const key = actionKeys.keyOf(input);
+  const cards = listPending
+    .execute(new ListPendingApprovalsQuery())
     .filter((a) => a.agent === input.agent);
   if (cards.some((a) => a.key === key)) return next();
 
@@ -108,7 +114,7 @@ async function review(
       a.kind === "review" && a.task === task,
   );
   const rejected = reviews.filter((r) => r.verdict === "reject").length;
-  const spec = siblingSpec(ctx.definitions, feedback.agent);
+  const spec = ctx.agents.find.execute(new FindAgentQuery(feedback.agent));
   const topic = spec ? topicOf(ctx, spec, feedback, action) : undefined;
   // A forget may quote any fragment, so it is compared, reviewed and recorded
   // as the whole note it matches.
@@ -178,9 +184,15 @@ async function review(
   }
 
   underReview.add(feedback.id);
-  const answer = await reviewer
-    .review(reviewInput(ctx, feedback, spec, proposed, topic))
-    .finally(() => underReview.delete(feedback.id));
+  let answer: NoteReview;
+  // A throw while the input is built must release the id too.
+  try {
+    answer = await reviewer.review(
+      reviewInput(ctx, feedback, spec, proposed, topic),
+    );
+  } finally {
+    underReview.delete(feedback.id);
+  }
   const { verdict, reason, costUsd } = answer;
 
   const record = () => {
@@ -205,7 +217,7 @@ async function review(
   };
 
   const now = store.tasks.get(task);
-  if (!now || isFinal(now.state)) {
+  if (!now || Task.isFinal(now.state)) {
     store.transaction(record);
     const text = `error: task ${task} has ended; the note was not saved`;
     return refuse(state, next, text);
@@ -232,19 +244,24 @@ async function review(
   if (verdict === "accept") {
     store.transaction(() => {
       record();
-      const { approval } = store.approvals.request({
-        agent: input.agent,
-        thread: ctx.trigger.thread,
-        messageId: ctx.trigger.id,
-        action: kind,
-        args,
-        key,
-        rule: ASK_RULE,
-      });
-      store.approvals.decide(approval.id, true, reason, feedback.agent);
+      grant.execute(
+        new GrantApprovalCommand(
+          feedback.agent,
+          {
+            agent: input.agent,
+            thread: ctx.trigger.thread,
+            messageId: ctx.trigger.id,
+            action: kind,
+            args,
+            key,
+            rule: ASK_RULE,
+          },
+          reason,
+        ),
+      );
     });
     // The gate now finds the grant, and settle uses it.
-    state.gateResult = await ctx.gate(input);
+    state.gateResult = await ctx.gate.decide(input);
     return next();
   }
 

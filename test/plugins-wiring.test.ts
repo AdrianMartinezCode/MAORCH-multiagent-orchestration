@@ -1,6 +1,7 @@
 // The registry feeds the stack (ADR 0154, epic E2): the loadable roots carry the
 // registry's trusted hash, are read on every load, and a plugin's events.json is
 // registered only while its code is trusted and current.
+
 import {
   existsSync,
   mkdirSync,
@@ -14,16 +15,15 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   loadAllAgents,
   loadAllSpecs,
-} from "../src/adapters/definitions/agents.ts";
-import { fsDefinitions } from "../src/adapters/definitions/definitions.ts";
+} from "../src/adapters/out/definitions/agents.ts";
 import {
   addPluginSources,
   loadSources,
-} from "../src/adapters/definitions/sources.ts";
-import { SqliteStore } from "../src/adapters/sqlite/sqlite-store.ts";
-import { splitEventName } from "../src/core/domain/sources.ts";
-import { DiskPluginSource } from "../src/features/plugins/adapters/disk-source.ts";
-import { FilePluginRegistry } from "../src/features/plugins/adapters/file-registry.ts";
+} from "../src/adapters/out/definitions/sources.ts";
+import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { splitEventName } from "../src/core/schedule/domain/model/event-sources.ts";
+import { DiskPluginSource } from "../src/features/plugins/adapters/out/fs/disk-source.ts";
+import { FilePluginRegistry } from "../src/features/plugins/adapters/out/fs/file-registry.ts";
 import type { PluginsDeps } from "../src/features/plugins/app/deps.ts";
 import { disable } from "../src/features/plugins/app/enable.ts";
 import { register } from "../src/features/plugins/app/register.ts";
@@ -34,6 +34,8 @@ import { type Stack, startStack } from "../src/main/stack.ts";
 import { testClock } from "./clock.ts";
 import { pluginRepo, tempHome } from "./plugins-repo.ts";
 import { RULES_DIR } from "./prolog.ts";
+import { fsProject } from "./support/agents.ts";
+import { taskPorts } from "./support/tasks.ts";
 
 let serverRoot: string;
 let home: string;
@@ -58,7 +60,7 @@ beforeEach(() => {
     clock: testClock(() => Date.parse("2026-12-18T10:00:00Z")),
     serverRoot,
     coreAgents: () => [],
-    tasks: { store },
+    tasks: { store, ...taskPorts(store) },
   };
 });
 afterEach(async () => {
@@ -125,20 +127,20 @@ describe("the registry's trusted hash reaches the plugin loaders", () => {
   });
 
   it("a registry change changes what is loaded, with no restart", () => {
-    const defs = fsDefinitions(agentsDir(), roots);
-    expect(defs.hasAgent("audio.reviewer")).toBe(false);
+    const defs = fsProject(agentsDir(), roots);
+    expect(defs.agents.has("audio.reviewer")).toBe(false);
     registered();
-    expect(defs.hasAgent("audio.reviewer")).toBe(true);
-    expect(defs.spec("audio.mixer")).toBeNull();
+    expect(defs.agents.has("audio.reviewer")).toBe(true);
+    expect(defs.agents.find("audio.mixer")).toBeNull();
     trust(deps, "audio");
-    expect(defs.spec("audio.mixer")).not.toBeNull();
+    expect(defs.agents.find("audio.mixer")).not.toBeNull();
     untrust(deps, "audio");
-    expect(defs.spec("audio.mixer")).toBeNull();
+    expect(defs.agents.find("audio.mixer")).toBeNull();
     trust(deps, "audio");
     disable(deps, "audio");
-    expect(defs.hasAgent("audio.reviewer")).toBe(false);
+    expect(defs.agents.has("audio.reviewer")).toBe(false);
     unregister(deps, "audio", {});
-    expect(defs.hasAgent("audio.mixer")).toBe(false);
+    expect(defs.agents.has("audio.mixer")).toBe(false);
   });
 });
 

@@ -1,16 +1,18 @@
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { FsAgent as Agent } from "../src/adapters/definitions/agents.ts";
-import { fsDefinitions } from "../src/adapters/definitions/definitions.ts";
-import { FakeModel } from "../src/adapters/fake/fake-model.ts";
-import { createApp } from "../src/adapters/http/app.ts";
-import { EventBus } from "../src/adapters/memory/event-bus.ts";
-import { systemIds } from "../src/adapters/system/ids.ts";
+import { FsAgentFolderReader as Agent } from "../src/adapters/out/definitions/fs-agent-folder.reader.ts";
+import { FakeModel } from "../src/adapters/out/fake/fake-model.ts";
+import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
+import { systemIds } from "../src/adapters/out/system/ids.ts";
 import { runTurn } from "../src/core/app/runners/native.ts";
 import { systemClock } from "./clock.ts";
 import { crashOnNextCommit, Harness, send, text } from "./harness.ts";
 import { hostPorts } from "./ports.ts";
 import { prolog, RULES_DIR } from "./prolog.ts";
+import { fsProject, projectDeps } from "./support/agents.ts";
+import { createApp } from "./support/app.ts";
+import { requestApproval } from "./support/seed-approval.ts";
+import { approvalApi, taskApi } from "./support/tasks.ts";
 
 let h: Harness;
 beforeEach(() => {
@@ -53,12 +55,24 @@ describe("turn steps", () => {
     h.writeAgent("planner", ["writer"]);
     h.writeAgent("writer", []);
     const trigger = h.fromHuman("planner", "hi");
+    const gate = prolog(join(h.root, "agents")).gate;
+    const project = fsProject(join(h.root, "agents"));
+    const clock = systemClock;
     const deps = {
-      clock: systemClock,
+      clock,
       store: crashOnNextCommit(h.store),
-      gate: prolog(join(h.root, "agents")).gate,
+      gate,
       ...hostPorts,
-      definitions: fsDefinitions(join(h.root, "agents")),
+      project,
+      approvals: approvalApi({ store: h.store }),
+      tasks: taskApi({
+        store: h.store,
+        gate,
+        project,
+        clock,
+        ...hostPorts,
+      }),
+      ...projectDeps(project),
       models: () => new FakeModel([[send("writer", "x")], [text("ok")]]),
     };
     await expect(
@@ -147,7 +161,7 @@ describe("GET /api/agents/:id", () => {
     await runner.runOnce();
     const queued = h.fromHuman("planner", "and another", "t2");
     h.store.saveSession("planner", "t1", { id: "s-1", promptHash: "h" });
-    h.store.approvals.request({
+    requestApproval(h.store.approvals, {
       agent: "planner",
       thread: "t2",
       messageId: queued.id,

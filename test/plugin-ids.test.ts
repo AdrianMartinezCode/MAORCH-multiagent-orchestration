@@ -1,23 +1,24 @@
 // Plugin ids (ADR 0154, step E1b): a plugin's entities are `<plugin>.<name>`,
 // core's stay bare, and short names in a plugin's frontmatter resolve to the
 // plugin first, then to core. One test per id kind of the plan's Id checks table.
+
 import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { fsDefinitions } from "../src/adapters/definitions/definitions.ts";
-import { addAgentSources } from "../src/adapters/definitions/sources.ts";
-import { loadWorkflow } from "../src/adapters/definitions/workflows.ts";
-import type { AgentConfigError } from "../src/core/domain/agent-config/errors.ts";
-import type { PluginRoot } from "../src/core/domain/plugin-root.ts";
+import { addAgentSources } from "../src/adapters/out/definitions/sources.ts";
+import { loadWorkflow } from "../src/adapters/out/definitions/workflows.ts";
+import { readAdaptive } from "../src/core/domain/workflows/adaptive-settings.ts";
+import type { PluginRoot } from "../src/core/plugin/domain/model/plugin-root.ts";
 import {
   parseSources,
   type Sources,
   splitEventName,
-} from "../src/core/domain/sources.ts";
-import { readAdaptive } from "../src/core/domain/workflows/adaptive-settings.ts";
+} from "../src/core/schedule/domain/model/event-sources.ts";
+import type { AgentConfigError } from "../src/core/shared/agent-config.error.ts";
 import { prologDeps } from "../src/main/deps.ts";
 import { engine, RULES_DIR } from "./prolog.ts";
+import { fsProject } from "./support/agents.ts";
 
 const repo = join(import.meta.dirname, "..");
 const FIXTURE = join(import.meta.dirname, "fixtures", "plugins", "audio");
@@ -61,38 +62,38 @@ const agentMd = (extra = "") =>
 
 describe("agent ids", () => {
   const root = plugin("ids");
-  const defs = fsDefinitions(coreProject("ids-core"), [root]);
+  const defs = fsProject(coreProject("ids-core"), [root]);
 
   it("gives a plugin agent <plugin>.<name> and leaves core's bare", () => {
     expect(
-      defs
-        .specs()
+      defs.agents
+        .all()
         .map((s) => s.id)
         .sort(),
     ).toEqual(["audio.mixer", "audio.reviewer", "base"]);
   });
 
   it("finds a plugin agent by its dotted id only", () => {
-    expect(defs.hasAgent("audio.mixer")).toBe(true);
-    expect(defs.hasAgent("mixer")).toBe(false);
-    expect(defs.hasAgent("audio.nobody")).toBe(false);
-    expect(defs.hasAgent("other.mixer")).toBe(false);
-    expect(defs.spec("audio.mixer")?.id).toBe("audio.mixer");
-    expect(defs.spec("mixer")).toBeNull();
-    expect(defs.spec("base")?.id).toBe("base");
+    expect(defs.agents.has("audio.mixer")).toBe(true);
+    expect(defs.agents.has("mixer")).toBe(false);
+    expect(defs.agents.has("audio.nobody")).toBe(false);
+    expect(defs.agents.has("other.mixer")).toBe(false);
+    expect(defs.agents.find("audio.mixer")?.id).toBe("audio.mixer");
+    expect(defs.agents.find("mixer")).toBeNull();
+    expect(defs.agents.find("base")?.id).toBe("base");
   });
 
   it("keeps a plugin mixer and a core mixer apart", () => {
-    const both = fsDefinitions(coreProject("collide", "mixer"), [root]);
-    expect(both.specs().map((s) => s.id)).toEqual([
+    const both = fsProject(coreProject("collide", "mixer"), [root]);
+    expect(both.agents.all().map((s) => s.id)).toEqual([
       "mixer",
       "audio.mixer",
       "audio.reviewer",
     ]);
-    expect(both.spec("mixer")?.dir).toBe(
+    expect(both.agents.find("mixer")?.dir).toBe(
       join(tmp, "collide", "agents", "mixer"),
     );
-    expect(both.spec("audio.mixer")?.dir).toBe(
+    expect(both.agents.find("audio.mixer")?.dir).toBe(
       join(root.definitionsDir, "agents", "mixer"),
     );
   });
@@ -104,8 +105,8 @@ describe("agent ids", () => {
         "can_message: [reviewer, base]",
       ),
     });
-    const d = fsDefinitions(coreProject("msg-core"), [withCore]);
-    expect(d.spec("audio.mixer")?.canMessage).toEqual([
+    const d = fsProject(coreProject("msg-core"), [withCore]);
+    expect(d.agents.find("audio.mixer")?.canMessage).toEqual([
       "audio.reviewer",
       "base",
     ]);
@@ -114,55 +115,55 @@ describe("agent ids", () => {
 
 describe("team lead and members", () => {
   it("has the plugin team as audio.dev with dotted lead and members", () => {
-    const d = fsDefinitions(coreProject("t1"), [plugin("team1")]);
-    const { teams, errors } = d.teams();
+    const d = fsProject(coreProject("t1"), [plugin("team1")]);
+    const { teams, errors } = d.teams.all();
     expect(errors).toEqual([]);
     expect(teams.map((t) => t.id)).toEqual(["audio.dev"]);
     expect(teams[0]?.lead).toBe("audio.mixer");
     expect(teams[0]?.members).toEqual(["audio.mixer", "audio.reviewer"]);
-    expect(d.spec("audio.mixer")).toMatchObject({
+    expect(d.agents.find("audio.mixer")).toMatchObject({
       team: "audio.dev",
       teamRole: "lead",
     });
-    expect(d.spec("audio.reviewer")).toMatchObject({
+    expect(d.agents.find("audio.reviewer")).toMatchObject({
       team: "audio.dev",
       teamRole: "member",
     });
   });
 
   it("accepts the dotted form as lead and member", () => {
-    const d = fsDefinitions(coreProject("t2"), [
+    const d = fsProject(coreProject("t2"), [
       plugin("team2", {
         "teams/dev/team.md":
           "---\nname: Dev\ndescription: d\nlead: audio.mixer\nmembers: [audio.reviewer]\n---\nCharter.\n",
       }),
     ]);
-    const { teams, errors } = d.teams();
+    const { teams, errors } = d.teams.all();
     expect(errors).toEqual([]);
     expect(teams[0]?.members).toEqual(["audio.mixer", "audio.reviewer"]);
   });
 
   it("rejects a member that is nowhere", () => {
-    const d = fsDefinitions(coreProject("t3"), [
+    const d = fsProject(coreProject("t3"), [
       plugin("team3", {
         "teams/dev/team.md":
           "---\nname: Dev\ndescription: d\nlead: mixer\nmembers: [nobody]\n---\nCharter.\n",
       }),
     ]);
-    const [error] = d.teams().errors;
+    const [error] = d.teams.all().errors;
     expect(error?.field).toBe("members");
   });
 
   it("keeps a team folder name plain", () => {
-    const d = fsDefinitions(coreProject("t4"), [
+    const d = fsProject(coreProject("t4"), [
       plugin("team4", {
         "teams/audio.dev/team.md":
           "---\nname: Dev\ndescription: d\nlead: mixer\n---\nCharter.\n",
       }),
     ]);
-    expect(d.teams().errors.some((e) => e.file?.includes("audio.dev"))).toBe(
-      true,
-    );
+    expect(
+      d.teams.all().errors.some((e) => e.file?.includes("audio.dev")),
+    ).toBe(true);
   });
 });
 
@@ -171,17 +172,19 @@ describe("workflow names and a step's agent:", () => {
     `---\nname: review\ndescription: Review it\nagent: ${agent}\n---\nReview.\n`;
 
   it("lists the plugin's workflow as audio.change", () => {
-    const d = fsDefinitions(coreProject("w1"), [plugin("wf1")]);
-    const { workflows } = d.workflows();
+    const d = fsProject(coreProject("w1"), [plugin("wf1")]);
+    const { workflows } = d.workflows.workflows();
     expect(workflows.map((w) => w.name)).toEqual(["audio.change"]);
   });
 
   it("gives a team's workflow to its members under the dotted name", () => {
-    const d = fsDefinitions(coreProject("w2"), [plugin("wf2")]);
-    expect(d.spec("audio.mixer")?.workflows?.map((w) => w.name)).toEqual([
-      "audio.change",
+    const d = fsProject(coreProject("w2"), [plugin("wf2")]);
+    expect(d.agents.find("audio.mixer")?.workflows?.map((w) => w.name)).toEqual(
+      ["audio.change"],
+    );
+    expect(d.workflows.workflows().workflows[0]?.attachedBy).toEqual([
+      "team:audio.dev",
     ]);
-    expect(d.workflows().workflows[0]?.attachedBy).toEqual(["team:audio.dev"]);
   });
 
   it("reads a short step agent as the plugin's, a dotted one as it is", () => {
@@ -189,9 +192,9 @@ describe("workflow names and a step's agent:", () => {
       const root = plugin(`wf-step-${agent}`, {
         "workflows/change/review.md": stepFile(agent),
       });
-      const d = fsDefinitions(coreProject(`wf-core-${agent}`), [root]);
+      const d = fsProject(coreProject(`wf-core-${agent}`), [root]);
       const dir = join(root.definitionsDir, "workflows", "change");
-      expect(d.workflowSteps(dir).map((s) => s.agent)).toEqual([
+      expect(d.workflows.workflowSteps(dir).map((s) => s.agent)).toEqual([
         "audio.reviewer",
       ]);
     }
@@ -201,18 +204,22 @@ describe("workflow names and a step's agent:", () => {
     const root = plugin("wf-core-agent", {
       "workflows/change/review.md": stepFile("base"),
     });
-    const d = fsDefinitions(coreProject("wf-core-agent-core"), [root]);
+    const d = fsProject(coreProject("wf-core-agent-core"), [root]);
     const dir = join(root.definitionsDir, "workflows", "change");
-    expect(d.workflowSteps(dir).map((s) => s.agent)).toEqual(["base"]);
+    expect(d.workflows.workflowSteps(dir).map((s) => s.agent)).toEqual([
+      "base",
+    ]);
   });
 
   it("refuses a step agent that is nowhere", () => {
     const root = plugin("wf-none", {
       "workflows/change/review.md": stepFile("audio.nobody"),
     });
-    const d = fsDefinitions(coreProject("wf-none-core"), [root]);
+    const d = fsProject(coreProject("wf-none-core"), [root]);
     expect(() =>
-      d.workflowSteps(join(root.definitionsDir, "workflows", "change")),
+      d.workflows.workflowSteps(
+        join(root.definitionsDir, "workflows", "change"),
+      ),
     ).toThrow(/audio\.nobody/);
   });
 
@@ -242,8 +249,10 @@ describe("adaptive planner:", () => {
   it("reads a short planner as the plugin's and a dotted one as it is", () => {
     for (const planner of ["mixer", "audio.mixer"]) {
       const root = plugin(`ad-${planner}`, adaptive(planner));
-      const d = fsDefinitions(coreProject(`ad-core-${planner}`), [root]);
-      const wf = d.workflow(join(root.definitionsDir, "workflows", "plan"));
+      const d = fsProject(coreProject(`ad-core-${planner}`), [root]);
+      const wf = d.workflows.workflow(
+        join(root.definitionsDir, "workflows", "plan"),
+      );
       const settings = readAdaptive(wf);
       expect(settings.planner).toBe("audio.mixer");
       expect(settings.library[0]?.agent).toBe("audio.mixer");
@@ -252,8 +261,10 @@ describe("adaptive planner:", () => {
 
   it("falls back to a core planner", () => {
     const root = plugin("ad-core", adaptive("base"));
-    const d = fsDefinitions(coreProject("ad-core-core"), [root]);
-    const wf = d.workflow(join(root.definitionsDir, "workflows", "plan"));
+    const d = fsProject(coreProject("ad-core-core"), [root]);
+    const wf = d.workflows.workflow(
+      join(root.definitionsDir, "workflows", "plan"),
+    );
     expect(readAdaptive(wf).planner).toBe("base");
   });
 
@@ -263,10 +274,10 @@ describe("adaptive planner:", () => {
       "workflows/plan/WORKFLOW.md":
         "---\nname: plan\ndescription: d\nkind: adaptive\nsizes: [audio.small, large]\n---\nPlan.\n",
     });
-    const d = fsDefinitions(coreProject("ad-sizes-core"), [root]);
+    const d = fsProject(coreProject("ad-sizes-core"), [root]);
     let field: string | null | undefined;
     try {
-      d.workflow(join(root.definitionsDir, "workflows", "plan"));
+      d.workflows.workflow(join(root.definitionsDir, "workflows", "plan"));
     } catch (err) {
       field = (err as AgentConfigError).field;
     }
@@ -361,10 +372,12 @@ describe("the gate over dotted ids", () => {
       agentsDir,
       plugins: [root],
     });
-    expect(deps.reaches()["audio.mixer"]).toEqual(["audio.reviewer"]);
-    const spec = fsDefinitions(agentsDir, [root]).spec("audio.mixer");
+    expect(deps.reachReader.messages()["audio.mixer"]).toEqual([
+      "audio.reviewer",
+    ]);
+    const spec = fsProject(agentsDir, [root]).agents.find("audio.mixer");
     expect(spec).not.toBeNull();
-    const result = await deps.gate({
+    const result = await deps.gate.decide({
       agent: "audio.mixer",
       ...(spec && { spec }),
       action: { kind: "send_message", to: "audio.reviewer", body: "hi" },

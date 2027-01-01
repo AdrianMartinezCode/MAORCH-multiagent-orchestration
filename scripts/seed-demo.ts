@@ -5,15 +5,26 @@
 // Usage: tsx scripts/seed-demo.ts <db> [--workspace <dir>]
 // --workspace makes <dir> a git repo with one commit, for Claude agents'
 // worktrees (`pnpm sandbox:live`, ADR 0061).
+
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { SqliteStore } from "../src/adapters/sqlite/sqlite-store.ts";
+import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
+import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { systemClock } from "../src/adapters/out/system/clock.ts";
+import { systemIds } from "../src/adapters/out/system/ids.ts";
+import type { AgentId } from "../src/core/agent/domain/model/agent-id.ts";
 import { commitTurn } from "../src/core/app/commit.ts";
 import type { TurnMetrics } from "../src/core/domain/metrics.ts";
 import type { TurnStep } from "../src/core/domain/steps.ts";
-import type { AgentId, Envelope } from "../src/core/domain/types.ts";
+import { SendMessageCommand } from "../src/core/message/commands/send-message/send-message.command.ts";
+import type { Message } from "../src/core/message/domain/model/message.ts";
+import { externalCallerModule } from "../src/main/external-caller.module.ts";
 import { wireFeatures } from "../src/main/features.ts";
+import { messageModule } from "../src/main/message.module.ts";
+import { questionModule } from "../src/main/question.module.ts";
+import { taskLifecycleModule } from "../src/main/task-lifecycle.module.ts";
+import { requestApproval } from "../test/support/seed-approval.ts";
 import { seedEvals } from "./seed-evals.ts";
 import { seedGate } from "./seed-gate.ts";
 import { seedLabelling } from "./seed-labelling.ts";
@@ -65,21 +76,23 @@ function human(
   body: string,
   thread: string,
   team?: string,
-): Envelope {
-  return store.enqueue({
-    thread,
-    from: "human",
-    to,
-    kind: "tell",
-    body,
-    hops: 0,
-    ...(team && { team }),
-  });
+): Message {
+  return message.sendMessage.execute(
+    new SendMessageCommand({
+      thread,
+      from: "human",
+      to,
+      kind: "tell",
+      body,
+      hops: 0,
+      ...(team && { team }),
+    }),
+  );
 }
 
 /** Claims `msg` and commits a turn for it, like a runner would. */
 function turn(
-  msg: Envelope,
+  msg: Message,
   output: string,
   opts: {
     sends?: { to: AgentId; body: string }[];
@@ -87,88 +100,115 @@ function turn(
     metrics?: TurnMetrics;
     question?: { question: string; options: string[]; id: string };
   } = {},
-): Envelope[] {
+): Message[] {
   const claimed = store.claimNext(msg.to);
   if (claimed?.id !== msg.id) throw new Error(`expected to claim ${msg.id}`);
   const sends = opts.sends ?? [];
-  return commitTurn(store, {
-    trigger: msg,
-    agent: msg.to,
-    output,
-    toolCalls: [],
-    outgoing: sends.map((s) => ({
-      thread: msg.thread,
-      from: msg.to,
-      to: s.to,
-      kind: "tell" as const,
-      body: s.body,
-      hops: msg.hops + 1,
-    })),
-    steps: [
-      ...(opts.steps ?? []),
-      ...sends.map(
-        (s): TurnStep => ({
-          kind: "tool_call",
-          name: "send_message",
+  return commitTurn(
+    store,
+    {
+      trigger: msg,
+      agent: msg.to,
+      output,
+      toolCalls: [],
+      outgoing: sends.map((s) => ({
+        thread: msg.thread,
+        from: msg.to,
+        to: s.to,
+        kind: "tell" as const,
+        body: s.body,
+        hops: msg.hops + 1,
+      })),
+      steps: [
+        ...(opts.steps ?? []),
+        ...sends.map(
+          (s): TurnStep => ({
+            kind: "tool_call",
+            name: "send_message",
+            args: { to: s.to, body: s.body },
+            decision: { decision: "allow", rule: "can_message/2" },
+          }),
+        ),
+      ],
+      // Gate decisions, as the runners write them while the turn runs.
+      audit: [
+        ...(opts.steps ?? []).flatMap((s) =>
+          s.kind === "tool_call" && !s.parent
+            ? [
+                {
+                  agent: msg.to,
+                  action: `tool:${s.name}`,
+                  args: s.args,
+                  decision: s.decision?.decision ?? ("allow" as const),
+                  rule: s.decision?.rule ?? "read_only_tool/1",
+                  messageId: msg.id,
+                },
+              ]
+            : [],
+        ),
+        ...sends.map((s) => ({
+          agent: msg.to,
+          action: "send_message",
           args: { to: s.to, body: s.body },
-          decision: { decision: "allow", rule: "can_message/2" },
-        }),
-      ),
-    ],
-    // Gate decisions, as the runners write them while the turn runs.
-    audit: [
-      ...(opts.steps ?? []).flatMap((s) =>
-        s.kind === "tool_call" && !s.parent
+          decision: "allow" as const,
+          rule: "can_message/2",
+          messageId: msg.id,
+        })),
+        ...(opts.question
           ? [
               {
                 agent: msg.to,
-                action: `tool:${s.name}`,
-                args: s.args,
-                decision: s.decision?.decision ?? ("allow" as const),
-                rule: s.decision?.rule ?? "read_only_tool/1",
+                action: "ask_human",
+                args: {
+                  question: opts.question.question,
+                  options: opts.question.options,
+                },
+                decision: "allow" as const,
+                rule: "ask_human_any/0",
                 messageId: msg.id,
               },
             ]
-          : [],
-      ),
-      ...sends.map((s) => ({
-        agent: msg.to,
-        action: "send_message",
-        args: { to: s.to, body: s.body },
-        decision: "allow" as const,
-        rule: "can_message/2",
-        messageId: msg.id,
-      })),
-      ...(opts.question
-        ? [
-            {
-              agent: msg.to,
-              action: "ask_human",
-              args: {
-                question: opts.question.question,
-                options: opts.question.options,
-              },
-              decision: "allow" as const,
-              rule: "ask_human_any/0",
-              messageId: msg.id,
-            },
-          ]
-        : []),
-    ],
-    ...(opts.metrics && { metrics: opts.metrics }),
-    ...(opts.question && {
-      questions: [
-        {
-          ...opts.question,
-          agent: msg.to,
-          thread: msg.thread,
-          messageId: msg.id,
-          multiple: false,
-        },
+          : []),
       ],
-    }),
-  });
+      ...(opts.metrics && { metrics: opts.metrics }),
+      ...(opts.question && {
+        questions: [
+          {
+            ...opts.question,
+            agent: msg.to,
+            thread: msg.thread,
+            messageId: msg.id,
+            multiple: false,
+          },
+        ],
+      }),
+    },
+    tasks,
+  );
 }
+
+// No listeners while seeding: the commits' events reach nobody.
+const events = new EventBus();
+const message = messageModule({
+  store,
+  events,
+  clock: systemClock,
+  ids: systemIds,
+});
+const tasks = {
+  ...taskLifecycleModule({ store, events, clock: systemClock, message }),
+  ...questionModule({
+    store,
+    events,
+    clock: systemClock,
+    message,
+    externalCallers: externalCallerModule({
+      store,
+      clock: systemClock,
+      ids: systemIds,
+    }),
+  }),
+};
 
 // 1. A planning thread: human → lead → researcher (with a subagent) and architect.
 const t1 = "t-demo-plan";
@@ -324,7 +364,7 @@ turn(fix, "Fixed `Helo` → `Hello` in greet.js. Tests pass (3/3).", {
 });
 const push = human("builder", "Now push it to a new branch.", t2);
 // The gate asked: the push waits for the human, and the turn ends saying so.
-store.approvals.request({
+requestApproval(store.approvals, {
   agent: "builder",
   thread: t2,
   messageId: push.id,

@@ -1,17 +1,16 @@
 // The daily signal check (ADR 0173, E7 §8). The pure finder first: what in the
 // scorecards, the recent tasks and the latest runs makes a signal.
+
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fsDefinitions } from "../../../src/adapters/definitions/definitions.ts";
-import { SqliteStore } from "../../../src/adapters/sqlite/sqlite-store.ts";
-import type { TaskServiceDeps } from "../../../src/core/app/task-service.ts";
+import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
 import {
   readSignalInput,
   reportSignals,
   startSignalCheck,
-} from "../../../src/features/evals/adapters/signal-check.ts";
+} from "../../../src/features/evals/adapters/in/timer/signal-check.ts";
 import {
   findSignals,
   INVESTIGATIONS_PER_DAY,
@@ -25,6 +24,9 @@ import type {
 } from "../../../src/features/evals/domain/scorecard.ts";
 import { wilson } from "../../../src/features/evals/domain/stats.ts";
 import type { ScorecardFact } from "../../../src/features/evals/ports/store.ts";
+import type { FeatureDeps } from "../../../src/features/feature-deps.ts";
+import { fsProject, projectDeps } from "../../support/agents.ts";
+import { taskPorts } from "../../support/tasks.ts";
 
 // Saturday of the week of Monday 2026-12-14; the last full week is 2026-12-07.
 const NOW = Date.parse("2026-12-19T10:00:00.000Z");
@@ -361,11 +363,12 @@ describe("reportSignals: dedupe and the daily cap", () => {
   const deps = () =>
     ({
       store,
-      definitions: fsDefinitions(AGENTS),
+      tasks: taskPorts(store),
+      ...projectDeps(fsProject(AGENTS)),
       ids: { taskId: () => `t_inv${++n}`, uuid: () => `u${++n}` },
       events: { emit: () => {} },
       clock: { now: () => now, every: () => () => {} },
-    }) as unknown as TaskServiceDeps;
+    }) as unknown as FeatureDeps;
 
   beforeEach(() => {
     dir = mkdtempSync(join(tmpdir(), "signals-"));

@@ -9,16 +9,18 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { fsDefinitions } from "../src/adapters/definitions/definitions.ts";
-import { openDatabase } from "../src/adapters/sqlite/schema.ts";
-import { SqliteStore } from "../src/adapters/sqlite/sqlite-store.ts";
+import { openDatabase } from "../src/adapters/out/sqlite/schema.ts";
+import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import {
   lockDatabase,
   lockPath,
   processAlive,
-} from "../src/adapters/system/server-lock.ts";
+} from "../src/adapters/out/system/server-lock.ts";
 import { main } from "../src/main/cli-main.ts";
 import { run } from "../src/main/run.ts";
+import { fsProject, projectDeps } from "./support/agents.ts";
+import { enqueue } from "./support/messages.ts";
+import { approvalApi, taskPorts } from "./support/tasks.ts";
 
 let root: string;
 let db: string;
@@ -82,7 +84,7 @@ describe("a second server on the same database", () => {
 
   it("exits without requeueing the turns the first one is running", async () => {
     const store = new SqliteStore(db);
-    store.enqueue({
+    enqueue(store, {
       thread: "t1",
       from: "human",
       to: "planner",
@@ -165,9 +167,10 @@ describe("a second server on the same database", () => {
     await run(
       {
         store,
+        tasks: taskPorts(store),
+        approvals: approvalApi({ store }),
         db,
-        agentsDir: agents,
-        definitions: fsDefinitions(agents),
+        ...projectDeps(fsProject(agents)),
         out: () => {},
         repair: () => order.push(`repair, locked: ${existsSync(lockPath(db))}`),
       },

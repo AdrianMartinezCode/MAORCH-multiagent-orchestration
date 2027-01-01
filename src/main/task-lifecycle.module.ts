@@ -1,0 +1,124 @@
+// The use cases of a task's lifecycle, built by hand over one store and event
+// bus (ADR 0206). The server needs them before the gate and the agents
+// exist; `task.module.ts` builds the rest over them.
+
+import { RegistryTaskHoldReader } from "../adapters/out/registry/registry-task-hold.reader.ts";
+import { SqliteUnitOfWork } from "../adapters/out/sqlite/sqlite-unit-of-work.ts";
+import { ListPendingApprovalsUseCase } from "../core/approval/queries/list-pending-approvals/list-pending-approvals.use-case.ts";
+import { ListPendingQuestionsUseCase } from "../core/question/queries/list-pending-questions/list-pending-questions.use-case.ts";
+import { ApplyTaskChangesUseCase } from "../core/task/commands/apply-task-changes/apply-task-changes.use-case.ts";
+import { CancelSubtasksUseCase } from "../core/task/commands/cancel-subtasks/cancel-subtasks.use-case.ts";
+import { CancelThreadTaskUseCase } from "../core/task/commands/cancel-thread-task/cancel-thread-task.use-case.ts";
+import { ChargeTaskUseCase } from "../core/task/commands/charge-task/charge-task.use-case.ts";
+import { FailTaskUseCase } from "../core/task/commands/fail-task/fail-task.use-case.ts";
+import { FailTaskRunUseCase } from "../core/task/commands/fail-task-run/fail-task-run.use-case.ts";
+import { MoveTaskUseCase } from "../core/task/commands/move-task/move-task.use-case.ts";
+import { NotifyTaskCallerUseCase } from "../core/task/commands/notify-task-caller/notify-task-caller.use-case.ts";
+import { RecordTaskToolCallUseCase } from "../core/task/commands/record-task-tool-call/record-task-tool-call.use-case.ts";
+import { SettleTaskRunUseCase } from "../core/task/commands/settle-task-run/settle-task-run.use-case.ts";
+import { StartTaskRunUseCase } from "../core/task/commands/start-task-run/start-task-run.use-case.ts";
+import type { ApplyTaskChangesPort } from "../core/task/ports/in/apply-task-changes.port.ts";
+import type { CancelSubtasksPort } from "../core/task/ports/in/cancel-subtasks.port.ts";
+import type { CancelThreadTaskPort } from "../core/task/ports/in/cancel-thread-task.port.ts";
+import type { ChargeTaskPort } from "../core/task/ports/in/charge-task.port.ts";
+import type { FailTaskPort } from "../core/task/ports/in/fail-task.port.ts";
+import type { FailTaskRunPort } from "../core/task/ports/in/fail-task-run.port.ts";
+import type { NotifyTaskCallerPort } from "../core/task/ports/in/notify-task-caller.port.ts";
+import type { RecordTaskToolCallPort } from "../core/task/ports/in/record-task-tool-call.port.ts";
+import type { SettleTaskRunPort } from "../core/task/ports/in/settle-task-run.port.ts";
+import type { StartTaskRunPort } from "../core/task/ports/in/start-task-run.port.ts";
+import type { Clock } from "../ports/clock.ts";
+import type { EventPublisher } from "../ports/events.ts";
+import type { Store } from "../ports/store/store.ts";
+import type { MessageModule } from "./message.module.ts";
+
+/** With the ports of a thread's end, which its callers need beside these. */
+export type TaskLifecycleModule = MessageModule & {
+  applyTaskChanges: ApplyTaskChangesPort;
+  cancelSubtasks: CancelSubtasksPort;
+  cancelThreadTask: CancelThreadTaskPort;
+  chargeTask: ChargeTaskPort;
+  failTask: FailTaskPort;
+  failTaskRun: FailTaskRunPort;
+  notifyTaskCaller: NotifyTaskCallerPort;
+  recordTaskToolCall: RecordTaskToolCallPort;
+  settleTaskRun: SettleTaskRunPort;
+  startTaskRun: StartTaskRunPort;
+};
+
+export function taskLifecycleModule({
+  store,
+  events,
+  clock,
+  message,
+}: {
+  store: Store;
+  events: EventPublisher;
+  clock: Clock;
+  /** From `messageModule`, over the same store and bus. */
+  message: MessageModule;
+}): TaskLifecycleModule {
+  const { tasks, approvals, questions } = store;
+  const unitOfWork = new SqliteUnitOfWork(store);
+  const moveTask = new MoveTaskUseCase(tasks, clock);
+  const { endThread, dismissThreadWaits, announceEndedThreads, sendMessage } =
+    message;
+  const { checkThreadBusy } = message;
+  const notifyTaskCaller = new NotifyTaskCallerUseCase(sendMessage);
+  const cancelSubtasks = new CancelSubtasksUseCase(tasks, moveTask, endThread);
+  const chargeTask = new ChargeTaskUseCase(tasks, unitOfWork);
+  const failTask = new FailTaskUseCase(
+    moveTask,
+    endThread,
+    dismissThreadWaits,
+    cancelSubtasks,
+    notifyTaskCaller,
+  );
+  return {
+    ...message,
+    applyTaskChanges: new ApplyTaskChangesUseCase(
+      tasks,
+      moveTask,
+      store,
+      sendMessage,
+      endThread,
+      cancelSubtasks,
+      notifyTaskCaller,
+      clock,
+    ),
+    cancelSubtasks,
+    cancelThreadTask: new CancelThreadTaskUseCase(
+      moveTask,
+      unitOfWork,
+      events,
+      cancelSubtasks,
+      notifyTaskCaller,
+    ),
+    chargeTask,
+    failTask,
+    failTaskRun: new FailTaskRunUseCase(
+      tasks,
+      store,
+      checkThreadBusy,
+      unitOfWork,
+      events,
+      failTask,
+      notifyTaskCaller,
+      announceEndedThreads,
+    ),
+    notifyTaskCaller,
+    recordTaskToolCall: new RecordTaskToolCallUseCase(tasks, store),
+    settleTaskRun: new SettleTaskRunUseCase(
+      tasks,
+      moveTask,
+      checkThreadBusy,
+      new ListPendingApprovalsUseCase(approvals),
+      new ListPendingQuestionsUseCase(questions),
+      new RegistryTaskHoldReader(store),
+      chargeTask,
+      failTask,
+      notifyTaskCaller,
+    ),
+    startTaskRun: new StartTaskRunUseCase(tasks, moveTask),
+  };
+}
