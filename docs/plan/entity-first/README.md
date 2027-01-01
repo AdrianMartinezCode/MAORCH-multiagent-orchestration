@@ -23,7 +23,7 @@ The orchestrator is the outside Claude session that wrote this plan. It works on
 7. **Gate, by the orchestrator:** the full `pnpm check`, the goldens unchanged, and `pnpm test:e2e` when an adapter or the page's types changed.
 8. **PR and merge** to `main`, then the next epic starts from it.
 
-The live server runs from the main checkout, which is not updated until the last epic is merged: a running process that loads files on demand must not see half of a move.
+The live server runs from the main checkout. We update it on purpose only after the last epic, but a batch of eval cases that lands by itself also pulls all of main and restarts the server (ADR 0201). So every merge must leave main fit to run: before it, besides the full check and the browser tests, `serve` is started from the merged code on a copy of the live database.
 
 ## Epics
 
