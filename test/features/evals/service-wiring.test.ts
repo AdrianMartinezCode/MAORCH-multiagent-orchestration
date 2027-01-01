@@ -13,11 +13,11 @@ import {
   type PluginRoot,
 } from "../../../src/core/plugin/domain/model/plugin-root.ts";
 import { FindTaskChainUseCase } from "../../../src/core/task/queries/find-task-chain/find-task-chain.use-case.ts";
-import { loadCases } from "../../../src/features/evals/adapters/out/fs/cases.ts";
 import {
   caseSources,
   loadAllCases,
 } from "../../../src/features/evals/adapters/out/fs/all-cases.ts";
+import { loadCases } from "../../../src/features/evals/adapters/out/fs/cases.ts";
 import { JudgeSampleCommand } from "../../../src/features/evals/commands/judge-sample/judge-sample.command.ts";
 import { StartEvalRunCommand } from "../../../src/features/evals/commands/start-eval-run/start-eval-run.command.ts";
 import { judgeParallel } from "../../../src/features/evals/domain/model/judge-sample.ts";
