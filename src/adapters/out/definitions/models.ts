@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
+import { ModelsConfigError } from "../../../core/model/domain/errors/models-config.error.ts";
 import {
   type ModelsConfig,
-  ModelsConfigError,
   parseModelsConfig,
 } from "../../../core/model/domain/model/models-config.ts";
 
