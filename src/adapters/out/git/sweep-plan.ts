@@ -2,7 +2,7 @@
 // which repos, which items, what holds them and what may happen to each. It only
 // reads; `sweep-apply.ts` is what changes things. Every git and gh process is
 // async and runs one at a time, so a server can plan hundreds of worktrees.
-import { existsSync, statSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { readdir, realpath } from "node:fs/promises";
 import { basename, dirname, join, resolve, sep } from "node:path";
 import { setImmediate as yieldToEvents } from "node:timers/promises";
@@ -369,21 +369,40 @@ async function findItems(
   return { instances, statics };
 }
 
-/** When the folder or its branch was last written to; 0 when neither is there. */
+const mtimeOf = (path: string) =>
+  statSync(path, { throwIfNoEntry: false })?.mtimeMs ?? 0;
+
+/** The end of a reflog line before its message: `<email> <seconds> <zone>`. */
+const REFLOG_TIME = /> (\d+) [+-]\d{4}$/;
+
+/** The time of a reflog's last entry; the file's mtime when that cannot be read. */
+function reflogTime(path: string): number {
+  const written = mtimeOf(path);
+  if (written === 0) return 0;
+  try {
+    const last = readFileSync(path, "utf8").trimEnd().split("\n").at(-1) ?? "";
+    const time = REFLOG_TIME.exec(last.split("\t", 1)[0] ?? "")?.[1];
+    return time ? Number(time) * 1000 : written;
+  } catch {
+    return written;
+  }
+}
+
+/**
+ * When the folder or its branch was last written to; 0 when neither is there.
+ * The reflog counts by its last entry, not its mtime: `git reflog expire`, which
+ * `git gc` runs, rewrites every reflog file.
+ */
 export function diskTime(
   commonDir: string,
   path: string | null,
   branch: string,
 ): number {
-  const paths = [
-    ...(path ? [path] : []),
-    join(commonDir, "logs", "refs", "heads", branch),
-    // Written with the branch also where git keeps no reflog.
-    join(commonDir, "refs", "heads", branch),
-  ];
   return Math.max(
-    0,
-    ...paths.map((p) => statSync(p, { throwIfNoEntry: false })?.mtimeMs ?? 0),
+    path ? mtimeOf(path) : 0,
+    reflogTime(join(commonDir, "logs", "refs", "heads", branch)),
+    // Written with the branch also where git keeps no reflog.
+    mtimeOf(join(commonDir, "refs", "heads", branch)),
   );
 }
 
