@@ -214,6 +214,7 @@ One file per design decision, numbered in order: `NNNN-short-title.md`. Never re
 | [0215](0215-builder-tests-fit-the-turn.md) | `builder` runs the full test command at most once, after committing, and not when it does not fit a turn; `lead` briefs test files, not a long suite; the Claude runners say the turn limit on a task's first turn; extends 0213 |
 | [0216](0216-sign-each-folder-once.md) | The gate's spec signature walks each distinct folder once (`agents/` and a shared `user/` were walked twice on every decision); the rules golden test reads the specs and `rules:` lists once per gate; amends 0176 |
 | [0217](0217-worktree-project-notes.md) | Memory treats a linked git worktree as its repo (project notes, Claude notes, overview; runners still work in the worktree), and `pnpm cli memory move-worktrees` moves notes already kept under worktree paths, after a backup; amends 0125, corrects 0151 |
+| [0218](0218-eval-trials-keep-no-project-memory.md) | Eval trial repos (under `evals/workspaces/`, their worktrees too) keep no project memory, and memory reads a worktree's repo from its `.git` entry, asking git only when the files do not settle it, so the overview starts no git process; amends 0217 |
 
 ## Template
 
