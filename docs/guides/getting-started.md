@@ -1,6 +1,6 @@
 # Getting started
 
-Install the project, connect a model, send the agents a message from the CLI and read what they did. Then pick the next guide from [the docs index](../README.md).
+Install MAORCH, connect a model, send the agents a message from the CLI and read what they did. Then pick the next guide from [the docs index](../README.md).
 
 ## Requirements
 
