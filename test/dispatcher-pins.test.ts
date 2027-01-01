@@ -90,6 +90,9 @@ describe("dispatcher pins", () => {
         decide: async (input) => {
           if (input.agent !== "a") return { decision: "allow", rule: "test" };
           asked++;
+          // Yields to the timers, so a loop that asks too often fails the test
+          // instead of starving it.
+          await sleep(1);
           return { decision: "deny", rule: "rules_error/0" };
         },
       },
