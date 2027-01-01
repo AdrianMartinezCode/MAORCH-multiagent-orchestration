@@ -16,6 +16,10 @@ import {
   ClaudePersonalNotesReader,
   defaultClaudeConfigDir,
 } from "../src/features/memory/adapters/out/fs/claude-personal-notes.reader.ts";
+import {
+  MEMORY_TOOLS,
+  toMemoryAction,
+} from "../src/features/memory/adapters/in/turn/memory.tools.ts";
 import { NO_PROJECT, runMemoryTool } from "../src/features/memory/app/act.ts";
 import {
   bindClaudeNotes,
@@ -24,10 +28,6 @@ import {
 import { writeTopic } from "../src/features/memory/app/files.ts";
 import { memoryDir, projectKey } from "../src/features/memory/app/names.ts";
 import { memoryOverview } from "../src/features/memory/app/overview.ts";
-import {
-  MEMORY_TOOLS,
-  toMemoryAction,
-} from "../src/features/memory/app/tools.ts";
 import {
   checkClaudeTopic,
   encodeProjectPath,

@@ -14,7 +14,7 @@ import { memoryRoutes } from "./adapters/in/http/route.ts";
 import { MEMORY_EXTERNAL } from "./adapters/in/mcp/mcp.ts";
 import { MEMORY_MIGRATION } from "./adapters/out/sqlite/migration.ts";
 import { SqliteNoteChangeRepository } from "./adapters/out/sqlite/sqlite-note-change.repository.ts";
-import { MEMORY_TOOLS } from "./app/tools.ts";
+import { MEMORY_TOOLS } from "./adapters/in/turn/memory.tools.ts";
 import { ConfirmNoteChangeUseCase } from "./commands/confirm-note-change/confirm-note-change.use-case.ts";
 import { ForgetNoteUseCase } from "./commands/forget-note/forget-note.use-case.ts";
 import { ImportNotesUseCase } from "./commands/import-notes/import-notes.use-case.ts";
