@@ -30,6 +30,7 @@ import type { RestoreSweptBranchPort } from "../core/worktree/ports/in/restore-s
 import type { SweepWorktreesPort } from "../core/worktree/ports/in/sweep-worktrees.port.ts";
 import { CheckKeptAfterTimeoutUseCase } from "../core/worktree/queries/check-kept-after-timeout/check-kept-after-timeout.use-case.ts";
 import { FindHuntOriginUseCase } from "../core/worktree/queries/find-hunt-origin/find-hunt-origin.use-case.ts";
+import { FindTaskTreeUseCase } from "../core/worktree/queries/find-task-tree/find-task-tree.use-case.ts";
 import { FindWorktreeHoldUseCase } from "../core/worktree/queries/find-worktree-hold/find-worktree-hold.use-case.ts";
 import { GetLastSweepUseCase } from "../core/worktree/queries/get-last-sweep/get-last-sweep.use-case.ts";
 import { ListWorktreesUseCase } from "../core/worktree/queries/list-worktrees/list-worktrees.use-case.ts";
@@ -150,19 +151,18 @@ export function worktreeModule({
   checkKeptAfterTimeout: CheckKeptAfterTimeoutPort;
   listThreadMessages: ListThreadMessagesPort;
 }): WorktreeModule {
+  const findTaskTree = new FindTaskTreeUseCase(findTaskChain, listSubtasks);
   return {
     listRecentTasks,
     findWorktreeHold: new FindWorktreeHoldUseCase(
       listRecentTasks,
       findThreadTask,
-      findTaskChain,
-      listSubtasks,
+      findTaskTree,
       listThreadMessages,
     ),
     findHuntOrigin: new FindHuntOriginUseCase(
       findThreadTask,
-      findTaskChain,
-      listSubtasks,
+      findTaskTree,
       listThreadMessages,
     ),
     checkKeptAfterTimeout,

@@ -1,12 +1,12 @@
 import { expect, it } from "vitest";
 import { FindHuntOriginQuery } from "../../../src/core/worktree/queries/find-hunt-origin/find-hunt-origin.query.ts";
 import { FindHuntOriginUseCase } from "../../../src/core/worktree/queries/find-hunt-origin/find-hunt-origin.use-case.ts";
+import { FindTaskTreeUseCase } from "../../../src/core/worktree/queries/find-task-tree/find-task-tree.use-case.ts";
 
 const none = { execute: () => [] };
 const originOf = new FindHuntOriginUseCase(
   { execute: () => null },
-  none,
-  none,
+  new FindTaskTreeUseCase(none, none),
   none,
 ).execute(new FindHuntOriginQuery());
 const name = { folder: "f", branch: "agent/f" };

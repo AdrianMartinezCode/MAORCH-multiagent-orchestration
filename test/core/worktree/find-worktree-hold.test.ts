@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import type { InstanceName } from "../../../src/core/worktree/domain/model/instance-name.ts";
+import { FindTaskTreeUseCase } from "../../../src/core/worktree/queries/find-task-tree/find-task-tree.use-case.ts";
 import { FindWorktreeHoldQuery } from "../../../src/core/worktree/queries/find-worktree-hold/find-worktree-hold.query.ts";
 import { FindWorktreeHoldUseCase } from "../../../src/core/worktree/queries/find-worktree-hold/find-worktree-hold.use-case.ts";
 
@@ -14,8 +15,7 @@ const none = { execute: () => [] };
 const holdOf = new FindWorktreeHoldUseCase(
   none,
   { execute: () => null },
-  none,
-  none,
+  new FindTaskTreeUseCase(none, none),
   none,
 ).execute(new FindWorktreeHoldQuery(20 * DAY));
 
