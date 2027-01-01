@@ -52,10 +52,12 @@ export class GetFeedbackDetailsUseCase implements GetFeedbackDetailsPort {
     const repo = spec
       ? this.repoOf(spec, task?.thread ?? `task:${f.taskId}`)
       : null;
-    const topics = (scope: MemoryScope) =>
-      this.listScopeTopics
-        .execute(new ListScopeTopicsQuery(f.agent, memoryRoot, repo, scope))
-        .topics.map(shownTopic);
+    const listed = (scope: MemoryScope) =>
+      this.listScopeTopics.execute(
+        new ListScopeTopicsQuery(f.agent, memoryRoot, repo, scope),
+      );
+    // No folder: no project, or a repo that keeps no project memory.
+    const project = listed("project");
     return {
       feedback: view,
       task: task
@@ -69,8 +71,11 @@ export class GetFeedbackDetailsUseCase implements GetFeedbackDetailsPort {
         : null,
       agent: spec,
       memory: {
-        role: topics("role"),
-        project: repo ? { repo, topics: topics("project") } : null,
+        role: listed("role").topics.map(shownTopic),
+        project:
+          repo && project.folder !== null
+            ?{ repo, topics: project.topics.map(shownTopic) }
+            : null,
       },
     };
   }

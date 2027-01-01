@@ -9,6 +9,7 @@ import { FeedbackNotFoundError } from "../../../src/features/feedback/domain/err
 import { GetFeedbackDetailsQuery } from "../../../src/features/feedback/queries/get-feedback-details/get-feedback-details.query.ts";
 import { GetFeedbackDetailsUseCase } from "../../../src/features/feedback/queries/get-feedback-details/get-feedback-details.use-case.ts";
 import { ViewFeedbackUseCase } from "../../../src/features/feedback/queries/view-feedback/view-feedback.use-case.ts";
+import type { ListScopeTopicsPort } from "../../../src/features/memory/ports/in/list-scope-topics.port.ts";
 import { anAgentSpec } from "../fakes/an-agent-spec.ts";
 import {
   aTopic,
@@ -19,7 +20,12 @@ import {
   taskPorts,
 } from "./fakes.ts";
 
-const setup = (spec: AgentSpec | null = anAgentSpec()) => {
+const setup = (
+  spec: AgentSpec | null = anAgentSpec(),
+  topics: ListScopeTopicsPort = new FakeRatedTopics([
+    aTopic("ci", ["run lint <!-- msg:m_1 -->"]),
+  ]),
+) => {
   const repo = new FakeFeedbackRepository();
   repo.seed();
   const tasks = taskPorts(doneTask());
@@ -34,7 +40,7 @@ const setup = (spec: AgentSpec | null = anAgentSpec()) => {
     new FakePort((_q: ListSubtasksQuery): Task[] => [subtask]),
     new FakePort((_q: FindAgentQuery) => spec),
     tasks.findThreadTask,
-    new FakeRatedTopics([aTopic("ci", ["run lint <!-- msg:m_1 -->"])]),
+    topics,
     new ViewFeedbackUseCase(tasks.findTaskChain),
   );
   const details = (id = "fb_00000001") =>
@@ -54,6 +60,13 @@ describe("GetFeedbackDetailsUseCase", () => {
         project: null,
       },
     });
+  });
+
+  it("shows no project for a repo with no project folder", () => {
+    const { details } = setup(anAgentSpec({ workspace: "/repo" }), {
+      execute: () => ({ folder: null, topics: [] }),
+    });
+    expect(details().memory.project).toBeNull();
   });
 
   it("asks for the rated task's last 15 events", () => {
