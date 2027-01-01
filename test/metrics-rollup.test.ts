@@ -6,17 +6,18 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { resolveSince } from "../src/adapters/in/http/metrics-route.ts";
+import { resolveSince } from "../src/adapters/in/http/metrics/resolve-since.ts";
 import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import type { Message } from "../src/core/message/domain/model/message.ts";
+import type { MetricsResult } from "../src/core/metrics/domain/model/metrics-rollup.ts";
 import type { Attempt } from "../src/core/model/domain/model/model-call.ts";
 import type { TurnMetrics } from "../src/core/turn/domain/model/turn-metrics.ts";
-import type { MetricsResult } from "../src/ports/store/metrics.ts";
 import { systemClock } from "./clock.ts";
 import { prolog } from "./prolog.ts";
 import { createApp } from "./support/app.ts";
 import { enqueue } from "./support/messages.ts";
+import { metricsOf } from "./support/metrics.ts";
 import { seedTask } from "./support/seed-task.ts";
 
 let store: SqliteStore;
@@ -86,7 +87,7 @@ const rollup = (q: {
   by: "agent" | "thread" | "task" | "model";
   scope?: string;
   since?: string;
-}): MetricsResult => store.metrics(q);
+}): MetricsResult => metricsOf(store, q);
 
 const row = (r: MetricsResult, key: string) => {
   const found = r.rows.find((x) => x.key === key);

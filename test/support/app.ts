@@ -21,6 +21,7 @@ import {
   agentGateModule,
   gateQueriesModule,
 } from "../../src/main/gate.module.ts";
+import { metricsModule } from "../../src/main/metrics.module.ts";
 import { turnModule } from "../../src/main/turn.module.ts";
 import { workflowModule } from "../../src/main/workflow.module.ts";
 import type { Store } from "../../src/ports/store/store.ts";
@@ -44,6 +45,7 @@ type Filled =
   | "getAgentActivity"
   | "listTurnSteps"
   | "gateQueries"
+  | "metrics"
   | "messages"
   | "decideToolUse"
   | "tasks"
@@ -136,6 +138,13 @@ export function createApp({
       agentRuleReader: new PrologAgentRuleReader(rulesDir),
     }),
     ...turnModule(deps.store.turnReader),
+    metrics:
+      deps.metrics ??
+      metricsModule({
+        reader: deps.store.metricsReader,
+        listAgentSpecs: entities.agents.listSpecs,
+        clock: deps.clock,
+      }),
     gateQueries:
       deps.gateQueries ??
       gateQueriesModule({

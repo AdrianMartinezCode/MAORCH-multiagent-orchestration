@@ -16,6 +16,8 @@ import type { CountQueuedMessagesPort } from "../../../core/message/ports/in/cou
 import type { PostHumanMessagePort } from "../../../core/message/ports/in/post-human-message.port.ts";
 import type { PostWebhookMessagePort } from "../../../core/message/ports/in/post-webhook-message.port.ts";
 import type { ThreadReader } from "../../../core/message/ports/out/thread.reader.ts";
+import type { GetMetricsPort } from "../../../core/metrics/ports/in/get-metrics.port.ts";
+import type { ListMetricsTurnsPort } from "../../../core/metrics/ports/in/list-metrics-turns.port.ts";
 import type { FindModelKindPort } from "../../../core/model/ports/in/find-model-kind.port.ts";
 import type { GetModelCatalogPort } from "../../../core/model/ports/in/get-model-catalog.port.ts";
 import type { Webhook } from "../../../core/schedule/domain/model/event-sources.ts";
@@ -41,7 +43,6 @@ import type {
 import type { FeatureUseCases } from "../../../features/types.ts";
 import type { DbBrowser } from "../../../ports/store/browse.ts";
 import type { LogQueries } from "../../../ports/store/log.ts";
-import type { MetricsQueries } from "../../../ports/store/metrics.ts";
 import type { Repositories } from "../../../ports/store/store.ts";
 import { EventBus } from "../../out/memory/event-bus.ts";
 import { handleExternal } from "../mcp/external.ts";
@@ -59,7 +60,8 @@ import {
   type ThreadPorts,
   threadRoutes,
 } from "./message/message.routes.ts";
-import { metricsRoutes } from "./metrics-route.ts";
+import { getMetricsRoute } from "./metrics/get-metrics.route.ts";
+import { listMetricsTurnsRoute } from "./metrics/list-metrics-turns.route.ts";
 import { getModelCatalogRoute } from "./model/get-model-catalog.route.ts";
 import { slowRequests } from "./slow-request.ts";
 import { liveEvents } from "./sse.ts";
@@ -77,7 +79,6 @@ export type AppStore = { audit: (entry: AuditEntry) => void } & Pick<
   "tasks"
 > &
   Pick<ThreadReader, "threadMessages"> &
-  MetricsQueries &
   DbBrowser &
   LogQueries;
 
@@ -122,6 +123,11 @@ export type AppDeps = {
   /** An agent's sessions, pending work and recent turns, built in `main/`. */
   getAgentActivity: GetAgentActivityPort;
   listTurnSteps: ListTurnStepsPort;
+  /** Turns and cost rolled up, and turn by turn, built in `main/`. */
+  metrics: {
+    getMetrics: GetMetricsPort;
+    listMetricsTurns: ListMetricsTurnsPort;
+  };
   /** Webhook sources from `config/events.json` (ADR 0038); none by default. */
   webhooks?: Map<string, Webhook>;
   /** The built page; `dist/web` by default (ADR 0041). */
@@ -253,7 +259,8 @@ export function createApp(deps: AppDeps): Hono {
     cancelThread: deps.tasks.cancelThread,
   });
   threadRoutes(app, deps.messages, deps.workflowViews.listThreadWorkflows);
-  metricsRoutes(app, { store, agents: deps.agents });
+  getMetricsRoute(app, deps.metrics.getMetrics, deps.clock);
+  listMetricsTurnsRoute(app, deps.metrics.listMetricsTurns, deps.clock);
   gateRoutes(app, deps.gateQueries);
   subscriptionRoutes(app, {
     authenticateExternalCaller: deps.authenticateExternalCaller,

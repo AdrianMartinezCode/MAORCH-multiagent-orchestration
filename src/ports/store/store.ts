@@ -26,7 +26,6 @@ import type { TurnReader } from "../../core/turn/ports/out/turn.reader.ts";
 import type { TurnRepository } from "../../core/turn/ports/out/turn.repository.ts";
 import type { DbBrowser } from "./browse.ts";
 import type { LogQueries } from "./log.ts";
-import type { MetricsQueries } from "./metrics.ts";
 
 /** Runs several writes as one: they commit or roll back together. */
 export interface Transactional {
@@ -79,7 +78,6 @@ export interface Store
     AuditLog,
     Transactional,
     ThreadReader,
-    MetricsQueries,
     DbBrowser,
     LogQueries,
     Repositories,

@@ -69,6 +69,7 @@ import {
 } from "./gate.module.ts";
 import { headlessRunnersModule } from "./headless-runners.module.ts";
 import { messageEntries, messageModule } from "./message.module.ts";
+import { metricsModule } from "./metrics.module.ts";
 import { modelCatalogOf, modelModule } from "./model.module.ts";
 import { pluginRootModule } from "./plugin-root.module.ts";
 import { questionModule } from "./question.module.ts";
@@ -371,6 +372,11 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
       agentRuleReader: new PrologAgentRuleReader(rulesDir),
     }),
     ...turnModule(store.turnReader),
+    metrics: metricsModule({
+      reader: store.metricsReader,
+      listAgentSpecs: entities.agents.listSpecs,
+      clock,
+    }),
     gateQueries: gateQueriesModule({
       store,
       clock,

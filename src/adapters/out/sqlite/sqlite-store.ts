@@ -26,17 +26,10 @@ import type { TurnRepository } from "../../../core/turn/ports/out/turn.repositor
 import { adapterRegistry } from "../../../features/adapter-registry.ts";
 import type { DbTable, TablePage } from "../../../ports/store/browse.ts";
 import type { LogRow } from "../../../ports/store/log.ts";
-import type {
-  MetricsQuery,
-  MetricsResult,
-  MetricsTurnRow,
-  MetricsTurnsQuery,
-} from "../../../ports/store/metrics.ts";
 import type { FeatureRepositories, Store } from "../../../ports/store/store.ts";
 import { repairSteps } from "./compact-steps.ts";
 import { readTable, tableCounts } from "./queries/browse.ts";
 import { readLog } from "./queries/log.ts";
-import { metricsRollup, metricsTurns } from "./queries/metrics-rollup.ts";
 import {
   listThreads,
   threadTainted,
@@ -346,14 +339,6 @@ export class SqliteStore implements Store {
 
   threadTurnMetrics(thread: string): ThreadTurnMetrics[] {
     return threadTurnMetrics(this.db, thread);
-  }
-
-  metrics(query: MetricsQuery): MetricsResult {
-    return metricsRollup(this.db, query);
-  }
-
-  metricsTurns(query: MetricsTurnsQuery): { rows: MetricsTurnRow[] } {
-    return metricsTurns(this.db, query);
   }
 
   threadMessages(thread: string): StoredMessage[] {
