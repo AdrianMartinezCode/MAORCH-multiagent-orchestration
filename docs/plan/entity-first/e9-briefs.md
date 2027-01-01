@@ -150,3 +150,35 @@ After slices 4 and 5. Check first that `src/features/evals/app` is empty or gone
 If a point needs a decision this text does not give, leave it, say so, and go on with the next.
 
 Tests to run: `test/features`, in parts, `test/core/engine`, `test/chain`, `test/contract`, `test/contract-golden.test.ts`, `test/server*.test.ts`, `test/stack.test.ts`, `test/cli*.test.ts`.
+
+## Wiring slices 2 and 3
+
+Two tasks side by side, after points 1 to 4 of slice 2 and 1 to 3 of slice 3. Check first that `src/features/evals/commands/tell-run-end/` and `src/features/evals/commands/open-report/` both exist; if not, you are on a wrong base: stop and say so.
+
+For both:
+- One commit per step, green at each. The feature's `index.ts` (or a module file beside it if it grows long) builds each use case once per process from `FeatureDeps`, as `src/features/feedback/index.ts` and `src/features/memory/index.ts` do. Add yours as one block and do not reorder what is there.
+- In shared files (`index.ts`, `mcp.ts`, `route.ts`, `cli.ts`, `team-tools.ts`) take out only your own parts and do not reformat the rest.
+- A turn tool maps a `DomainError` to `error: <text>` and lets any other error through.
+- The tests of the old functions move to the use cases: every case stays covered, no expectation weakened. A test file whose every case already exists in `test/core/evals/` may go; name it.
+- Behaviour stays exactly: texts, order of checks, transactions, what a failure does. No golden file touched, no casts, no `any`.
+- Tests: the list of your slice, plus `test/features/evals`, `web/test/seed-evals.test.ts` and `test/layers.test.ts`. Typecheck with `pnpm typecheck` (both halves). Not `test/gate-trace-golden*` or `test/gate-trace-cost.test.ts`.
+
+### Wiring A: runs and judging (slice 2, point 5)
+
+1. **Module**, with the one `EvalRunRegistry`. The judge's parallel limit is the server's `parallel`, else 4.
+2. **Turn tools**: `run.tools.ts`, `item.tools.ts`, `eval-check.tool.ts` in `adapters/in/turn/`. `get-eval-item` returns the item untrimmed, so the tool trims it as today; `get-task-trace` answers `null` for an unknown task, so the tool writes `error: no task <id>`. The held-out rule stays where an agent asks; the judge still reads held-out trials.
+3. **External tools, the two routes of runs, server start and restart** (`recover-eval-runs`, `count-live-runs`).
+4. **Commands** `run`, `runs`, `show`, `judge`, one file each, with their printing; exit codes and output unchanged.
+5. **Delete** what nothing calls any more: `app/{runner,run-end,judge,sample,item,trace,recover,service,check-action,field}.ts` as far as possible, `ports/runner.ts`, the system adapters, `setRunStarter`. What labels (slice 4) or scorecards (slice 5) still need stays; list it with who needs it. `get_label_item` still numbers trace steps through the old code.
+
+Leave everything of wiring B.
+
+### Wiring B: reports, findings, proposals (slice 3, point 4)
+
+1. **Module.**
+2. **Turn tools**: `report.tools.ts`, `finding.tools.ts`, `proposal.tools.ts` in `adapters/in/turn/`, with the reading of their arguments (`parse...`) in the adapter. The "cannot be filed from here" and "not in a task" checks stay in the tool. `propose-changes` takes the ids of tasks made earlier in the turn and the budget facts as data.
+3. **External tools, the three report routes, the commands `report` and `reports`**, one file each.
+4. **The signal check**: `app/signals.ts` and `adapters/in/timer/signal-check.ts` call `open-report`; when the day's cap is reached they pass `investigationRefusal` with today's text. The rest of both files stays for slice 5.
+5. **Delete** `app/{reports,findings,proposals}.ts`, `setReportHub`, `setReportDeps`, `currentReportHub` and whatever nothing calls any more. Without a hub the old `close_report` stored the verdict and delivered nothing; the use case always delivers, which is right on a server. Say where an entry point without a server reaches it.
+
+Leave everything of wiring A, `run-tool.ts` included.
