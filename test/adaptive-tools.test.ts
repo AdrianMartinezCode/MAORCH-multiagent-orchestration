@@ -18,13 +18,14 @@ import {
 import {
   type PlanAction,
   runPlanTool,
-} from "../src/features/plans/app/tool.ts";
+} from "../src/features/plans/adapters/in/turn/plan.tools.ts";
 import type { FeatureAction } from "../src/features/types.ts";
 import { systemClock } from "./clock.ts";
 import { prolog } from "./prolog.ts";
 import { fsProject, projectDeps } from "./support/agents.ts";
 import { createApp } from "./support/app.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";
+import { featuresApi } from "./support/tasks.ts";
 
 let root: string;
 let agentsDir: string;
@@ -100,8 +101,8 @@ const call = (
   const parsed = toAction({ id: "c1", name, args });
   if ("error" in parsed) return `error: ${parsed.error}`;
   return runPlanTool(parsed.action as unknown as PlanAction, {
-    store,
-    ...projectDeps(fsProject(agentsDir)),
+    features: featuresApi({ store, project: fsProject(agentsDir) }),
+    workflows: projectDeps(fsProject(agentsDir)).workflows,
     spec: spec(who),
     thread,
   });

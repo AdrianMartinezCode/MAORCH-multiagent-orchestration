@@ -6,6 +6,9 @@ import {
   type RunToolCallDeps,
   RunToolCallUseCase,
 } from "../../src/core/engine/run-tool-call/run-tool-call.use-case.ts";
+import { RecordTaskEventUseCase } from "../../src/core/task/commands/record-task-event/record-task-event.use-case.ts";
+import { FindTaskChainUseCase } from "../../src/core/task/queries/find-task-chain/find-task-chain.use-case.ts";
+import { ListSubtasksUseCase } from "../../src/core/task/queries/list-subtasks/list-subtasks.use-case.ts";
 import {
   type DecideToolUseModuleDeps,
   decideToolUseModule,
@@ -24,7 +27,12 @@ export const withToolCalls = <D extends Omit<RunToolCallDeps, "features">>(
 ): D & { runToolCall: RunToolCallPort } => ({
   ...deps,
   runToolCall: new RunToolCallUseCase({
-    features: featureUseCases(deps),
+    features: featureUseCases({
+      findTaskChain: new FindTaskChainUseCase(deps.store.tasks),
+      listSubtasks: new ListSubtasksUseCase(deps.store.tasks),
+      recordTaskEvent: new RecordTaskEventUseCase(deps.store.tasks),
+      ...deps,
+    }),
     ...deps,
   }),
 });

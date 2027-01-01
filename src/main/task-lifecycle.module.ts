@@ -26,14 +26,18 @@ import type { CancelThreadTaskPort } from "../core/task/ports/in/cancel-thread-t
 import type { ChargeTaskPort } from "../core/task/ports/in/charge-task.port.ts";
 import type { FailTaskPort } from "../core/task/ports/in/fail-task.port.ts";
 import type { FailTaskRunPort } from "../core/task/ports/in/fail-task-run.port.ts";
+import type { FindTaskChainPort } from "../core/task/ports/in/find-task-chain.port.ts";
 import type { FindThreadTaskPort } from "../core/task/ports/in/find-thread-task.port.ts";
+import type { ListSubtasksPort } from "../core/task/ports/in/list-subtasks.port.ts";
 import type { NotifyTaskCallerPort } from "../core/task/ports/in/notify-task-caller.port.ts";
 import type { RecordTaskEventPort } from "../core/task/ports/in/record-task-event.port.ts";
 import type { RecordTaskToolCallPort } from "../core/task/ports/in/record-task-tool-call.port.ts";
 import type { SettleTaskRunPort } from "../core/task/ports/in/settle-task-run.port.ts";
 import type { StartTaskRunPort } from "../core/task/ports/in/start-task-run.port.ts";
 import type { TaskBranchReader } from "../core/task/ports/out/task-branch.reader.ts";
+import { FindTaskChainUseCase } from "../core/task/queries/find-task-chain/find-task-chain.use-case.ts";
 import { FindThreadTaskUseCase } from "../core/task/queries/find-thread-task/find-thread-task.use-case.ts";
+import { ListSubtasksUseCase } from "../core/task/queries/list-subtasks/list-subtasks.use-case.ts";
 import type { Store } from "../ports/store/store.ts";
 import type { MessageModule } from "./message.module.ts";
 
@@ -46,6 +50,8 @@ export type TaskLifecycleModule = MessageModule & {
   failTask: FailTaskPort;
   failTaskRun: FailTaskRunPort;
   findThreadTask: FindThreadTaskPort;
+  findTaskChain: FindTaskChainPort;
+  listSubtasks: ListSubtasksPort;
   notifyTaskCaller: NotifyTaskCallerPort;
   recordTaskEvent: RecordTaskEventPort;
   recordTaskToolCall: RecordTaskToolCallPort;
@@ -116,6 +122,8 @@ export function taskLifecycleModule({
       taskBranches,
     ),
     findThreadTask: new FindThreadTaskUseCase(tasks),
+    findTaskChain: new FindTaskChainUseCase(tasks),
+    listSubtasks: new ListSubtasksUseCase(tasks),
     notifyTaskCaller,
     recordTaskEvent: new RecordTaskEventUseCase(tasks),
     recordTaskToolCall: new RecordTaskToolCallUseCase(tasks, store),

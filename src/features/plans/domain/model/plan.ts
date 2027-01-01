@@ -1,7 +1,7 @@
 // Stored plans of adaptive workflow runs (ADR 0120): one plan per run task,
 // every revision kept with its reason, the approval state, and the explicit
 // status of each step. Checking a plan is not done here
-// (src/features/plans/app/check.ts, ADR 0136).
+// (plan-check.ts beside this file, ADR 0136).
 
 export const STEP_STATUSES = [
   "pending",

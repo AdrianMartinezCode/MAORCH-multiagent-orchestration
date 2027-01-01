@@ -3,16 +3,10 @@
 // (whichever is newer), its dependency level, the steps running or next, and
 // what each revision added or dropped.
 
-import { Task } from "../../../core/task/domain/model/task.ts";
-import type { TaskRepository } from "../../../core/task/ports/out/task.repository.ts";
-import type { AdaptiveSettings } from "../../../core/workflow/domain/model/adaptive-settings.ts";
-import { workflowRequest } from "../../../core/workflow/domain/model/workflow-title.ts";
-import type {
-  PlanApproval,
-  PlanStep,
-  StepStatus,
-  StoredPlan,
-} from "../domain/model/plan.ts";
+import { Task } from "../../../../core/task/domain/model/task.ts";
+import type { AdaptiveSettings } from "../../../../core/workflow/domain/model/adaptive-settings.ts";
+import { workflowRequest } from "../../../../core/workflow/domain/model/workflow-title.ts";
+import type { PlanApproval, PlanStep, StepStatus, StoredPlan } from "./plan.ts";
 
 /** The agent a step goes to: its own, else its template's; undefined means the lead does it. */
 export function stepAgent(
@@ -115,11 +109,12 @@ function levels(steps: PlanStep[]): Map<string, number> {
 /** Each step's status and note: the newer of its mark and its newest subtask. */
 export function stepStatuses(
   plan: StoredPlan,
-  tasks: Pick<TaskRepository, "children">,
+  /** The subtasks of the run's task, oldest first. */
+  children: readonly Task[],
 ): Map<string, { status: StepStatus; note?: string; subtask?: string }> {
   const steps = plan.revisions.at(-1)?.steps ?? [];
   const newest = new Map<string, Task>();
-  for (const t of tasks.children(plan.taskId)) {
+  for (const t of children) {
     const id = stepOfInput(t.input, steps);
     if (id !== undefined) newest.set(id, t);
   }
@@ -143,11 +138,12 @@ export function stepStatuses(
 export function planView(
   plan: StoredPlan,
   st: AdaptiveSettings | undefined,
-  tasks: Pick<TaskRepository, "children" | "get">,
+  /** The run's task, if there is one still, and its subtasks. */
+  run: { task: Task | null | undefined; children: readonly Task[] },
 ): PlanView {
   const last = plan.revisions.at(-1);
   const steps = last?.steps ?? [];
-  const statuses = stepStatuses(plan, tasks);
+  const statuses = stepStatuses(plan, run.children);
   const level = levels(steps);
   const views: PlanStepView[] = steps.map((s) => {
     const agent = st ? stepAgent(s, st) : s.agent;
@@ -169,7 +165,7 @@ export function planView(
         ),
     )
     .map((v) => v.id);
-  const task = tasks.get(plan.taskId);
+  const { task } = run;
   return {
     task: plan.taskId,
     workflow: plan.workflow,

@@ -1,29 +1,21 @@
 // The plan tools of adaptive workflows (ADR 0120): `get_plan`, `set_plan` and
 // `update_plan`, offered to agents that read an adaptive workflow and gated as
-// `plan(Op, Workflow)`. A plan is written at once, not at the turn's commit, so
-// the planner hears what is wrong with it in the same turn; storing the same
-// version twice (a replayed turn) changes nothing.
-import { isDeepStrictEqual } from "node:util";
-import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
-import type { CheckAgentExistsPort } from "../../../core/agent/ports/in/check-agent-exists.port.ts";
-import { CheckAgentExistsQuery } from "../../../core/agent/queries/check-agent-exists/check-agent-exists.query.ts";
-import { Task } from "../../../core/task/domain/model/task.ts";
-import type { ToolSpec } from "../../../core/turn/domain/model/tool-call.ts";
-import {
-  type AdaptiveSettings,
-  readAdaptive,
-} from "../../../core/workflow/domain/model/adaptive-settings.ts";
-import type { WorkflowRepository } from "../../../core/workflow/ports/out/workflow.repository.ts";
-import type { Repositories } from "../../../ports/store/store.ts";
-import type { FeatureAction, FeatureTool } from "../../types.ts";
-import {
-  STEP_STATUSES,
-  type StepStatus,
-  type StoredPlan,
-} from "../domain/model/plan.ts";
-import type { PlanRepos } from "../ports/store.ts";
-import { approvalFor, checkPlan, readDraft } from "./check.ts";
-import { type PlanView, planView, stepStatuses } from "./plan-view.ts";
+// `plan(Op, Workflow)`.
+import type { AgentSpec } from "../../../../../core/agent/domain/model/agent-spec.ts";
+import type { ChainContext } from "../../../../../core/engine/tool-call/interceptor.ts";
+import type { ToolSpec } from "../../../../../core/turn/domain/model/tool-call.ts";
+import type {
+  FeatureAction,
+  FeatureTool,
+  FeatureUseCases,
+} from "../../../../types.ts";
+import { AnswerPlanCommand } from "../../../commands/answer-plan/answer-plan.command.ts";
+import { MarkPlanStepCommand } from "../../../commands/mark-plan-step/mark-plan-step.command.ts";
+import { SetPlanCommand } from "../../../commands/set-plan/set-plan.command.ts";
+import { PlanNotFoundError } from "../../../domain/errors/plan-not-found.error.ts";
+import { STEP_STATUSES } from "../../../domain/model/plan.ts";
+import type { PlanView } from "../../../domain/model/plan-progress.ts";
+import { GetPlanQuery } from "../../../queries/get-plan/get-plan.query.ts";
 
 /** A read, set or update of the plan of an adaptive workflow run. */
 export type PlanAction = {
@@ -186,9 +178,8 @@ export const PLAN_TOOLS: FeatureTool[] = PLAN_TOOL_SPECS.map(
     },
     execute: (action, ctx) =>
       runPlanTool(asPlan(action), {
-        store: ctx.store,
+        features: ctx.features,
         workflows: ctx.workflows,
-        agents: ctx.agents,
         spec: ctx.spec,
         thread: ctx.trigger.thread,
       }),
@@ -196,11 +187,9 @@ export const PLAN_TOOLS: FeatureTool[] = PLAN_TOOL_SPECS.map(
 );
 
 export type PlanToolContext = {
-  store: Pick<Repositories, "tasks"> & PlanRepos;
+  features: Pick<FeatureUseCases, "plans">;
   /** Loads the run's workflow. */
-  workflows: Pick<WorkflowRepository, "workflow">;
-  /** Tells whether a step's agent exists, a broken one too. */
-  agents: { exists: CheckAgentExistsPort };
+  workflows: Pick<ChainContext["workflows"], "workflow">;
   spec: AgentSpec;
   /** The thread the call comes from: a task's thread. */
   thread: string;
@@ -233,162 +222,50 @@ export function runPlanTool(action: PlanAction, ctx: PlanToolContext): string {
 }
 
 function run(action: PlanAction, ctx: PlanToolContext): string {
-  const { spec, store, workflows, agents } = ctx;
+  const { spec, features } = ctx;
   const def = spec.workflows?.find((w) => w.name === action.workflow);
   if (!def) return `error: no workflow '${action.workflow}'`;
-  const wf = workflows.workflow(def.dir);
-  if (wf.kind !== "adaptive") {
-    return `error: workflow ${wf.name} is ${wf.kind}, not adaptive`;
-  }
-  const st = readAdaptive(wf);
-  const target = runTask(action, ctx, st);
-  if ("error" in target) return `error: ${target.error}`;
-  const taskId = target.id;
-  const plan = store.plans.get(taskId);
-  if (plan && plan.workflow !== wf.name) {
-    return `error: task ${taskId} has a plan of workflow ${plan.workflow}`;
-  }
-  const show = (p: StoredPlan) => compact(planView(p, st, store.tasks));
+  const workflow = ctx.workflows.workflow(def.dir);
+  const { taskId, settings, view } = features.plans.get.execute(
+    new GetPlanQuery(workflow, ctx.thread, spec.id, action.taskId),
+  );
   if (action.op === "get") {
-    return plan ? show(plan) : `no plan yet for task ${taskId}`;
+    return view ? compact(view) : `no plan yet for task ${taskId}`;
   }
   if (action.op === "set") {
-    const read = readDraft(action.args);
-    if ("errors" in read) return notStored(read.errors);
-    const { draft } = read;
-    const last = plan?.revisions.at(-1);
-    if (
-      last &&
-      isDeepStrictEqual(
-        {
-          size: last.size,
-          rationale: last.rationale,
-          risks: last.risks,
-          steps: last.steps,
-        },
-        {
-          size: draft.size,
-          rationale: draft.rationale,
-          risks: draft.risks,
-          steps: draft.steps,
-        },
-      )
-    ) {
-      return `unchanged: this is already v${last.version}\n${show(plan as StoredPlan)}`;
-    }
-    const statuses: Record<string, StepStatus> = {};
-    if (plan) {
-      for (const [id, s] of stepStatuses(plan, store.tasks)) {
-        statuses[id] = s.status;
-      }
-    }
-    const errors = checkPlan(draft, {
-      settings: st,
-      agentExists: (id) => agents.exists.execute(new CheckAgentExistsQuery(id)),
-      ...(plan && { previous: plan }),
-      statuses,
-    });
-    if (errors.length > 0) return notStored(errors);
-    const approval = approvalFor(draft, st, plan ?? undefined);
-    const stored = store.plans.revise(
-      taskId,
-      wf.name,
-      { ...draft, by: spec.id },
-      approval,
+    const { outcome, view: now } = features.plans.set.execute(
+      new SetPlanCommand(taskId, workflow.name, settings, spec.id, action.args),
     );
-    store.tasks.append(taskId, "plan.updated", {
-      version: stored.version,
-      approval: stored.approval,
-      by: spec.id,
-    });
+    if (outcome === "unchanged") {
+      return `unchanged: this is already v${now.version}\n${compact(now)}`;
+    }
     const next =
-      stored.approval === "pending"
+      now.approval === "pending"
         ? "\nThe plan needs approval: show it to your caller and record the answer with update_plan(approval)."
         : "";
-    return `stored v${stored.version}\n${show(stored)}${next}`;
+    return `stored v${now.version}\n${compact(now)}${next}`;
   }
-  if (!plan) return `error: no plan yet for task ${taskId}; use set_plan`;
-  return update(action, ctx, plan, show);
-}
-
-function update(
-  action: PlanAction,
-  ctx: PlanToolContext,
-  plan: StoredPlan,
-  show: (p: StoredPlan) => string,
-): string {
+  if (!view) return `error: ${new PlanNotFoundError(taskId).message}`;
   const { step, status, approval, note } = action.args;
   if (note !== undefined && !nonEmpty(note)) {
     return "error: 'note' must be a non-empty string";
   }
-  const by = ctx.spec.id;
-  let stored: StoredPlan;
-  if (approval !== undefined) {
-    if (step !== undefined || status !== undefined) {
-      return "error: give either 'approval', or 'step' and 'status'";
-    }
-    if (approval !== "approved" && approval !== "rejected") {
-      return "error: 'approval' must be approved or rejected";
-    }
-    if (plan.approval === "not-required") {
-      return `error: plan v${plan.version} needs no approval`;
-    }
-    stored = ctx.store.plans.setApproval(plan.taskId, {
-      approval,
-      by,
-      ...(nonEmpty(note) && { note }),
-      version: plan.version,
-    });
-  } else {
-    const steps = plan.revisions.at(-1)?.steps ?? [];
-    if (!nonEmpty(step) || !steps.some((s) => s.id === step)) {
-      return `error: 'step' must be one of ${steps.map((s) => s.id).join(", ")}`;
-    }
-    if (!STEP_STATUSES.includes(status as StepStatus)) {
-      return `error: 'status' must be one of ${STEP_STATUSES.join(", ")}`;
-    }
-    stored = ctx.store.plans.mark(
-      plan.taskId,
-      step,
-      status as StepStatus,
-      by,
-      nonEmpty(note) ? note : undefined,
+  if (approval === undefined) {
+    return compact(
+      features.plans.markStep.execute(
+        new MarkPlanStepCommand(taskId, settings, spec.id, step, status, note),
+      ),
     );
   }
-  ctx.store.tasks.append(plan.taskId, "plan.updated", {
-    version: stored.version,
-    approval: stored.approval,
-    by,
-    ...(nonEmpty(step) && { step, status }),
-  });
-  return show(stored);
-}
-
-function notStored(errors: string[]): string {
-  return `error: the plan was not stored:\n${errors.map((e) => `- ${e}`).join("\n")}`;
-}
-
-/**
- * The run a plan belongs to: `task_id` when it is the caller's task or above
- * it; by default the caller's own task, or its parent when the caller is the
- * workflow's planner (the lead handed it the planning).
- */
-function runTask(
-  action: PlanAction,
-  ctx: PlanToolContext,
-  st: AdaptiveSettings,
-): { id: string } | { error: string } {
-  const own = Task.idOf(ctx.thread);
-  if (!own) return { error: "the plan tools work only from a task's thread" };
-  const chain = ctx.store.tasks.chain(own);
-  if (action.taskId !== undefined) {
-    return chain.some((t) => t.id === action.taskId)
-      ? { id: action.taskId }
-      : {
-          error: `task ${action.taskId} is neither your task nor above it`,
-        };
+  if (step !== undefined || status !== undefined) {
+    return "error: give either 'approval', or 'step' and 'status'";
   }
-  const parent = chain[1];
-  if (ctx.spec.id === st.planner && parent) return { id: parent.id };
-  return { id: own };
+  if (approval !== "approved" && approval !== "rejected") {
+    return "error: 'approval' must be approved or rejected";
+  }
+  return compact(
+    features.plans.answer.execute(
+      new AnswerPlanCommand(taskId, settings, spec.id, approval, note),
+    ),
+  );
 }

@@ -3,11 +3,15 @@ import type { FeatureToolRepositories } from "../core/engine/tool-call/tool-call
 import type { Clock } from "../core/shared/clock.ts";
 import type { EventPublisher } from "../core/shared/event.publisher.ts";
 import type { IdGenerator } from "../core/shared/id.generator.ts";
+import type { FindTaskChainPort } from "../core/task/ports/in/find-task-chain.port.ts";
+import type { ListSubtasksPort } from "../core/task/ports/in/list-subtasks.port.ts";
+import type { RecordTaskEventPort } from "../core/task/ports/in/record-task-event.port.ts";
 import { installFeatures } from "../features/adapter-registry.ts";
 import { ClaudePersonalNotesReader } from "../features/memory/adapters/out/fs/claude-personal-notes.reader.ts";
 import { FsTopicRepository } from "../features/memory/adapters/out/fs/fs-topic.repository.ts";
 import { bindClaudeNotes } from "../features/memory/app/claude.ts";
 import { bindMemoryFiles } from "../features/memory/app/files.ts";
+import { planModule } from "../features/plans/index.ts";
 import type { FeatureUseCases } from "../features/types.ts";
 import { FEATURES } from "./feature-list.ts";
 
@@ -33,9 +37,12 @@ export type FeatureUseCasesDeps = EntityDeps & {
   memoryRoot?: string;
   /** The plugin registry file; none means this server has no registry. */
   pluginsFile?: string;
+  findTaskChain: FindTaskChainPort;
+  listSubtasks: ListSubtasksPort;
+  recordTaskEvent: RecordTaskEventPort;
 };
 
 /** The use cases of every feature, built once per process and by hand. */
-export function featureUseCases(_deps: FeatureUseCasesDeps): FeatureUseCases {
-  return {};
+export function featureUseCases(deps: FeatureUseCasesDeps): FeatureUseCases {
+  return { plans: planModule(deps) };
 }

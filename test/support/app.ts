@@ -12,6 +12,7 @@ import type { EntityDeps } from "../../src/core/engine/entity-use-cases.ts";
 import type { ExplainedActionPolicy } from "../../src/core/gate/ports/out/explained-action.policy.ts";
 import type { ReachReader } from "../../src/core/gate/ports/out/reach.reader.ts";
 import type { RuleReader } from "../../src/core/gate/ports/out/rule.reader.ts";
+import { RecordTaskEventUseCase } from "../../src/core/task/commands/record-task-event/record-task-event.use-case.ts";
 import { decideToolUseModule } from "../../src/main/engine.module.ts";
 import { featureUseCases } from "../../src/main/features.ts";
 import {
@@ -93,7 +94,13 @@ export function createApp({
       ids: deps.ids,
     });
   return app({
-    features: featureUseCases({ ...entities, events }),
+    features: featureUseCases({
+      ...entities,
+      events,
+      findTaskChain: tasks.findTaskChain,
+      listSubtasks: tasks.listSubtasks,
+      recordTaskEvent: new RecordTaskEventUseCase(deps.store.tasks),
+    }),
     ...entities,
     events,
     workflowViews: deps.workflowViews ?? workflowModule(entities),

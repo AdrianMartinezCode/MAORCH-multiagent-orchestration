@@ -32,11 +32,14 @@ import type { IdGenerator } from "../../src/core/shared/id.generator.ts";
 import { ApplyTaskChangesCommand } from "../../src/core/task/commands/apply-task-changes/apply-task-changes.command.ts";
 import { CancelTaskCommand } from "../../src/core/task/commands/cancel-task/cancel-task.command.ts";
 import { CreateTaskCommand } from "../../src/core/task/commands/create-task/create-task.command.ts";
+import { RecordTaskEventUseCase } from "../../src/core/task/commands/record-task-event/record-task-event.use-case.ts";
 import { RecordTaskToolCallCommand } from "../../src/core/task/commands/record-task-tool-call/record-task-tool-call.command.ts";
 import { ReplyTaskCommand } from "../../src/core/task/commands/reply-task/reply-task.command.ts";
 import type { TaskChange } from "../../src/core/task/domain/model/task-change.ts";
 import type { TaskBranchReader } from "../../src/core/task/ports/out/task-branch.reader.ts";
+import { FindTaskChainUseCase } from "../../src/core/task/queries/find-task-chain/find-task-chain.use-case.ts";
 import { GetLatestCursorUseCase } from "../../src/core/task/queries/get-latest-cursor/get-latest-cursor.use-case.ts";
+import { ListSubtasksUseCase } from "../../src/core/task/queries/list-subtasks/list-subtasks.use-case.ts";
 import { ListTasksUseCase } from "../../src/core/task/queries/list-tasks/list-tasks.use-case.ts";
 import type { FeatureDeps } from "../../src/features/feature-deps.ts";
 import type { FeatureUseCases } from "../../src/features/types.ts";
@@ -358,6 +361,9 @@ export const featuresApi = ({
     ...projectDeps(project),
     clock: systemClock,
     ids: systemIds,
+    findTaskChain: new FindTaskChainUseCase(store.tasks),
+    listSubtasks: new ListSubtasksUseCase(store.tasks),
+    recordTaskEvent: new RecordTaskEventUseCase(store.tasks),
     ...(memoryRoot !== undefined && { memoryRoot }),
   });
 
@@ -377,7 +383,7 @@ export const withTasks = <D extends Parameters<typeof taskApi>[0]>(
   const entities = projectDeps(deps.project);
   return {
     ...entities,
-    features: featureUseCases({ ...entities, ...deps }),
+    features: featureUseCases({ ...entities, ...tasks, ...deps }),
     ...deps,
     tasks,
     approvals: approvalApi(deps),
