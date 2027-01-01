@@ -137,9 +137,12 @@ describe("CatalogModelGatewayFactory", () => {
       { models: { l: { provider: "ollama", model: "qwen3:8b" } } },
       "test",
     );
-    new CatalogModelGatewayFactory(local, systemClock, { OLLAMA_BASE_URL: "" }, factory).get(
-      "l",
-    );
+    new CatalogModelGatewayFactory(
+      local,
+      systemClock,
+      { OLLAMA_BASE_URL: "" },
+      factory,
+    ).get("l");
     expect(specs[0]?.baseURL).toBe("http://127.0.0.1:11434/v1");
   });
 
@@ -157,7 +160,12 @@ describe("CatalogModelGatewayFactory", () => {
         },
         "test",
       );
-      const c = new CatalogModelGatewayFactory(envOnly, systemClock, env, factory);
+      const c = new CatalogModelGatewayFactory(
+        envOnly,
+        systemClock,
+        env,
+        factory,
+      );
       expect(() => c.get("m")).toThrow(/THE_VAR is not set/);
       expect(specs).toEqual([]);
     },
@@ -169,9 +177,12 @@ describe("CatalogModelGatewayFactory", () => {
       ...config,
       models: { h: { provider: "groq", model: "llama", baseURL: "" } },
     };
-    new CatalogModelGatewayFactory(blank, systemClock, { GROQ_API_KEY: "k" }, factory).get(
-      "h",
-    );
+    new CatalogModelGatewayFactory(
+      blank,
+      systemClock,
+      { GROQ_API_KEY: "k" },
+      factory,
+    ).get("h");
     expect(specs[0]?.baseURL).toBe("https://example.invalid/v1");
   });
 

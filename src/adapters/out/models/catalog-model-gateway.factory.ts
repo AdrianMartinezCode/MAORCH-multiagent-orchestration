@@ -86,8 +86,7 @@ export class CatalogModelGatewayFactory
       const entry = this.config.models[m] as ModelEntry;
       return {
         adapter:
-          this.leaf(m, 0) ??
-          new MissingKeyModelGateway(m, this.unsetEnv(m)),
+          this.leaf(m, 0) ?? new MissingKeyModelGateway(m, this.unsetEnv(m)),
         ...(entry.tools !== undefined && { tools: entry.tools }),
         ...(entry.context !== undefined && { context: entry.context }),
       };
