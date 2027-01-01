@@ -129,6 +129,9 @@ function returnedBeforeByItself(graph: Graph, node: string): string[] {
 
   const forward = forwardEdges(graph);
   const onward = targetsBy(graph, forward);
+  const onwardWithout = new Map(
+    others.map((x) => [x, targetsBy(graph, withoutReturns(forward, x))]),
+  );
   for (const fork of others) {
     if (walk(all, [graph.start], new Set([fork])).has(node)) continue;
     const edges = graph.edges.filter((e) => e.from === fork && all.has(e.to));
@@ -140,14 +143,9 @@ function returnedBeforeByItself(graph: Graph, node: string): string[] {
     if (heads.size < 2) continue;
     for (const head of heads) {
       if (!walk(onward, [head]).has(node)) continue;
-      found.push(
-        ...others.filter(
-          (x) =>
-            !walk(targetsBy(graph, withoutReturns(forward, x)), [head]).has(
-              node,
-            ),
-        ),
-      );
+      for (const [x, targets] of onwardWithout) {
+        if (!walk(targets, [head]).has(node)) found.push(x);
+      }
     }
   }
   return found;
@@ -157,9 +155,7 @@ function returnedBeforeByItself(graph: Graph, node: string): string[] {
  * For one graph, the nodes that have always returned before a node, as
  * `alwaysReturnedBefore`; it remembers what it worked out.
  */
-export function returnsOf(
-  graph: Graph,
-): (node: string) => ReadonlySet<string> {
+export function returnsOf(graph: Graph): (node: string) => ReadonlySet<string> {
   const known = new Map<string, readonly string[]>();
   const byItself = (id: string) => {
     const before = known.get(id) ?? returnedBeforeByItself(graph, id);

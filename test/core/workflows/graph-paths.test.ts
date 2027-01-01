@@ -1,3 +1,4 @@
+// biome-ignore-all lint/suspicious/noDuplicateTestHooks: `before` here lists what returned before a node.
 import { describe, expect, it } from "vitest";
 import {
   type Graph,
@@ -245,11 +246,7 @@ describe("alwaysReturnedBefore", () => {
   }
 
   /** s, then f forks to a and b, which meet at j; k follows. */
-  function fork(
-    join: "all" | "some",
-    toA: Extra = {},
-    toB: Extra = {},
-  ): Graph {
+  function fork(join: "all" | "some", toA: Extra = {}, toB: Extra = {}): Graph {
     const g = graph("s f a b j k", [
       edge("s", "f"),
       edge("f", "a", toA),
