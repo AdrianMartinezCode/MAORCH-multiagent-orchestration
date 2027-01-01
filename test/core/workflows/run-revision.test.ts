@@ -44,8 +44,12 @@ const go = (run: WorkflowRun): WorkflowRun => startDue(run).run;
 const begin = (g: Graph, parameters: RunValues = {}): WorkflowRun =>
   go(startRun(g, parameters));
 
-const done = (run: WorkflowRun, node: string, outcome = "done"): WorkflowRun =>
-  go(finishNode(run, node, outcome));
+const done = (
+  run: WorkflowRun,
+  node: string,
+  outcome = "done",
+  outputs: RunValues = {},
+): WorkflowRun => go(finishNode(run, node, outcome, outputs));
 
 const revise = (
   run: WorkflowRun,
@@ -312,7 +316,7 @@ describe("reviseRun", () => {
       outcomes: ["done", "other"],
       outputs: [{ name: "note", type: "text" }],
     });
-    const run = done(begin(old), "a");
+    const run = done(begin(old), "a", "done", { note: "n" });
 
     expect(accepted(run, line).revision).toBe(1);
   });
@@ -504,7 +508,8 @@ describe("reviseRun", () => {
       "b",
       { outcomes: ["done"] },
     );
-    const again = (run: WorkflowRun) => done(done(run, "a"), "b", "again");
+    const again = (run: WorkflowRun) =>
+      done(done(run, "a"), "b", "again", { found: [], note: "n" });
     const times = (run: WorkflowRun) =>
       run.counts.find((c) => c.from === "b" && c.on === "again")?.times;
 
