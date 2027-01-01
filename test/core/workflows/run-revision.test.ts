@@ -1,0 +1,635 @@
+import { describe, expect, it } from "vitest";
+import type {
+  Graph,
+  GraphParameter,
+} from "../../../src/features/workflows/domain/model/graph.ts";
+import {
+  checkGraph,
+  type KnownParts,
+  type KnownShape,
+} from "../../../src/features/workflows/domain/model/graph-check.ts";
+import type {
+  RunValues,
+  WorkflowRun,
+} from "../../../src/features/workflows/domain/model/run.ts";
+import { finishNode } from "../../../src/features/workflows/domain/model/run-finish.ts";
+import { holdNode } from "../../../src/features/workflows/domain/model/run-hold.ts";
+import {
+  isOver,
+  runResult,
+} from "../../../src/features/workflows/domain/model/run-result.ts";
+import {
+  type Revision,
+  reviseRun,
+} from "../../../src/features/workflows/domain/model/run-revision.ts";
+import {
+  startDue,
+  startRun,
+} from "../../../src/features/workflows/domain/model/run-start.ts";
+import {
+  added,
+  agent,
+  changed,
+  edge,
+  end,
+  expectValid,
+  forked,
+  line,
+  looped,
+} from "./support/check.ts";
+import { known } from "./support/graphs.ts";
+
+const go = (run: WorkflowRun): WorkflowRun => startDue(run).run;
+
+const begin = (g: Graph, parameters: RunValues = {}): WorkflowRun =>
+  go(startRun(g, parameters));
+
+const done = (run: WorkflowRun, node: string, outcome = "done"): WorkflowRun =>
+  go(finishNode(run, node, outcome));
+
+const revise = (
+  run: WorkflowRun,
+  graph: Graph,
+  extra: Partial<Revision> = {},
+) =>
+  reviseRun(run, graph, {
+    by: "agent",
+    reason: "the plan changed",
+    known,
+    ...extra,
+  });
+
+function accepted(
+  run: WorkflowRun,
+  graph: Graph,
+  extra: Partial<Revision> = {},
+): WorkflowRun {
+  expectValid(graph, extra.known ?? known);
+  const revised = revise(run, graph, extra);
+  if ("problems" in revised) {
+    throw new Error(`refused: ${JSON.stringify(revised.problems)}`);
+  }
+  return revised.run;
+}
+
+function problemsOf(
+  run: WorkflowRun,
+  graph: Graph,
+  extra: Partial<Revision> = {},
+) {
+  const revised = revise(run, graph, extra);
+  return "problems" in revised ? revised.problems : [];
+}
+
+/** The one problem of a graph that passes `checkGraph` on its own. */
+function refused(
+  run: WorkflowRun,
+  graph: Graph,
+  at: string,
+  problem: RegExp,
+  extra: Partial<Revision> = {},
+): void {
+  expectValid(graph, extra.known ?? known);
+  const found = problemsOf(run, graph, extra);
+  expect(found.map((p) => p.at)).toEqual([at]);
+  expect(found[0]?.problem).toMatch(problem);
+}
+
+const running = (run: WorkflowRun): string[] =>
+  run.executions
+    .filter((e) => e.state === "running")
+    .map((e) => e.node)
+    .sort();
+
+/** `line` without its node `a`. */
+const fromB: Graph = {
+  start: "b",
+  nodes: [agent("b"), end("done")],
+  edges: [edge("b", "done")],
+};
+
+/** `line` without its node `b`. */
+const onlyA: Graph = {
+  start: "a",
+  nodes: [agent("a"), end("done")],
+  edges: [edge("a", "done")],
+};
+
+/** `line` with c between b and the end. */
+const longer: Graph = {
+  start: "a",
+  nodes: [agent("a"), agent("b"), agent("c"), end("done")],
+  edges: [edge("a", "b"), edge("b", "c"), edge("c", "done")],
+};
+
+/** s forks to the end node `early` and to x. */
+const twoEnds: Graph = {
+  start: "s",
+  nodes: [agent("s"), agent("x"), end("early"), end("done")],
+  edges: [edge("s", "early"), edge("s", "x"), edge("x", "done")],
+};
+
+/** `line` with more on b: two outcomes and an output. */
+const rich: Graph = changed(
+  added(line, [], [edge("b", "done", "other")]),
+  "b",
+  {
+    outcomes: ["done", "other"],
+    outputs: [{ name: "note", type: "text" }],
+  },
+);
+
+describe("reviseRun", () => {
+  it("counts no revision on a run that just started", () => {
+    expect(startRun(line, {}).revision).toBe(0);
+  });
+
+  it("gives the new graph and counts the revision, keeping the state", () => {
+    const run = done(begin(looped), "a");
+    const before = structuredClone(run);
+    const next = changed(looped, "a", { instructions: "again" });
+
+    const revised = accepted(run, next);
+
+    expect(revised).toEqual({ ...before, graph: next, revision: 1 });
+    expect(run).toEqual(before);
+  });
+
+  it("starts nothing", () => {
+    const run = startRun(line, {});
+
+    const revised = accepted(run, longer);
+
+    expect(revised.executions).toEqual([]);
+    expect(revised.arrivals).toEqual(run.arrivals);
+  });
+
+  it("refuses a blank reason", () => {
+    refused(begin(line), longer, "graph", /reason/i, { reason: "  " });
+  });
+
+  it("refuses an eleventh revision", () => {
+    let run = begin(line);
+    for (let i = 0; i < 10; i++) run = accepted(run, line);
+
+    expect(run.revision).toBe(10);
+    refused(run, longer, "graph", /revision/i);
+  });
+
+  it("refuses to revise a run that is over", () => {
+    const run = done(done(begin(line), "a"), "b");
+
+    expect(isOver(run)).toBe(true);
+    refused(run, longer, "graph", /over|ended|finished/i);
+  });
+
+  it("refuses a graph with the problems of checkGraph", () => {
+    const bad = changed(line, "b", { agent: "ghost" });
+    const expected = checkGraph(bad, known);
+
+    expect(expected).toHaveLength(1);
+    expect(revise(begin(line), bad)).toEqual({ problems: expected });
+  });
+
+  it("refuses to remove a node that ran", () => {
+    refused(done(begin(line), "a"), fromB, "node a", /remov|keep/i);
+  });
+
+  it("refuses to remove a node that is running", () => {
+    refused(done(begin(line), "a"), onlyA, "node b", /remov|keep/i);
+  });
+
+  it("refuses to remove a node that is held", () => {
+    const run = holdNode(done(begin(line), "a"), "b", "answer");
+
+    refused(run, onlyA, "node b", /remov|keep/i);
+  });
+
+  it("refuses to remove a node that only has an arrival", () => {
+    const run = done(done(begin(forked), "s"), "x");
+    const next: Graph = {
+      start: "s",
+      nodes: [agent("s"), agent("x"), agent("y"), end("done")],
+      edges: [
+        edge("s", "x"),
+        edge("s", "y"),
+        edge("x", "done"),
+        edge("y", "done"),
+      ],
+    };
+
+    expect(running(run)).toEqual(["y"]);
+    refused(run, next, "node j", /remov|keep/i);
+  });
+
+  it("refuses to remove an end node that was reached", () => {
+    const run = done(begin(twoEnds), "s");
+    const next: Graph = {
+      start: "s",
+      nodes: [agent("s"), agent("x"), end("done")],
+      edges: [edge("s", "x"), edge("x", "done")],
+    };
+
+    expect(run.ends).toEqual(["early"]);
+    refused(run, next, "node early", /remov|keep/i);
+  });
+
+  it("refuses another result for a reached end node", () => {
+    const run = done(begin(twoEnds), "s");
+    const next = changed(twoEnds, "early", { result: "failed" });
+
+    refused(run, next, "node early", /result/i);
+  });
+
+  it("refuses another kind for a node that runs", () => {
+    const next = changed(line, "b", {
+      kind: "human",
+      agent: undefined,
+      instructions: "Is it right?",
+    });
+
+    refused(done(begin(line), "a"), next, "node b", /kind/i);
+  });
+
+  it("refuses another agent for a node that runs", () => {
+    const next = changed(line, "b", { agent: "reviewer" });
+
+    refused(done(begin(line), "a"), next, "node b", /agent/i);
+  });
+
+  it("refuses another shape for a workflow node that runs", () => {
+    const shape: KnownShape = {
+      parameters: [],
+      ends: ["done"],
+      outputs: [],
+      depth: 0,
+    };
+    const parts: KnownParts = {
+      ...known,
+      shapes: { sub: shape, other: shape },
+    };
+    const nesting = (name: string): Graph =>
+      changed(line, "b", {
+        kind: "workflow",
+        agent: undefined,
+        instructions: undefined,
+        shape: name,
+      });
+    const run = done(begin(nesting("sub")), "a");
+
+    refused(run, nesting("other"), "node b", /shape/i, { known: parts });
+  });
+
+  it.each([
+    ["running", (run: WorkflowRun) => run],
+    ["held", (run: WorkflowRun) => holdNode(run, "b", "approval")],
+  ])("refuses to take an outcome from a %s node", (_, state) => {
+    const run = state(done(begin(rich), "a"));
+    const next = changed({ ...rich, edges: line.edges }, "b", {
+      outcomes: ["done"],
+    });
+
+    refused(run, next, "node b", /outcome/i);
+  });
+
+  it.each([
+    ["removed", []],
+    ["of another type", [{ name: "note", type: "number" }]],
+  ])("refuses a declared output of an active node %s", (_, outputs) => {
+    const run = done(begin(rich), "a");
+
+    refused(run, changed(rich, "b", { outputs }), "node b", /output/i);
+  });
+
+  it("lets an active node gain outcomes and outputs", () => {
+    const run = done(begin(line), "a");
+
+    expect(accepted(run, rich).revision).toBe(1);
+  });
+
+  it("lets an ended node lose outcomes and outputs", () => {
+    const old = changed(added(line, [], [edge("a", "b", "other")]), "a", {
+      outcomes: ["done", "other"],
+      outputs: [{ name: "note", type: "text" }],
+    });
+    const run = done(begin(old), "a");
+
+    expect(accepted(run, line).revision).toBe(1);
+  });
+
+  const loopTimes = (maxTimes: number): Graph => ({
+    ...looped,
+    edges: looped.edges.map((e) =>
+      e.maxTimes === undefined ? e : { ...e, maxTimes },
+    ),
+  });
+  const runsOfB = (maxRuns?: number): Graph => changed(line, "b", { maxRuns });
+  const executions = (maxExecutions?: number): Graph => ({
+    ...line,
+    limits: maxExecutions === undefined ? {} : { maxExecutions },
+  });
+
+  const raises: [string, Graph, Graph, string][] = [
+    ["max_times", looped, loopTimes(3), "b -again-> a"],
+    ["max_runs", runsOfB(3), runsOfB(4), "node b"],
+    ["max_runs by removing it", runsOfB(3), runsOfB(), "node b"],
+    ["max_executions", executions(5), executions(6), "graph"],
+    ["max_executions by removing it", executions(5), executions(), "graph"],
+  ];
+
+  it.each(raises)("refuses an agent that raises %s", (_, old, next, at) => {
+    refused(begin(old), next, at, /raise|max/i);
+  });
+
+  it.each(raises)("lets the human raise %s", (_, old, next) => {
+    expect(accepted(begin(old), next, { by: "human" }).graph).toEqual(next);
+  });
+
+  it.each([
+    ["max_times", looped, loopTimes(1)],
+    ["max_runs", runsOfB(3), runsOfB(2)],
+    ["max_runs where there was none", runsOfB(), runsOfB(2)],
+    ["max_runs by removing one at the cap", runsOfB(10), runsOfB()],
+    ["max_executions", executions(5), executions(4)],
+    ["max_executions by removing it at the cap", executions(100), executions()],
+  ])("lets an agent lower or keep %s", (_, old, next) => {
+    expect(accepted(begin(old), next).graph).toEqual(next);
+  });
+
+  it("lets an agent draw a new loop", () => {
+    expect(accepted(begin(line), looped).revision).toBe(1);
+  });
+
+  const title: GraphParameter = {
+    name: "title",
+    type: "text",
+    description: "",
+    required: true,
+  };
+  const count: GraphParameter = { ...title, name: "count", type: "number" };
+  const choice: GraphParameter = { ...title, allowed: ["x", "y"] };
+  const taking = (...parameters: GraphParameter[]): Graph => ({
+    ...line,
+    parameters,
+  });
+  const titled = () => begin(taking(title), { title: "x" });
+
+  it("refuses another type for a parameter with a value", () => {
+    const next = taking({ ...title, type: "number" });
+
+    refused(titled(), next, "parameter title", /type|number/i);
+  });
+
+  it("refuses a value that is no longer allowed", () => {
+    const run = begin(taking(choice), { title: "x" });
+    const next = taking({ ...choice, allowed: ["y"] });
+
+    refused(run, next, "parameter title", /allow|one of/i);
+  });
+
+  it("refuses a new required parameter without default or value", () => {
+    const next = taking(title, count);
+
+    refused(titled(), next, "parameter count", /required|value|default/i);
+  });
+
+  it("accepts a new required parameter with a default", () => {
+    const next = taking(title, { ...count, default: 1 });
+
+    expect(accepted(titled(), next).revision).toBe(1);
+  });
+
+  it("sees no value for a parameter named like a property of objects", () => {
+    const next = taking(title, {
+      ...count,
+      name: "constructor",
+      required: false,
+    });
+
+    expect(accepted(titled(), next).revision).toBe(1);
+  });
+
+  it("stores the value given for a new parameter", () => {
+    const revised = accepted(titled(), taking(title, count), {
+      values: { count: 2 },
+    });
+
+    expect(revised.parameters).toEqual({ title: "x", count: 2 });
+  });
+
+  const optional: GraphParameter = { ...count, required: false };
+  const badValues: [string, Graph, RunValues, string, RegExp][] = [
+    [
+      "a parameter that is not declared",
+      taking(title),
+      { ghost: "1" },
+      "parameter ghost",
+      /declar|unknown|no parameter|no such/i,
+    ],
+    [
+      "a parameter that has a value",
+      taking(title),
+      { title: "z" },
+      "parameter title",
+      /already|has a value/i,
+    ],
+    [
+      "a value of the wrong type",
+      taking(title, optional),
+      { count: "three" },
+      "parameter count",
+      /type|number/i,
+    ],
+    [
+      "a value that is not allowed",
+      taking(title, { ...choice, name: "mode" }),
+      { mode: "z" },
+      "parameter mode",
+      /allow|one of/i,
+    ],
+  ];
+
+  it.each(badValues)(
+    "refuses values for %s",
+    (_, next, values, at, problem) => {
+      refused(titled(), next, at, problem, { values });
+    },
+  );
+
+  it("reports all problems at once", () => {
+    const old = changed(line, "b", { maxRuns: 3 });
+    const run = done(begin(old), "a");
+    const next = changed(fromB, "b", { maxRuns: 4 });
+
+    const found = problemsOf(run, next, { reason: "" });
+
+    expect(found.map((p) => p.at).sort()).toEqual([
+      "graph",
+      "node a",
+      "node b",
+    ]);
+  });
+
+  it("runs a node that was added after a running one", () => {
+    let run = accepted(begin(line), longer);
+
+    run = done(done(run, "a"), "b");
+
+    expect(running(run)).toEqual(["c"]);
+  });
+
+  it("ends without a node that was removed before it ran", () => {
+    const run = done(accepted(begin(line), onlyA), "a");
+
+    expect(run.executions.map((e) => e.node)).toEqual(["a"]);
+    expect(isOver(run)).toBe(true);
+    expect(runResult(run)).toBe("success");
+  });
+
+  it("takes the new edge of a node that was running", () => {
+    const next: Graph = {
+      start: "a",
+      nodes: [agent("a"), agent("c"), end("done")],
+      edges: [edge("a", "c"), edge("c", "done")],
+    };
+
+    const run = done(accepted(begin(line), next), "a");
+
+    expect(running(run)).toEqual(["c"]);
+  });
+
+  it("goes on counting a loop edge that was removed and drawn again", () => {
+    const without: Graph = changed(
+      { ...looped, edges: [edge("a", "b"), edge("b", "done")] },
+      "b",
+      { outcomes: ["done"] },
+    );
+    const again = (run: WorkflowRun) => done(done(run, "a"), "b", "again");
+    const times = (run: WorkflowRun) =>
+      run.counts.find((c) => c.from === "b" && c.on === "again")?.times;
+
+    let run = again(begin(looped));
+    run = accepted(accepted(run, without), looped);
+    expect(times(run)).toBe(1);
+    run = again(run);
+    expect(times(run)).toBe(2);
+    run = again(run);
+
+    expect(times(run)).toBe(2);
+    expect(run.executions.filter((e) => e.node === "a")).toHaveLength(3);
+    expect(isOver(run)).toBe(true);
+  });
+});
+
+describe("reviseRun and the marks of turned-away branches", () => {
+  /** s forks to x and y; x leads to j only on pass, y always. */
+  const meeting = (join: "all" | "some"): Graph => ({
+    start: "s",
+    nodes: [
+      agent("s"),
+      agent("x", { outcomes: ["pass", "fail"] }),
+      agent("y"),
+      agent("j", { join }),
+      end("done"),
+    ],
+    edges: [
+      edge("s", "x"),
+      edge("s", "y"),
+      edge("x", "j", "pass"),
+      edge("x", "done", "fail"),
+      edge("y", "j"),
+      edge("j", "done"),
+    ],
+  });
+  const mark = { at: "j", from: "x" };
+  const turned = (g: Graph): WorkflowRun => {
+    const run = done(done(begin(g), "s"), "x", "fail");
+    expect(run.marks).toContainEqual(mark);
+    return run;
+  };
+
+  it("keeps a mark whose path still exists, at a join that was all", () => {
+    const next = added(
+      {
+        ...meeting("all"),
+        edges: meeting("all").edges.filter((e) => e.from !== "j"),
+      },
+      [agent("after")],
+      [edge("j", "after"), edge("after", "done")],
+    );
+
+    const revised = accepted(turned(meeting("all")), next);
+    const run = done(revised, "y");
+
+    expect(revised.marks).toContainEqual(mark);
+    expect(run.dropped.map((d) => d.at)).toEqual(["j"]);
+  });
+
+  it("removes a mark at a node that was removed", () => {
+    const next: Graph = {
+      start: "s",
+      nodes: meeting("all").nodes.filter((n) => n.id !== "j"),
+      edges: [
+        edge("s", "x"),
+        edge("s", "y"),
+        edge("x", "done", "pass"),
+        edge("x", "done", "fail"),
+        edge("y", "done"),
+      ],
+    };
+
+    const revised = accepted(turned(meeting("all")), next);
+
+    expect(revised.marks.filter((m) => m.at === "j")).toEqual([]);
+  });
+
+  it("removes a mark when no forward path is left", () => {
+    const old = meeting("all");
+    const next: Graph = {
+      ...old,
+      edges: old.edges.map((e) => (e.from === "x" ? { ...e, to: "done" } : e)),
+    };
+
+    const revised = accepted(turned(old), next);
+
+    expect(revised.marks).not.toContainEqual(mark);
+    expect(running(done(revised, "y"))).toEqual(["j"]);
+  });
+
+  it("removes the marks at a node that was join some and becomes all", () => {
+    const revised = accepted(turned(meeting("some")), meeting("all"));
+
+    expect(revised.marks).not.toContainEqual(mark);
+    expect(running(done(revised, "y"))).toEqual(["j"]);
+  });
+
+  it("keeps what a drop lost at a join that stops and starts being all", () => {
+    const withZ = (join: "all" | "some"): Graph =>
+      added(meeting(join), [agent("z")], [edge("s", "z"), edge("z", "done")]);
+    const dropped = done(turned(withZ("all")), "y");
+    const lost = { at: "j", from: "y", via: "j" };
+    expect(dropped.marks).toContainEqual(lost);
+
+    const revised = accepted(accepted(dropped, withZ("some")), withZ("all"));
+
+    expect(revised.marks).toContainEqual(lost);
+    expect(revised.marks).not.toContainEqual(mark);
+  });
+
+  it("removes the marks at a node without a join that becomes all", () => {
+    const all = meeting("all");
+    const old: Graph = changed(
+      {
+        ...all,
+        edges: all.edges.map((e) => (e.from === "y" ? edge("y", "done") : e)),
+      },
+      "j",
+      { join: undefined },
+    );
+
+    const revised = accepted(turned(old), all);
+
+    expect(revised.marks).not.toContainEqual(mark);
+    expect(running(done(revised, "y"))).toEqual(["j"]);
+  });
+});

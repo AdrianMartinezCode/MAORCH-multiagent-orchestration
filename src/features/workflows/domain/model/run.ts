@@ -65,6 +65,8 @@ export type RunResult = "success" | "failed" | "stopped";
 export type WorkflowRun = {
   readonly graph: Graph;
   readonly parameters: RunValues;
+  /** 0 at the start, one more with each revision of the graph. */
+  readonly revision: number;
   readonly arrivals: readonly Arrival[];
   readonly marks: readonly Mark[];
   /** In the order they started. End nodes have none. */

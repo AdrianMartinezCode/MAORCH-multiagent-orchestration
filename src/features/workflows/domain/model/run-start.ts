@@ -18,6 +18,7 @@ export function startRun(graph: Graph, parameters: RunValues): WorkflowRun {
   return {
     graph,
     parameters,
+    revision: 0,
     arrivals: [{ to: graph.start, loop: false }],
     marks: [],
     executions: [],
