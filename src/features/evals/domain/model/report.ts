@@ -76,6 +76,13 @@ export type ReportInput = ReportCall & {
 
 export type OpenOutcome = "opened" | "joined" | "investigating";
 
+/** What opening a report did; `startError` says why an investigation that was due did not start. */
+export type OpenedReport = {
+  report: Report;
+  outcome: OpenOutcome;
+  startError?: string;
+};
+
 /** An agent may file at most this many reports from one task (ADR 0173 §5). */
 export const REPORTS_PER_TASK = 3;
 

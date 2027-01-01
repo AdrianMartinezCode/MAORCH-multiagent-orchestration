@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import type { TaskChange } from "../../../../core/task/domain/model/task-change.ts";
 import type { CaseChanges } from "./case-changes.ts";
 
 export type ProposalStatus =
@@ -48,6 +49,18 @@ export type PreparedBatch = {
   /** The sorted, distinct owning leads. */
   leads: string[];
   hash: string;
+};
+
+/** An agent or team and who leads it. */
+export type TargetOwner = { target: string; lead: string };
+
+/** What an allowed batch made: the proposals and the task changes to queue. */
+export type ProposedTasks = {
+  proposalIds: string[];
+  ops: TaskChange[];
+  landingTask?: string;
+  /** The state of the task the commit already had. */
+  landingState?: string;
 };
 
 /** Who owns a target nobody leads: the ops agent. */
