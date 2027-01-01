@@ -2,14 +2,20 @@
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { isFileError, isNoEntry } from "../definitions/file-errors.ts";
 import { DECISION_FACTS } from "./action-parse.ts";
 
 type Inventory = { name: string; kind: string; file: string }[];
 
 const loadInventory = (rulesDir: string): Inventory => {
+  const file = join(rulesDir, "inventory.json");
   try {
-    return JSON.parse(readFileSync(join(rulesDir, "inventory.json"), "utf8"));
-  } catch {
+    return JSON.parse(readFileSync(file, "utf8"));
+  } catch (err) {
+    if (isNoEntry(err)) return [];
+    if (!isFileError(err) && !(err instanceof SyntaxError)) throw err;
+    // Only traces read it: the server starts without it.
+    process.stderr.write(`rules: ${file}: ${(err as Error).message}\n`);
     return [];
   }
 };

@@ -22,8 +22,8 @@ import {
 import type { PluginScope } from "../../../core/plugin/domain/model/plugin-id.ts";
 import { AgentConfigError } from "../../../core/shared/agent-config.error.ts";
 import { registry } from "../../../features/registry.ts";
-import { absent, isNoEntry } from "./absent.ts";
 import { agentDirOf, agentNamesFor } from "./agent-names.ts";
+import { absent, isLoadError, isNoEntry } from "./file-errors.ts";
 import { splitFrontmatter } from "./frontmatter.ts";
 
 /**
@@ -115,8 +115,10 @@ function describeFromFile(
     const { data } = splitFrontmatter(readFileSync(file, "utf8"), file);
     const text = (data as { description?: unknown } | null)?.description;
     return typeof text === "string" && text.trim() ? text.trim() : undefined;
-  } catch {
-    return undefined;
+  } catch (err) {
+    // The member's own loader says why.
+    if (isLoadError(err)) return undefined;
+    throw err;
   }
 }
 

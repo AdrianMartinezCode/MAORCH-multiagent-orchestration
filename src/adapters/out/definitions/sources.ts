@@ -9,7 +9,7 @@ import {
   parseSources,
   type Sources,
 } from "../../../core/schedule/domain/model/event-sources.ts";
-import { isNoEntry } from "./absent.ts";
+import { isNoEntry } from "./file-errors.ts";
 import { trustOf } from "./plugin-checks.ts";
 import { codeProblem } from "./plugin-code.ts";
 import { loadPlugins } from "./plugins.ts";

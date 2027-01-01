@@ -10,7 +10,7 @@ import type {
   ClauseRef,
   Origin,
 } from "../../../core/gate/domain/model/gate-trace.ts";
-import { absent, isNoEntry } from "../definitions/absent.ts";
+import { absent, isNoEntry } from "../definitions/file-errors.ts";
 import type { PrologEngine } from "./engine.ts";
 
 /**

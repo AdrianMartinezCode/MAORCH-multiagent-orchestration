@@ -13,8 +13,8 @@ import {
 } from "../../../core/gate/domain/model/rule-assignments.ts";
 import type { PluginRoot } from "../../../core/plugin/domain/model/plugin-root.ts";
 import { AgentConfigError } from "../../../core/shared/agent-config.error.ts";
-import { absent } from "./absent.ts";
 import { agentNamesFor, scopeOf } from "./agent-names.ts";
+import { absent } from "./file-errors.ts";
 import { splitFrontmatter } from "./frontmatter.ts";
 import { loadPlugins } from "./plugins.ts";
 import { loadTeams } from "./teams.ts";
