@@ -29,6 +29,7 @@ import type {
   FeatureTool,
 } from "../../../src/features/types.ts";
 import { runsContext } from "../../support/eval-run-tools.ts";
+import { toolAnswer } from "../../support/tool-answer.ts";
 
 const NOW = "2026-12-19T10:00:00.000Z";
 type Db = ReturnType<typeof openDatabase>;
@@ -197,11 +198,13 @@ function seedRun(suite: string) {
 }
 
 const exec = (name: string, args: Record<string, unknown>) =>
-  tool(name).execute(
-    actionOf(name, args),
-    ctx(),
-    { decision: "allow", rule: "eval_read/1" } as never,
-    {} as never,
+  toolAnswer(() =>
+    tool(name).execute(
+      actionOf(name, args),
+      ctx(),
+      { decision: "allow", rule: "eval_read/1" } as never,
+      {} as never,
+    ),
   );
 
 describe("get_eval_run on a held-out run", () => {

@@ -13,6 +13,7 @@ import { EvalRunRefusedError } from "../../../src/features/evals/domain/errors/e
 import { HeldOutTaskError } from "../../../src/features/evals/domain/errors/held-out-task.error.ts";
 import { NotYourEvalRunError } from "../../../src/features/evals/domain/errors/not-your-eval-run.error.ts";
 import type { FeatureTool } from "../../../src/features/types.ts";
+import { toolAnswer } from "../../support/tool-answer.ts";
 
 type Execute = (request: unknown) => unknown;
 
@@ -47,11 +48,13 @@ const call = async (
   args: Record<string, unknown>,
   ctx: ReturnType<typeof ctxWith>,
 ) =>
-  tool.execute(
-    actionOf(tool, args),
-    ctx,
-    {} as Parameters<FeatureTool["execute"]>[2],
-    {} as Parameters<FeatureTool["execute"]>[3],
+  toolAnswer(() =>
+    tool.execute(
+      actionOf(tool, args),
+      ctx,
+      {} as Parameters<FeatureTool["execute"]>[2],
+      {} as Parameters<FeatureTool["execute"]>[3],
+    ),
   );
 
 const fails = (error: Error) => () => {

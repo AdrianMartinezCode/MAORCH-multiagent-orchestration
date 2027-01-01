@@ -9,6 +9,7 @@ import { SqliteDecisionReader } from "../../../src/adapters/out/sqlite/sqlite-de
 import type { AgentSpec } from "../../../src/core/agent/domain/model/agent-spec.ts";
 import type { FindAgentQuery } from "../../../src/core/agent/queries/find-agent/find-agent.query.ts";
 import type { ChainContext } from "../../../src/core/engine/tool-call/interceptor.ts";
+import { refusalAsError } from "../../../src/core/engine/tool-call/steps/stop.ts";
 import type { FindTaskChainQuery } from "../../../src/core/task/queries/find-task-chain/find-task-chain.query.ts";
 import type { ListSubtasksQuery } from "../../../src/core/task/queries/list-subtasks/list-subtasks.query.ts";
 import { FsRubricRepository } from "../../../src/features/evals/adapters/out/fs/fs-rubric.repository.ts";
@@ -25,6 +26,7 @@ import { GetEvalItemUseCase } from "../../../src/features/evals/queries/get-eval
 import { IsHeldOutUseCase } from "../../../src/features/evals/queries/is-held-out/is-held-out.use-case.ts";
 import { ListLabellingItemsQuery } from "../../../src/features/evals/queries/list-labelling-items/list-labelling-items.query.ts";
 import type { FeatureTool } from "../../../src/features/types.ts";
+import { toolAnswer } from "../../support/tool-answer.ts";
 import { judge, rate, SHA } from "./label-seed.ts";
 
 const repo = resolve(".");
@@ -191,14 +193,11 @@ async function run(
   const made = tool.toAction({ id: "c1", name: tool.name, args });
   if ("error" in made) return fail(made.error);
   const c = ctx();
-  const prepared = tool.prepare?.(made.action, c) ?? made;
+  const prepared = refusalAsError(() => tool.prepare?.(made.action, c) ?? made);
   if ("error" in prepared) return fail(prepared.error);
   const rule = `${tool.name}/1`;
-  return tool.execute(
-    prepared.action,
-    c,
-    { decision: "allow", rule },
-    {} as never,
+  return toolAnswer(() =>
+    tool.execute(prepared.action, c, { decision: "allow", rule }, {} as never),
   );
 }
 const get = async (args: Record<string, unknown> = {}) =>
