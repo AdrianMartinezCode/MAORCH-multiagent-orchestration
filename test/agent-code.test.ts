@@ -141,7 +141,7 @@ describe("agent.ts tools (ADR 0082)", () => {
     expect(lastToolResult(second?.messages ?? [])).toBe(
       "ticket 7 for planner in t1",
     );
-    const audit = h.store.log().find((r) => r.type === "audit");
+    const audit = h.store.logReader.read().find((r) => r.type === "audit");
     expect(audit).toMatchObject({
       entry: {
         agent: "planner",

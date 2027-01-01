@@ -42,7 +42,6 @@ import type {
 } from "../../../features/feature-deps.ts";
 import type { FeatureUseCases } from "../../../features/types.ts";
 import type { DbBrowser } from "../../../ports/store/browse.ts";
-import type { LogQueries } from "../../../ports/store/log.ts";
 import type { Repositories } from "../../../ports/store/store.ts";
 import { EventBus } from "../../out/memory/event-bus.ts";
 import { handleExternal } from "../mcp/external.ts";
@@ -79,8 +78,7 @@ export type AppStore = { audit: (entry: AuditEntry) => void } & Pick<
   "tasks"
 > &
   Pick<ThreadReader, "threadMessages"> &
-  DbBrowser &
-  LogQueries;
+  DbBrowser;
 
 export type AppDeps = {
   store: AppStore;
@@ -234,21 +232,6 @@ export function createApp(deps: AppDeps): Hono {
   });
 
   getModelCatalogRoute(app, deps.models ?? {});
-
-  app.get("/api/log", (c) => {
-    const thread = c.req.query("thread");
-    const rawLimit = c.req.query("limit");
-    const limit = rawLimit === undefined ? undefined : Number(rawLimit);
-    if (limit !== undefined && (!Number.isInteger(limit) || limit <= 0)) {
-      return c.json({ error: "limit must be a positive integer" }, 400);
-    }
-    return c.json(
-      store.log({
-        ...(thread !== undefined && { thread }),
-        ...(limit !== undefined && { limit }),
-      }),
-    );
-  });
 
   postMessageRoute(app, deps.messages.postHumanMessage);
 

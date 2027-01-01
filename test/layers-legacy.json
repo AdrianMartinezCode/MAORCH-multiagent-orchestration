@@ -1,7 +1,6 @@
 [
   "src/core/domain/worktree-sweep.ts",
   "src/ports/store/browse.ts",
-  "src/ports/store/log.ts",
   "src/ports/store/store.ts",
   "src/ports/workspace.ts"
 ]

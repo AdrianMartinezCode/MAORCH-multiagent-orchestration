@@ -59,7 +59,9 @@ const fire = (schedules: Schedule[], now: Date) =>
     warn: (l) => warnings.push(l),
   }).fire(schedules, now);
 const events = () =>
-  store.log().flatMap((r) => (r.type === "message" ? [r.message] : []));
+  store.logReader
+    .read()
+    .flatMap((r) => (r.type === "message" ? [r.message] : []));
 
 describe("nextDue", () => {
   it("adds the period for interval schedules", () => {

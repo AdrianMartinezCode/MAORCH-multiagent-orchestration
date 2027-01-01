@@ -12,6 +12,7 @@ import type { FindRuleEntityPort } from "../core/gate/ports/in/find-rule-entity.
 import type { GetAgentRulesPort } from "../core/gate/ports/in/get-agent-rules.port.ts";
 import type { GetTraceSettingsPort } from "../core/gate/ports/in/get-trace-settings.port.ts";
 import type { ListDecisionsPort } from "../core/gate/ports/in/list-decisions.port.ts";
+import type { ListLogPort } from "../core/gate/ports/in/list-log.port.ts";
 import type { ListReachableAgentsPort } from "../core/gate/ports/in/list-reachable-agents.port.ts";
 import type { ListRulesPort } from "../core/gate/ports/in/list-rules.port.ts";
 import type { ReadDecisionTracePort } from "../core/gate/ports/in/read-decision-trace.port.ts";
@@ -30,6 +31,7 @@ import { FindRuleEntityUseCase } from "../core/gate/queries/find-rule-entity/fin
 import { GetAgentRulesUseCase } from "../core/gate/queries/get-agent-rules/get-agent-rules.use-case.ts";
 import { GetTraceSettingsUseCase } from "../core/gate/queries/get-trace-settings/get-trace-settings.use-case.ts";
 import { ListDecisionsUseCase } from "../core/gate/queries/list-decisions/list-decisions.use-case.ts";
+import { ListLogUseCase } from "../core/gate/queries/list-log/list-log.use-case.ts";
 import { ListReachableAgentsUseCase } from "../core/gate/queries/list-reachable-agents/list-reachable-agents.use-case.ts";
 import { ListRulesUseCase } from "../core/gate/queries/list-rules/list-rules.use-case.ts";
 import { ReadDecisionTraceUseCase } from "../core/gate/queries/read-decision-trace/read-decision-trace.use-case.ts";
@@ -84,6 +86,7 @@ export type GateRuleQueries = {
 };
 
 export type GateQueriesModule = {
+  listLog: ListLogPort;
   listDecisions: ListDecisionsPort;
   findDecision: FindDecisionPort;
   readDecisionTrace: ReadDecisionTracePort;
@@ -99,12 +102,16 @@ export function gateQueriesModule({
   clock,
   engine,
 }: {
-  store: Pick<Repositories, "decisions" | "gateTraces" | "traceSettings">;
+  store: Pick<
+    Repositories,
+    "logReader" | "decisions" | "gateTraces" | "traceSettings"
+  >;
   clock: Pick<Clock, "now">;
   engine: { explained: ExplainedActionPolicy; rules: RuleReader } | null;
 }): GateQueriesModule {
-  const { decisions, gateTraces, traceSettings } = store;
+  const { logReader, decisions, gateTraces, traceSettings } = store;
   const base: GateQueriesModule = {
+    listLog: new ListLogUseCase(logReader),
     listDecisions: new ListDecisionsUseCase(decisions),
     findDecision: new FindDecisionUseCase(decisions),
     readDecisionTrace: new ReadDecisionTraceUseCase(

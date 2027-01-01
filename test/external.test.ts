@@ -183,8 +183,8 @@ describe("outside callers (ADR 0066)", () => {
     expect(
       await call(client, "create_task", { agent: "ghost", input: "x" }),
     ).toBe("error: unknown agent 'ghost'");
-    const audit = h.store
-      .log()
+    const audit = h.store.logReader
+      .read()
       .flatMap((r) => (r.type === "audit" ? [r.entry] : []));
     expect(audit).toMatchObject([
       {

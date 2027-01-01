@@ -121,7 +121,7 @@ describe("database API", () => {
     }
     expect((await get("/api/db/messages?limit=500")).status).toBe(400);
     expect((await get("/api/db/messages?before=x")).status).toBe(400);
-    expect(store.log()).toHaveLength(6);
+    expect(store.logReader.read()).toHaveLength(6);
   });
 
   it("needs the token", async () => {

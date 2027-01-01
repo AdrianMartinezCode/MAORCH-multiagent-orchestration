@@ -11,6 +11,7 @@
 import type { ApprovalRepository } from "../../core/approval/ports/out/approval.repository.ts";
 import type { ExternalCallerRepository } from "../../core/external-caller/ports/out/external-caller.repository.ts";
 import type { AuditLog } from "../../core/gate/ports/out/audit.log.ts";
+import type { AuditLogReader } from "../../core/gate/ports/out/audit-log.reader.ts";
 import type { DecisionReader } from "../../core/gate/ports/out/decision.reader.ts";
 import type { GateTraceRepository } from "../../core/gate/ports/out/gate-trace.repository.ts";
 import type { TraceSettingsRepository } from "../../core/gate/ports/out/trace-settings.repository.ts";
@@ -25,7 +26,6 @@ import type { SessionRepository } from "../../core/turn/ports/out/session.reposi
 import type { TurnReader } from "../../core/turn/ports/out/turn.reader.ts";
 import type { TurnRepository } from "../../core/turn/ports/out/turn.repository.ts";
 import type { DbBrowser } from "./browse.ts";
-import type { LogQueries } from "./log.ts";
 
 /** Runs several writes as one: they commit or roll back together. */
 export interface Transactional {
@@ -61,6 +61,8 @@ export interface Repositories {
   readonly gateTraces: GateTraceRepository;
   /** The facts a metrics roll-up reads. */
   readonly metricsReader: MetricsReader;
+  /** The log of messages, decisions and turns. */
+  readonly logReader: AuditLogReader;
 }
 
 /**
@@ -79,7 +81,6 @@ export interface Store
     Transactional,
     ThreadReader,
     DbBrowser,
-    LogQueries,
     Repositories,
     FeatureRepositories {
   close(): void;

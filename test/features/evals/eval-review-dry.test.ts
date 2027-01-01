@@ -269,8 +269,8 @@ const runRow = (id: string, createdBy: string) => ({
 
 /** The audit decisions of one action, in order. */
 const decisions = (action: string) =>
-  store
-    .log()
+  store.logReader
+    .read()
     .flatMap((r) =>
       r.type === "audit" && r.entry.action === action ? [r.entry.decision] : [],
     );
@@ -478,8 +478,8 @@ describe("a dry eval-review turn of eval-lead", () => {
       action: "propose_change",
       status: "pending",
     });
-    const asks = store
-      .log()
+    const asks = store.logReader
+      .read()
       .flatMap((r) =>
         r.type === "audit" && r.entry.decision === "ask" ? [r.entry] : [],
       );

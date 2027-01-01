@@ -58,7 +58,7 @@ describe("NativeRunner", () => {
 
     expect(await runner.runUntilIdle()).toEqual({ turns: 3, stopped: "idle" });
 
-    const rows = h.store.log();
+    const rows = h.store.logReader.read();
     const messages = rows.flatMap((r) =>
       r.type === "message" ? [r.message] : [],
     );
@@ -103,7 +103,7 @@ describe("NativeRunner", () => {
     await runner.runUntilIdle();
 
     expect(h.store.claimNext("writer")).toBeNull();
-    const audit = h.store.log().find((r) => r.type === "audit");
+    const audit = h.store.logReader.read().find((r) => r.type === "audit");
     expect(audit).toMatchObject({
       entry: {
         agent: "planner",
@@ -142,12 +142,14 @@ describe("NativeRunner", () => {
       status: "queued",
       attempts: 1,
     });
-    expect(h.store.log().some((r) => r.type === "audit")).toBe(false);
+    expect(h.store.logReader.read().some((r) => r.type === "audit")).toBe(
+      false,
+    );
 
     await runner.runOnce();
     expect(h.store.get(trigger.id)?.status).toBe("done");
-    const toWriter = h.store
-      .log()
+    const toWriter = h.store.logReader
+      .read()
       .filter((r) => r.type === "message" && r.message.to === "writer");
     expect(toWriter).toHaveLength(1);
   });
@@ -220,7 +222,7 @@ describe("NativeRunner", () => {
 
     expect(fake("planner").requests).toHaveLength(MAX_TOOL_ROUNDS + 1);
     expect(h.store.get(trigger.id)?.status).toBe("done");
-    const turn = h.store.log().find((r) => r.type === "turn");
+    const turn = h.store.logReader.read().find((r) => r.type === "turn");
     expect(turn).toMatchObject({
       turn: { outputText: expect.stringContaining("stopped") },
     });

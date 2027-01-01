@@ -120,8 +120,8 @@ const resultsOf = (fake: FakeModel) =>
     .map((m) => m.content as string);
 
 const decisions = () =>
-  store
-    .log()
+  store.logReader
+    .read()
     .flatMap((r) =>
       r.type === "audit" && r.entry.action === "rate_task"
         ? [r.entry.decision]

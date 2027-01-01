@@ -31,6 +31,7 @@ export type AgentDetails = CoreAgentDetails & { memory: MemoryView };
 
 export type { Approval } from "../core/approval/domain/model/approval.ts";
 export type { AuditEntry } from "../core/gate/domain/model/audit-entry.ts";
+export type { LogRow } from "../core/gate/domain/model/log-row.ts";
 export type {
   Message as Envelope,
   StoredMessage,
@@ -83,7 +84,6 @@ export type {
 } from "../features/plans/domain/model/plan-progress.ts";
 export type { PluginView } from "../features/plugins/domain/model/plugin-view.ts";
 export type { DbTable, TablePage } from "../ports/store/browse.ts";
-export type { LogRow } from "../ports/store/log.ts";
 
 import type { PluginView as ListedPlugin } from "../features/plugins/domain/model/plugin-view.ts";
 

@@ -169,7 +169,7 @@ describe("SqliteStore", () => {
       "API overloaded (529)",
       "rate limited (429)",
     ]);
-    expect(store.log({ thread: "t1" })[0]).toMatchObject({
+    expect(store.logReader.read({ thread: "t1" })[0]).toMatchObject({
       message: {
         attemptErrors: ["API overloaded (529)", "rate limited (429)"],
       },
@@ -292,7 +292,9 @@ describe("SqliteStore", () => {
 
     expect(store.get(trigger.id)?.status).toBe("claimed");
     expect(store.claimNext("writer")).toBeNull();
-    expect(store.log().filter((r) => r.type === "audit")).toHaveLength(0);
+    expect(
+      store.logReader.read().filter((r) => r.type === "audit"),
+    ).toHaveLength(0);
   });
 
   it("history returns the agent's messages in a thread, oldest first, limited", () => {
@@ -338,7 +340,7 @@ describe("SqliteStore", () => {
     });
     enqueue(store, tell("planner", "elsewhere", { thread: "t2" }));
 
-    const rows = store.log({ thread: "t1" });
+    const rows = store.logReader.read({ thread: "t1" });
     expect(rows.map((r) => r.type)).toEqual(["message", "audit", "turn"]);
     expect(rows[1]).toMatchObject({
       type: "audit",
@@ -355,8 +357,8 @@ describe("SqliteStore", () => {
       turn: { outputText: "could not delegate" },
     });
 
-    expect(store.log()).toHaveLength(4);
-    const last = store.log({ limit: 1 });
+    expect(store.logReader.read()).toHaveLength(4);
+    const last = store.logReader.read({ limit: 1 });
     expect(last).toHaveLength(1);
     expect(last[0]).toMatchObject({
       type: "message",

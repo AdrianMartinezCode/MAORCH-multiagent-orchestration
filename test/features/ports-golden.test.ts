@@ -13,8 +13,8 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import { afterEach, describe, it } from "vitest";
 import { EventBus } from "../../src/adapters/out/memory/event-bus.ts";
 import { systemIds } from "../../src/adapters/out/system/ids.ts";
+import type { LogRow } from "../../src/core/gate/domain/model/log-row.ts";
 import type { LiveEvent } from "../../src/core/shared/live-event.ts";
-import type { LogRow } from "../../src/ports/store/log.ts";
 import { systemClock } from "../clock.ts";
 import { Harness, text, toolCall } from "../harness.ts";
 import { createApp } from "../support/app.ts";
@@ -36,7 +36,7 @@ function nameCallIds<T>(value: T): T {
 }
 
 /**
- * The log rows by kind. `store.log()` orders rows by time, and rows written in
+ * The log rows by kind. `store.logReader.read()` orders rows by time, and rows written in
  * the same millisecond have no fixed order between kinds (nor between turns),
  * so each kind keeps its own order and turns follow their messages.
  */
@@ -111,7 +111,7 @@ describe("ports golden (before phase 5)", () => {
         run,
         outcomes,
         live,
-        log: byKind(store.log({ limit: 1000 })),
+        log: byKind(store.logReader.read({ limit: 1000 })),
         threads: store.threads().sort((a, b) => a.id.localeCompare(b.id)),
         tasks,
         queued: store.queuedCounts(),
@@ -157,7 +157,7 @@ describe("ports golden (before phase 5)", () => {
         gate: world.gateLog,
         audit: world.storeAudit,
         tasks: world.allTasks(),
-        log: byKind(world.store.log({ limit: 1000 })),
+        log: byKind(world.store.logReader.read({ limit: 1000 })),
       }),
     );
   });
