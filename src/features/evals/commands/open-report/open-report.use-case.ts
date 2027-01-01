@@ -7,6 +7,7 @@
 // When an investigation is due but does not start the report stays `open` and
 // `startError` says why.
 
+import { isEvalCaller } from "../../../../core/shared/caller.ts";
 import type { Clock } from "../../../../core/shared/clock.ts";
 import type { IdGenerator } from "../../../../core/shared/id.generator.ts";
 import { NoInvestigatorError } from "../../domain/errors/no-investigator.error.ts";
@@ -14,7 +15,6 @@ import { TooManyReportsError } from "../../domain/errors/too-many-reports.error.
 import { TrialNotReportableError } from "../../domain/errors/trial-not-reportable.error.ts";
 import { UnknownEvidenceTaskError } from "../../domain/errors/unknown-evidence-task.error.ts";
 import { UnknownReportTargetError } from "../../domain/errors/unknown-report-target.error.ts";
-import { isEvalCaller } from "../../domain/model/eval-caller.ts";
 import {
   newReport,
   type OpenedReport,

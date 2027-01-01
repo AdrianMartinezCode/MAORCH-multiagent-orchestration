@@ -1,12 +1,12 @@
 // The texts a task's messages carry, and who gets a notice.
-import type { Caller } from "../../../shared/caller.ts";
+import { type Caller, isEvalCaller } from "../../../shared/caller.ts";
 import type { Task } from "./task.ts";
 
 /** Callers that hear back through their inbox: agents, not the human, outside sessions or eval runs (ADR 0162). */
 export const hasInbox = (caller: Caller) =>
   caller !== "human" &&
   !caller.startsWith("external:") &&
-  !caller.startsWith("evals:");
+  !isEvalCaller(caller);
 
 /**
  * The first message of a task, as its agent reads it. A named folder is shown
