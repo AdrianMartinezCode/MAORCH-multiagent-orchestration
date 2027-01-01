@@ -22,9 +22,7 @@ export type AgentEntry = {
 function acceptsFrom(spec: AgentSpec, caller: Caller): boolean {
   return (spec.acceptsTasksFrom ?? []).some(
     (c) =>
-      c === "*" ||
-      c === caller ||
-      (c === "external:*" && isExternal(caller)),
+      c === "*" || c === caller || (c === "external:*" && isExternal(caller)),
   );
 }
 
