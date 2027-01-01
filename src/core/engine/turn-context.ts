@@ -61,6 +61,15 @@ function render(msg: Message, self: string): ChatMessage {
     : { role: "user", content: incoming(msg) };
 }
 
+/** Of a thread's history, what came before the turn's trigger. */
+export const earlierMessages = (
+  history: readonly Message[],
+  trigger: Message,
+): Message[] =>
+  history.filter(
+    (m) => m.id !== trigger.id && m.createdAt <= trigger.createdAt,
+  );
+
 /**
  * Built from the store once per turn (architecture § Context):
  * system prompt + memory, earlier messages in the thread, then the trigger.
@@ -72,12 +81,9 @@ export function buildContext(
   context = "",
   capabilities = "",
 ): ChatMessage[] {
-  const earlier = history.filter(
-    (m) => m.id !== trigger.id && m.createdAt <= trigger.createdAt,
-  );
   return [
     { role: "system", content: systemMessage(spec, context, capabilities) },
-    ...earlier.map((m) => render(m, spec.id)),
+    ...earlierMessages(history, trigger).map((m) => render(m, spec.id)),
     render(trigger, spec.id),
   ];
 }

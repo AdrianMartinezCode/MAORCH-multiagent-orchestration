@@ -1,15 +1,9 @@
 import { isFeatureAction, registry } from "../../../../features/registry.ts";
-import { UnknownTeamError } from "../../../agent/domain/errors/unknown-team.error.ts";
-import {
-  addressedTo,
-  addressOf,
-  type Target,
-} from "../../../agent/domain/model/team-address.ts";
-import { ResolveAddressQuery } from "../../../agent/queries/resolve-address/resolve-address.query.ts";
 import { toAction } from "../bus-tools.ts";
 import type { Interceptor } from "../interceptor.ts";
 import { runCapabilityTool } from "../run-capability-tool.ts";
 import { runCodeTool } from "../run-code-tool.ts";
+import { toTeamLead } from "../to-team-lead.ts";
 import { stop } from "./stop.ts";
 
 /** Parse the call; `team:<id>` becomes the team's lead before any check looks at the target (ADR 0096). */
@@ -51,21 +45,10 @@ export const resolveCall: Interceptor = {
       state.action = parsed.action;
       return next();
     }
-    const address = addressOf(parsed.action);
-    if (address === undefined) {
-      state.action = parsed.action;
-      return next();
-    }
-    let target: Target;
-    try {
-      const query = new ResolveAddressQuery(address);
-      target = ctx.agents.resolveAddress.execute(query);
-    } catch (e) {
-      if (!(e instanceof UnknownTeamError)) throw e;
-      return stop(state, e.message);
-    }
-    state.action = addressedTo(parsed.action, target);
-    if (target.team) state.team = target.team;
+    const led = toTeamLead(parsed.action, ctx.agents.resolveAddress);
+    if ("error" in led) return stop(state, led.error);
+    state.action = led.action;
+    if (led.team) state.team = led.team;
     await next();
   },
 };
