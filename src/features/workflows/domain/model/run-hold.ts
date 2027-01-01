@@ -8,11 +8,12 @@ import {
   type HoldReason,
   maxExecutionsOf,
   maxRunsOf,
+  type RunValues,
   runsOf,
   type WorkflowRun,
   withExecution,
 } from "./run.ts";
-import { isSpent, takeEdges } from "./run-edges.ts";
+import { edgesOn, isSpent, takeEdges } from "./run-edges.ts";
 
 function active(run: WorkflowRun, node: string): Execution {
   const found = activeExecutions(run).find((e) => e.node === node);
@@ -58,8 +59,15 @@ export function releaseNode(run: WorkflowRun, node: string): WorkflowRun {
 
 /** What the owner decides on a node held for them. */
 export type Decision =
-  /** Take this edge of the node, and no other. */
-  | { readonly kind: "take"; readonly to: string; readonly on: string }
+  /**
+   * Take every edge of `on` that does not lead to `$owner`. `outputs` are for a
+   * node that returned none.
+   */
+  | {
+      readonly kind: "take";
+      readonly on: string;
+      readonly outputs?: RunValues;
+    }
   | { readonly kind: "again" }
   /** The node ends and takes no edge. */
   | { readonly kind: "skip" }
@@ -73,22 +81,31 @@ function endRun(run: WorkflowRun): WorkflowRun {
   return { ...run, executions, arrivals: [], marks: [], stopped: "owner" };
 }
 
-function takeNamed(
+function takeOutcome(
   run: WorkflowRun,
   execution: Execution,
-  to: string,
   on: string,
+  outputs: RunValues | undefined,
 ): WorkflowRun {
   const { node } = execution;
-  const named = run.graph.edges.filter(
-    (e) => e.from === node && e.to === to && e.on === on,
-  );
-  const edge = named.find((e) => !isSpent(run, e));
-  if (to === OWNER || !edge) {
-    const why = named.length > 0 ? "cannot be taken" : "does not exist";
-    throw new InvalidRunStepError(`the edge ${node} -${on}-> ${to} ${why}`);
+  if (outputs && Object.keys(execution.outputs ?? {}).length > 0) {
+    throw new InvalidRunStepError(`node ${node} returned its outputs already`);
   }
-  return takeEdges(run, execution, [edge]);
+  // Stored first, so that `when` can read what the owner gave.
+  const given = outputs ? { ...execution, outputs } : execution;
+  const stored = withExecution(run, given);
+  const edges = edgesOn(stored, node, on).filter((e) => e.to !== OWNER);
+  if (edges.length === 0) {
+    throw new InvalidRunStepError(`node ${node} has no edge to take on ${on}`);
+  }
+  const spent = edges.find((e) => isSpent(stored, e));
+  if (spent) {
+    throw new InvalidRunStepError(
+      `the loop edge ${node} -${on}-> ${spent.to} is spent: ` +
+        "it was taken max_times times, or its target is at max_runs",
+    );
+  }
+  return takeEdges(stored, given, edges);
 }
 
 /** Ends the execution without an edge, marking nothing. */
@@ -126,7 +143,7 @@ export function decideNode(
   }
   switch (decision.kind) {
     case "take":
-      return takeNamed(run, execution, decision.to, decision.on);
+      return takeOutcome(run, execution, decision.on, decision.outputs);
     case "again":
       return runAgain(run, execution);
     case "skip":

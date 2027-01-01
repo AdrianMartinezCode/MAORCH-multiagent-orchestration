@@ -41,7 +41,7 @@ function valuesOf(run: WorkflowRun): ConditionValues {
 }
 
 /** The edges of `node` on `on` whose `when` holds, or else the `else` ones. */
-function edgesOn(
+export function edgesOn(
   run: WorkflowRun,
   node: string,
   on: string,

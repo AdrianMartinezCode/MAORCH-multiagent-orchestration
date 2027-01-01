@@ -739,19 +739,129 @@ describe("decideNode", () => {
   ]);
   const asked = () => done(begin(ask), "a");
 
-  it("takes the one edge the owner chose and no other", () => {
-    const run = decide(asked(), "a", { kind: "take", to: "b", on: "done" });
-    expect(running(run)).toEqual(["b"]);
-    expect(ran(run, "c")).toBe(0);
+  it("takes every edge of the outcome the owner chose", () => {
+    const run = decide(asked(), "a", { kind: "take", on: "done" });
+    expect(running(run)).toEqual(["b", "c"]);
     expect(run.executions[0]).toMatchObject({ node: "a", state: "ended" });
-    expect(run.counts).toEqual([{ from: "a", to: "b", on: "done", times: 1 }]);
+    expect(run.counts).toEqual([
+      { from: "a", to: "b", on: "done", times: 1 },
+      { from: "a", to: "c", on: "done", times: 1 },
+    ]);
   });
 
-  it("records no take while held, then the edge the owner chose", () => {
+  it("records no take while held, then the edges of the outcome", () => {
     const held = asked();
     expect(held.executions[0]?.took).toBeUndefined();
-    const run = decide(held, "a", { kind: "take", to: "b", on: "done" });
-    expect(run.executions[0]?.took).toEqual([{ to: "b", on: "done" }]);
+    const run = decide(held, "a", { kind: "take", on: "done" });
+    expect(run.executions[0]?.took).toEqual([
+      { to: "b", on: "done" },
+      { to: "c", on: "done" },
+    ]);
+  });
+
+  it("starts both branches of a failed fork, which then meet", () => {
+    const g = graph(
+      "f a b t",
+      [
+        edge("f", "a", "pass"),
+        edge("f", "b", "pass"),
+        edge("a", "t"),
+        edge("b", "t"),
+      ],
+      { nodes: { t: { join: "all" } } },
+    );
+    let run = go(failNode(begin(g), "f", "boom"));
+    run = decide(run, "f", { kind: "take", on: "pass" });
+    expect(running(run)).toEqual(["a", "b"]);
+    expect(run.executions[0]?.took).toEqual([
+      { to: "a", on: "pass" },
+      { to: "b", on: "pass" },
+    ]);
+    run = done(run, "a");
+    expect(running(run)).toEqual(["b"]);
+    expect(running(done(run, "b"))).toEqual(["t"]);
+  });
+
+  it("takes the edges of an outcome except the one to the owner", () => {
+    const g = graph("f a b", [
+      edge("f", "a", "pass"),
+      edge("f", "b", "pass"),
+      edge("f", OWNER, "pass"),
+    ]);
+    const held = done(begin(g), "f", "pass");
+    expect(inState(held, "held")).toEqual(["f"]);
+    const run = decide(held, "f", { kind: "take", on: "pass" });
+    expect(running(run)).toEqual(["a", "b"]);
+    expect(run.executions[0]?.took).toEqual([
+      { to: "a", on: "pass" },
+      { to: "b", on: "pass" },
+    ]);
+  });
+
+  it("refuses a spent loop edge, applies nothing and allows exhausted", () => {
+    const g = graph("a b c", [
+      loop("a", "a", 1),
+      edge("a", "b", "fail"),
+      edge("a", "c", "exhausted"),
+      edge("a", OWNER, "exhausted"),
+    ]);
+    const held = done(done(begin(g), "a", "fail"), "a", "fail");
+    const take = () => decideNode(held, "a", { kind: "take", on: "fail" });
+    expect(take).toThrow(InvalidRunStepError);
+    expect(take).toThrow(/max/i);
+    const run = decide(held, "a", { kind: "take", on: "exhausted" });
+    expect(running(run)).toContain("c");
+    expect(run.executions.filter((e) => e.node === "a").at(-1)?.took).toEqual([
+      { to: "c", on: "exhausted" },
+    ]);
+  });
+
+  it("refuses outputs for a node that already returned some", () => {
+    const held = done(begin(ask), "a", "done", { verdict: "yes" });
+    expect(() =>
+      decideNode(held, "a", {
+        kind: "take",
+        on: "done",
+        outputs: { verdict: "no" },
+      }),
+    ).toThrow(InvalidRunStepError);
+    const run = decide(held, "a", { kind: "take", on: "done" });
+    expect(run.executions[0]?.outputs).toEqual({ verdict: "yes" });
+  });
+
+  it.each([
+    ["yes", "b"],
+    ["no", "c"],
+  ])("chooses edges by the outputs the owner gave: %s", (verdict, next) => {
+    const when = {
+      op: "eq",
+      ref: { node: "a", output: "verdict" },
+      value: "yes",
+    } as const;
+    const g = graph("a b c", [
+      edge("a", "b", "done", { when }),
+      edge("a", "c", "done", { else: true }),
+    ]);
+    const held = go(failNode(begin(g), "a", "boom"));
+    const run = decide(held, "a", {
+      kind: "take",
+      on: "done",
+      outputs: { verdict },
+    });
+    expect(run.executions[0]?.outputs).toEqual({ verdict });
+    expect(running(run)).toEqual([next]);
+  });
+
+  it("takes the error edges when the owner chooses error", () => {
+    const g = graph("a b c", [
+      edge("a", "b", "error"),
+      edge("a", "c", "error"),
+      edge("a", OWNER, "error"),
+    ]);
+    const held = go(failNode(begin(g), "a", "boom"));
+    expect(inState(held, "held")).toEqual(["a"]);
+    const run = decide(held, "a", { kind: "take", on: "error" });
+    expect(running(run)).toEqual(["b", "c"]);
   });
 
   it("records that a skipped node took no edge", () => {
@@ -854,27 +964,15 @@ describe("refusals", () => {
         decideNode(holdNode(started(), "a", "answer"), "a", { kind: "skip" }),
     ],
     [
-      "to take an edge the node does not have",
-      () => decideNode(owned(), "a", { kind: "take", to: "ok", on: "done" }),
+      "to take an outcome with no edge",
+      () => decideNode(owned(), "a", { kind: "take", on: "pass" }),
     ],
     [
-      "to take an edge to the owner",
+      "to take an outcome that only leads to the owner",
       () => {
         const g = graph("a", [edge("a", OWNER)]);
         const run = done(begin(g), "a");
-        return decideNode(run, "a", { kind: "take", to: OWNER, on: "done" });
-      },
-    ],
-    [
-      "to take a loop edge at its limit",
-      () => {
-        const g = graph("a ok", [
-          edge("a", "ok"),
-          loop("a", "a", 1),
-          edge("a", OWNER, "exhausted"),
-        ]);
-        const run = done(done(begin(g), "a", "fail"), "a", "fail");
-        return decideNode(run, "a", { kind: "take", to: "a", on: "fail" });
+        return decideNode(run, "a", { kind: "take", on: "done" });
       },
     ],
     [
