@@ -1,4 +1,4 @@
-# 0211. A timeout says more: the note, and the branch of a task that failed
+# 0213. A timeout says more: the note, and the branch of a task that failed
 
 Status: accepted (2027-01-01)
 

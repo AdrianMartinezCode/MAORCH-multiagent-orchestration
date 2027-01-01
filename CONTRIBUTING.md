@@ -11,6 +11,8 @@ pnpm check          # typecheck (server and web/), lint, page build, tests
 
 `pnpm check` needs no model or API key. Run it before every commit. `pnpm format` applies Biome formatting and safe lint fixes.
 
+Only one full test suite runs on a machine at a time: a second `pnpm test` or `pnpm check` waits and says who holds the lock. A run that names test files does not wait. For a change to docs only (root `*.md`, `docs/`, `web/index.html`, or the name, description or repository in `package.json`), `pnpm check:docs` is enough ([ADR 0211](docs/decisions/0211-one-full-suite-and-a-docs-check.md)).
+
 ## How changes are made
 
 1. **Read the docs first.** Start with [docs/architecture.md](docs/architecture.md), then the ADRs in [docs/decisions/](docs/decisions/README.md) for the area you are changing.

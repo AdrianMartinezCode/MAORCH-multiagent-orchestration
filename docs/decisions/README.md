@@ -206,8 +206,9 @@ One file per design decision, numbered in order: `NNNN-short-title.md`. Never re
 | [0208](0208-sweep-push-runs-hooks.md) | The sweep pushes from the main checkout so the `pre-push` hook runs, never from the item's worktree; it keeps the item when a configured hooks folder is missing there or only the item's worktree has the hook (extends 0203) |
 | [0209](0209-reviewer-works-alone.md) | The `reviewer` works alone, without `bug-hunter` and `finding-validator` (a benchmark on six changes: as many bugs for less money); one review by default, two merged ones for a risky change, listed in team `dev`'s charter; no limit raised; amends 0076, 0086 and 0127 |
 | [0210](0210-project-name-maorch.md) | The project is MAORCH, the repository `MAORCH-multiagent-orchestration`, the package `maorch`; `agentbus` and local paths keep their names |
-| [0211](0211-a-timeout-says-more.md) | The note of a turn resumed after a timeout says the 15 minute limit, that a second stop fails the task, and to report committed work without a full test run; a task that fails on its second timeout names its branch and the commits its base does not have, at most 10; amends 0116 |
+| [0211](0211-one-full-suite-and-a-docs-check.md) | A full `pnpm test` takes a per-user `flock`, so one full suite runs on the machine at a time, and `pnpm check:docs` checks a docs-only change without it; extends 0201 |
 | [0212](0212-non-blocking-findings-are-a-pass.md) | A review that finds only non-blocking issues is a pass: the reviewer opens its report with `Verdict: pass` or `Verdict: fail` (pass: nothing has to be fixed before merging); an older `N findings` line passes only when it says plainly that none blocks and asks for no work, and in doubt fails; amends 0202 and 0119 |
+| [0213](0213-a-timeout-says-more.md) | The note of a turn resumed after a timeout says the 15 minute limit, that a second stop fails the task, and to report committed work without a full test run; a task that fails on its second timeout names its branch and the commits its base does not have, at most 10; amends 0116 |
 
 ## Template
 
