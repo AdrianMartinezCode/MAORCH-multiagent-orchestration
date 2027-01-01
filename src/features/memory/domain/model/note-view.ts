@@ -71,7 +71,8 @@ export function noteViews(
   of: {
     agent: string;
     digest: (text: string) => string;
-    originOf: (line: string) => NoteOrigin;
+    /** By the id in a note's msg tag (`noteTag`): where it came from. */
+    origins: ReadonlyMap<string, NoteOrigin>;
     /** Note id to the id of its pending change. */
     pending: ReadonlyMap<string, string>;
   },
@@ -81,7 +82,8 @@ export function noteViews(
     const text = noteText(note);
     const key = project?.key ?? null;
     const id = noteId(of.digest, of.agent, scope, key, topic.name, text);
-    const from = of.originOf(note);
+    const tag = noteTag(note);
+    const from = (tag && of.origins.get(tag)) || { task: null, created: null };
     return {
       note,
       view: {

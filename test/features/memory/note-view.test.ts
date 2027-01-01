@@ -66,10 +66,9 @@ describe("note-view", () => {
     const views = noteViews(at, {
       agent: "coder",
       digest: short,
-      originOf: (line) =>
-        line.includes("msg:m1")
-          ? { task: "t_1", created: "2026-01-01T00:00:00.000Z" }
-          : { task: null, created: null },
+      origins: new Map([
+        ["m1", { task: "t_1", created: "2026-01-01T00:00:00.000Z" }],
+      ]),
       pending: new Map([["n_aaaaaaaaaaaa", "c1"]]),
     });
     const base = {
@@ -112,7 +111,7 @@ describe("note-view", () => {
       {
         agent: "coder",
         digest,
-        originOf: () => ({ task: null, created: null }),
+        origins: new Map(),
         pending: new Map(),
       },
     );
