@@ -22,7 +22,7 @@ import { errorMessage } from "../headless/error-message.ts";
 import { type Prepared, prepareTurn } from "../headless/prepare-turn.ts";
 import { type ProcessExit, runProcess } from "../headless/process.ts";
 import { promptHashOf } from "../headless/prompt-hash.ts";
-import { resumeNoteFor } from "../headless/resume-note.ts";
+import { timeoutNotesFor } from "../headless/resume-note.ts";
 import { sampleProcess } from "../headless/sample.ts";
 import {
   clearSession,
@@ -176,10 +176,13 @@ export class ClaudeCliRunner implements AgentRunner {
     changed: string | undefined,
     context: Prepared["context"],
   ): string {
-    return withNote(
-      resumeNoteFor(this.tasks, message),
-      claudePrompt(message, changed, context),
+    const { resume, limit } = timeoutNotesFor(
+      this.tasks,
+      message,
+      this.settings.timeoutMs ?? DEFAULT_TIMEOUT_MS,
     );
+    const prompt = claudePrompt(message, changed, context);
+    return withNote(resume, withNote(limit, prompt));
   }
 
   private follow(turn: OpenTurn, promptHash: string): TurnStream {

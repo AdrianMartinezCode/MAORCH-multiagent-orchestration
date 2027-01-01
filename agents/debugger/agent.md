@@ -31,6 +31,7 @@ bash:
   - pnpm install --frozen-lockfile
   - pnpm test
   - pnpm check
+  - pnpm check:docs
   - pnpm vitest
   - pnpm exec tsc
   - npm ci
