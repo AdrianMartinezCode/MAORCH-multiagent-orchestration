@@ -4,6 +4,7 @@
 import { startSweeps } from "../adapters/in/timer/sweep-worktrees.ts";
 import type { DispatcherProcess } from "../core/engine/dispatcher.process.ts";
 import { STALL_MINUTES_DEFAULT } from "../core/engine/watchdog.process.ts";
+import { FireDueSchedulesCommand } from "../core/schedule/commands/fire-due-schedules/fire-due-schedules.command.ts";
 import { adapterRegistry } from "../features/adapter-registry.ts";
 import { watchdogProcess } from "./engine.module.ts";
 import { scheduleModule } from "./schedule.module.ts";
@@ -84,7 +85,7 @@ export function startBackground(
         warn,
       })
     : async () => {};
-  const schedules = scheduleModule({
+  const { fireDueSchedules } = scheduleModule({
     store,
     events,
     clock,
@@ -94,7 +95,10 @@ export function startBackground(
     warn,
   });
   return {
-    fireSchedules: (now?: Date) => schedules.fire(sources.schedules, now),
+    fireSchedules: (now?: Date) =>
+      fireDueSchedules.execute(
+        new FireDueSchedulesCommand(sources.schedules, now),
+      ),
     stopWatchdog,
     stopSweeps,
   };

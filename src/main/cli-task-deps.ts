@@ -1,7 +1,7 @@
 // What a command of the CLI that starts tasks builds on first use: the gate and
 // the task use cases, beside the modules every command has.
 import { join } from "node:path";
-import { gitWorkspace } from "../adapters/out/git/git-workspace.gateway.ts";
+import { GitWorkspaceGateway } from "../adapters/out/git/git-workspace.gateway.ts";
 import { EventBus } from "../adapters/out/memory/event-bus.ts";
 import { PrologEngine } from "../adapters/out/swipl/engine.ts";
 import { systemIds } from "../adapters/out/system/ids.ts";
@@ -20,7 +20,6 @@ import type { ServerContext } from "./run.ts";
 import { subscriptionModule } from "./subscription.module.ts";
 import { taskModule } from "./task.module.ts";
 import type { TaskLifecycleModule } from "./task-lifecycle.module.ts";
-import { workflowModule } from "./workflow.module.ts";
 
 /** What the first command that starts work builds: the features' deps and the gate. */
 export type StartedTasks = FeatureDeps & { gate: ActionPolicy };
@@ -36,7 +35,9 @@ export async function taskDeps({
   externalCallers,
   entities,
   features,
+  workflowViews,
 }: Pick<ServerContext, "store" | "features"> & {
+  workflowViews: FeatureDeps["workflowViews"];
   approvals: FeatureDeps["approvals"];
   externalCallers: ExternalCallerModule;
   tasks: TaskLifecycleModule & QuestionModule & CancellingModule;
@@ -64,7 +65,7 @@ export async function taskDeps({
     resolveTaskTarget: entities.agents.resolveTaskTarget,
     findAgent: entities.agents.find,
     projectRoot: entities.projectRoot,
-    workspace: gitWorkspace,
+    workspace: new GitWorkspaceGateway(),
     clock: systemClock,
     ids: systemIds,
     events: new EventBus(),
@@ -72,12 +73,7 @@ export async function taskDeps({
   return {
     features,
     approvals,
-    workflowViews: workflowModule({
-      store,
-      workflows: entities.workflows,
-      agentsDir: entities.agentsDir,
-      listSubtasks: tasks.listSubtasks,
-    }),
+    workflowViews,
     subscriptions: subscriptionModule({
       findTaskChain: tasks.findTaskChain,
       store,

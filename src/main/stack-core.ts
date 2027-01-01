@@ -17,18 +17,13 @@ import { FindAgentQuery } from "../core/agent/queries/find-agent/find-agent.quer
 import { OpenTurnRegistry } from "../core/engine/open-turn.registry.ts";
 import { RunningTurnRegistry } from "../core/engine/running-turn.registry.ts";
 import { DismissAllStaleWaitsCommand } from "../core/message/commands/dismiss-all-stale-waits/dismiss-all-stale-waits.command.ts";
-import {
-  corePluginRoot,
-  type PluginRoot,
-} from "../core/plugin/domain/model/plugin-root.ts";
+import { corePluginRoot } from "../core/plugin/domain/model/plugin-root.ts";
 import { RecordTaskToolCallCommand } from "../core/task/commands/record-task-tool-call/record-task-tool-call.command.ts";
-import type { ListLoadableRootsPort } from "../features/plugins/ports/in/list-loadable-roots.port.ts";
-import { ListLoadableRootsQuery } from "../features/plugins/queries/list-loadable-roots/list-loadable-roots.query.ts";
 import { entityDeps } from "./deps.ts";
 import { externalCallerModule } from "./external-caller.module.ts";
 import { wireFeatures } from "./features.ts";
 import { messageModule } from "./message.module.ts";
-import { pluginRootModule } from "./plugin-root.module.ts";
+import { pluginRootModule, registryRoots } from "./plugin-root.module.ts";
 import { readsModule } from "./reads.module.ts";
 import type { StackOptions } from "./stack.ts";
 import { taskLifecycleModule } from "./task-lifecycle.module.ts";
@@ -133,33 +128,5 @@ export async function stackCore(opts: StackOptions) {
     cancels,
     token,
     sources,
-  };
-}
-
-/**
- * The plugin roots the stack loads: `fixed`, then the registry's enabled,
- * unbroken plugins (E2). An unreadable registry file loads none of them and is
- * reported once per message, so one bad file does not stop core.
- */
-function registryRoots(opts: {
-  fixed: readonly PluginRoot[];
-  listLoadableRoots: ListLoadableRootsPort | undefined;
-  warn: (line: string) => void;
-}): () => readonly PluginRoot[] {
-  const { fixed, listLoadableRoots } = opts;
-  if (!listLoadableRoots) return () => fixed;
-  let reported = "";
-  return () => {
-    try {
-      return [
-        ...fixed,
-        ...listLoadableRoots.execute(new ListLoadableRootsQuery()),
-      ];
-    } catch (err) {
-      const message = (err as Error).message;
-      if (message !== reported) opts.warn(message);
-      reported = message;
-      return fixed;
-    }
   };
 }

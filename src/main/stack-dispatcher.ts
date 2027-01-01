@@ -1,6 +1,9 @@
 // The stack's turns: the runner of each kind and the dispatcher that feeds them.
 
-import { loadAllAgents } from "../adapters/out/definitions/agents.ts";
+import {
+  instantiatedAgents,
+  taskLimitsOf,
+} from "../core/agent/domain/model/agent-concurrency.ts";
 import type { RunnerName } from "../core/agent/domain/model/agent-spec.ts";
 import { ListAgentSpecsQuery } from "../core/agent/queries/list-agent-specs/list-agent-specs.query.ts";
 import type { AgentRunner } from "../core/engine/agent.runner.ts";
@@ -21,18 +24,9 @@ export function stackDispatcher(
   services: StackServices,
   opts: StackOptions,
 ): DispatcherProcess {
-  const { store, agentsDir } = opts;
-  const {
-    clock,
-    ids,
-    events,
-    entities,
-    pluginRoots,
-    capabilities,
-    port,
-    turns,
-    cancels,
-  } = core;
+  const { store } = opts;
+  const { clock, ids, events, entities, capabilities, port, turns, cancels } =
+    core;
   const { models, gate, tasks, toolUse, toolCalls, worktreesDir } = services;
   const runnerTasks = {
     ...tasks,
@@ -77,18 +71,9 @@ export function stackDispatcher(
   return dispatcherProcess({
     store,
     tasks: runnerTasks,
-    agents: (id) =>
-      loadAllAgents(agentsDir, pluginRoots, opts.memoryDir).find(
-        (a) => a.id === id,
-      ),
-    instantiated: () =>
-      specs().flatMap((s) => (s.kind === "instantiated" ? [s.id] : [])),
-    taskLimits: () =>
-      Object.fromEntries(
-        specs().flatMap((s) =>
-          s.maxConcurrentTasks ? [[s.id, s.maxConcurrentTasks]] : [],
-        ),
-      ),
+    agents: (id) => entities.agentRepository.folders().find((a) => a.id === id),
+    instantiated: () => instantiatedAgents(specs()),
+    taskLimits: () => taskLimitsOf(specs()),
     runners,
     gate,
     clock,

@@ -2,12 +2,12 @@
 // for the tests that give core its ports. Spread into the deps of a runner, a
 // task service or a chain context.
 import { McpCapabilityGateway } from "../src/adapters/out/capabilities/session.ts";
-import { gitWorkspace } from "../src/adapters/out/git/git-workspace.gateway.ts";
+import { GitWorkspaceGateway } from "../src/adapters/out/git/git-workspace.gateway.ts";
 import { actionKey } from "../src/adapters/out/swipl/facts.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 
 export const hostPorts = {
-  workspace: gitWorkspace,
+  workspace: new GitWorkspaceGateway(),
   capabilities: new McpCapabilityGateway(),
   actionKey,
   ids: systemIds,

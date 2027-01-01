@@ -5,7 +5,7 @@ import {
   type AppDeps,
   createApp as app,
 } from "../../src/adapters/in/http/app.ts";
-import { gitWorkspace } from "../../src/adapters/out/git/git-workspace.gateway.ts";
+import { GitWorkspaceGateway } from "../../src/adapters/out/git/git-workspace.gateway.ts";
 import { defaultWorktreesDir } from "../../src/adapters/out/git/worktrees-dir.ts";
 import { EventBus } from "../../src/adapters/out/memory/event-bus.ts";
 import { PrologAgentRuleReader } from "../../src/adapters/out/swipl/prolog-agent-rule.reader.ts";
@@ -115,7 +115,7 @@ export function createApp({
       events,
       gate: deps.gate,
       project,
-      workspace: deps.workspace ?? gitWorkspace,
+      workspace: deps.workspace ?? new GitWorkspaceGateway(),
       clock: deps.clock,
       ids: deps.ids,
       ...(deps.cancels && { cancels: deps.cancels }),

@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { callExternalTool } from "../../../../src/adapters/in/mcp/external.ts";
 import type { ExternalDeps } from "../../../../src/adapters/in/mcp/subscription/subscription.tools.ts";
-import { gitWorkspace } from "../../../../src/adapters/out/git/git-workspace.gateway.ts";
+import { GitWorkspaceGateway } from "../../../../src/adapters/out/git/git-workspace.gateway.ts";
 import { EventBus } from "../../../../src/adapters/out/memory/event-bus.ts";
 import { systemIds } from "../../../../src/adapters/out/system/ids.ts";
 import { RefusedError } from "../../../../src/core/shared/refused.error.ts";
@@ -45,7 +45,7 @@ beforeEach(() => {
   folders = [];
   // Records what was asked for; every task gets the agent's default folder.
   const workspace: TaskWorkspaceGateway = {
-    ...gitWorkspace,
+    ...new GitWorkspaceGateway(),
     repoTop: (_root, path) => {
       folders.push(path);
       return { workspace: path };

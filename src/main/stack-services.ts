@@ -2,7 +2,7 @@
 // that the HTTP server, the dispatcher and the background work share.
 
 import { join } from "node:path";
-import { gitWorkspace } from "../adapters/out/git/git-workspace.gateway.ts";
+import { GitWorkspaceGateway } from "../adapters/out/git/git-workspace.gateway.ts";
 import { defaultWorktreesDir } from "../adapters/out/git/worktrees-dir.ts";
 import { PrologEngine } from "../adapters/out/swipl/engine.ts";
 import { TraceSettings } from "../core/gate/domain/model/trace-settings.ts";
@@ -39,7 +39,7 @@ export async function stackServices(core: StackCore, opts: StackOptions) {
     entities,
     cancels,
   } = core;
-  const workspace = gitWorkspace;
+  const workspace = new GitWorkspaceGateway();
   let { catalog, models } = opts;
   if (!models) {
     catalog ??= modelCatalogOf(opts.modelsConfig, clock, opts.env);
