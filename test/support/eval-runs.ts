@@ -1,7 +1,7 @@
 // `start-eval-run` and `tell-run-end` over a real store, with one case of
 // `builder` whose trial the test settles.
 
-import type { SqliteStore } from "../../src/adapters/out/sqlite/sqlite-store.ts";
+import type { SqliteDatabase } from "../../src/adapters/out/sqlite/sqlite-database.ts";
 import { SqliteUnitOfWork } from "../../src/adapters/out/sqlite/sqlite-unit-of-work.ts";
 import type { EventPublisher } from "../../src/core/shared/event.publisher.ts";
 import { EvalRunRegistry } from "../../src/features/evals/commands/start-eval-run/eval-run.registry.ts";
@@ -14,7 +14,7 @@ import { aCase } from "../core/evals/fakes.ts";
 import { taskPorts } from "./tasks.ts";
 
 export function evalRunStarter(
-  store: SqliteStore,
+  store: SqliteDatabase,
   events: EventPublisher,
   {
     trial,

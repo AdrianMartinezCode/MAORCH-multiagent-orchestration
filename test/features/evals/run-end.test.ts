@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../../../src/adapters/out/sqlite/sqlite-database.ts";
 import { applyChanges, taskPorts } from "../../support/tasks.ts";
 // First: the adapters import core modules that import the feature list.
 import "../../../src/features/evals/index.ts";
@@ -89,7 +89,7 @@ describe("the run starter's end message", () => {
   afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 
   const world = () => {
-    const store = new SqliteStore(join(tmp, `${Math.random()}.db`));
+    const store = new SqliteDatabase(join(tmp, `${Math.random()}.db`));
     store.transaction(() =>
       applyChanges(store, [
         {
@@ -117,7 +117,7 @@ describe("the run starter's end message", () => {
     opts: Parameters<typeof evalRunStarter>[2],
   ) => evalRunStarter(w.store, w.publisher, opts);
   const settle = () => new Promise((r) => setTimeout(r, 20));
-  const sent = (store: SqliteStore) =>
+  const sent = (store: SqliteDatabase) =>
     store.threadMessages("task:t_lead").filter((m) => m.from === "evals:e_1");
 
   it("posts the run's end in the starter's task thread, to the starter", async () => {

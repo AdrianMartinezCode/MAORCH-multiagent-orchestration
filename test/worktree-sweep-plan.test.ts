@@ -13,7 +13,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Gh } from "../src/adapters/out/git/sweep-exec.ts";
 import { planSweep } from "../src/adapters/out/git/sweep-plan.ts";
 import { ensureWorktree } from "../src/adapters/out/git/worktree.ts";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import type { NewTask } from "../src/core/task/domain/model/task.ts";
 import type {
   SweepItem,
@@ -35,7 +35,7 @@ let repo: string;
 let agents: string;
 let trees: string;
 let base: string;
-let store: SqliteStore;
+let store: SqliteDatabase;
 
 const git = (cwd: string, ...args: string[]) =>
   execFileSync("git", args, { cwd, stdio: "pipe", encoding: "utf8" }).trim();
@@ -89,7 +89,7 @@ beforeEach(() => {
   git(repo, "push", "-q", "origin", "main");
   agent("res", "kind: instantiated\n");
   agent("dev");
-  store = new SqliteStore(join(root, "agents.db"));
+  store = new SqliteDatabase(join(root, "agents.db"));
 });
 afterEach(() => {
   store.close();

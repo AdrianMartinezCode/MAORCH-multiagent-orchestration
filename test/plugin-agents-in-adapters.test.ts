@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ensureWorktree } from "../src/adapters/out/git/worktree.ts";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import type { MetricsResult } from "../src/core/metrics/domain/model/metrics-rollup.ts";
 import type { PluginRoot } from "../src/core/plugin/domain/model/plugin-root.ts";
@@ -36,11 +36,11 @@ const FIXTURE = join(
 const BASE = "http://127.0.0.1:7777";
 
 let root: string;
-let store: SqliteStore;
+let store: SqliteDatabase;
 
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "plugin-agents-adapters-"));
-  store = new SqliteStore(":memory:");
+  store = new SqliteDatabase(":memory:");
 });
 
 afterEach(() => {
@@ -365,7 +365,7 @@ describe("pnpm cli with a registered plugin", () => {
       join(flow, "build.md"),
       "---\nname: build\ndescription: Build it\nwhen: always\nagent: mixer\nwrites: true\n---\n",
     );
-    const db = new SqliteStore(join(root, "data", "agents.db"));
+    const db = new SqliteDatabase(join(root, "data", "agents.db"));
     const task = seedTask(db.tasks, {
       agent: "audio.mixer",
       requestedBy: "human",

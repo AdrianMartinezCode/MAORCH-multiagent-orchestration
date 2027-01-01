@@ -16,13 +16,13 @@ import {
 import { ReadTaskFeedQuery } from "../src/core/task/queries/read-task-feed/read-task-feed.query.ts";
 import { ReadTaskFeedUseCase } from "../src/core/task/queries/read-task-feed/read-task-feed.use-case.ts";
 import { dispatcherProcess } from "../src/main/engine.module.ts";
-import type { Store } from "../src/main/store.ts";
+import type { Repositories } from "../src/main/repositories.ts";
 import { fsProject } from "./support/agents.ts";
 import { enqueue } from "./support/messages.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";
 import { listInstances } from "./support/worktrees.ts";
 
-const feedSince = (store: Store, caller: Caller, cursor: number) =>
+const feedSince = (store: Repositories, caller: Caller, cursor: number) =>
   new ReadTaskFeedUseCase(store.tasks).execute(
     new ReadTaskFeedQuery(caller, cursor),
   );

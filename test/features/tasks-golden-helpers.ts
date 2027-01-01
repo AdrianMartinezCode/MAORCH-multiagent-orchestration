@@ -19,7 +19,7 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import type { Hono } from "hono";
 import { loadSpecs } from "../../src/adapters/out/definitions/agents.ts";
 import { FsAgentFolderReader as Agent } from "../../src/adapters/out/definitions/fs-agent-folder.reader.ts";
-import { SqliteStore } from "../../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../../src/adapters/out/sqlite/sqlite-database.ts";
 import type { PlValue } from "../../src/adapters/out/swipl/engine.ts";
 import { actionTerm } from "../../src/adapters/out/swipl/facts.ts";
 import { systemIds } from "../../src/adapters/out/system/ids.ts";
@@ -107,7 +107,7 @@ export class TasksWorld {
   readonly root = realpathSync(mkdtempSync(join(tmpdir(), "tasks-golden-")));
   readonly agentsDir = join(this.root, "agents");
   readonly memoryRoot = join(this.root, "data", "memory");
-  readonly store: SqliteStore;
+  readonly store: SqliteDatabase;
   readonly masker: Masker;
   readonly rules: ReturnType<typeof prolog>;
   readonly gateLog: GateRecord[] = [];
@@ -129,7 +129,7 @@ export class TasksWorld {
       join(this.root, "teams", "squad", "team.md"),
       "---\nname: squad\ndescription: Team squad\nlead: mid\nmembers: [leaf]\n---\nCharter.\n",
     );
-    this.store = new SqliteStore(join(this.root, "agents.db"));
+    this.store = new SqliteDatabase(join(this.root, "agents.db"));
     this.masker = new Masker(this.root);
     this.rules = prolog(this.agentsDir);
   }
@@ -355,8 +355,8 @@ export class TasksWorld {
   }
 
   /** The store, with every audit row also copied into `storeAudit`. */
-  auditedStore(): SqliteStore {
-    const store = Object.create(this.store) as SqliteStore;
+  auditedStore(): SqliteDatabase {
+    const store = Object.create(this.store) as SqliteDatabase;
     store.audit = (e) => {
       this.storeAudit.push(e);
       this.store.audit(e);

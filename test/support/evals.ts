@@ -1,6 +1,6 @@
 // The evals use cases over a test's store, as `main` builds them, for a test
 // that makes its deps by hand.
-import type { SqliteStore } from "../../src/adapters/out/sqlite/sqlite-store.ts";
+import type { SqliteDatabase } from "../../src/adapters/out/sqlite/sqlite-database.ts";
 import { SqliteUnitOfWork } from "../../src/adapters/out/sqlite/sqlite-unit-of-work.ts";
 import type { Clock } from "../../src/core/shared/clock.ts";
 import type { EventPublisher } from "../../src/core/shared/event.publisher.ts";
@@ -20,7 +20,7 @@ export const evalsFeatures = ({
   events,
   ids = hostPorts.ids,
 }: {
-  store: SqliteStore;
+  store: SqliteDatabase;
   project: TestProject;
   clock?: Pick<Clock, "now">;
   events?: EventPublisher;

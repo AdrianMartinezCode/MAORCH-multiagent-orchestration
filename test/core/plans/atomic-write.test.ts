@@ -1,11 +1,11 @@
 // A plan change and its `plan.updated` task event are written in one
-// `UnitOfWork.run`: both stay, or neither does. Over a real SqliteStore.
+// `UnitOfWork.run`: both stay, or neither does. Over a real SqliteDatabase.
 
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../../../src/adapters/out/sqlite/sqlite-database.ts";
 import { SqliteUnitOfWork } from "../../../src/adapters/out/sqlite/sqlite-unit-of-work.ts";
 import type { CheckAgentExistsPort } from "../../../src/core/agent/ports/in/check-agent-exists.port.ts";
 import type { RecordTaskEventPort } from "../../../src/core/task/ports/in/record-task-event.port.ts";
@@ -35,11 +35,11 @@ const fails: RecordTaskEventPort = {
 };
 
 let root: string;
-let store: SqliteStore;
+let store: SqliteDatabase;
 
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "plans-atomic-write-"));
-  store = new SqliteStore(join(root, "agents.db"));
+  store = new SqliteDatabase(join(root, "agents.db"));
   seedTask(store.tasks, {
     id: "t_root",
     agent: "lead",

@@ -15,7 +15,7 @@ import { join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { freePort } from "../src/adapters/in/http/start.ts";
 import { ensureWorktree } from "../src/adapters/out/git/worktree.ts";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import type { SweepPlan } from "../src/core/worktree/domain/model/sweep-plan.ts";
 import { main } from "../src/main/cli-main.ts";
 import { wireFeatures } from "../src/main/features.ts";
@@ -77,7 +77,7 @@ beforeEach(() => {
     "work",
   );
   writeFileSync(join(wt("dirty"), "a.txt"), "changed\n");
-  const store = new SqliteStore(db);
+  const store = new SqliteDatabase(db);
   enqueue(store, {
     thread: "busy",
     from: "human",

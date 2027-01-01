@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import type { GateResult } from "../src/core/gate/domain/model/gate-result.ts";
 import { auditDetail } from "../src/core/gate/domain/model/gate-result.ts";
 import { enqueue } from "./support/messages.ts";
@@ -14,11 +14,11 @@ import { commitTurn, taskPorts } from "./support/tasks.ts";
 
 let dir: string;
 let path: string;
-let store: SqliteStore;
+let store: SqliteDatabase;
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), "gate-audit-"));
   path = join(dir, "agents.db");
-  store = new SqliteStore(path);
+  store = new SqliteDatabase(path);
 });
 afterEach(() => {
   store.close();

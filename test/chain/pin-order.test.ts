@@ -7,7 +7,7 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import { afterAll, expect, it } from "vitest";
 import { handleAgentbus } from "../../src/adapters/in/mcp/turn/server.ts";
 import { FsAgentFolderReader as Agent } from "../../src/adapters/out/definitions/fs-agent-folder.reader.ts";
-import type { SqliteStore } from "../../src/adapters/out/sqlite/sqlite-store.ts";
+import type { SqliteDatabase } from "../../src/adapters/out/sqlite/sqlite-database.ts";
 import { systemIds } from "../../src/adapters/out/system/ids.ts";
 import { DecideToolUseCommand } from "../../src/core/engine/decide-tool-use/decide-tool-use.command.ts";
 import { OpenTurnRegistry } from "../../src/core/engine/open-turn.registry.ts";
@@ -59,7 +59,7 @@ it("HOOK_STEPS are these stages and ids, in this order, all core", () => {
 /** One log of the audit rows and the published events, as they happen. */
 function recorder() {
   const log: unknown[] = [];
-  const store: SqliteStore = Object.create(world.store);
+  const store: SqliteDatabase = Object.create(world.store);
   store.audit = (row) => {
     log.push({ audit: row });
     world.store.audit(row);

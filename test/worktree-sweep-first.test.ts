@@ -15,7 +15,7 @@ import { FsSweepReportRepository } from "../src/adapters/out/fs/fs-sweep-report.
 import { applySweep } from "../src/adapters/out/git/sweep-apply.ts";
 import type { Gh } from "../src/adapters/out/git/sweep-exec.ts";
 import { planSweep } from "../src/adapters/out/git/sweep-plan.ts";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import { fsProject } from "./support/agents.ts";
 import { sweepPorts } from "./support/worktrees.ts";
 import { noProcesses } from "./sweep-processes.ts";
@@ -29,7 +29,7 @@ let repo: string;
 let agents: string;
 let reportPath: string;
 let base: string;
-let store: SqliteStore;
+let store: SqliteDatabase;
 let marker: string;
 let oldPath: string | undefined;
 
@@ -72,7 +72,7 @@ beforeEach(() => {
   base = git(repo, "rev-parse", "HEAD");
   git(repo, "push", "-q", "origin", "main");
   agent("res", "kind: instantiated\n");
-  store = new SqliteStore(join(root, "agents.db"));
+  store = new SqliteDatabase(join(root, "agents.db"));
 });
 afterEach(() => {
   process.env.PATH = oldPath;

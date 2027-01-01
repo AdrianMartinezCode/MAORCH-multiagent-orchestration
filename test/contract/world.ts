@@ -14,10 +14,10 @@ import { vi } from "vitest";
 import { loadModelsConfig } from "../../src/adapters/out/definitions/models.ts";
 import { loadSources } from "../../src/adapters/out/definitions/sources.ts";
 import { EventBus } from "../../src/adapters/out/memory/event-bus.ts";
-import { SqliteStore } from "../../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../../src/adapters/out/sqlite/sqlite-database.ts";
 import { PrologEngine } from "../../src/adapters/out/swipl/engine.ts";
-import { systemClock } from "../../src/adapters/out/system/clock.ts";
 import { systemIds } from "../../src/adapters/out/system/ids.ts";
+import { systemClock } from "../../src/adapters/out/system/system-clock.ts";
 import { OpenTurnRegistry } from "../../src/core/engine/open-turn.registry.ts";
 import { RunningTurnRegistry } from "../../src/core/engine/running-turn.registry.ts";
 import { TraceSettings } from "../../src/core/gate/domain/model/trace-settings.ts";
@@ -178,7 +178,7 @@ function compact(value: unknown, keep: number): unknown {
 }
 
 /** The seed's gate decisions, as scripts/seed-gate.ts, on the fixture's builder. */
-async function seedGate(store: SqliteStore, agentsDir: string) {
+async function seedGate(store: SqliteDatabase, agentsDir: string) {
   const { loadSpecs } = await import(
     "../../src/adapters/out/definitions/agents.ts"
   );
@@ -246,7 +246,7 @@ async function seedGate(store: SqliteStore, agentsDir: string) {
 async function seed(db: string, root: string) {
   // The two places where the seed would read the repo's own definitions.
   vi.doMock("../../scripts/seed-gate.ts", () => ({
-    seedGate: (store: SqliteStore) => seedGate(store, join(root, "agents")),
+    seedGate: (store: SqliteDatabase) => seedGate(store, join(root, "agents")),
   }));
   const rubrics = "../../src/features/evals/adapters/out/fs/rubrics.ts";
   vi.doMock(rubrics, async () => {
@@ -272,7 +272,7 @@ async function seed(db: string, root: string) {
 
 export type Opened = {
   app: Hono;
-  store: SqliteStore;
+  store: SqliteDatabase;
   events: EventBus;
   project: ReturnType<typeof fsProject>;
   memoryRoot: string;
@@ -322,7 +322,7 @@ export async function buildWorld(): Promise<World> {
   const pluginsFile = join(data, "plugins.json");
   const memoryRoot = join(data, "memory");
   const engine = await PrologEngine.start();
-  let current: SqliteStore;
+  let current: SqliteDatabase;
   const { listLoadableRoots } = pluginRootModule({
     file: pluginsFile,
     serverRoot: root,
@@ -350,7 +350,7 @@ export async function buildWorld(): Promise<World> {
     cpSync(pristine, data, { recursive: true });
     ids.reset(100_000);
     vi.setSystemTime(NOW + 86_400_000);
-    const store = new SqliteStore(db);
+    const store = new SqliteDatabase(db);
     current = store;
     const events = new EventBus();
     const cancels = new RunningTurnRegistry(systemClock);

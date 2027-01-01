@@ -6,14 +6,14 @@
 import { dirname, join } from "node:path";
 import { pluginCodeHash } from "../src/adapters/out/definitions/plugin-code.ts";
 import { FsPluginEntryRepository } from "../src/features/plugins/adapters/out/fs/fs-plugin-entry.repository.ts";
-import type { Store } from "../src/main/store.ts";
+import type { Repositories } from "../src/main/repositories.ts";
 import { moveTask, seedTask } from "../test/support/seed-task.ts";
 
 const FIXTURES = join("test", "fixtures", "plugins");
 const REPO = join(import.meta.dirname, "..");
 const ADDED = "2026-12-18T09:00:00.000Z";
 
-export function seedPlugins(store: Store, db: string): void {
+export function seedPlugins(store: Repositories, db: string): void {
   const entry = (id: string, trusted: boolean, folder = id) => {
     const path = join(FIXTURES, folder);
     return {

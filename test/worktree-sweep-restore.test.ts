@@ -24,7 +24,7 @@ import {
   ensureWorktree,
   repairRemovals,
 } from "../src/adapters/out/git/worktree.ts";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import { fsProject } from "./support/agents.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";
 import { sweepPorts } from "./support/worktrees.ts";
@@ -42,7 +42,7 @@ let origin: string;
 let repo: string;
 let agents: string;
 let trees: string;
-let store: SqliteStore;
+let store: SqliteDatabase;
 let marker: string;
 let oldPath: string | undefined;
 
@@ -104,7 +104,7 @@ beforeEach(() => {
   );
   git(repo, "push", "-q", "origin", "main");
   agent("res", "kind: instantiated\n");
-  store = new SqliteStore(join(root, "agents.db"));
+  store = new SqliteDatabase(join(root, "agents.db"));
 });
 afterEach(() => {
   process.env.PATH = oldPath;

@@ -29,7 +29,7 @@ import {
 } from "../../src/main/gate.module.ts";
 import { threadReadsModule } from "../../src/main/message.module.ts";
 import { metricsModule } from "../../src/main/metrics.module.ts";
-import type { Store } from "../../src/main/store.ts";
+import type { Repositories } from "../../src/main/repositories.ts";
 import {
   decideToolUseModule,
   toolCallModule,
@@ -82,7 +82,7 @@ export function createApp({
   ...deps
 }: Omit<AppDeps, Filled> &
   Partial<Pick<AppDeps, Filled>> & {
-    store: Store;
+    store: Repositories;
     gate: ActionPolicy;
     /** Also what the turn's tool calls and the features read of tasks. */
     tasks?: AppDeps["tasks"] & TaskReads;

@@ -17,7 +17,7 @@ import { FakeModel } from "../src/adapters/out/fake/fake-model.ts";
 import { sweepReportPath } from "../src/adapters/out/fs/fs-sweep-report.repository.ts";
 import type { Gh } from "../src/adapters/out/git/sweep-exec.ts";
 import { ensureWorktree } from "../src/adapters/out/git/worktree.ts";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import type { Clock } from "../src/core/shared/clock.ts";
 import { type Stack, startStack } from "../src/main/stack.ts";
 import { RULES_DIR } from "./prolog.ts";
@@ -41,7 +41,7 @@ let agents: string;
 let dataDir: string;
 let trees: string;
 let reportPath: string;
-let store: SqliteStore;
+let store: SqliteDatabase;
 let marker: string;
 let oldPath: string | undefined;
 
@@ -94,7 +94,7 @@ beforeEach(() => {
     "---\nroute: claude-code\nworkspace: repo\nkind: instantiated\n---\nRead.\n",
   );
   mkdirSync(dataDir);
-  store = new SqliteStore(join(dataDir, "agents.db"));
+  store = new SqliteDatabase(join(dataDir, "agents.db"));
 });
 afterEach(() => {
   process.env.PATH = oldPath;

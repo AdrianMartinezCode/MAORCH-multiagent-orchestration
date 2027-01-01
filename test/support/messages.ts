@@ -1,5 +1,5 @@
-import { systemClock } from "../../src/adapters/out/system/clock.ts";
 import { systemIds } from "../../src/adapters/out/system/ids.ts";
+import { systemClock } from "../../src/adapters/out/system/system-clock.ts";
 import { SendMessageCommand } from "../../src/core/message/commands/send-message/send-message.command.ts";
 import { SendMessageUseCase } from "../../src/core/message/commands/send-message/send-message.use-case.ts";
 import type {

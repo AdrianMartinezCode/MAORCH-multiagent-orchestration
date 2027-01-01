@@ -11,7 +11,6 @@
     "golden:record": "tsx scripts/golden-record.ts",
     "inventory:record": "tsx scripts/inventory-record.ts",
     "move-files": "tsx scripts/move-files.ts",
-    "layers:prune": "tsx scripts/layers-legacy-prune.ts",
     "test:e2e": "pnpm build:web && vitest run --config vitest.e2e.config.ts",
     "check": "pnpm typecheck && pnpm lint && pnpm build:web && pnpm test",
     "check:docs": "node scripts/check-docs.ts",

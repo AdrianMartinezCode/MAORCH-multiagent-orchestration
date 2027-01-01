@@ -2,19 +2,19 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import { SqliteUnitOfWork } from "../src/adapters/out/sqlite/sqlite-unit-of-work.ts";
 import { seedTask } from "./support/seed-task.ts";
 
 let dir: string;
 let path: string;
-let store: SqliteStore;
+let store: SqliteDatabase;
 let unit: SqliteUnitOfWork;
 
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), "unit-of-work-test-"));
   path = join(dir, "agents.db");
-  store = new SqliteStore(path);
+  store = new SqliteDatabase(path);
   unit = new SqliteUnitOfWork(store);
 });
 
@@ -41,7 +41,7 @@ describe("SqliteUnitOfWork", () => {
     const made = unit.run(() => [newTask("a"), newTask("b")]);
     expect(made.map((t) => t.input)).toEqual(["a", "b"]);
     store.close();
-    store = new SqliteStore(path);
+    store = new SqliteDatabase(path);
     expect(inputs()).toEqual(["a", "b"]);
   });
 

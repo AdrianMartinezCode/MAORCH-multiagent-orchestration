@@ -6,7 +6,7 @@ import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../../../src/adapters/out/sqlite/sqlite-database.ts";
 import { SqliteUnitOfWork } from "../../../src/adapters/out/sqlite/sqlite-unit-of-work.ts";
 import {
   corePluginRoot,
@@ -123,7 +123,7 @@ describe("judgeParallel", () => {
 
 /** The module over a real store and repo, with the parts a test replaces. */
 function evalsParts(
-  store: SqliteStore,
+  store: SqliteDatabase,
   over: Partial<Parameters<typeof evalRunsModule>[0]> = {},
 ) {
   const project = fsProject(agentsDir, [pluginRoot()]);
@@ -162,7 +162,7 @@ function evalsParts(
 
 describe("the evals module", () => {
   it("is built from a server's ports and reads its store", () => {
-    const store = new SqliteStore(join(tmp, "agents.db"));
+    const store = new SqliteDatabase(join(tmp, "agents.db"));
     try {
       const { runs } = evalsParts(store);
       expect(runs.listEvalRuns.execute(new ListEvalRunsQuery())).toEqual([]);
@@ -176,7 +176,7 @@ describe("the evals module", () => {
   });
 
   it("hands the server's parallel limit to the sample", async () => {
-    const store = new SqliteStore(join(tmp, "parallel.db"));
+    const store = new SqliteDatabase(join(tmp, "parallel.db"));
     let open = 0;
     let peak = 0;
     let made = 0;

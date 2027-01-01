@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import Database from "better-sqlite3";
 import { describe, expect, it } from "vitest";
-import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../../../src/adapters/out/sqlite/sqlite-database.ts";
 import { SqliteUnitOfWork } from "../../../src/adapters/out/sqlite/sqlite-unit-of-work.ts";
 import {
   CommitTurnCommand,
@@ -271,7 +271,7 @@ describe("commit-turn use case", () => {
   it("rolls back audit, sent message, turn and claim together on SQLite", () => {
     const dir = mkdtempSync(join(tmpdir(), "commit-turn-"));
     const path = join(dir, "agents.db");
-    const store = new SqliteStore(path);
+    const store = new SqliteDatabase(path);
     try {
       enqueue(store, {
         thread: "t1",

@@ -9,7 +9,7 @@ export const ENTITY_FOLDER = /^src\/adapters\/in\/[^/]+\/([^/]+)\//;
 /** The kinds of file that are entry points (layout.md, "File names"). */
 const ENTRY_KIND = /\.(route|routes|tool|tools|cli)$/;
 /** Every repository at once: an entry point asks an in port instead. */
-export const STORE_PORT = "src/main/store.ts";
+export const STORE_PORT = "src/main/repositories.ts";
 
 /** The tools an outside session calls. */
 export const OUTSIDE_TOOLS = "src/adapters/in/mcp/";

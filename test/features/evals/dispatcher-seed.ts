@@ -1,7 +1,7 @@
 // What the dispatcher tests start from: an in-memory store, the deps of a
 // labelling tick and the rows they seed. Call `reset` before each test.
 import { resolve } from "node:path";
-import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../../../src/adapters/out/sqlite/sqlite-database.ts";
 import { SqliteUnitOfWork } from "../../../src/adapters/out/sqlite/sqlite-unit-of-work.ts";
 import type { FindAgentQuery } from "../../../src/core/agent/queries/find-agent/find-agent.query.ts";
 import { DomainError } from "../../../src/core/shared/domain.error.ts";
@@ -25,7 +25,7 @@ export const MISSING = "/nonexistent/project";
 /** The version of the `overall` rubric as the dispatcher loads it. */
 export const CURRENT = loadRubrics(repo).rubrics.get("overall")?.sha as string;
 type Deps = {
-  store: SqliteStore;
+  store: SqliteDatabase;
   tasks: ReturnType<typeof taskPorts>;
   projectRoot: Parameters<typeof evalLabelsModule>[0]["projectRoot"];
   agents: { find: Parameters<typeof evalLabelsModule>[0]["findAgent"] };
@@ -90,7 +90,7 @@ export const mod = async () => ({
     startLabelling(builtUseCases(d).labelling.dispatchLabelling, d.clock),
 });
 
-export let store: SqliteStore;
+export let store: SqliteDatabase;
 export let specs: Record<string, object>;
 export let events: { type: string }[];
 export let timers: number[];
@@ -101,7 +101,7 @@ export const setNextTaskId = (make: () => string) => {
 let n = 0;
 
 export function reset(): void {
-  store = new SqliteStore(":memory:");
+  store = new SqliteDatabase(":memory:");
   events = [];
   timers = [];
   nextTaskId = () => `t_new${n++}`;

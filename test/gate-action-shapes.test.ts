@@ -4,7 +4,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import { prologDeps } from "../src/main/deps.ts";
 import { systemClock } from "./clock.ts";
@@ -13,7 +13,7 @@ import { AGENTS } from "./rules-golden-cases.ts";
 import { createApp } from "./support/app.ts";
 
 const root = mkdtempSync(join(tmpdir(), "gate-shapes-"));
-const store = new SqliteStore(join(root, "agents.db"));
+const store = new SqliteDatabase(join(root, "agents.db"));
 const app = createApp({
   ids: systemIds,
   clock: systemClock,

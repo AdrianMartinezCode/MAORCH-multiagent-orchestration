@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { openDatabase } from "../../../src/adapters/out/sqlite/schema.ts";
-import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../../../src/adapters/out/sqlite/sqlite-database.ts";
 import { systemIds } from "../../../src/adapters/out/system/ids.ts";
 import { startSignalCheck } from "../../../src/features/evals/adapters/in/timer/signal-check.ts";
 import { CheckSignalsCommand } from "../../../src/features/evals/commands/check-signals/check-signals.command.ts";
@@ -371,7 +371,7 @@ describe("bad ratings, timeouts and stalls", () => {
 describe("the signal check: dedupe and the daily cap", () => {
   const AGENTS = join(import.meta.dirname, "..", "..", "..", "agents");
   let dir: string;
-  let store: SqliteStore;
+  let store: SqliteDatabase;
   let now: number;
   let n: number;
   const evalsOf = () =>
@@ -472,7 +472,7 @@ describe("the signal check: dedupe and the daily cap", () => {
 
   beforeEach(() => {
     dir = mkdtempSync(join(tmpdir(), "signals-"));
-    store = new SqliteStore(join(dir, "agents.db"));
+    store = new SqliteDatabase(join(dir, "agents.db"));
     now = Date.parse("2026-12-19T10:00:00.000Z");
     n = 0;
   });

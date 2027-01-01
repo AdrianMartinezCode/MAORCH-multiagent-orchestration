@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import type { NewTask, Task } from "../src/core/task/domain/model/task.ts";
 import type { TaskRepository } from "../src/core/task/ports/out/task.repository.ts";
 import { aTask } from "./core/fakes/a-task.ts";
@@ -21,7 +21,7 @@ const implementations: [string, () => Opened][] = [
     "SqliteTaskRepository",
     () => {
       const dir = mkdtempSync(join(tmpdir(), "tasks-contract-"));
-      const store = new SqliteStore(join(dir, "agents.db"));
+      const store = new SqliteDatabase(join(dir, "agents.db"));
       return {
         tasks: store.tasks,
         close: () => {

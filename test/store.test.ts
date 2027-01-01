@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import type { Message } from "../src/core/message/domain/model/message.ts";
 import { enqueue } from "./support/messages.ts";
 import {
@@ -19,7 +19,7 @@ import { seedTask } from "./support/seed-task.ts";
 
 let dir: string;
 let path: string;
-let store: SqliteStore;
+let store: SqliteDatabase;
 
 const tell = (
   to: string,
@@ -38,7 +38,7 @@ const tell = (
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), "store-test-"));
   path = join(dir, "nested", "agents.db");
-  store = new SqliteStore(path);
+  store = new SqliteDatabase(path);
 });
 
 afterEach(() => {
@@ -46,7 +46,7 @@ afterEach(() => {
   rmSync(dir, { recursive: true, force: true });
 });
 
-describe("SqliteStore", () => {
+describe("SqliteDatabase", () => {
   it("enqueue → claim → complete, then nothing left", () => {
     const sent = enqueue(store, tell("planner", "hello"));
     expect(sent.id).toBeTruthy();
@@ -130,7 +130,7 @@ describe("SqliteStore", () => {
     store.claimNext();
     store.close(); // crash: never completed
 
-    store = new SqliteStore(path);
+    store = new SqliteDatabase(path);
     expect(store.claimNext()).toBeNull(); // still claimed until recovery
     expect(store.recover()).toBe(1);
 
@@ -141,7 +141,7 @@ describe("SqliteStore", () => {
   it("keeps queued messages across a restart", () => {
     const sent = enqueue(store, tell("planner", "durable"));
     store.close();
-    store = new SqliteStore(path);
+    store = new SqliteDatabase(path);
     expect(store.claimNext()?.id).toBe(sent.id);
   });
 
@@ -164,7 +164,7 @@ describe("SqliteStore", () => {
     store.claimNext();
     store.release(sent.id, "rate limited (429)");
     store.close();
-    store = new SqliteStore(path);
+    store = new SqliteDatabase(path);
     expect(store.get(sent.id)?.attemptErrors).toEqual([
       "API overloaded (529)",
       "rate limited (429)",
@@ -192,7 +192,7 @@ describe("SqliteStore", () => {
     );
     db.pragma("user_version = 13");
     db.close();
-    const upgraded = new SqliteStore(old);
+    const upgraded = new SqliteDatabase(old);
     expect(upgraded.get("m0")).toMatchObject({ lastError: "boom" });
     expect(upgraded.get("m0")).not.toHaveProperty("attemptErrors");
     upgraded.claimNext();
@@ -236,7 +236,7 @@ describe("SqliteStore", () => {
 
   it("fails a message once it used every attempt", () => {
     store.close();
-    store = new SqliteStore(path, { maxAttempts: 2 });
+    store = new SqliteDatabase(path, { maxAttempts: 2 });
     const sent = enqueue(store, tell("planner", "poison"));
 
     store.claimNext();
@@ -412,7 +412,7 @@ describe("approvals", () => {
   it("keeps requests across a restart", () => {
     const { approval } = requestApproval(store.approvals, req());
     store.close();
-    store = new SqliteStore(path);
+    store = new SqliteDatabase(path);
     expect(store.approvals.pending()).toEqual([approval]);
   });
 });
@@ -435,7 +435,7 @@ describe("schema upgrade", () => {
     old.pragma("user_version = 5");
     old.close();
 
-    const store = new SqliteStore(path);
+    const store = new SqliteDatabase(path);
     expect(store.get("m0")).toMatchObject({ body: "old" });
     expect(store.get("m0")).not.toHaveProperty("cause");
     const sent = enqueue(store, {
@@ -457,7 +457,7 @@ describe("schema upgrade", () => {
     old.pragma("user_version = 7");
     old.close();
 
-    const store = new SqliteStore(path);
+    const store = new SqliteDatabase(path);
     const msg = enqueue(store, tell("planner", "old"));
     store.turns.save(
       {
@@ -507,7 +507,7 @@ describe("schema upgrade", () => {
     old.pragma("user_version = 2");
     old.close();
 
-    const store = new SqliteStore(path);
+    const store = new SqliteDatabase(path);
     expect(store.sessions.find("coder", "t1")).toEqual({
       id: "s1",
       promptHash: null,
@@ -557,7 +557,7 @@ describe("a relayed answer waiting for the human (ADR 0144)", () => {
     );
     db.close();
 
-    const upgraded = new SqliteStore(path);
+    const upgraded = new SqliteDatabase(path);
     expect(upgraded.questions.get("q0")).toMatchObject({ question: "Old?" });
     expect(upgraded.questions.get("q0")).not.toHaveProperty("proposal");
     upgraded.close();
@@ -639,7 +639,7 @@ describe("the team a message or task was addressed to (ADR 0096)", () => {
     }
     db.close();
 
-    const upgraded = new SqliteStore(path);
+    const upgraded = new SqliteDatabase(path);
     expect(upgraded.get("m0")).toMatchObject({ body: "old" });
     expect(upgraded.get("m0")).not.toHaveProperty("team");
     expect(upgraded.tasks.get("t_old")).toMatchObject({ input: "old" });

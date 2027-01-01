@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import type { Message } from "../src/core/message/domain/model/message.ts";
 import { threadGraph } from "../src/core/message/domain/model/thread-graph.ts";
@@ -136,12 +136,12 @@ describe("threadGraph", () => {
 describe("thread API", () => {
   const AUTH = { authorization: "Bearer t" };
   let root: string;
-  let store: SqliteStore;
+  let store: SqliteDatabase;
   let app: Hono;
 
   beforeEach(() => {
     root = mkdtempSync(join(tmpdir(), "graph-test-"));
-    store = new SqliteStore(join(root, "agents.db"));
+    store = new SqliteDatabase(join(root, "agents.db"));
     app = createApp({
       ids: systemIds,
       clock: systemClock,

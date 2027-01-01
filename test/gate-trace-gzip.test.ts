@@ -6,16 +6,16 @@ import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
 import Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import type { AuditEntry } from "../src/core/gate/domain/model/audit-entry.ts";
 
 let dir: string;
 let path: string;
-let store: SqliteStore;
+let store: SqliteDatabase;
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), "gate-gzip-"));
   path = join(dir, "agents.db");
-  store = new SqliteStore(path);
+  store = new SqliteDatabase(path);
 });
 afterEach(() => {
   store.close();

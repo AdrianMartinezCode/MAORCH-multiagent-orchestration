@@ -16,7 +16,7 @@ import { CheckTargetQuery } from "../../src/core/subscription/queries/check-targ
 import { CheckTargetUseCase } from "../../src/core/subscription/queries/check-target/check-target.use-case.ts";
 import { FindPendingNoticesQuery } from "../../src/core/subscription/queries/find-pending-notices/find-pending-notices.query.ts";
 import { ListSubscriptionsQuery } from "../../src/core/subscription/queries/list-subscriptions/list-subscriptions.query.ts";
-import type { Store } from "../../src/main/store.ts";
+import type { Repositories } from "../../src/main/repositories.ts";
 import { taskReadsModule } from "../../src/main/task-lifecycle.module.ts";
 import { subscriptionsApi } from "./tasks.ts";
 
@@ -25,7 +25,7 @@ const noAgents = { execute: () => false };
 
 /** Follows the target without asking whether the caller may read it. */
 export const subscribe = (
-  store: Store,
+  store: Repositories,
   who: Subscriber,
   target: string,
   level?: SubscriptionLevel,
@@ -34,23 +34,23 @@ export const subscribe = (
     new SubscribeCommand(who, target, level, true),
   );
 
-export const pendingNotices = (store: Store, who: Subscriber) =>
+export const pendingNotices = (store: Repositories, who: Subscriber) =>
   subscriptionsApi(store, noAgents).findPendingNotices.execute(
     new FindPendingNoticesQuery(who),
   );
 
-export const deliverNotices = (store: Store, who: Subscriber) =>
+export const deliverNotices = (store: Repositories, who: Subscriber) =>
   subscriptionsApi(store, noAgents).deliverNotices.execute(
     new DeliverNoticesCommand(who),
   );
 
-export const waitingNow = (store: Store, who: Subscriber) =>
+export const waitingNow = (store: Repositories, who: Subscriber) =>
   subscriptionsApi(store, noAgents).list.execute(
     new ListSubscriptionsQuery(who),
   ).waiting;
 
 export const waitNotices = (
-  store: Store,
+  store: Repositories,
   who: Subscriber,
   opts: { waitSeconds: number; pollMs?: number; clock: Clock },
 ) =>
@@ -59,7 +59,7 @@ export const waitNotices = (
   );
 
 export const parseTarget = (
-  store: Store,
+  store: Repositories,
   { agents }: Pick<EntityDeps, "agents">,
   caller: Caller,
   raw: string,
@@ -70,7 +70,7 @@ export const parseTarget = (
   ).execute(new CheckTargetQuery(caller, raw));
 
 export const claimSubscriptions = (
-  store: Store,
+  store: Repositories,
   { agents }: Pick<EntityDeps, "agents">,
   who: Subscriber,
   claim: Claim,

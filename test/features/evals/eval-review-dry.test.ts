@@ -12,7 +12,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { FsAgentFolderReader as Agent } from "../../../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import { workflowSteps } from "../../../src/adapters/out/definitions/workflows.ts";
 import { FakeModel } from "../../../src/adapters/out/fake/fake-model.ts";
-import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../../../src/adapters/out/sqlite/sqlite-database.ts";
 import { CancelEvalRunUseCase } from "../../../src/features/evals/commands/cancel-eval-run/cancel-eval-run.use-case.ts";
 import { EvalRunRegistry } from "../../../src/features/evals/commands/start-eval-run/eval-run.registry.ts";
 import type { StartEvalRunCommand } from "../../../src/features/evals/commands/start-eval-run/start-eval-run.command.ts";
@@ -42,12 +42,12 @@ const AGENTS = join(ROOT, "agents");
 const NOW = "2026-12-19T10:00:00.000Z";
 
 let dir: string;
-let store: SqliteStore;
+let store: SqliteDatabase;
 /** The server's repo, with the designer's branch `BRANCH`. */
 let repo: ReturnType<typeof branchRepo>;
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), "eval-review-dry-"));
-  store = new SqliteStore(join(dir, "agents.db"));
+  store = new SqliteDatabase(join(dir, "agents.db"));
   repo = branchRepo();
   repo.onBranch(BRANCH, { [TESTS_FIRST]: GOOD_CASE });
 });

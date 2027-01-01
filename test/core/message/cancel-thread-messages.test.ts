@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../../../src/adapters/out/sqlite/sqlite-database.ts";
 import { SqliteUnitOfWork } from "../../../src/adapters/out/sqlite/sqlite-unit-of-work.ts";
 import { CancelThreadMessagesCommand } from "../../../src/core/message/commands/cancel-thread-messages/cancel-thread-messages.command.ts";
 import { CancelThreadMessagesUseCase } from "../../../src/core/message/commands/cancel-thread-messages/cancel-thread-messages.use-case.ts";
@@ -38,7 +38,7 @@ it("cancels only the messages to the given agent", () => {
 });
 
 it("is rolled back when the unit of work throws after it", () => {
-  const store = new SqliteStore(":memory:");
+  const store = new SqliteDatabase(":memory:");
   store.enqueue(aMessage());
   const cancel = new CancelThreadMessagesUseCase(store);
   expect(() =>

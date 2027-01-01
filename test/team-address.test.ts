@@ -4,9 +4,9 @@
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
-import { systemClock } from "../src/adapters/out/system/clock.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
+import { systemClock } from "../src/adapters/out/system/system-clock.ts";
 import { PostHumanMessageCommand } from "../src/core/message/commands/post-human-message/post-human-message.command.ts";
 import { UnknownRecipientError } from "../src/core/message/domain/errors/unknown-recipient.error.ts";
 import { fsProject, projectDeps } from "./support/agents.ts";
@@ -14,7 +14,7 @@ import { messageApi } from "./support/tasks.ts";
 
 const AGENTS = join(import.meta.dirname, "..", "agents");
 
-const post = (store: SqliteStore, to: string, body: string) =>
+const post = (store: SqliteDatabase, to: string, body: string) =>
   messageApi({
     store,
     events: new EventBus(),
@@ -25,7 +25,7 @@ const post = (store: SqliteStore, to: string, body: string) =>
 
 describe("a human post to a team", () => {
   it("queues the message for the team's lead and keeps the team", () => {
-    const store = new SqliteStore(":memory:");
+    const store = new SqliteDatabase(":memory:");
     post(store, "team:ml", "train a model");
     expect(store.claimNext()).toMatchObject({
       from: "human",
@@ -37,7 +37,7 @@ describe("a human post to a team", () => {
   });
 
   it("throws UnknownRecipientError for an unknown team", () => {
-    const store = new SqliteStore(":memory:");
+    const store = new SqliteDatabase(":memory:");
     const refused = () => post(store, "team:nope", "hi");
     expect(refused).toThrow(UnknownRecipientError);
     expect(refused).toThrow("unknown team 'nope'");

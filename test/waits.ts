@@ -1,14 +1,14 @@
 // Shared setup for tests about pending approvals and questions in task trees.
 
 import type { Caller } from "../src/core/shared/caller.ts";
-import type { Store } from "../src/main/store.ts";
+import type { Repositories } from "../src/main/repositories.ts";
 import { requestApproval } from "./support/seed-approval.ts";
 import { seedQuestion } from "./support/seed-question.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";
 
 /** A working task, with no message queued: it waits on the human. */
 export function waitingTask(
-  store: Store,
+  store: Repositories,
   id: string,
   by: Caller,
   parent?: string,
@@ -25,7 +25,7 @@ export function waitingTask(
 
 /** A pending approval in `thread`, asked by a turn on a finished message. */
 export function pendingApproval(
-  store: Store,
+  store: Repositories,
   thread: string,
   agent = "worker",
 ) {
@@ -40,7 +40,11 @@ export function pendingApproval(
   }).approval;
 }
 
-export function pendingQuestion(store: Store, thread: string, id = "q1") {
+export function pendingQuestion(
+  store: Repositories,
+  thread: string,
+  id = "q1",
+) {
   return seedQuestion(store.questions, {
     id,
     agent: "worker",

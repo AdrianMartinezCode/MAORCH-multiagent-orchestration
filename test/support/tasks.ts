@@ -3,8 +3,8 @@
 
 import { EventBus } from "../../src/adapters/out/memory/event-bus.ts";
 import { SqliteUnitOfWork } from "../../src/adapters/out/sqlite/sqlite-unit-of-work.ts";
-import { systemClock } from "../../src/adapters/out/system/clock.ts";
 import { systemIds } from "../../src/adapters/out/system/ids.ts";
+import { systemClock } from "../../src/adapters/out/system/system-clock.ts";
 import { DecideApprovalCommand } from "../../src/core/approval/commands/decide-approval/decide-approval.command.ts";
 import { DecideApprovalUseCase } from "../../src/core/approval/commands/decide-approval/decide-approval.use-case.ts";
 import { CancelThreadCommand } from "../../src/core/engine/cancel-thread/cancel-thread.command.ts";
@@ -65,7 +65,7 @@ import {
   questionModule,
 } from "../../src/main/question.module.ts";
 import { readsModule } from "../../src/main/reads.module.ts";
-import type { Store } from "../../src/main/store.ts";
+import type { Repositories } from "../../src/main/repositories.ts";
 import {
   type SubscriptionModule,
   subscriptionModule,
@@ -80,7 +80,7 @@ import { projectDeps, type TestProject } from "./agents.ts";
 
 /** The message module over `store`, as `main` wires it. */
 const messagesOf = (
-  store: Store,
+  store: Repositories,
   events: EventPublisher,
   clock: Clock,
   ids: IdGenerator,
@@ -88,7 +88,7 @@ const messagesOf = (
 ) => messageModule({ store, reads, events, clock, ids });
 
 export const taskPorts = (
-  store: Store,
+  store: Repositories,
   events: EventPublisher = new EventBus(),
   clock: Clock = systemClock,
   // Without one, the module's own: no test of the rest names a branch.
@@ -162,7 +162,7 @@ export const taskApi = ({
 > &
   Omit<Parameters<typeof gateModule>[0], "store"> & {
     project: TestProject;
-    store: Store;
+    store: Repositories;
     events?: EventPublisher | undefined;
     /** Records an effect for each action the gate allowed. */
     effects?: EffectSink | undefined;
@@ -241,14 +241,14 @@ export const releaseOrCancelled = (
 
 /** The outside caller's use cases, as `main` wires them. */
 export const externalCallerApi = (
-  store: Store,
+  store: Repositories,
   clock: Clock = systemClock,
   ids: IdGenerator = systemIds,
 ) => externalCallerModule({ store, clock, ids });
 
 /** The subscription's use cases, as `main` wires them. */
 export const subscriptionsApi = (
-  store: Store,
+  store: Repositories,
   checkAgentExists: EntityDeps["agents"]["exists"],
   clock: Clock = systemClock,
   // Only `create_task` asks it: a test of the rest gives none.
@@ -273,7 +273,7 @@ export const approvalApi = ({
   clock = systemClock,
   ids = systemIds,
 }: {
-  store: Store;
+  store: Repositories;
   events?: EventPublisher | undefined;
   clock?: Clock;
   ids?: IdGenerator;
@@ -299,7 +299,7 @@ export const messageApi = ({
   agents,
   agentsDir,
 }: {
-  store: Store;
+  store: Repositories;
   events: EventPublisher;
   clock: Clock;
   ids: IdGenerator;
@@ -323,7 +323,7 @@ export const decideApproval = (
     tasks,
     events = new EventBus(),
   }: {
-    store: Store;
+    store: Repositories;
     tasks?: Pick<
       FeatureDeps["tasks"],
       "dismissStaleWaits" | "announceEndedThreads"
@@ -354,7 +354,10 @@ export const decideApproval = (
 };
 
 /** The two task ports a feature cancels through. */
-export const cancellingPorts = (store: Store, events?: EventPublisher) => {
+export const cancellingPorts = (
+  store: Repositories,
+  events?: EventPublisher,
+) => {
   const { applyTaskChanges, announceEndedThreads } = taskPorts(store, events);
   return { applyTaskChanges, announceEndedThreads };
 };
@@ -371,7 +374,7 @@ export const featuresApi = ({
     execute: () => Promise.reject(new Error("featuresApi starts no task")),
   },
 }: {
-  store: Store;
+  store: Repositories;
   project: TestProject;
   memoryRoot?: string;
   pluginsFile?: string;
@@ -427,7 +430,7 @@ export const noTaskWork = {
   },
 };
 
-export const chargeTaskApi = (store: Store) =>
+export const chargeTaskApi = (store: Repositories) =>
   new ChargeTaskUseCase(store.tasks, new SqliteUnitOfWork(store));
 
 /** `deps` with the task's and the approval's use cases, as a `FeatureDeps`. */
@@ -499,7 +502,7 @@ export const cancelTask = (
 
 /** Records each tool call on its task, as `main/stack.ts` subscribes it. */
 export const recordToolCalls = (
-  store: Store,
+  store: Repositories,
   events: EventPublisher & EventSubscriber,
 ) => {
   const { recordTaskToolCall } = taskPorts(store, events);
@@ -518,7 +521,7 @@ export const recordToolCalls = (
 };
 
 /** Applies task changes as a committing turn does, without a turn. */
-export const applyChanges = (store: Store, changes: TaskChange[]) =>
+export const applyChanges = (store: Repositories, changes: TaskChange[]) =>
   taskPorts(store).applyTaskChanges.execute(
     new ApplyTaskChangesCommand(changes),
   );

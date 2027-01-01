@@ -3,8 +3,8 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EventBus } from "../../../src/adapters/out/memory/event-bus.ts";
-import { systemClock } from "../../../src/adapters/out/system/clock.ts";
 import { systemIds } from "../../../src/adapters/out/system/ids.ts";
+import { systemClock } from "../../../src/adapters/out/system/system-clock.ts";
 import { runTool } from "../../../src/core/engine/tool-call/run-tool.ts";
 import { PostHumanMessageCommand } from "../../../src/core/message/commands/post-human-message/post-human-message.command.ts";
 import { UnknownRecipientError } from "../../../src/core/message/domain/errors/unknown-recipient.error.ts";

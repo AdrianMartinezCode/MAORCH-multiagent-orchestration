@@ -15,7 +15,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { FsAgentFolderReader as Agent } from "../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import { taskWorkspace } from "../src/adapters/out/git/git-workspace.gateway.ts";
 import { turnWorkdir } from "../src/adapters/out/headless/workdir.ts";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import { ListAgentsQuery } from "../src/core/agent/queries/list-agents/list-agents.query.ts";
 import type { Caller } from "../src/core/shared/caller.ts";
@@ -44,7 +44,7 @@ import { prolog } from "./prolog.ts";
 import { withTasks } from "./support/tasks.ts";
 
 let root: string;
-let store: SqliteStore;
+let store: SqliteDatabase;
 let agentsDir: string;
 let worktreesDir: string;
 
@@ -91,7 +91,7 @@ beforeEach(() => {
     ].join("\n"),
   );
   writeAgent("writer", 'model: w\naccepts_tasks_from: ["*"]');
-  store = new SqliteStore(join(root, "agents.db"));
+  store = new SqliteDatabase(join(root, "agents.db"));
 });
 
 afterEach(() => {

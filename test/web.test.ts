@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import { systemClock } from "./clock.ts";
 import { prolog } from "./prolog.ts";
@@ -15,7 +15,7 @@ const INDEX =
   '<!doctype html><script type="module" crossorigin src="/assets/index-abc.js"></script>';
 
 let root: string;
-let store: SqliteStore;
+let store: SqliteDatabase;
 let app: Hono;
 
 const appWith = (webDir: string) =>
@@ -32,7 +32,7 @@ const appWith = (webDir: string) =>
 
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "web-test-"));
-  store = new SqliteStore(join(root, "agents.db"));
+  store = new SqliteDatabase(join(root, "agents.db"));
   const web = join(root, "web");
   mkdirSync(join(web, "assets"), { recursive: true });
   writeFileSync(join(web, "index.html"), INDEX);

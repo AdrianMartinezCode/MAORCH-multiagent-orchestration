@@ -22,7 +22,7 @@ import {
   saveCommit,
 } from "../src/adapters/out/git/sweep-saved.ts";
 import { ensureWorktree } from "../src/adapters/out/git/worktree.ts";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import type { SweepEntry } from "../src/core/worktree/domain/model/sweep-report.ts";
 import { fsProject } from "./support/agents.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";
@@ -43,7 +43,7 @@ let trees: string;
 let filesDir: string;
 let reportPath: string;
 let base: string;
-let store: SqliteStore;
+let store: SqliteDatabase;
 let marker: string;
 let oldPath: string | undefined;
 
@@ -121,7 +121,7 @@ beforeEach(() => {
   git(repo, "push", "-q", "origin", "main");
   agent("res", "kind: instantiated\n");
   agent("dev");
-  store = new SqliteStore(join(root, "agents.db"));
+  store = new SqliteDatabase(join(root, "agents.db"));
 });
 afterEach(() => {
   process.env.PATH = oldPath;

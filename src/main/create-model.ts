@@ -1,4 +1,4 @@
-import { systemClock } from "../adapters/out/system/clock.ts";
+import { systemClock } from "../adapters/out/system/system-clock.ts";
 import type { ModelsConfig } from "../core/model/domain/model/models-config.ts";
 import type { ModelGateway } from "../core/model/ports/out/model.gateway.ts";
 import { modelCatalog } from "./model.module.ts";

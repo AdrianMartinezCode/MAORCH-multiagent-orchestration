@@ -21,7 +21,7 @@ import {
   ensureWorktree,
   repairRemovals,
 } from "../src/adapters/out/git/worktree.ts";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import type { SweepEntry } from "../src/core/worktree/domain/model/sweep-report.ts";
 import { wireFeatures } from "../src/main/features.ts";
 import { fsProject } from "./support/agents.ts";
@@ -86,7 +86,7 @@ let origin: string;
 let repo: string;
 let agents: string;
 let trees: string;
-let store: SqliteStore;
+let store: SqliteDatabase;
 let marker: string;
 let oldPath: string | undefined;
 let readOnly: string[];
@@ -150,7 +150,7 @@ beforeEach(() => {
   );
   git(repo, "push", "-q", "origin", "main");
   agent("res", "kind: instantiated\n");
-  store = new SqliteStore(join(root, "agents.db"));
+  store = new SqliteDatabase(join(root, "agents.db"));
 });
 afterEach(() => {
   Object.assign(broken, { asideFrom: "", asideCount: 0, backFrom: "" });

@@ -6,7 +6,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../../../src/adapters/out/sqlite/sqlite-database.ts";
 import { EVALS_EXTERNAL } from "../../../src/features/evals/adapters/in/mcp/mcp.ts";
 import type { JudgeSampleCommand } from "../../../src/features/evals/commands/judge-sample/judge-sample.command.ts";
 import type { StartEvalRunCommand } from "../../../src/features/evals/commands/start-eval-run/start-eval-run.command.ts";
@@ -25,7 +25,7 @@ import { addExternal, grantExternal } from "../../support/externals.ts";
 import { approvalApi } from "../../support/tasks.ts";
 
 let root: string;
-let store: SqliteStore;
+let store: SqliteDatabase;
 let started: { target: string; opts: Record<string, unknown> }[];
 let sampled: Record<string, unknown>[];
 
@@ -145,7 +145,7 @@ const call = (caller: string, name: string, args: Record<string, unknown>) =>
 
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "evals-external-"));
-  store = new SqliteStore(join(root, "agents.db"));
+  store = new SqliteDatabase(join(root, "agents.db"));
   started = [];
   sampled = [];
 });

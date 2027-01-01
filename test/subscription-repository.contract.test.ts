@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import {
   Subscription,
   type SubscriptionLevel,
@@ -22,7 +22,7 @@ const implementations: [string, () => Opened][] = [
     "SqliteSubscriptionRepository",
     () => {
       const dir = mkdtempSync(join(tmpdir(), "subscriptions-contract-"));
-      const store = new SqliteStore(join(dir, "agents.db"));
+      const store = new SqliteDatabase(join(dir, "agents.db"));
       return {
         subs: store.subscriptions,
         close: () => {

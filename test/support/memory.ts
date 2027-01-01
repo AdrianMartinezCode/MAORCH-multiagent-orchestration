@@ -50,7 +50,7 @@ import { GetMemoryOverviewUseCase } from "../../src/features/memory/queries/get-
 import { RecallPersonalNoteUseCase } from "../../src/features/memory/queries/recall-personal-note/recall-personal-note.use-case.ts";
 import { RecallTopicUseCase } from "../../src/features/memory/queries/recall-topic/recall-topic.use-case.ts";
 import type { TurnContext } from "../../src/features/types.ts";
-import type { Store } from "../../src/main/store.ts";
+import type { Repositories } from "../../src/main/repositories.ts";
 
 const projectRepos = new GitProjectRepoReader();
 const topics = new FsTopicRepository(projectRepos);
@@ -59,8 +59,8 @@ const personalNotes = new ClaudePersonalNotesReader();
 const reads = memoryReads({ topics, personalNotes, projectRepos });
 const feature = memoryFeature(reads);
 
-import { systemClock } from "../../src/adapters/out/system/clock.ts";
 import { systemIds } from "../../src/adapters/out/system/ids.ts";
+import { systemClock } from "../../src/adapters/out/system/system-clock.ts";
 
 export const readTopic = (dir: string, name: string) =>
   topics.readTopic(dir, name);
@@ -81,14 +81,14 @@ export const noteId = (
 ) => noteIdOf((t) => topics.digest(t), agent, scope, project, topic, text);
 
 export const projectOf = (
-  store: Pick<Store, "tasks">,
+  store: Pick<Repositories, "tasks">,
   spec: Pick<AgentSpec, "id" | "workspace">,
   thread: string,
 ) => workspaceOf(store.tasks.ofThread(thread), spec)?.repo ?? null;
 
 export type MemoryToolContext = {
   spec: Pick<AgentSpec, "id" | "workspace">;
-  store: Pick<Store, "tasks">;
+  store: Pick<Repositories, "tasks">;
   thread: string;
   tag?: string;
   memoryRoot: string;
@@ -193,7 +193,10 @@ export function memoryOverview({
   ).execute(new GetMemoryOverviewQuery(root));
 }
 
-export const knownKeys = (store: Pick<Store, "tasks">, specs: AgentSpec[]) =>
+export const knownKeys = (
+  store: Pick<Repositories, "tasks">,
+  specs: AgentSpec[],
+) =>
   repoKeys(
     knownRepos(
       store.tasks.list({ limit: 1_000_000 }),
@@ -212,7 +215,7 @@ export function planImport(agentDir: string, keys: Map<string, string>) {
 export function applyImport(
   agentMemDir: string,
   agentDir: string,
-  store: Pick<Store, "tasks">,
+  store: Pick<Repositories, "tasks">,
   repository: FsTopicRepository = topics,
 ) {
   const id = basename(agentMemDir);
@@ -225,7 +228,7 @@ export function applyImport(
 }
 
 export type NotesCtx = {
-  store: Store;
+  store: Repositories;
   memoryRoot: string;
   agents: AgentUseCases;
   agentsDir: string;

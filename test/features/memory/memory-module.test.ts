@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../../../src/adapters/out/sqlite/sqlite-database.ts";
 import { RememberNoteCommand } from "../../../src/features/memory/commands/remember-note/remember-note.command.ts";
 import { ListNotesQuery } from "../../../src/features/memory/queries/list-notes/list-notes.query.ts";
 import { RecallTopicQuery } from "../../../src/features/memory/queries/recall-topic/recall-topic.query.ts";
@@ -11,7 +11,7 @@ import { fsProject } from "../../support/agents.ts";
 import { featuresApi } from "../../support/tasks.ts";
 
 let root: string;
-let store: SqliteStore;
+let store: SqliteDatabase;
 
 beforeEach(() => {
   wireFeatures();
@@ -21,7 +21,7 @@ beforeEach(() => {
     join(root, "agents", "builder", "agent.md"),
     "---\nmodel: default\ncan_message: []\n---\nYou are builder.\n",
   );
-  store = new SqliteStore(":memory:");
+  store = new SqliteDatabase(":memory:");
 });
 afterEach(() => {
   store.close();

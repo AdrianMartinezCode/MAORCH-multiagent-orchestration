@@ -1,4 +1,0 @@
-{
-  "src/adapters/out/sqlite/sqlite-store.ts": ["banned: store"],
-  "src/adapters/out/system/clock.ts": ["naming: Clock"]
-}

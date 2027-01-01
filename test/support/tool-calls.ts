@@ -13,7 +13,7 @@ import { RecordTaskEventUseCase } from "../../src/core/task/commands/record-task
 import { ListLatestTaskEventsUseCase } from "../../src/core/task/queries/list-latest-task-events/list-latest-task-events.use-case.ts";
 import type { FeatureUseCases } from "../../src/features/types.ts";
 import { featureUseCases } from "../../src/main/features.ts";
-import type { Store } from "../../src/main/store.ts";
+import type { Repositories } from "../../src/main/repositories.ts";
 import { taskReadsModule } from "../../src/main/task-lifecycle.module.ts";
 import {
   type DecideToolUseModuleDeps,
@@ -29,7 +29,9 @@ export const withToolUse = <D extends DecideToolUseModuleDeps>(
 });
 
 export const withToolCalls = <
-  D extends Omit<RunToolCallDeps, "features" | "auditLog"> & { store: Store },
+  D extends Omit<RunToolCallDeps, "features" | "auditLog"> & {
+    store: Repositories;
+  },
 >(
   deps: D,
   /** Replaces what a test fakes of the features' use cases. */

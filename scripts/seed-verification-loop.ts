@@ -4,12 +4,12 @@
 // nothing runs.
 
 import type { Task } from "../src/core/task/domain/model/task.ts";
-import type { Store } from "../src/main/store.ts";
+import type { Repositories } from "../src/main/repositories.ts";
 import { moveTask, seedTask } from "../test/support/seed-task.ts";
 
 const W = "verify-change";
 
-export function seedVerificationLoop(store: Store): void {
+export function seedVerificationLoop(store: Repositories): void {
   const t = store.tasks;
   const run = (request: string, cost: number): Task => {
     const task = seedTask(t, {

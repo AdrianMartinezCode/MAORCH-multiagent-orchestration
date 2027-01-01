@@ -30,15 +30,15 @@ import type { IdGenerator } from "../core/shared/id.generator.ts";
 import type { TurnOutcome } from "../core/turn/domain/model/turn.ts";
 import type { NoteReviewerGateway } from "../features/feedback/ports/out/note-reviewer.gateway.ts";
 import type { ReactionReaderGateway } from "../features/feedback/ports/out/reaction-reader.gateway.ts";
+import type { Repositories } from "./repositories.ts";
 import { startBackground } from "./stack-background.ts";
 import { stackCore } from "./stack-core.ts";
 import { stackDispatcher } from "./stack-dispatcher.ts";
 import { startHttp } from "./stack-http.ts";
 import { stackServices } from "./stack-services.ts";
-import type { Store } from "./store.ts";
 
 export type StackOptions = {
-  store: Store;
+  store: Repositories;
   agentsDir: string;
   /** Plugin roots loaded besides core (ADR 0154); the registry fills it later, tests pass it now. */
   pluginRoots?: readonly PluginRoot[];

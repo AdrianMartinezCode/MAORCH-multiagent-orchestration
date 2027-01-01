@@ -4,7 +4,6 @@ import { DEFAULT_PARALLEL } from "../adapters/in/cli/arguments.ts";
 import type { CommandContext } from "../adapters/in/cli/command-context.ts";
 import { formatOutcome } from "../adapters/in/cli/turn/turn-line.ts";
 import { stopAllProcesses } from "../adapters/out/headless/process.ts";
-import { systemClock } from "../adapters/out/system/clock.ts";
 import {
   closeWithin,
   DRAIN_MS,
@@ -12,13 +11,14 @@ import {
   restart,
 } from "../adapters/out/system/self-update.ts";
 import { lockDatabase } from "../adapters/out/system/server-lock.ts";
+import { systemClock } from "../adapters/out/system/system-clock.ts";
 import { feedbackGatewaysModule } from "./feedback-gateways.module.ts";
 import { registryFileFor } from "./plugin-root.module.ts";
+import type { Repositories } from "./repositories.ts";
 import { type Stack, startStack } from "./stack.ts";
-import type { Store } from "./store.ts";
 
 /** A command's context, and the database `run` and `serve` start the server over. */
-export type ServerContext = CommandContext & { store: Store };
+export type ServerContext = CommandContext & { store: Repositories };
 
 const POLL_MS = 1000;
 

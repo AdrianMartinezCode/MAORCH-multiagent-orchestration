@@ -11,8 +11,8 @@ import {
 } from "../adapters/out/definitions/sources.ts";
 import { GitTaskBranchReader } from "../adapters/out/git/git-task-branch.reader.ts";
 import { EventBus } from "../adapters/out/memory/event-bus.ts";
-import { systemClock } from "../adapters/out/system/clock.ts";
 import { systemIds } from "../adapters/out/system/ids.ts";
+import { systemClock } from "../adapters/out/system/system-clock.ts";
 import { FindAgentQuery } from "../core/agent/queries/find-agent/find-agent.query.ts";
 import { OpenTurnRegistry } from "../core/engine/open-turn.registry.ts";
 import { RunningTurnRegistry } from "../core/engine/running-turn.registry.ts";

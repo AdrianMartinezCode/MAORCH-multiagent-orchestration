@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import { SendMessageUseCase } from "../src/core/message/commands/send-message/send-message.use-case.ts";
 import { Schedule } from "../src/core/schedule/domain/model/schedule.ts";
@@ -12,7 +12,7 @@ import { systemClock } from "./clock.ts";
 import { fsProject, projectDeps } from "./support/agents.ts";
 
 let root: string;
-let store: SqliteStore;
+let store: SqliteDatabase;
 let warnings: string[];
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "schedule-"));
@@ -21,7 +21,7 @@ beforeEach(() => {
     join(root, "agents", "planner", "agent.md"),
     "---\nmodel: default\n---\nP.\n",
   );
-  store = new SqliteStore(join(root, "agents.db"));
+  store = new SqliteDatabase(join(root, "agents.db"));
   warnings = [];
 });
 afterEach(() => {
@@ -120,7 +120,7 @@ describe("fireDueSchedules", () => {
   it("fires a missed slot once after a restart, not once per slot", () => {
     fire([hourly], at(1, 8));
     store.close();
-    store = new SqliteStore(join(root, "agents.db")); // stopped for a day
+    store = new SqliteDatabase(join(root, "agents.db")); // stopped for a day
     expect(fire([hourly], at(2, 8))).toBe(1);
     expect(fire([hourly], at(2, 9))).toBe(0);
     expect(fire([hourly], at(2, 10))).toBe(1);

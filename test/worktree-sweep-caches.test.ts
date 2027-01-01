@@ -14,7 +14,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Gh } from "../src/adapters/out/git/sweep-exec.ts";
 import { planSweep } from "../src/adapters/out/git/sweep-plan.ts";
 import { ensureWorktree } from "../src/adapters/out/git/worktree.ts";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import { folderBlockers } from "../src/core/worktree/domain/model/folder-blockers.ts";
 import { fsProject } from "./support/agents.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";
@@ -60,7 +60,7 @@ describe("folderBlockers and tool caches", () => {
 
 describe("planSweep and tool caches", () => {
   let root: string;
-  let store: SqliteStore;
+  let store: SqliteDatabase;
   let marker: string;
   let oldPath: string | undefined;
 
@@ -85,7 +85,7 @@ describe("planSweep and tool caches", () => {
     chmodSync(join(guard, "gh"), 0o755);
     oldPath = process.env.PATH;
     process.env.PATH = `${guard}:${oldPath}`;
-    store = new SqliteStore(join(root, "agents.db"));
+    store = new SqliteDatabase(join(root, "agents.db"));
   });
   afterEach(() => {
     process.env.PATH = oldPath;

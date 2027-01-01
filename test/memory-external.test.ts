@@ -8,7 +8,7 @@ import { join } from "node:path";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import type { NoteResponse } from "../src/features/memory/adapters/in/mcp/note.response.ts";
 import { ChangeConflictError } from "../src/features/memory/domain/errors/change-conflict.error.ts";
@@ -970,7 +970,7 @@ describe("pnpm cli memory changes, confirm and reject", () => {
 
   /** A pending edit of the writer's `Short` note, stored in the CLI's database. */
   function proposeInDb(noteIdOf = idOf("Short")) {
-    const s = new SqliteStore(db);
+    const s = new SqliteDatabase(db);
     const c = s.memoryChanges.propose({
       id: "mc_cli",
       proposedAt: new Date().toISOString(),
@@ -988,7 +988,7 @@ describe("pnpm cli memory changes, confirm and reject", () => {
     return c;
   }
   const statusInDb = (id: string) => {
-    const s = new SqliteStore(db);
+    const s = new SqliteDatabase(db);
     const c = s.memoryChanges.get(id);
     s.close();
     return c?.status;
@@ -1007,7 +1007,7 @@ describe("pnpm cli memory changes, confirm and reject", () => {
   it("memory changes hides decided changes unless --all, and --json prints them", async () => {
     seed();
     const c = proposeInDb("n_000000000000");
-    const s = new SqliteStore(db);
+    const s = new SqliteDatabase(db);
     s.memoryChanges.decide(c.id, "rejected", "human", new Date().toISOString());
     s.close();
     expect((await cli("memory", "changes")).out).not.toContain(c.id);

@@ -1,6 +1,6 @@
 // What a file's dot suffix says: the folder it belongs in, the kind a folder
 // asks for, the name the file exports and what that export declares.
-import { type Place } from "./places.ts";
+import type { Place } from "./places.ts";
 
 /** The kinds of out port: the table of docs/standards/components.md. */
 export const PORT_KINDS: readonly string[] = [

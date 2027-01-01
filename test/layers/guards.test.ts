@@ -2,11 +2,10 @@
 // (guards.ts).
 import { posix } from "node:path";
 import { expect, it } from "vitest";
-import { applyOldNames } from "./old-names.ts";
 import { findViolations } from "./rules.ts";
 import { importing, TASK } from "./samples.ts";
 
-const STORE_PORT = "src/main/store.ts";
+const STORE_PORT = "src/main/repositories.ts";
 
 it("an entry point in an entity folder imports no store", () => {
   const route = "src/adapters/in/http/task/a.ts";
@@ -28,16 +27,6 @@ it("an entry point in an entity folder imports no store", () => {
 /** Without the `import:` line an adapter also gets for naming `main`. */
 const storeViolations = (files: Record<string, string>) =>
   findViolations(files).filter((v) => !v.startsWith("import:"));
-
-it("a store import can be listed as an old name until it is gone", () => {
-  const file = "src/adapters/in/http/task/a.ts";
-  const listed = { [file]: [`store: ${STORE_PORT}`] };
-  const using = { [file]: importing(file, [STORE_PORT]) };
-  expect(applyOldNames(storeViolations(using), listed)).toEqual([]);
-  expect(applyOldNames(findViolations({ [file]: "" }), listed)).toEqual([
-    `old-name-gone: ${file} -> store: ${STORE_PORT}`,
-  ]);
-});
 
 it("only main and adapters/out import an adapter's repository", () => {
   const repository = "src/adapters/out/definitions/fs-agent.repository.ts";

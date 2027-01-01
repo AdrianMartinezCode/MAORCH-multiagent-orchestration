@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { MAX_HOOK_BYTES } from "../src/adapters/in/http/message/post-webhook-message.route.ts";
 import { claudePrompt } from "../src/adapters/out/claude/args.ts";
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import type { AgentSpec } from "../src/core/agent/domain/model/agent-spec.ts";
 import { buildContext } from "../src/core/engine/turn-context.ts";
@@ -18,7 +18,7 @@ import { createApp } from "./support/app.ts";
 
 const PORT = 7777;
 let root: string;
-let store: SqliteStore;
+let store: SqliteDatabase;
 let app: Hono;
 let events: LiveEvent[];
 
@@ -29,7 +29,7 @@ beforeEach(() => {
     join(root, "agents", "researcher", "agent.md"),
     "---\nmodel: default\n---\nR.\n",
   );
-  store = new SqliteStore(join(root, "agents.db"));
+  store = new SqliteDatabase(join(root, "agents.db"));
   const bus = new EventBus();
   events = [];
   bus.subscribe((e) => events.push(e));

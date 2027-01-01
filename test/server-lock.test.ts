@@ -10,7 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { openDatabase } from "../src/adapters/out/sqlite/schema.ts";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import {
   lockDatabase,
   lockPath,
@@ -85,7 +85,7 @@ describe("a second server on the same database", () => {
   }
 
   it("exits without requeueing the turns the first one is running", async () => {
-    const store = new SqliteStore(db);
+    const store = new SqliteDatabase(db);
     enqueue(store, {
       thread: "t1",
       from: "human",
@@ -103,7 +103,7 @@ describe("a second server on the same database", () => {
 
     expect(code).toBe(1);
     expect(err.join("\n")).toMatch(/another server/);
-    const after = new SqliteStore(db);
+    const after = new SqliteDatabase(db);
     expect(after.get(claimed?.id as string)?.status).toBe("claimed");
     after.close();
   });
@@ -153,7 +153,7 @@ describe("a second server on the same database", () => {
   });
 
   it("the server takes the lock, then repairs, then recovers", async () => {
-    const store = new SqliteStore(db);
+    const store = new SqliteDatabase(db);
     const order: string[] = [];
     const recover = store.recover.bind(store);
     store.recover = () => {

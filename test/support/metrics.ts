@@ -1,5 +1,5 @@
 // The metrics queries over a test's store, as `GET /api/metrics` asks them.
-import type { SqliteStore } from "../../src/adapters/out/sqlite/sqlite-store.ts";
+import type { SqliteDatabase } from "../../src/adapters/out/sqlite/sqlite-database.ts";
 import type {
   MetricsFilter,
   MetricsResult,
@@ -10,7 +10,7 @@ import { ListMetricsTurnsQuery } from "../../src/core/metrics/queries/list-metri
 import { metricsModule } from "../../src/main/metrics.module.ts";
 import { systemClock } from "../clock.ts";
 
-const queries = (store: SqliteStore) =>
+const queries = (store: SqliteDatabase) =>
   metricsModule({
     reader: store.metricsReader,
     listAgentSpecs: { execute: () => [] },
@@ -19,7 +19,7 @@ const queries = (store: SqliteStore) =>
 
 /** A roll-up with its scope as the query string writes it. */
 export function metricsOf(
-  store: SqliteStore,
+  store: SqliteDatabase,
   { scope, ...filter }: Omit<MetricsFilter, "scope"> & { scope?: string },
 ): MetricsResult {
   return queries(store).getMetrics.execute({
@@ -28,7 +28,7 @@ export function metricsOf(
 }
 
 export function metricsTurnsOf(
-  store: SqliteStore,
+  store: SqliteDatabase,
   filter: ListMetricsTurnsQuery["filter"] = {},
 ): { rows: MetricsTurnRow[] } {
   return queries(store).listMetricsTurns.execute(

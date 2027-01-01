@@ -10,7 +10,7 @@ import Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { FsAgentFolderReader as Agent } from "../../../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import { FakeModel } from "../../../src/adapters/out/fake/fake-model.ts";
-import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../../../src/adapters/out/sqlite/sqlite-database.ts";
 import { GIVE_FEEDBACK } from "../../../src/features/feedback/adapters/in/turn/rate-task.tool.ts";
 import {
   FEEDBACK_MIGRATION,
@@ -34,10 +34,10 @@ const ROOT = join(import.meta.dirname, "..", "..", "..");
 const AGENTS = join(ROOT, "agents");
 
 let dir: string;
-let store: SqliteStore;
+let store: SqliteDatabase;
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), "agent-rating-"));
-  store = new SqliteStore(join(dir, "agents.db"));
+  store = new SqliteDatabase(join(dir, "agents.db"));
 });
 afterEach(() => {
   store.close();

@@ -4,9 +4,9 @@
 import type { CliValues, traceLimits } from "../adapters/in/cli/arguments.ts";
 import type { MainIO } from "../adapters/in/cli/command-context.ts";
 import { EventBus } from "../adapters/out/memory/event-bus.ts";
-import { SqliteStore } from "../adapters/out/sqlite/sqlite-store.ts";
-import { systemClock } from "../adapters/out/system/clock.ts";
+import { SqliteDatabase } from "../adapters/out/sqlite/sqlite-database.ts";
 import { systemIds } from "../adapters/out/system/ids.ts";
+import { systemClock } from "../adapters/out/system/system-clock.ts";
 import { approvalModule } from "./approval.module.ts";
 import { entitiesOf } from "./cli-entities.ts";
 import { type StartedTasks, taskDeps } from "./cli-task-deps.ts";
@@ -28,7 +28,7 @@ export function openCliContext(
   limits: ReturnType<typeof traceLimits>,
   io: MainIO,
 ) {
-  const store = new SqliteStore(values.db, limits);
+  const store = new SqliteDatabase(values.db, limits);
   // No listeners here: a command's events reach nobody.
   const events = new EventBus();
   const reads = readsModule(store);

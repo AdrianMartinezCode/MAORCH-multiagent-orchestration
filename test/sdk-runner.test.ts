@@ -11,7 +11,7 @@ import type { QueryFn } from "../src/adapters/out/claude/claude-sdk.runner.ts";
 import { WRAP_UP_PROMPT } from "../src/adapters/out/claude/sdk-budget.ts";
 import { sdkOptions } from "../src/adapters/out/claude/sdk-options.ts";
 import { loadAgents } from "../src/adapters/out/definitions/agents.ts";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import type { AgentSpec } from "../src/core/agent/domain/model/agent-spec.ts";
 import type { AgentRunner } from "../src/core/engine/agent.runner.ts";
@@ -30,7 +30,7 @@ import { withToolUse } from "./support/tool-calls.ts";
 
 let root: string;
 let agentsDir: string;
-let store: SqliteStore;
+let store: SqliteDatabase;
 
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "sdk-runner-test-"));
@@ -41,7 +41,7 @@ beforeEach(() => {
     join(agentsDir, "coder", "agent.md"),
     "---\nroute: claude-code\nrunner: sdk\nworkspace: repo\nmodel: sonnet\nbash: [ls]\nsubagents: true\n---\nCode.\n",
   );
-  store = new SqliteStore(join(root, "agents.db"));
+  store = new SqliteDatabase(join(root, "agents.db"));
 });
 
 afterEach(() => {

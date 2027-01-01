@@ -2,8 +2,8 @@ import { expect, it } from "vitest";
 import type { CheckAgentExistsPort } from "../../../src/core/agent/ports/in/check-agent-exists.port.ts";
 import type { Schedule } from "../../../src/core/schedule/domain/model/schedule.ts";
 import type { IdGenerator } from "../../../src/core/shared/id.generator.ts";
+import type { Repositories } from "../../../src/main/repositories.ts";
 import { scheduleModule } from "../../../src/main/schedule.module.ts";
-import type { Store } from "../../../src/main/store.ts";
 import { FakeClock } from "../fakes/fake-clock.ts";
 import { FakeScheduleRepository } from "../fakes/fake-schedule.repository.ts";
 import { InMemoryMessageQueue } from "../fakes/in-memory-message.queue.ts";
@@ -48,7 +48,7 @@ const hourly = (name: string, to = "worker"): Schedule => ({
 /** `broken`: the queue refuses every message. */
 function setup({ broken = false } = {}) {
   const schedules = new FakeScheduleRepository();
-  const store: Pick<Store, "schedules" | "transaction"> = {
+  const store: Pick<Repositories, "schedules" | "transaction"> = {
     schedules,
     transaction: <T>(work: () => T): T => work(),
   };

@@ -2,6 +2,6 @@
 // the code that opens it and passes those fields on names this; a module names
 // in its own deps the repositories it uses.
 
-import type { SqliteStore } from "../adapters/out/sqlite/sqlite-store.ts";
+import type { SqliteDatabase } from "../adapters/out/sqlite/sqlite-database.ts";
 
-export type Store = Pick<SqliteStore, keyof SqliteStore>;
+export type Repositories = Pick<SqliteDatabase, keyof SqliteDatabase>;

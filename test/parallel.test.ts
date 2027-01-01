@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { loadAgents } from "../src/adapters/out/definitions/agents.ts";
 import { FakeModel } from "../src/adapters/out/fake/fake-model.ts";
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import type { AgentFolderReader } from "../src/core/agent/ports/out/agent-folder.reader.ts";
 import type { EventPublisher } from "../src/core/shared/event.publisher.ts";
@@ -26,13 +26,13 @@ import { withToolCalls } from "./support/tool-calls.ts";
 // Parallel turns (ADR 0050) and the instance rule (ADR 0049) with models that wait.
 
 let root: string;
-let store: SqliteStore;
+let store: SqliteDatabase;
 /** "start:<body>" / "end:<body>", in the order they happened. */
 let log: string[];
 
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "parallel-test-"));
-  store = new SqliteStore(join(root, "agents.db"));
+  store = new SqliteDatabase(join(root, "agents.db"));
   log = [];
   model = slow;
   for (const [id, kind] of [

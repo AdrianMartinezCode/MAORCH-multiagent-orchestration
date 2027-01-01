@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import type { GateInput } from "../src/core/gate/domain/model/gate-input.ts";
 import { auditDetail } from "../src/core/gate/domain/model/gate-result.ts";
 import { main } from "../src/main/cli-main.ts";
@@ -33,7 +33,7 @@ async function cli(...args: string[]) {
 
 /** Audits one decision of builder; returns its id. */
 async function audited(mode: "all" | "off", tainted: boolean): Promise<number> {
-  const store = new SqliteStore(db);
+  const store = new SqliteDatabase(db);
   const deps = prologDeps({
     engine,
     rulesDir: RULES_DIR,
@@ -135,7 +135,7 @@ describe("gate trace", () => {
   it("prints the stored trace as it is with --json", async () => {
     const id = await audited("all", true);
     const { out } = await cli("gate", "trace", String(id), "--json");
-    const store = new SqliteStore(db);
+    const store = new SqliteDatabase(db);
     const traceId = store.decisions.find(id)?.traceId ?? null;
     const stored = traceId === null ? null : store.gateTraces.read(traceId);
     store.close();

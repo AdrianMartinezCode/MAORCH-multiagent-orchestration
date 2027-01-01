@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../../../src/adapters/out/sqlite/sqlite-database.ts";
 import { main } from "../../../src/main/cli-main.ts";
 import { seedTask } from "../../support/seed-task.ts";
 import { judge } from "./label-seed.ts";
@@ -15,8 +15,8 @@ let root: string;
 let dbFile: string;
 
 /** Opens the database for one step; the command opens its own. */
-function withStore<T>(work: (store: SqliteStore) => T): T {
-  const store = new SqliteStore(dbFile);
+function withStore<T>(work: (store: SqliteDatabase) => T): T {
+  const store = new SqliteDatabase(dbFile);
   try {
     return work(store);
   } finally {

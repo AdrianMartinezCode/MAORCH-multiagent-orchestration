@@ -4,7 +4,7 @@ import { join } from "node:path";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { listenLocal } from "../src/adapters/in/http/start.ts";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import type { LogRow } from "../src/core/gate/domain/model/log-row.ts";
 import { systemClock } from "./clock.ts";
@@ -17,12 +17,12 @@ const BASE = `http://127.0.0.1:${PORT}`;
 const auth = { authorization: `Bearer ${TOKEN}` };
 
 let root: string;
-let store: SqliteStore;
+let store: SqliteDatabase;
 let app: Hono;
 
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "server-test-"));
-  store = new SqliteStore(join(root, "agents.db"));
+  store = new SqliteDatabase(join(root, "agents.db"));
   const agentsDir = join(root, "agents");
   for (const [id, frontmatter] of [
     ["planner", "name: Planner\nmodel: default\ncan_message: [writer]"],

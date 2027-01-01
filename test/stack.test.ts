@@ -14,7 +14,7 @@ import {
   type FakeScript,
 } from "../src/adapters/out/fake/fake-model.ts";
 import { ensureWorktree } from "../src/adapters/out/git/worktree.ts";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import type { TurnOutcome } from "../src/core/turn/domain/model/turn.ts";
 import { type Stack, startStack } from "../src/main/stack.ts";
 import { gitRepo } from "./git.ts";
@@ -26,7 +26,7 @@ import { seedTask } from "./support/seed-task.ts";
 const FAKE = join(import.meta.dirname, "fixtures", "fake-claude.mjs");
 
 let root: string;
-let store: SqliteStore;
+let store: SqliteDatabase;
 let stack: Stack | undefined;
 
 beforeEach(() => {
@@ -45,7 +45,7 @@ beforeEach(() => {
       `---\n${md}\n---\nPrompt.\n`,
     );
   }
-  store = new SqliteStore(join(root, "data", "agents.db"));
+  store = new SqliteDatabase(join(root, "data", "agents.db"));
 });
 
 afterEach(async () => {

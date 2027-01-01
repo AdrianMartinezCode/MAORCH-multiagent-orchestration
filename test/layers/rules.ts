@@ -1,5 +1,5 @@
 // The layer and naming rules, as pure functions over file paths and sources.
-// Used by test/layers.test.ts and scripts/layers-legacy-prune.ts.
+// Used by test/layers.test.ts.
 //
 // There is one layout, entity-first (ADR 0206, docs/standards):
 // core/<entity>/{domain/{model,errors},ports/{in,out},commands/<use-case>,
@@ -29,13 +29,12 @@
 // - A *.use-case.ts class implements a …Port, a port in ports/in extends
 //   UseCase of a command or a query, and every use case has a test
 //   (test/core/<entity>/<use-case>.test.ts).
-// - A moved adapter keeps its old names until they are renamed:
-//   test/layers-old-names.json lists them per file, with any other violation
-//   waiting for a later epic, and only shrinks.
+// - There is no list of exceptions: a file that breaks a rule is fixed, or the
+//   standard changes first.
 //
 // The rules sit in this folder: places.ts (where a file sits), imports.ts (what
-// it may import and call), naming.ts and suffixes.ts (what it is called),
-// guards.ts (who may import what) and old-names.ts (the list).
+// it may import and call), naming.ts and suffixes.ts (what it is called) and
+// guards.ts (who may import what).
 import { maskComments } from "../../scripts/lib/specifiers.ts";
 import {
   BUILDS_REPOSITORIES,

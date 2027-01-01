@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { FsAgentFolderReader } from "../../../src/adapters/out/definitions/fs-agent-folder.reader.ts";
-import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../../../src/adapters/out/sqlite/sqlite-database.ts";
 import { SqliteUnitOfWork } from "../../../src/adapters/out/sqlite/sqlite-unit-of-work.ts";
 import { systemIds } from "../../../src/adapters/out/system/ids.ts";
 import type { CommitTurnCommand } from "../../../src/core/engine/commit-turn/commit-turn.command.ts";
@@ -55,7 +55,7 @@ class FakeThreadContext implements GetThreadContextPort {
 /** The real release, recording what it was asked. */
 class RecordingReleaseTurn implements ReleaseTurnPort {
   readonly errors: string[] = [];
-  constructor(private readonly store: SqliteStore) {}
+  constructor(private readonly store: SqliteDatabase) {}
   execute(command: ReleaseTurnCommand): TurnResult {
     this.errors.push(command.error);
     return new ReleaseTurnUseCase(
@@ -66,7 +66,7 @@ class RecordingReleaseTurn implements ReleaseTurnPort {
 }
 
 const newFakes = (root: string) => {
-  const store = new SqliteStore(join(root, "agents.db"));
+  const store = new SqliteDatabase(join(root, "agents.db"));
   return {
     root,
     store,

@@ -17,7 +17,7 @@ import { applySweep } from "../src/adapters/out/git/sweep-apply.ts";
 import type { Gh } from "../src/adapters/out/git/sweep-exec.ts";
 import { planSweep } from "../src/adapters/out/git/sweep-plan.ts";
 import { ensureWorktree } from "../src/adapters/out/git/worktree.ts";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import type { NewTask } from "../src/core/task/domain/model/task.ts";
 import { sameRepo } from "../src/core/worktree/domain/model/push-scan.ts";
 import type { SweepEntry } from "../src/core/worktree/domain/model/sweep-report.ts";
@@ -38,7 +38,7 @@ let repo: string;
 let agents: string;
 let trees: string;
 let base: string;
-let store: SqliteStore;
+let store: SqliteDatabase;
 let marker: string;
 let oldPath: string | undefined;
 
@@ -101,7 +101,7 @@ beforeEach(() => {
   git(repo, "push", "-q", "origin", "main");
   agent("res", "kind: instantiated\n");
   agent("dev");
-  store = new SqliteStore(join(root, "agents.db"));
+  store = new SqliteDatabase(join(root, "agents.db"));
 });
 afterEach(() => {
   process.env.PATH = oldPath;

@@ -8,7 +8,7 @@ import type { ThreadReader } from "../../src/core/message/ports/out/thread.reade
 import { SweepWorktreesCommand } from "../../src/core/worktree/commands/sweep-worktrees/sweep-worktrees.command.ts";
 import { ListWorktreesQuery } from "../../src/core/worktree/queries/list-worktrees/list-worktrees.query.ts";
 import { threadReadsModule } from "../../src/main/message.module.ts";
-import type { Store } from "../../src/main/store.ts";
+import type { Repositories } from "../../src/main/repositories.ts";
 import { taskReadsModule } from "../../src/main/task-lifecycle.module.ts";
 import {
   keptAfterTimeoutModule,
@@ -18,7 +18,7 @@ import {
 } from "../../src/main/worktree.module.ts";
 
 /** The task reads the worktree module takes, as `main` builds them. */
-const taskReads = (tasks: Store["tasks"]) => {
+const taskReads = (tasks: Repositories["tasks"]) => {
   const reads = taskReadsModule(tasks);
   return { ...reads, ...keptAfterTimeoutModule(reads) };
 };
@@ -29,7 +29,7 @@ export const listInstances = ({
   specs,
   worktreesDir,
 }: {
-  store: Pick<Store, "tasks"> & Pick<ThreadReader, "threadMessages">;
+  store: Pick<Repositories, "tasks"> & Pick<ThreadReader, "threadMessages">;
   specs: readonly AgentSpec[];
   worktreesDir: string;
 }) =>
@@ -48,7 +48,7 @@ export const runSweep = ({
   signal,
   ...options
 }: {
-  store: Pick<Store, "tasks"> & Pick<ThreadReader, "threadMessages">;
+  store: Pick<Repositories, "tasks"> & Pick<ThreadReader, "threadMessages">;
   specs: () => readonly AgentSpec[];
   worktreesDir: string;
   dataDir: string;
@@ -67,7 +67,7 @@ export const runSweep = ({
 
 /** What the sweep asks, answered from `store`. */
 export const sweepPorts = (
-  store: Pick<Store, "tasks"> & Pick<ThreadReader, "threadMessages">,
+  store: Pick<Repositories, "tasks"> & Pick<ThreadReader, "threadMessages">,
 ): SweepPorts =>
   worktreeModule({
     ...taskReads(store.tasks),

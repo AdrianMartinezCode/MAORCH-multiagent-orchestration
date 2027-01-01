@@ -19,7 +19,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mapAgyCall } from "../src/adapters/out/antigravity/tool-map.ts";
 import { FsAgentFolderReader as Agent } from "../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import { OpenTurnRegistry } from "../src/core/engine/open-turn.registry.ts";
 import type { OpenTurn } from "../src/core/engine/open-turn.ts";
@@ -42,7 +42,7 @@ type Ledger = { hookCalls: { tool: string; key: string; decision: string }[] };
 
 let root: string;
 let wt: string;
-let store: SqliteStore;
+let store: SqliteDatabase;
 let turns: OpenTurnRegistry;
 let app: Hono;
 let agy: OpenTurn;
@@ -54,7 +54,7 @@ beforeEach(() => {
   for (const dir of [wt, `${wt}-evil`, join(root, "outside")]) mkdirSync(dir);
   mkdirSync(join(wt, "sub"));
   symlinkSync(join(root, "outside"), join(wt, "link"));
-  store = new SqliteStore(join(root, "agents.db"));
+  store = new SqliteDatabase(join(root, "agents.db"));
   const agentsDir = join(root, "agents");
   const define = (name: string, frontmatter: string) => {
     const dir = join(agentsDir, name);

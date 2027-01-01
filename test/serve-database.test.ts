@@ -16,7 +16,7 @@ import { join, resolve } from "node:path";
 import Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { freePort } from "../src/adapters/in/http/start.ts";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import { exited, holdWriteLock } from "./db-lock.ts";
 import { enqueue } from "./support/messages.ts";
 
@@ -95,8 +95,8 @@ afterEach(async () => {
 });
 
 /** Runs `fn` on a connection of our own, closed again at once. */
-function withStore<T>(fn: (store: SqliteStore) => T): T {
-  const store = new SqliteStore(db);
+function withStore<T>(fn: (store: SqliteDatabase) => T): T {
+  const store = new SqliteDatabase(db);
   try {
     return fn(store);
   } finally {

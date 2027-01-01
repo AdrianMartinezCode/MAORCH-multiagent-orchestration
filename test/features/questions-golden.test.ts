@@ -20,7 +20,7 @@ import { newEffectSink } from "../../src/core/engine/tool-call/tool-call-chain.t
 import type { ToolCallContext } from "../../src/core/engine/tool-call/tool-call-context.ts";
 import type { GateResult } from "../../src/core/gate/domain/model/gate-result.ts";
 import { main } from "../../src/main/cli-main.ts";
-import type { Store } from "../../src/main/store.ts";
+import type { Repositories } from "../../src/main/repositories.ts";
 import { ALLOW, ASK, DENY, World } from "../chain/world.ts";
 import { systemClock } from "../clock.ts";
 import { prolog } from "../prolog.ts";
@@ -36,7 +36,7 @@ const heldByCall = (ctx: ToolCallContext) => ctx.questions;
 /** The questions a Claude Code turn holds until it commits. */
 const heldByTurn = (turn: OpenTurn) => turn.questions;
 /** The stored questions. */
-const questionsOf = (store: Store) => store.questions;
+const questionsOf = (store: Repositories) => store.questions;
 // ---------------------------------------------------------------------------
 
 const BASE = "http://127.0.0.1:7777";

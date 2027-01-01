@@ -8,7 +8,7 @@ import { join } from "node:path";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { FsAgentFolderReader as Agent } from "../src/adapters/out/definitions/fs-agent-folder.reader.ts";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import type { AgentSpec } from "../src/core/agent/domain/model/agent-spec.ts";
 import {
@@ -29,7 +29,7 @@ import { featuresApi } from "./support/tasks.ts";
 
 let root: string;
 let agentsDir: string;
-let store: SqliteStore;
+let store: SqliteDatabase;
 
 const write = (path: string, text: string) => {
   mkdirSync(join(path, ".."), { recursive: true });
@@ -51,7 +51,7 @@ const tmpl = (name: string, extra: string) =>
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "adaptive-tools-"));
   agentsDir = join(root, "agents");
-  store = new SqliteStore(join(root, "agents.db"));
+  store = new SqliteDatabase(join(root, "agents.db"));
   for (const id of ["lead", "planner", "builder", "reviewer", "ops"]) agent(id);
   write(
     join(root, "teams", "dev", "team.md"),

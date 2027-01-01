@@ -8,7 +8,7 @@ import type { Task } from "../src/core/task/domain/model/task.ts";
 import { actingWorkspace } from "../src/core/task/domain/model/task-workspace.ts";
 import { FindDelegationFactsQuery } from "../src/core/task/queries/find-delegation-facts/find-delegation-facts.query.ts";
 import { FindDelegationFactsUseCase } from "../src/core/task/queries/find-delegation-facts/find-delegation-facts.use-case.ts";
-import type { Store } from "../src/main/store.ts";
+import type { Repositories } from "../src/main/repositories.ts";
 
 const spec = (id: string, extra: Partial<AgentSpec> = {}) =>
   ({
@@ -37,9 +37,12 @@ const store = (...tasks: Task[]) =>
       openCount: () => 0,
       children: () => [],
     },
-  }) as unknown as Pick<Store, "tasks">;
+  }) as unknown as Pick<Repositories, "tasks">;
 
-const delegationFacts = ({ tasks }: Pick<Store, "tasks">, thread: string) =>
+const delegationFacts = (
+  { tasks }: Pick<Repositories, "tasks">,
+  thread: string,
+) =>
   new FindDelegationFactsUseCase(tasks).execute(
     new FindDelegationFactsQuery("builder", thread),
   );

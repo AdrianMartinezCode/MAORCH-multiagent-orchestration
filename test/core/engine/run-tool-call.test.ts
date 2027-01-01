@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { expect, it, onTestFinished, vi } from "vitest";
 import { FsAgentFolderReader } from "../../../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import { EventBus } from "../../../src/adapters/out/memory/event-bus.ts";
-import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../../../src/adapters/out/sqlite/sqlite-database.ts";
 import {
   RunToolCallCommand,
   type ToolScope,
@@ -34,7 +34,7 @@ const chain = () => {
       `---\nmodel: m\ncan_message: [${canMessage}]\n---\nYou are ${id}.\n`,
     );
   }
-  const store = new SqliteStore(join(root, "agents.db"));
+  const store = new SqliteDatabase(join(root, "agents.db"));
   onTestFinished(() => {
     store.close();
     rmSync(root, { recursive: true, force: true });

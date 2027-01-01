@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import { Approval } from "../src/core/approval/domain/model/approval.ts";
 import type { ApprovalRepository } from "../src/core/approval/ports/out/approval.repository.ts";
 import { anApproval } from "./core/fakes/an-approval.ts";
@@ -20,7 +20,7 @@ const implementations: [string, () => Opened][] = [
     "SqliteApprovalRepository",
     () => {
       const dir = mkdtempSync(join(tmpdir(), "approvals-contract-"));
-      const store = new SqliteStore(join(dir, "agents.db"));
+      const store = new SqliteDatabase(join(dir, "agents.db"));
       return {
         approvals: store.approvals,
         close: () => {

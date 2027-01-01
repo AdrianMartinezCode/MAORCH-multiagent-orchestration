@@ -15,7 +15,7 @@ import {
 import { join, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import { ExternalCaller } from "../src/core/external-caller/domain/model/external-caller.ts";
 import { wireFeatures } from "../src/main/features.ts";
@@ -25,7 +25,7 @@ import { fakeResearcher } from "./fake-researcher.ts";
 export type TasksSandbox = {
   url: string;
   port: number;
-  store: SqliteStore;
+  store: SqliteDatabase;
   /** The bearer token of `external:term`. */
   externalToken: string;
   close: () => Promise<void>;
@@ -80,7 +80,7 @@ export async function startTasksSandbox(opts: {
   gitWorkspace(join(root, "workspace"));
   // Opening the database reads the features' migrations.
   wireFeatures();
-  const store = new SqliteStore(join(root, "agents.db"));
+  const store = new SqliteDatabase(join(root, "agents.db"));
   const externalToken = systemIds.token();
   store.externals.add(
     ExternalCaller.create({ name: "term", at: new Date().toISOString() }),

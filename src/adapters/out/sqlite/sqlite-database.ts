@@ -74,7 +74,7 @@ function threadMessages(
  * The tasks and messages of an existing database, opened read only: no
  * migration, no journal mode change, and a missing file is not created.
  */
-export function openReadOnlyStore(path: string) {
+export function openReadOnlyDatabase(path: string) {
   if (!existsSync(path)) throw new Error(`no database at ${path}`);
   const db = new Database(path, { readonly: true, fileMustExist: true });
   return {
@@ -87,9 +87,9 @@ export function openReadOnlyStore(path: string) {
 // The feature repositories (`plans`, `feedback`, ...) are built from the shared
 // database by each feature's `stores` slot in the constructor; this merge gives
 // the class their types without naming a feature.
-export interface SqliteStore extends FeatureRepositories {}
+export interface SqliteDatabase extends FeatureRepositories {}
 
-export class SqliteStore
+export class SqliteDatabase
   implements MessageQueue, AuditLog, Transactional, ThreadReader
 {
   private readonly db: Database.Database;

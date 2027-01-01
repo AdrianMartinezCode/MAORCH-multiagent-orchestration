@@ -12,7 +12,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../../../src/adapters/out/sqlite/sqlite-database.ts";
 import { systemIds } from "../../../src/adapters/out/system/ids.ts";
 import { GitTrialWorkspaceGateway } from "../../../src/features/evals/adapters/out/git/git-trial-workspace.gateway.ts";
 import { ShellCheckCommandGateway } from "../../../src/features/evals/adapters/out/process/shell-check-command.gateway.ts";
@@ -33,7 +33,7 @@ import { moveTask } from "../../support/seed-task.ts";
 import { withTasks } from "../../support/tasks.ts";
 
 let root: string;
-let store: SqliteStore;
+let store: SqliteDatabase;
 let agentsDir: string;
 let worktreesDir: string;
 
@@ -62,7 +62,7 @@ beforeEach(() => {
   gitRepo(join(root, "repos", "default"));
   gitRepo(join(root, "repos", "other"));
   gitRepo(join(root, "data", "evals", "workspaces", "e_1", "case-1"));
-  store = new SqliteStore(join(root, "agents.db"));
+  store = new SqliteDatabase(join(root, "agents.db"));
 });
 
 afterEach(() => {

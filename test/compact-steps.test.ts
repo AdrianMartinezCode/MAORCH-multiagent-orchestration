@@ -9,7 +9,7 @@ import Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { repairSteps } from "../src/adapters/out/sqlite/compact-steps.ts";
 import { openDatabase } from "../src/adapters/out/sqlite/schema.ts";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 
 let dir: string;
 let path: string;
@@ -100,7 +100,7 @@ describe("the steps repair", () => {
     seed(first, 3, 2000);
     first.close();
 
-    const store = new SqliteStore(path);
+    const store = new SqliteDatabase(path);
     store.close();
     const cliDb = openDatabase(path);
     expect(dataOf(cliDb, "m0").decision.detail).toBeDefined();
@@ -108,7 +108,7 @@ describe("the steps repair", () => {
     cliDb.close();
 
     const serve = collect();
-    const repairing = new SqliteStore(path);
+    const repairing = new SqliteDatabase(path);
     repairing.repairSteps(serve.log);
     repairing.close();
     const db = openDatabase(path);
@@ -152,7 +152,7 @@ describe("the steps repair", () => {
   });
 
   it("the store's repair logs a failure and does not throw", () => {
-    const store = new SqliteStore(path);
+    const store = new SqliteDatabase(path);
     const lines: string[] = [];
     store.close();
     store.repairSteps((l) => lines.push(l));

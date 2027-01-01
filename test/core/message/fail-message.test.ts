@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../../../src/adapters/out/sqlite/sqlite-database.ts";
 import { SqliteUnitOfWork } from "../../../src/adapters/out/sqlite/sqlite-unit-of-work.ts";
 import { FailMessageCommand } from "../../../src/core/message/commands/fail-message/fail-message.command.ts";
 import { FailMessageUseCase } from "../../../src/core/message/commands/fail-message/fail-message.use-case.ts";
@@ -18,7 +18,7 @@ it("fails the message with the reason", () => {
 });
 
 it("is rolled back when the unit of work throws after it", () => {
-  const store = new SqliteStore(":memory:");
+  const store = new SqliteDatabase(":memory:");
   store.enqueue(aMessage());
   const fail = new FailMessageUseCase(store);
   expect(() =>

@@ -24,7 +24,7 @@ import {
 } from "../src/adapters/out/git/sweep-in-use.ts";
 import { planSweep } from "../src/adapters/out/git/sweep-plan.ts";
 import { ensureWorktree } from "../src/adapters/out/git/worktree.ts";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import type { SweepPlan } from "../src/core/worktree/domain/model/sweep-plan.ts";
 import type { SweepEntry } from "../src/core/worktree/domain/model/sweep-report.ts";
 import { fsProject } from "./support/agents.ts";
@@ -46,7 +46,7 @@ let repo: string;
 let agents: string;
 let trees: string;
 let files: string;
-let store: SqliteStore;
+let store: SqliteDatabase;
 let marker: string;
 let oldPath: string | undefined;
 
@@ -101,7 +101,7 @@ beforeEach(() => {
     "res/agent.md",
     "---\nroute: claude-code\nworkspace: repo\nkind: instantiated\n---\nRead.\n",
   );
-  store = new SqliteStore(join(root, "agents.db"));
+  store = new SqliteDatabase(join(root, "agents.db"));
 });
 afterEach(() => {
   process.env.PATH = oldPath;

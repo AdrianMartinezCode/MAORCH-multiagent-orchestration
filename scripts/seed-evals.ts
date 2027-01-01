@@ -5,7 +5,7 @@
 // "this week" and "last week". Profile-missing agents come from the sandbox
 // project, which leaves the `operator` profile out (scripts/sandbox-ui.ts).
 import Database from "better-sqlite3";
-import type { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import type { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import { splitOf } from "../src/features/evals/domain/model/judge.ts";
 // Adds the evals repositories to the store's type.
 import type {} from "../src/features/evals/ports/out/evals.repository.ts";
@@ -37,7 +37,7 @@ const SHA_COVERS = "0f1e2d3c4b5a69788796a5b4c3d2e1f001122334";
  * the rest, with a few judge verdicts that go against the caller's rating.
  */
 function seedJudges(
-  store: SqliteStore,
+  store: SqliteDatabase,
   made: { id: string; agent: string; state: Spec["state"] }[],
   ratings: { id: string; rating: string }[],
 ): void {
@@ -120,7 +120,7 @@ function seedJudges(
   }
 }
 
-export function seedEvals(store: SqliteStore, path: string): void {
+export function seedEvals(store: SqliteDatabase, path: string): void {
   const t = store.tasks;
   const dates: { id: string; at: string }[] = [];
   const ratings: { id: string; agent: string; rating: string; at: string }[] =
@@ -375,7 +375,7 @@ export function seedEvals(store: SqliteStore, path: string): void {
  * it, to show that it is printed as typed.
  */
 function seedReports(
-  store: SqliteStore,
+  store: SqliteDatabase,
   made: { id: string; agent: string; state: Spec["state"] }[],
 ): void {
   const mine = (agent: string) => made.filter((m) => m.agent === agent);

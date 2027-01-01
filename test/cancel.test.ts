@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import {
   CANCELLED,
@@ -182,6 +182,6 @@ describe("POST /api/threads/:id/cancel and cli cancel", () => {
     expect(out.at(-1)).toBe("cancelled 1 message(s) in thread t1");
     expect(await cli("cancel", "t1")).toBe(0);
     expect(out.at(-1)).toBe("nothing to cancel in thread t1");
-    h.store = new SqliteStore(h.dbPath);
+    h.store = new SqliteDatabase(h.dbPath);
   });
 });

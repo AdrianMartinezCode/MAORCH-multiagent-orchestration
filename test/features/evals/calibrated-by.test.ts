@@ -5,8 +5,8 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { openDatabase } from "../../../src/adapters/out/sqlite/schema.ts";
+import { SqliteDatabase } from "../../../src/adapters/out/sqlite/sqlite-database.ts";
 import { SqliteDecisionReader } from "../../../src/adapters/out/sqlite/sqlite-decision.reader.ts";
-import { SqliteStore } from "../../../src/adapters/out/sqlite/sqlite-store.ts";
 import { systemIds } from "../../../src/adapters/out/system/ids.ts";
 import type {
   EvalRunView,
@@ -225,12 +225,12 @@ describe("calibratedBy over HTTP", () => {
   const agentsDir = resolve("agents");
 
   let root: string;
-  let store: SqliteStore;
+  let store: SqliteDatabase;
   let db: ReturnType<typeof openDatabase>;
 
   beforeEach(() => {
     root = mkdtempSync(join(tmpdir(), "evals-calibrated-by-"));
-    store = new SqliteStore(join(root, "agents.db"));
+    store = new SqliteDatabase(join(root, "agents.db"));
     // A second connection to the same file seeds tasks.
     db = openDatabase(join(root, "agents.db"));
     // `researcher` is scored by the writer profile, which has judge dimensions.

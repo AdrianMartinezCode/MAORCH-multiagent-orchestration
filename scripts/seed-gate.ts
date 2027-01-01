@@ -5,7 +5,7 @@
 // "Trace not recorded" and Re-evaluate.
 import { join } from "node:path";
 import { loadSpecs } from "../src/adapters/out/definitions/agents.ts";
-import type { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import type { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import { PrologEngine } from "../src/adapters/out/swipl/engine.ts";
 import { PrologActionPolicy } from "../src/adapters/out/swipl/prolog-action.policy.ts";
 import { PrologRules } from "../src/adapters/out/swipl/rules.ts";
@@ -14,7 +14,7 @@ import { auditDetail } from "../src/core/gate/domain/model/gate-result.ts";
 
 const ROOT = join(import.meta.dirname, "..");
 
-export async function seedGate(store: SqliteStore): Promise<void> {
+export async function seedGate(store: SqliteDatabase): Promise<void> {
   const agentsDir = join(ROOT, "agents");
   const engine = await PrologEngine.start();
   const rules = new PrologRules(

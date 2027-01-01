@@ -15,7 +15,7 @@ import { freePort, listenLocal } from "../src/adapters/in/http/start.ts";
 import type { QueryFn } from "../src/adapters/out/claude/claude-sdk.runner.ts";
 import { loadAgents } from "../src/adapters/out/definitions/agents.ts";
 import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
-import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import type { AgentRunner } from "../src/core/engine/agent.runner.ts";
 import type { CommitTurnPort } from "../src/core/engine/commit-turn/commit-turn.port.ts";
@@ -44,7 +44,7 @@ const FAKE_AGY = join(import.meta.dirname, "fixtures", "fake-agy.mjs");
 
 let root: string;
 let agentsDir: string;
-let store: SqliteStore;
+let store: SqliteDatabase;
 let turns: OpenTurnRegistry;
 let bus: EventBus;
 let server: { close: () => Promise<void> };
@@ -66,7 +66,7 @@ beforeEach(async () => {
   agentsDir = join(root, "agents");
   writeAgent("coder", "route: claude-code\nworkspace: repo");
   writeAgent("planner", "model: default\ncan_message: [coder]");
-  store = new SqliteStore(join(root, "agents.db"));
+  store = new SqliteDatabase(join(root, "agents.db"));
   turns = new OpenTurnRegistry(systemIds);
   bus = new EventBus();
   port = await freePort();
