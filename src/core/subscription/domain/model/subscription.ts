@@ -47,15 +47,18 @@ export const Subscription = {
 
   /**
    * The state a subscribe at `from` gives a known session that follows
-   * nothing: following starts from there (ADR 0118). Null keeps what is
-   * stored, for a new session or one that still follows something.
+   * nothing: following starts from there (ADR 0118), and its cursor never
+   * goes back. Null keeps what is stored, for a new session or one that
+   * still follows something.
    */
   restarted: (
     state: SubscriberState | null,
     followed: readonly Subscription[],
     from: number,
   ): SubscriberState | null =>
-    state && followed.length === 0 ? { ...state, taskCursor: from } : null,
+    state && followed.length === 0
+      ? { ...state, taskCursor: Math.max(state.taskCursor, from) }
+      : null,
 
   /** A bare `t_…` id means `task:t_…`. */
   normalizeTarget: (raw: string): string =>
