@@ -7,7 +7,6 @@ import {
   taskResponse,
 } from "../../../../../core/engine/task-tools/task.response.ts";
 import type { ChainContext } from "../../../../../core/engine/tool-call/interceptor.ts";
-import { DomainError } from "../../../../../core/shared/domain.error.ts";
 import type { ToolSpec } from "../../../../../core/turn/domain/model/tool-call.ts";
 import type { FeatureAction, FeatureTool } from "../../../../types.ts";
 import { AmendMemoryCommand } from "../../../commands/amend-memory/amend-memory.command.ts";
@@ -158,7 +157,7 @@ export const FEEDBACK_TOOLS: FeatureTool[] = FEEDBACK_TOOL_SPECS.map((t) => ({
   term: (action) => feedbackTerm(asFeedback(action)),
   prepare(action, ctx) {
     const ready = prepareFeedbackAction(asFeedback(action), ctx);
-    return "error" in ready ? ready : { action: asFeature(ready.action) };
+    return { action: asFeature(ready.action) };
   },
   // Written at once, like memory; a replayed note is "already saved" (ADR 0126).
   execute: (action, ctx) => runFeedbackTool(asFeedback(action), ctx),
@@ -171,58 +170,48 @@ export const FEEDBACK_TOOLS: FeatureTool[] = FEEDBACK_TOOL_SPECS.map((t) => ({
 function prepareFeedbackAction(
   action: FeedbackAction,
   ctx: ChainContext,
-): { action: FeedbackAction } | { error: string } {
+): { action: FeedbackAction } {
   if (action.kind === "feedback" && action.op !== "resolve") return { action };
   const id =
     action.kind === "amend_memory"
       ? action.feedbackId
       : String(action.args.feedback_id ?? "").trim();
-  try {
-    const feedback = ctx.features.feedback.findTriagedFeedback.execute(
-      new FindTriagedFeedbackQuery(id, ctx.trigger.thread),
-    );
-    if (action.kind === "amend_memory") {
-      return { action: { ...action, agent: feedback.agent } };
-    }
-    return { action };
-  } catch (e) {
-    if (e instanceof DomainError) return { error: e.message };
-    throw e;
+  const feedback = ctx.features.feedback.findTriagedFeedback.execute(
+    new FindTriagedFeedbackQuery(id, ctx.trigger.thread),
+  );
+  if (action.kind === "amend_memory") {
+    return { action: { ...action, agent: feedback.agent } };
   }
+  return { action };
 }
 
-/** Runs an allowed feedback action; the text starts with `error:` on failure. */
+/** Runs an allowed feedback action and answers it as text. */
 function runFeedbackTool(action: FeedbackAction, ctx: ChainContext): string {
-  try {
-    if (action.kind === "amend_memory") return amend(action, ctx);
-    const { feedback } = ctx.features;
-    if (action.op === "list") {
-      const { agent, status, limit } = action.args;
-      return JSON.stringify({
-        feedback: feedback.listFeedback.execute(
-          new ListFeedbackQuery("human", {
-            ...(typeof agent === "string" &&
-              agent.trim() && { agent: agent.trim() }),
-            ...(status !== undefined && { status }),
-            limit: curatorLimit(limit),
-          }),
-        ),
-      });
-    }
-    const id = String(action.args.feedback_id).trim();
-    if (action.op === "get") return details(id, ctx);
-    const status = feedback.resolveFeedback.execute(
-      new ResolveFeedbackCommand(id, ctx.trigger.thread, ctx.spec.id, {
-        status: action.args.status,
-        summary: action.args.summary,
-        tasks: action.args.tasks,
-      }),
-    );
-    return `feedback ${id} is ${status.status}`;
-  } catch (e) {
-    if (e instanceof DomainError) return `error: ${e.message}`;
-    throw e;
+  if (action.kind === "amend_memory") return amend(action, ctx);
+  const { feedback } = ctx.features;
+  if (action.op === "list") {
+    const { agent, status, limit } = action.args;
+    return JSON.stringify({
+      feedback: feedback.listFeedback.execute(
+        new ListFeedbackQuery("human", {
+          ...(typeof agent === "string" &&
+            agent.trim() && { agent: agent.trim() }),
+          ...(status !== undefined && { status }),
+          limit: curatorLimit(limit),
+        }),
+      ),
+    });
   }
+  const id = String(action.args.feedback_id).trim();
+  if (action.op === "get") return details(id, ctx);
+  const status = feedback.resolveFeedback.execute(
+    new ResolveFeedbackCommand(id, ctx.trigger.thread, ctx.spec.id, {
+      status: action.args.status,
+      summary: action.args.summary,
+      tasks: action.args.tasks,
+    }),
+  );
+  return `feedback ${id} is ${status.status}`;
 }
 
 /** The feedback with its task and the rated agent's memory, as the curator reads it. */

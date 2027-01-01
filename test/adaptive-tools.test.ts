@@ -26,6 +26,7 @@ import { fsProject } from "./support/agents.ts";
 import { createApp } from "./support/app.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";
 import { featuresApi } from "./support/tasks.ts";
+import { toolAnswer } from "./support/tool-answer.ts";
 
 let root: string;
 let agentsDir: string;
@@ -100,11 +101,13 @@ const call = (
 ) => {
   const parsed = toAction({ id: "c1", name, args });
   if ("error" in parsed) return `error: ${parsed.error}`;
-  return runPlanTool(parsed.action as unknown as PlanAction, {
-    features: featuresApi({ store, project: fsProject(agentsDir) }),
-    spec: spec(who),
-    thread,
-  });
+  return toolAnswer(() =>
+    runPlanTool(parsed.action as unknown as PlanAction, {
+      features: featuresApi({ store, project: fsProject(agentsDir) }),
+      spec: spec(who),
+      thread,
+    }),
+  );
 };
 
 const plan = (op: PlanAction["op"], workflow: string) =>

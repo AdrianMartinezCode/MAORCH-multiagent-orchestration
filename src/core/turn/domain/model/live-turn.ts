@@ -57,23 +57,27 @@ export type LiveTurn = {
   readonly metrics?: TurnMetrics;
 };
 
-/** Keeps the running turns and their latest metrics; a finished turn is dropped. */
-export function trackLiveTurns(
-  turns: Map<string, LiveTurn>,
+/**
+ * A running turn and its latest metrics after an event, from the one before:
+ * `turn` is undefined when none runs under the message, as a finished turn is
+ * dropped. Null if the event does not concern a running turn.
+ */
+export function liveTurnAfter(
   e: LiveEvent,
-): void {
+  before: LiveTurn | undefined,
+): { messageId: string; turn: LiveTurn | undefined } | null {
   if (e.type === "turn_started") {
-    turns.set(e.message.id, {
-      messageId: e.message.id,
-      agent: e.agent,
-      thread: e.message.thread,
-    });
-  } else if (e.type === "turn_metrics") {
-    const t = turns.get(e.messageId);
-    if (t) turns.set(e.messageId, { ...t, metrics: e.metrics });
-  } else if (e.type === "turn_finished") {
-    turns.delete(e.messageId);
+    const { id: messageId, thread } = e.message;
+    return { messageId, turn: { messageId, agent: e.agent, thread } };
   }
+  if (e.type === "turn_metrics") {
+    const turn = before && { ...before, metrics: e.metrics };
+    return { messageId: e.messageId, turn };
+  }
+  if (e.type === "turn_finished") {
+    return { messageId: e.messageId, turn: undefined };
+  }
+  return null;
 }
 
 /** The state an agent shows from its run: thinking while any turn runs. */

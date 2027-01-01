@@ -2,7 +2,6 @@
 // outside the commit; a replayed turn finds the same text and adds nothing
 // (ADR 0014). A refusal is the text `error: ...`.
 import type { ChainContext } from "../../../../../core/engine/tool-call/interceptor.ts";
-import { DomainError } from "../../../../../core/shared/domain.error.ts";
 import type { ToolSpec } from "../../../../../core/turn/domain/model/tool-call.ts";
 import type { FeatureAction, FeatureTool } from "../../../../types.ts";
 import { ForgetNoteCommand } from "../../../commands/forget-note/forget-note.command.ts";
@@ -180,14 +179,7 @@ export const MEMORY_TOOLS: FeatureTool[] = SPECS.map((t) => ({
     const a = asMemory(action);
     return [a.kind, a.scope];
   },
-  execute: (action, ctx) => {
-    try {
-      return reply(asMemory(action), ctx);
-    } catch (e) {
-      if (e instanceof DomainError) return `error: ${e.message}`;
-      throw e;
-    }
-  },
+  execute: (action, ctx) => reply(asMemory(action), ctx),
 }));
 
 const nonEmpty = (v: unknown): v is string =>

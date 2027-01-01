@@ -57,3 +57,4 @@ The migration moves code; it does not change what the system does. These are the
 - A turn of the SDK runner that is stopped while it wraps up a spent budget ends as what stopped it: cancelled by the human it stays cancelled; timed out, stalled or without the agentbus server it is released. Before, all four failed the message for good.
 - In both Claude runners, a cancel that lands between the end of a refused run and its write stays a cancel.
 - An outside session reads the text of a refusal only. Any other error is logged by the server and answered with `error: internal error`; before, it could show paths of ours.
+- `GET /api/plugins`: an error that is ours answers the default `Internal Server Error`; a broken registry file still answers with its message.

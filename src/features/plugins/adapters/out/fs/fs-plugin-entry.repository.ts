@@ -8,6 +8,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname } from "node:path";
+import { PluginRegistryFileError } from "../../../../../core/plugin/domain/errors/plugin-registry-file.error.ts";
 import type { PluginEntry } from "../../../domain/model/plugin.ts";
 import type { PluginEntryRepository } from "../../../ports/out/plugin-entry.repository.ts";
 
@@ -33,13 +34,15 @@ export class FsPluginEntryRepository implements PluginEntryRepository {
     try {
       data = JSON.parse(readFileSync(this.file, "utf8"));
     } catch (err) {
-      throw new Error(
+      throw new PluginRegistryFileError(
         `${this.file}: not valid JSON (${(err as Error).message})`,
       );
     }
     const rows = (data as { plugins?: unknown } | null)?.plugins;
     if (!Array.isArray(rows)) {
-      throw new Error(`${this.file}: "plugins" must be a list`);
+      throw new PluginRegistryFileError(
+        `${this.file}: "plugins" must be a list`,
+      );
     }
     return rows.map((r: Partial<Row>, i) => {
       if (
@@ -50,7 +53,9 @@ export class FsPluginEntryRepository implements PluginEntryRepository {
         !isStrings(r.workspaces) ||
         typeof r.added_at !== "string"
       ) {
-        throw new Error(`${this.file}: plugins[${i}] is not a plugin entry`);
+        throw new PluginRegistryFileError(
+          `${this.file}: plugins[${i}] is not a plugin entry`,
+        );
       }
       return {
         id: r.id,

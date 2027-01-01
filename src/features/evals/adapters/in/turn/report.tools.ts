@@ -4,7 +4,6 @@
 
 import type { ChainContext } from "../../../../../core/engine/tool-call/interceptor.ts";
 import type { FeatureAction } from "../../../../../core/gate/domain/model/action.ts";
-import { DomainError } from "../../../../../core/shared/domain.error.ts";
 import { Task } from "../../../../../core/task/domain/model/task.ts";
 import type { FeatureTool } from "../../../../types.ts";
 import { CloseReportCommand } from "../../../commands/close-report/close-report.command.ts";
@@ -54,16 +53,6 @@ const asFeature = (a: ReportBehaviour | CloseReport | ListReports) =>
 
 const offered = (spec: Parameters<typeof runsEvals>[0]) =>
   runsEvals(spec) !== null;
-
-/** A refusal as the model reads it; any other error goes through. */
-function answered(work: () => string): string {
-  try {
-    return work();
-  } catch (e) {
-    if (e instanceof DomainError) return `error: ${e.message}`;
-    throw e;
-  }
-}
 
 function fileReport(action: ReportBehaviour, ctx: ChainContext): string {
   const reports = ctx.features.evals?.reports;
@@ -132,7 +121,7 @@ export const REPORT_BEHAVIOUR: FeatureTool = {
     };
   },
   term: (action) => ["report_behaviour", reportOf(action).target],
-  execute: (action, ctx) => answered(() => fileReport(reportOf(action), ctx)),
+  execute: (action, ctx) => fileReport(reportOf(action), ctx),
 };
 
 const LIST_REPORTS_DEFAULT = 50;
@@ -273,11 +262,9 @@ export const CLOSE_REPORT: FeatureTool = {
   term: (action) => ["close_report", closeOf(action).reportId],
   execute(action, ctx) {
     const { reportId, verdict, severity, summary } = closeOf(action);
-    return answered(() =>
-      JSON.stringify(
-        ctx.features.evals.reports.closeReport.execute(
-          new CloseReportCommand(reportId, verdict, severity, summary),
-        ),
+    return JSON.stringify(
+      ctx.features.evals.reports.closeReport.execute(
+        new CloseReportCommand(reportId, verdict, severity, summary),
       ),
     );
   },

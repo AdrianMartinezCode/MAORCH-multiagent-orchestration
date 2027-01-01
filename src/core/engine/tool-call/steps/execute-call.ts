@@ -2,7 +2,7 @@ import { isFeatureAction, registry } from "../../../../features/registry.ts";
 import type { Interceptor } from "../interceptor.ts";
 import { required } from "../required.ts";
 import { sendMessage } from "./send-message.ts";
-import { stop } from "./stop.ts";
+import { refusalAsError, stop } from "./stop.ts";
 
 /**
  * Applies the effect when allowed, or sets the deny outcome, then continues,
@@ -30,7 +30,11 @@ export const executeCall: Interceptor = {
         const tool = registry.tools.get(state.call.name);
         if (!tool) return stop(state, `no feature tool ${state.call.name}`);
         state.ctx.effects.push({ kind: action.kind });
-        const content = tool.execute(action, state.ctx, result, state);
+        const made = refusalAsError(() =>
+          tool.execute(action, state.ctx, result, state),
+        );
+        const content =
+          typeof made === "string" ? made : `error: ${made.error}`;
         state.outcome = { content, decision: result };
       } else {
         state.ctx.effects.push({ kind: action.kind });

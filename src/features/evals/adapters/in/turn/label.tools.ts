@@ -6,7 +6,6 @@
 
 import type { ChainContext } from "../../../../../core/engine/tool-call/interceptor.ts";
 import type { FeatureAction } from "../../../../../core/gate/domain/model/action.ts";
-import { DomainError } from "../../../../../core/shared/domain.error.ts";
 import { Task } from "../../../../../core/task/domain/model/task.ts";
 import type { FeatureTool } from "../../../../types.ts";
 import { SubmitLabelCommand } from "../../../commands/submit-label/submit-label.command.ts";
@@ -49,30 +48,15 @@ const asFeature = (
   a: GetLabelItem | SubmitLabel | ListLabelQueue | GetCalibration,
 ) => a as unknown as FeatureAction;
 
-/** What `work` answers, or why it was refused; any other error goes through. */
-function refusable<T>(work: () => T): T | { error: string } {
-  try {
-    return work();
-  } catch (e) {
-    if (e instanceof DomainError) return { error: e.message };
-    throw e;
-  }
-}
-
-const read = (
-  action: GetLabelItem,
-  ctx: ChainContext,
-): { text: string } | { error: string } =>
-  refusable(() => ({
-    text: ctx.features.evals.labels.getLabelItem.execute(
-      new GetLabelItemQuery(
-        Task.idOf(ctx.trigger.thread),
-        action.taskId,
-        action.offset,
-        action.trimmed,
-      ),
+const read = (action: GetLabelItem, ctx: ChainContext): string =>
+  ctx.features.evals.labels.getLabelItem.execute(
+    new GetLabelItemQuery(
+      Task.idOf(ctx.trigger.thread),
+      action.taskId,
+      action.offset,
+      action.trimmed,
     ),
-  }));
+  );
 
 export const GET_LABEL_ITEM: FeatureTool = {
   name: "get_label_item",
@@ -122,13 +106,13 @@ export const GET_LABEL_ITEM: FeatureTool = {
     };
   },
   term: (action) => ["get_label_item", getOf(action).taskId ?? "item"],
+  // Reads the item before the gate's answer is used, so a bad one is an error, not a result.
   prepare(action, ctx) {
-    const made = read(getOf(action), ctx);
-    return "error" in made ? made : { action };
+    read(getOf(action), ctx);
+    return { action };
   },
   execute(action, ctx) {
-    const made = read(getOf(action), ctx);
-    return "error" in made ? `error: ${made.error}` : made.text;
+    return read(getOf(action), ctx);
   },
 };
 
@@ -211,31 +195,25 @@ export const SUBMIT_LABEL: FeatureTool = {
   },
   term: (action) => ["submit_label", submitOf(action).verdict],
   prepare(action, ctx) {
-    const made = refusable(() =>
-      ctx.features.evals.labels.checkLabelAnswer.execute(
-        new CheckLabelAnswerQuery(
-          Task.idOf(ctx.trigger.thread),
-          submitOf(action).evidence,
-        ),
+    ctx.features.evals.labels.checkLabelAnswer.execute(
+      new CheckLabelAnswerQuery(
+        Task.idOf(ctx.trigger.thread),
+        submitOf(action).evidence,
       ),
     );
-    return "error" in made ? made : { action };
+    return { action };
   },
   execute(action, ctx) {
     const { verdict, rationale, evidence } = submitOf(action);
-    const made = refusable(() =>
-      ctx.features.evals.labels.submitLabel.execute(
-        new SubmitLabelCommand(
-          Task.idOf(ctx.trigger.thread),
-          verdict,
-          rationale,
-          evidence,
-          ctx.spec.model ?? null,
-        ),
+    const { recorded } = ctx.features.evals.labels.submitLabel.execute(
+      new SubmitLabelCommand(
+        Task.idOf(ctx.trigger.thread),
+        verdict,
+        rationale,
+        evidence,
+        ctx.spec.model ?? null,
       ),
     );
-    if ("error" in made) return `error: ${made.error}`;
-    const { recorded } = made;
     return JSON.stringify({ recorded, verdict, rationale, evidence });
   },
 };

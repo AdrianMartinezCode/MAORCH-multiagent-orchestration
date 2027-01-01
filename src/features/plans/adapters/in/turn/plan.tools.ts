@@ -2,7 +2,6 @@
 // `update_plan`, offered to agents that read an adaptive workflow and gated as
 // `plan(Op, Workflow)`.
 import type { AgentSpec } from "../../../../../core/agent/domain/model/agent-spec.ts";
-import { DomainError } from "../../../../../core/shared/domain.error.ts";
 import type { ToolSpec } from "../../../../../core/turn/domain/model/tool-call.ts";
 import type {
   FeatureAction,
@@ -213,15 +212,6 @@ function compact(v: PlanView): string {
 
 /** Runs an allowed plan tool call; the answer is text for the model. */
 export function runPlanTool(action: PlanAction, ctx: PlanToolContext): string {
-  try {
-    return run(action, ctx);
-  } catch (err) {
-    if (err instanceof DomainError) return `error: ${err.message}`;
-    throw err;
-  }
-}
-
-function run(action: PlanAction, ctx: PlanToolContext): string {
   const { spec, features } = ctx;
   const def = spec.workflows?.find((w) => w.name === action.workflow);
   if (!def) return `error: no workflow '${action.workflow}'`;
