@@ -3,6 +3,7 @@
 import type { Graph } from "./graph.ts";
 import { atNode, type GraphProblem } from "./graph-check-problem.ts";
 import {
+  forwardEdges,
   forwardReach,
   nodesThatReachAnEnd,
   reach,
@@ -55,11 +56,21 @@ function reachProblems(graph: Graph): readonly GraphProblem[] {
   return problems;
 }
 
-/** Check 10. An `end` is always `join: some`. */
+/**
+ * Check 10. An `end` is always `join: some`. A loop edge starts its target
+ * without a join, so only a node that forward edges enter from two nodes or more
+ * needs one.
+ */
 function joinProblems(graph: Graph): readonly GraphProblem[] {
   const meetings = sideBySideMeetings(graph);
+  const forward = forwardEdges(graph);
+  const entries = (id: string) =>
+    new Set(forward.filter((e) => e.to === id).map((e) => e.from)).size;
   return graph.nodes
-    .filter((n) => n.kind !== "end" && !n.join && meetings.has(n.id))
+    .filter(
+      (n) =>
+        n.kind !== "end" && !n.join && meetings.has(n.id) && entries(n.id) > 1,
+    )
     .map((n) => ({
       at: atNode(n.id),
       problem:

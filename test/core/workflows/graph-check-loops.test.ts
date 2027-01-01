@@ -4,7 +4,6 @@ import { describe, it } from "vitest";
 import {
   type Graph,
   type GraphEdge,
-  type GraphNode,
   OWNER,
 } from "../../../src/features/workflows/domain/model/graph.ts";
 import {
@@ -97,11 +96,10 @@ describe("a loop edge into a join all", () => {
   });
 
   it("takes a fix that loops back to two side-by-side reviewers", () => {
-    const nodes: GraphNode[] = [
+    const nodes = [
       agent("s"),
-      // The loop is a second way into each reviewer, so check 10 asks for a join.
-      agent("r1", { join: "some" }),
-      agent("r2", { join: "some" }),
+      agent("r1"),
+      agent("r2"),
       agent("fix", { ...loops, join: "all" }),
       end("done"),
     ];
@@ -118,6 +116,47 @@ describe("a loop edge into a join all", () => {
         edge("fix", "done"),
       ],
     });
+  });
+});
+
+describe("the join of a fix that loops back to two reviewers", () => {
+  const verdicts = { outcomes: ["pass", "fail"] };
+  const reviewed: Graph = {
+    start: "build",
+    nodes: [
+      agent("build"),
+      agent("r1", verdicts),
+      agent("r2", verdicts),
+      agent("fix", { join: "some" }),
+      agent("merge", { join: "all" }),
+      end("done"),
+    ],
+    edges: [
+      edge("build", "r1"),
+      edge("build", "r2"),
+      edge("r1", "fix", "fail"),
+      edge("r2", "fix", "fail"),
+      edge("fix", "r1", "done", twice),
+      edge("fix", "r2", "done", twice),
+      edge("fix", "done", "exhausted"),
+      edge("r1", "merge", "pass"),
+      edge("r2", "merge", "pass"),
+      edge("merge", "done"),
+    ],
+  };
+
+  it("is not needed where only a loop edge adds a way in", () => {
+    expectValid(reviewed);
+  });
+
+  it("is not needed for two forward edges from one node", () => {
+    const graph = changed(reviewed, "build", { outcomes: ["done", "partly"] });
+    expectValid(added(graph, [], [edge("build", "r1", "partly")]));
+  });
+
+  it.each(["fix", "merge"])("is still needed at %s", (id) => {
+    const graph = changed(reviewed, id, { join: undefined });
+    expectOne(graph, `node ${id}`, /Side-by-side/);
   });
 });
 
