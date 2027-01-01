@@ -14,7 +14,10 @@ import type { SubscribeCommand } from "./subscribe.command.ts";
 
 export class SubscribeUseCase implements SubscribePort {
   constructor(
-    private readonly subscriptions: Pick<SubscriptionRepository, "subscribe">,
+    private readonly subscriptions: Pick<
+      SubscriptionRepository,
+      "state" | "list" | "subscribe" | "advance"
+    >,
     private readonly checkTarget: CheckTargetPort,
     private readonly getLatestCursor: GetLatestCursorPort,
     private readonly unitOfWork: UnitOfWork,
@@ -22,20 +25,22 @@ export class SubscribeUseCase implements SubscribePort {
   ) {}
 
   execute({ who, target, level, unchecked }: SubscribeCommand): Followed {
-    return this.unitOfWork.run(() =>
-      this.subscriptions.subscribe(
-        who,
-        Subscription.create({
-          target: unchecked
-            ? Subscription.normalizeTarget(target)
-            : this.checkTarget.execute(
-                new CheckTargetQuery(who.caller, target),
-              ),
-          level,
-          at: new Date(this.clock.now()).toISOString(),
-        }),
-        this.getLatestCursor.execute(new GetLatestCursorQuery()),
-      ),
-    );
+    return this.unitOfWork.run(() => {
+      const subscription = Subscription.create({
+        target: unchecked
+          ? Subscription.normalizeTarget(target)
+          : this.checkTarget.execute(new CheckTargetQuery(who.caller, target)),
+        level,
+        at: new Date(this.clock.now()).toISOString(),
+      });
+      const cursor = this.getLatestCursor.execute(new GetLatestCursorQuery());
+      const restarted = Subscription.restarted(
+        this.subscriptions.state(who),
+        this.subscriptions.list(who),
+        cursor,
+      );
+      if (restarted) this.subscriptions.advance(who, restarted);
+      return this.subscriptions.subscribe(who, subscription, cursor);
+    });
   }
 }

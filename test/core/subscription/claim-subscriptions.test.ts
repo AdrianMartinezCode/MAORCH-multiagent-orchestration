@@ -39,6 +39,28 @@ describe("ClaimSubscriptions", () => {
     expect(w.subscriptions.state(who)?.taskCursor).toBe(1);
   });
 
+  it("starts a session that followed nothing at the latest cursor", () => {
+    const w = world();
+    w.task("t_1");
+    w.follow("task:t_1");
+    w.subscriptions.unsubscribe(who, "task:t_1");
+    w.event("t_1", "working");
+    claim(w, { subscribe: [{ target: "agent:worker" }] });
+    expect(w.subscriptions.state(who)?.taskCursor).toBe(1);
+  });
+
+  it("starts a session that followed nothing where the shared one stands", () => {
+    const w = world();
+    w.task("t_1");
+    w.follow("task:t_1");
+    w.subscriptions.unsubscribe(who, "task:t_1");
+    w.event("t_1", "submitted");
+    w.follow("task:t_1", "actionable", shared);
+    w.event("t_1", "working");
+    claim(w, { subscribe: [{ target: "task:t_1" }] });
+    expect(w.subscriptions.state(who)?.taskCursor).toBe(1);
+  });
+
   it("skips refused targets and ended tasks without an error", () => {
     const w = world();
     w.task("t_1");
