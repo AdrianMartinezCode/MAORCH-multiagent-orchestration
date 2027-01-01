@@ -3,10 +3,10 @@
 // `ItemSource`, so this holds no store.
 import type { AgentSpec } from "../../../../core/agent/domain/model/agent-spec.ts";
 import { labelsEvals } from "./eval-role.ts";
-import type { EvalItem, TrajectoryStep } from "./judge.ts";
+import { type EvalItem, JUDGE_TARGET, type TrajectoryStep } from "./judge.ts";
 
 /** The agent that judges; it never judges its own tasks, so no verdict is judged in a loop. */
-export const JUDGE_AGENT = "eval-judge";
+export const JUDGE_AGENT = JUDGE_TARGET;
 /** The agent that labels; its label is stored under this name. */
 export const LABELLER_AGENT = "eval-labeller";
 
