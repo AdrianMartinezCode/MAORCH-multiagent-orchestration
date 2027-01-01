@@ -103,3 +103,49 @@ After slice 1. Check first that `src/features/evals/ports/out/report.repository.
 
 Tests to run: `test/core/evals`, the files of `test/features/evals` about reports, findings, proposals, landing, signals, the two dry runs and team reads, `test/contract`, `test/contract-golden.test.ts`, `test/features/registry.test.ts`, `test/chain/golden.test.ts`.
 
+## E9 slice 4: labels and labelling
+
+After slice 2. Check first that `src/features/evals/domain/model/held-out.ts` and `src/main/evals/evals.module.ts` exist; if not, you are on a wrong base: stop and say so.
+
+1. **Rules, pure, in `domain/model/`.** `label-queue.ts`: which judged items wait for the human, when a rating disagrees, their order, and the summary the evals team reads (`labelQueueView`). `labelling-item.ts`: today's `domain/labelling.ts` with what `app/labelling.ts` adds to it (whose items are left out, the counts, which are dispatchable and in which order). `label-job.ts` gets the next step of a job whose task ended or asked: wait, retry, or fail with which text (today's order: a human's label, one retry only, a changed rubric), the number of the next attempt, and what today's labelling may still come to, given the jobs and their tasks. `label-evidence.ts`: whether a piece of evidence holds, given the item, the tasks under it and the number of steps of each.
+2. **Use cases**, each with its port, command or query and a unit test in `test/core/evals/`:
+   - `record-label`: the label of a person, for the route and the command.
+   - `start-labelling-task`: the labeller's task and its job, the job before it marked as retried, in one `UnitOfWork`; then it publishes. Made through `ApplyTaskChangesPort`, as an investigation is. The workspace rule (`workspaceFor`) is here, through the `Workspace` port.
+   - `dispatch-labelling`: one round at the time it is given: today's `labellingTick`, retries also with the switch off.
+   - `label-item`: one named item now, a trial or not: today's refusals in today's order.
+   - `submit-label`: checks the answer, then writes the label and ends its job in one `UnitOfWork`; an answer at an older version of the rubric never replaces a label at the current one. A trial records nothing.
+   - `change-labelling-settings`.
+   - queries: `check-label-answer` (what `submit_label` asks before the gate, the same checks the command repeats), `get-label-item` (what `get_label_item` answers, and why not), `list-label-queue`, `count-label-queue` (no rating is read), `get-label-queue-summary`, `get-calibration`, `list-labelling-items`.
+   The branch a task's agent worked on comes from a port, not from `adapters/out/git`.
+3. **Entry points**: `get_label_item`, `submit_label`, `list_label_queue` and `get_calibration` of a turn to `adapters/in/turn/label.tools.ts`; the six routes of labels, labelling and calibration; the commands `label`, `calibration` and `labelling` (list, on, off, run), one file each, with what of `app/render.ts` they print. `adapters/in/timer/labelling.ts` keeps the clock and the line it logs, and asks `dispatch-labelling`. `setLabelDeps` and `adapters/out/fs/label-deps.ts` go.
+
+Tests to run: `test/core/evals`, the files of `test/features/evals` about labels, labelling, the dispatcher, calibration and the label tools, `test/contract`, `test/contract-golden.test.ts`, `test/features/registry.test.ts`, `test/chain/golden.test.ts`.
+
+## E9 slice 5: scorecards, self measures, signals
+
+After slices 2 and 3. Check first that `src/features/evals/domain/model/held-out.ts` and `src/features/evals/queries/find-target/find-target.query.ts` exist; if not, you are on a wrong base: stop and say so.
+
+1. **Rules, pure, in `domain/model/`.** `scorecard.ts` gets `buildScorecard` and the arithmetic of `app/scorecard.ts` (split the weeks and the tiles into files of their own if it passes 250 lines); `scorecard-targets.ts` the targets of a request and the profile each uses, with `profileErrors`; `since.ts` `parseSince`; `signal.ts` `findSignals` and its limits; `task-sample.ts` `pickSignalTasks`; `eval-role.ts` what is left of `app/field.ts`.
+2. **Ports**: `TargetHistoryReader` in place of `VersionSource`: `commits(dir, since)` at once, and `commitsOf(dirs, since)` with async `git log` calls, at most 8 together ([ADR 0171](../../decisions/0171-evals-responsive.md)); `GitTargetHistoryReader`.
+3. **Use cases**, each with its port, command or query and a unit test in `test/core/evals/`:
+   - query `read-target-histories`: async, the commits of every target a request names; refuses a bad bucket or an unknown target.
+   - query `get-scorecards`: at once, since a turn's tool cannot wait. It takes the histories when the caller read them before, as the route does, else it reads them itself. Calibration and the eval tasks are read once, not per target.
+   - query `get-self-measures`, `sample-signal-tasks` (through `find-target`).
+   - command `check-signals`, at the time it is given: reads, finds, and opens a report per signal not seen in seven days through `OpenReportPort`. At most three investigations a day start from it, counted from the stored reports: past that the report is stored `open` and its investigation is not started. `OpenReportCommand` gets a field for that, whether an investigation may start, instead of a function given from outside; the text of the refusal stays.
+4. **Entry points**: `get_scorecard`, `get_self_measures` and `sample_tasks` of a turn to `adapters/in/turn/scorecard.tools.ts`; the route of scorecards; the commands `scorecard` and `self`, with what of `app/render.ts` they print. `adapters/in/timer/signal-check.ts` keeps the clock, the day it saw last and the line it logs.
+
+Tests to run: `test/core/evals`, the files of `test/features/evals` about scorecards, self measures, signals, profiles and samples of tasks, `test/contract`, `test/contract-golden.test.ts`, `test/features/registry.test.ts`, `test/chain/golden.test.ts`.
+
+## E9 slice 6: what is left, and the store goes
+
+After slices 4 and 5. Check first that `src/features/evals/app` is empty or gone but for what the earlier slices left, and that `src/features/evals/commands/check-signals` exists; if not, you are on a wrong base: stop and say so.
+
+1. **Evals is closed.** `app/`, `adapters/in/mcp/team-tools.ts`, `adapters/in/http/route.ts` and `adapters/in/cli/cli.ts` are gone or only join the files of the parts; the folders of `domain/` and `ports/` hold no loose file; nothing outside imports the feature's insides. The list of tools keeps its order.
+2. **No tool, route, timer or command of any feature takes the store.** What still does: the `facts` of `register_plugin` (`src/features/plugins/adapters/in/turn/plugin.tools.ts`), which reads task events: a query `list-landed-checkouts` in plugins, with the rule that is there now. The slots `holdsTask` and `context` of `features/types.ts`, and `WorkflowKindDeps`, get the use cases or the reader they need, not the store.
+3. **`ctx.store` goes** from `ToolCallContext`, with `FeatureToolRepositories`; what the chain's own steps still read comes as the ports they use. `RunToolCallDeps` and the agentbus server shrink the same way.
+4. **`FeatureDeps` loses** `store`, `cancels`, `worktreesDir`, `parallel`, `memoryRoot`, `ids`, `gate` and `workspace`, each as soon as no entry point reads it, and so do `RouteEnv` and `AppDeps`. An entry point takes `Pick<FeatureDeps, ...>` of what it uses.
+5. **`Transactional` goes** from the features: they use the `UnitOfWork`. Where the core still has it, only its own adapter may.
+
+If a point needs a decision this text does not give, leave it, say so, and go on with the next.
+
+Tests to run: `test/features`, in parts, `test/core/engine`, `test/chain`, `test/contract`, `test/contract-golden.test.ts`, `test/server*.test.ts`, `test/stack.test.ts`, `test/cli*.test.ts`.
