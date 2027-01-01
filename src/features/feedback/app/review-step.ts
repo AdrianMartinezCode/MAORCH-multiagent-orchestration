@@ -24,7 +24,11 @@ import {
 import { memoryDir, scopeDir } from "../../memory/app/names.ts";
 import { projectOf } from "../../memory/app/scope.ts";
 import type { Feedback, FeedbackAction as Recorded } from "../ports/store.ts";
-import type { NoteReviewer, NoteReviewInput } from "./note-review.ts";
+import type {
+  NoteReview,
+  NoteReviewer,
+  NoteReviewInput,
+} from "./note-review.ts";
 import type { AmendMemory, FeedbackAction } from "./tools.ts";
 
 /** After this many rejected notes in one triage task, no more are reviewed. */
@@ -180,9 +184,15 @@ async function review(
   }
 
   underReview.add(feedback.id);
-  const answer = await reviewer
-    .review(reviewInput(ctx, feedback, spec, proposed, topic))
-    .finally(() => underReview.delete(feedback.id));
+  let answer: NoteReview;
+  // A throw while the input is built must release the id too.
+  try {
+    answer = await reviewer.review(
+      reviewInput(ctx, feedback, spec, proposed, topic),
+    );
+  } finally {
+    underReview.delete(feedback.id);
+  }
   const { verdict, reason, costUsd } = answer;
 
   const record = () => {
