@@ -1,12 +1,12 @@
 import { expect, it } from "vitest";
 import type { StoredMessage } from "../../../src/core/message/domain/model/message.ts";
 import type { Task } from "../../../src/core/task/domain/model/task.ts";
-import { aMessage } from "../fakes/a-message.ts";
-import { aTask } from "../fakes/a-task.ts";
 import type { InstanceName } from "../../../src/core/worktree/domain/model/instance-name.ts";
 import { FindTaskTreeUseCase } from "../../../src/core/worktree/queries/find-task-tree/find-task-tree.use-case.ts";
 import { FindWorktreeHoldQuery } from "../../../src/core/worktree/queries/find-worktree-hold/find-worktree-hold.query.ts";
 import { FindWorktreeHoldUseCase } from "../../../src/core/worktree/queries/find-worktree-hold/find-worktree-hold.use-case.ts";
+import { aMessage } from "../fakes/a-message.ts";
+import { aTask } from "../fakes/a-task.ts";
 
 const DAY = 86_400_000;
 const name: InstanceName = {
