@@ -1,6 +1,16 @@
-// What a scorecard looks like on the wire (ADR 0162 §2). The page, the CLI and
-// the HTTP route share these; src/contract/evals.ts re-exports them.
+// What a scorecard looks like on the wire (ADR 0162 §2), and how the facts of a
+// target become one. The page, the CLI and the HTTP route share the types;
+// src/contract/evals.ts re-exports them.
 import type { CalibrationBasis } from "./calibration.ts";
+import { weekOf } from "./iso-week.ts";
+import type { Profile } from "./profile.ts";
+import type {
+  SampledGrade,
+  ScorecardFact,
+  ScorecardScope,
+} from "./scorecard-fact.ts";
+import { type JudgedInput, judgeTiles } from "./scorecard-tiles.ts";
+import { bucket } from "./scorecard-week.ts";
 
 /** A pass rate with its Wilson 95% interval; rate, low and high are null when `n` is 0. */
 export type Rate = {
@@ -100,3 +110,58 @@ export type ScorecardsView = {
   /** Profile files that did not load, as the agent-config loader reports them. */
   errors: { file: string; field: string | null; problem: string }[];
 };
+
+const TEAM = "team:";
+
+/** `team:<id>` is a team's trees; anything else is an agent id. */
+export function scopeOf(target: string): ScorecardScope {
+  return target.startsWith(TEAM)
+    ? { kind: "team", id: target.slice(TEAM.length) }
+    : { kind: "agent", id: target };
+}
+
+/**
+ * The scorecard of `target` from its facts: one bucket per UTC week of task
+ * creation, oldest first, and the whole range as `all`. With `judged`, each
+ * bucket also holds a tile per judge dimension of the profile.
+ */
+export function buildScorecard(
+  target: string,
+  profile: Profile,
+  facts: ScorecardFact[],
+  versions: VersionMarker[] = [],
+  judged?: JudgedInput,
+): Scorecard {
+  const dimensions = profile.scorecard;
+  const byWeek = new Map<string, ScorecardFact[]>();
+  for (const f of facts) {
+    const week = weekOf(f.createdAt);
+    byWeek.set(week, [...(byWeek.get(week) ?? []), f]);
+  }
+  const gradesByWeek = new Map<string, SampledGrade[]>();
+  for (const g of judged?.grades ?? []) {
+    const week = weekOf(g.taskCreatedAt);
+    gradesByWeek.set(week, [...(gradesByWeek.get(week) ?? []), g]);
+  }
+  const withTiles = (b: ScorecardWeek, grades: SampledGrade[]) => {
+    const tiles = judged && judgeTiles(profile, grades, judged);
+    return tiles ? { ...b, judged: tiles } : b;
+  };
+  const weekNames = [
+    ...new Set([...byWeek.keys(), ...gradesByWeek.keys()]),
+  ].sort();
+  const weeks = weekNames.map((w) =>
+    withTiles(
+      bucket(w, byWeek.get(w) ?? [], dimensions),
+      gradesByWeek.get(w) ?? [],
+    ),
+  );
+  return {
+    target,
+    profile: profile.name,
+    dimensions: [...dimensions],
+    total: withTiles(bucket("all", facts, dimensions), judged?.grades ?? []),
+    weeks,
+    versions,
+  };
+}

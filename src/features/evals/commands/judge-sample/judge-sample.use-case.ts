@@ -38,7 +38,7 @@ export class JudgeSampleUseCase implements JudgeSamplePort {
     private readonly evalRuns: Pick<EvalRunRepository, "addResult">,
     private readonly judgeItem: JudgeItemPort,
     private readonly rubrics: RubricRepository,
-    private readonly profiles: ProfileRepository,
+    private readonly profiles: Pick<ProfileRepository, "all">,
     private readonly findAgent: FindAgentPort,
     private readonly clock: Pick<Clock, "now">,
     private readonly ids: Pick<IdGenerator, "shortId">,

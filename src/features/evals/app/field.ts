@@ -1,5 +1,4 @@
 import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
-import type { Team } from "../../../core/agent/domain/model/team.ts";
 import type { Fact, FieldSpec } from "../../types.ts";
 import {
   type EvalSpec,
@@ -10,6 +9,7 @@ import {
 
 export {
   DEFAULT_PROFILE,
+  DEFAULT_TEAM_PROFILE,
   EVAL_ROLES,
   type EvalRole,
   type EvalSpec,
@@ -17,10 +17,8 @@ export {
   labelsEvals,
   profileOf,
   runsEvals,
+  teamProfileOf,
 } from "../domain/model/eval-role.ts";
-
-/** The profile a team without `eval_profile:` gets. */
-export const DEFAULT_TEAM_PROFILE = "team";
 
 /** The evals profile an agent is scored by, in `agent.md` (ADR 0162 §3). */
 export const EVAL_PROFILE: FieldSpec = {
@@ -61,10 +59,4 @@ export const evalsFacts = (spec: AgentSpec): Fact[] => {
     ...(role ? [{ name: "runs_evals", args: [spec.id, role] }] : []),
     ...(labelsEvals(spec) ? [{ name: "labels_evals", args: [spec.id] }] : []),
   ];
-};
-
-/** The team's profile name: its `eval_profile:`, else `team`. */
-export const teamProfileOf = (team: Pick<Team, "fields">): string => {
-  const name = team.fields?.evalProfile;
-  return typeof name === "string" ? name : DEFAULT_TEAM_PROFILE;
 };
