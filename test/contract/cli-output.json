@@ -34,8 +34,8 @@
       "                                          (--all: decided ones too)",
       "  memory confirm <id>                     apply one proposed change to the note, once",
       {
-        "<more>": 75,
-        "<digest>": "bde8022cb494919d"
+        "<more>": 76,
+        "<digest>": "328ee7a828525c3a"
       }
     ]
   },
@@ -2853,7 +2853,9 @@
   },
   "worktrees --prune --report": {
     "code": 2,
-    "err": ["error: worktrees takes --prune or --report, not both"],
+    "err": [
+      "error: worktrees takes only one of --prune, --report and --restore"
+    ],
     "out": [""]
   },
   "worktrees --report": {
