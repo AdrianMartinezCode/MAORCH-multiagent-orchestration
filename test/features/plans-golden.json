@@ -1114,7 +1114,7 @@
     "json": {
       "code": 0,
       "out": [
-        "{\n  \"task\": \"t_lead0001\",\n  \"workflow\": \"x\",\n  \"title\": \"Add a health endpoint\",\n  \"state\": \"working\",\n  \"version\": 2,\n  \"size\": \"small\",\n  \"rationale\": \"Also docs.\",\n  \"risks\": [\n    \"the route clashes\"\n  ],\n  \"approval\": \"approved\",\n  \"approvedVersion\": 2,\n  \"approvalBy\": \"lead\",\n  \"approvalNote\": \"carried from v1: no new agent, gate or size\",\n  \"steps\": [\n    {\n      \"id\": \"build\",\n      \"template\": \"build\",\n      \"title\": \"Add the endpoint\",\n      \"dependsOn\": [],\n      \"acceptance\": [],\n      \"agent\": \"builder\",\n      \"status\": \"done\",\n      \"level\": 0\n    },\n    {\n      \"id\": \"review\",\n      \"template\": \"review\",\n      \"title\": \"Review it\",\n      \"dependsOn\": [\n        \"build\"\n      ],\n      \"acceptance\": [\n        \"no findings\"\n      ],\n      \"agent\": \"reviewer\",\n      \"status\": \"pending\",\n      \"level\": 1\n    }\n  ],\n  \"current\": [\n    \"review\"\n  ],\n  \"done\": 1,\n  \"total\": 2,\n  \"revisions\": [\n    {\n      \"version\": 1,\n      \"size\": \"small\",\n      \"by\": \"lead\",\n      \"createdAt\": \"<time>\",\n      \"steps\": 2,\n      \"added\": [],\n      \"removed\": []\n    },\n    {\n      \"version\": 2,\n      \"size\": \"small\",\n      \"reason\": \"Docs too\",\n      \"by\": \"lead\",\n      \"createdAt\": \"<time>\",\n      \"steps\": 2,\n      \"added\": [],\n      \"removed\": []\n    }\n  ],\n  \"updatedAt\": \"<time>\"\n}"
+        "{\n  \"task\": \"t_lead0001\",\n  \"workflow\": \"x\",\n  \"title\": \"Add a health endpoint\",\n  \"state\": \"working\",\n  \"requestedBy\": \"human\",\n  \"version\": 2,\n  \"size\": \"small\",\n  \"rationale\": \"Also docs.\",\n  \"risks\": [\n    \"the route clashes\"\n  ],\n  \"approval\": \"approved\",\n  \"approvedVersion\": 2,\n  \"approvalBy\": \"lead\",\n  \"approvalNote\": \"carried from v1: no new agent, gate or size\",\n  \"steps\": [\n    {\n      \"id\": \"build\",\n      \"template\": \"build\",\n      \"title\": \"Add the endpoint\",\n      \"dependsOn\": [],\n      \"acceptance\": [],\n      \"agent\": \"builder\",\n      \"status\": \"done\",\n      \"level\": 0\n    },\n    {\n      \"id\": \"review\",\n      \"template\": \"review\",\n      \"title\": \"Review it\",\n      \"dependsOn\": [\n        \"build\"\n      ],\n      \"acceptance\": [\n        \"no findings\"\n      ],\n      \"agent\": \"reviewer\",\n      \"status\": \"pending\",\n      \"level\": 1\n    }\n  ],\n  \"current\": [\n    \"review\"\n  ],\n  \"done\": 1,\n  \"total\": 2,\n  \"revisions\": [\n    {\n      \"version\": 1,\n      \"size\": \"small\",\n      \"by\": \"lead\",\n      \"createdAt\": \"<time>\",\n      \"steps\": 2,\n      \"added\": [],\n      \"removed\": []\n    },\n    {\n      \"version\": 2,\n      \"size\": \"small\",\n      \"reason\": \"Docs too\",\n      \"by\": \"lead\",\n      \"createdAt\": \"<time>\",\n      \"steps\": 2,\n      \"added\": [],\n      \"removed\": []\n    }\n  ],\n  \"updatedAt\": \"<time>\"\n}"
       ],
       "err": []
     }
@@ -1163,6 +1163,7 @@
       "workflow": "x",
       "title": "Add a health endpoint",
       "state": "working",
+      "requestedBy": "human",
       "version": 2,
       "size": "small",
       "rationale": "Also docs.",
@@ -1239,6 +1240,7 @@
       "workflow": "x",
       "title": "Add a health endpoint",
       "state": "working",
+      "requestedBy": "human",
       "version": 2,
       "size": "small",
       "rationale": "Also docs.",

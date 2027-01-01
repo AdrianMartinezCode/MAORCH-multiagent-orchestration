@@ -73,6 +73,8 @@ type Props = {
   reveal?: string | null | undefined;
   /** Changes when a report was just filed, so the list fetches again. */
   refresh?: number;
+  /** Keeps the reports the page's Team, Source and Range select. */
+  keep?: ((r: EvalReportView) => boolean) | undefined;
 };
 
 /** A link to a task the server named (never one found in the text of a report). */
@@ -103,6 +105,7 @@ export function BehaviourReports({
   nameOf,
   reveal,
   refresh = 0,
+  keep,
 }: Props) {
   const [tries, setTries] = useState(0);
   const { data, error } = useFetched(
@@ -115,7 +118,12 @@ export function BehaviourReports({
   // A new verdict stays highlighted until this view is left, so the row does not
   // jump while it is read.
   const held = useRef(new Set<string>());
-  const reports = data?.reports ?? [];
+  const every = data?.reports ?? [];
+  // A report opened by its link shows whatever the filters say.
+  const reports = keep
+    ? every.filter((r) => r.id === reveal || keep(r))
+    : every;
+  const outside = every.length - reports.length;
   for (const r of reports) if (isUnseen(r, seen)) held.current.add(r.id);
 
   const toggle = (r: EvalReportView) => {
@@ -163,6 +171,11 @@ export function BehaviourReports({
       <h3>Behaviour reports</h3>
       {!data ? (
         <p className="ev-empty">Loading reports…</p>
+      ) : reports.length === 0 && outside > 0 ? (
+        <p className="ev-empty">
+          <strong>No behaviour reports match these filters.</strong> {outside}{" "}
+          outside them.
+        </p>
       ) : reports.length === 0 ? (
         <p className="ev-empty">
           <strong>No behaviour reports yet.</strong> When you, an agent or a
@@ -171,7 +184,10 @@ export function BehaviourReports({
         </p>
       ) : (
         <>
-          <p className="ev-tile-sub ev-rep-counts">{countsLine(reports)}</p>
+          <p className="ev-tile-sub ev-rep-counts">
+            {countsLine(reports)}
+            {outside > 0 && ` · ${outside} outside these filters`}
+          </p>
           <ul className="ev-rep-list">
             {reports.slice(0, shown).map((r) => {
               const expanded = open === r.id;

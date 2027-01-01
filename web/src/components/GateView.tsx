@@ -121,6 +121,7 @@ export function GateView({ route, onRoute, agents }: Props) {
           <RulesBrowser
             entity={route.sub ?? null}
             rule={query.rule ?? null}
+            hash={route.hash}
             onRoute={onRoute}
           />
         ) : (

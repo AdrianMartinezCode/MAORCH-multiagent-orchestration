@@ -88,16 +88,22 @@ export function planImport(
       project = { key: hit.key, path: hit.path, notes: [] };
       plan.projects.push(project);
     }
-    project.notes.push(note.replace(hit.re, ""));
+    // A bare `my-app:` heading has nothing after the name: it moves as it is.
+    project.notes.push(note.replace(hit.re, "") || note);
   }
   return plan;
 }
 
 /**
  * Appends notes (tags and duplicates kept, no limits) to the `imported` topic
- * in `dir`; returns how many of them the file now holds.
+ * in `dir`; returns how many of them the file now holds. `undo` collects what
+ * puts the topic back.
  */
-function addImported(dir: string, notes: string[]): number {
+function addImported(
+  dir: string,
+  notes: string[],
+  undo: (() => void)[],
+): number {
   if (notes.length === 0) return 0;
   const topic: Topic = readTopic(dir, IMPORTED_TOPIC) ?? {
     name: IMPORTED_TOPIC,
@@ -106,28 +112,37 @@ function addImported(dir: string, notes: string[]): number {
     modified: null,
     notes: [],
   };
-  const before = topic.notes.length;
+  const before = [...topic.notes];
+  undo.push(() => writeTopic(dir, { ...topic, notes: before }));
   topic.notes.push(...notes);
   writeTopic(dir, topic);
-  return (readTopic(dir, IMPORTED_TOPIC)?.notes.length ?? 0) - before;
+  return (readTopic(dir, IMPORTED_TOPIC)?.notes.length ?? 0) - before.length;
 }
 
 /**
  * Writes the plan's topics, then deletes the legacy file and its empty
  * folder; throws and keeps the file when fewer lines were written than read.
+ * A failed import puts the topics back, so a retry duplicates nothing.
  */
 export function applyImport(agentMemDir: string, plan: ImportPlan): void {
-  let written = addImported(join(agentMemDir, "role"), plan.role);
-  for (const p of plan.projects) {
-    const key = projectKey(agentMemDir, p.path, { create: true });
-    written += addImported(join(agentMemDir, "projects", key), p.notes);
+  const undo: (() => void)[] = [];
+  try {
+    let written = addImported(join(agentMemDir, "role"), plan.role, undo);
+    for (const p of plan.projects) {
+      const key = projectKey(agentMemDir, p.path, { create: true });
+      const dir = join(agentMemDir, "projects", key);
+      written += addImported(dir, p.notes, undo);
+    }
+    const text = memoryFiles().readLegacyText(plan.file);
+    const read = text === null ? 0 : legacyLines(text).length;
+    if (written < read) {
+      throw new Error(
+        `kept ${plan.file}: wrote ${written} of its ${read} lines; nothing deleted`,
+      );
+    }
+    memoryFiles().removeLegacy(plan.file);
+  } catch (e) {
+    for (const restore of undo) restore();
+    throw e;
   }
-  const text = memoryFiles().readLegacyText(plan.file);
-  const read = text === null ? 0 : legacyLines(text).length;
-  if (written < read) {
-    throw new Error(
-      `kept ${plan.file}: wrote ${written} of its ${read} lines; nothing deleted`,
-    );
-  }
-  memoryFiles().removeLegacy(plan.file);
 }

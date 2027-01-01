@@ -24,6 +24,8 @@ export type Route = {
   id: string | null;
   sub?: string;
   query?: Record<string, string>;
+  /** The address's `#…` part without the `#`: the clause a rules page opens at. */
+  hash?: string;
 };
 
 const PREFIX: Record<View, string> = {
@@ -51,7 +53,7 @@ const decode = (s: string) => {
   }
 };
 
-export function parseRoute(pathname: string, search = ""): Route {
+export function parseRoute(pathname: string, search = "", hash = ""): Route {
   const [prefix, id, sub] = pathname.split("/").filter(Boolean);
   const view = prefix === undefined ? undefined : VIEW_OF.get(prefix);
   if (!view) return { view: "threads", id: null };
@@ -61,6 +63,7 @@ export function parseRoute(pathname: string, search = ""): Route {
     id: id === undefined ? null : decode(id),
     ...(sub !== undefined && { sub: decode(sub) }),
     ...(Object.keys(query).length > 0 && { query }),
+    ...(hash.length > 1 && { hash: decode(hash.slice(1)) }),
   };
 }
 
@@ -73,5 +76,6 @@ export function formatRoute(r: Route): string {
         ? `${head}/${encodeURIComponent(r.id)}`
         : `${head}/${encodeURIComponent(r.id)}/${encodeURIComponent(r.sub)}`;
   const query = new URLSearchParams(r.query).toString();
-  return query === "" ? path : `${path}?${query}`;
+  const hash = r.hash ? `#${encodeURI(r.hash)}` : "";
+  return (query === "" ? path : `${path}?${query}`) + hash;
 }

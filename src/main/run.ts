@@ -137,6 +137,8 @@ function restartWhenAsked(
     // Never hang here (ADR 0109): the old process must exit for the new one to start.
     const problem = await closeWithin(stack.close);
     if (problem) ctx.out(`restart: the server ${problem}; restarting anyway`);
+    // A child left running would race its replayed turn (ADR 0028).
+    stopAllProcesses();
     try {
       ctx.store.close();
     } catch (err) {

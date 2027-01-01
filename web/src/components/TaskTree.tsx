@@ -7,8 +7,17 @@ import { Avatar } from "./ui.tsx";
 import { WorkflowChip } from "./WorkflowChip.tsx";
 
 /** A task state as a word with a coloured dot; colour never stands alone. */
-export function TaskState({ state }: { state: Task["state"] }) {
-  const s = statusOf(state);
+export function TaskState({
+  state,
+  requestedBy,
+}: {
+  state: Task["state"];
+  /** Who answers a waiting task; only the human's own "needs you". */
+  requestedBy?: string | undefined;
+}) {
+  const other =
+    state === "input-required" && (requestedBy ?? "human") !== "human";
+  const s = statusOf(other ? "input-from-other" : state);
   return (
     <span className={`task-state ${state} tone-${s.tone}`}>
       <span className="dot" aria-hidden="true" />
@@ -128,7 +137,7 @@ export function TaskTree({
               task={child.id}
             />
           )}
-          <TaskState state={child.state} />
+          <TaskState state={child.state} requestedBy={child.requestedBy} />
           <span className="muted">{money(child.costUsd)}</span>
         </li>
       ))}

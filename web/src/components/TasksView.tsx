@@ -126,6 +126,7 @@ export function TasksView({
               key={selected}
               id={selected}
               teams={teams}
+              tasks={tasks}
               onTask={setSelected}
               onChanged={load}
               onThread={onThread}
