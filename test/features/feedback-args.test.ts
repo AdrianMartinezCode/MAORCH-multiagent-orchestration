@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { str } from "../../src/features/feedback/adapters/in/mcp/arguments.ts";
+import { str } from "../../src/features/feedback/adapters/in/mcp/feedback.args.ts";
 import { InvalidFeedbackError } from "../../src/features/feedback/domain/errors/invalid-feedback.error.ts";
 
 it("str refuses a blank or non-string argument as invalid feedback", () => {

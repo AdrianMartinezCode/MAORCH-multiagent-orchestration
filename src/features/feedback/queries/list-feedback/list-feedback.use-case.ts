@@ -1,20 +1,17 @@
 // Feedback the caller gave (the human sees all), newest first (ADR 0126).
 
-import type { FindTaskChainPort } from "../../../../core/task/ports/in/find-task-chain.port.ts";
-import { FindTaskChainQuery } from "../../../../core/task/queries/find-task-chain/find-task-chain.query.ts";
 import { statusOf } from "../../domain/model/feedback-draft.ts";
-import {
-  type FeedbackView,
-  feedbackView,
-} from "../../domain/model/feedback-view.ts";
+import type { FeedbackView } from "../../domain/model/feedback-view.ts";
 import type { ListFeedbackPort } from "../../ports/in/list-feedback.port.ts";
+import type { ViewFeedbackPort } from "../../ports/in/view-feedback.port.ts";
 import type { FeedbackRepository } from "../../ports/out/feedback.repository.ts";
+import { ViewFeedbackQuery } from "../view-feedback/view-feedback.query.ts";
 import type { ListFeedbackQuery } from "./list-feedback.query.ts";
 
 export class ListFeedbackUseCase implements ListFeedbackPort {
   constructor(
     private readonly feedback: Pick<FeedbackRepository, "list">,
-    private readonly findTaskChain: FindTaskChainPort,
+    private readonly viewFeedback: ViewFeedbackPort,
   ) {}
 
   execute({ caller, filter }: ListFeedbackQuery): FeedbackView[] {
@@ -29,15 +26,6 @@ export class ListFeedbackUseCase implements ListFeedbackPort {
         ...(status && { status }),
         limit: limit ?? 50,
       })
-      .map((f) =>
-        feedbackView(
-          f,
-          f.triageTaskId
-            ? this.findTaskChain.execute(
-                new FindTaskChainQuery(f.triageTaskId),
-              )[0]
-            : null,
-        ),
-      );
+      .map((f) => this.viewFeedback.execute(new ViewFeedbackQuery(f)));
   }
 }

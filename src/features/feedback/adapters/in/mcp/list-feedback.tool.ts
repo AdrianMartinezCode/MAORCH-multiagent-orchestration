@@ -1,7 +1,7 @@
 import type { ExternalPart } from "../../../../types.ts";
 import { FEEDBACK_STATUSES } from "../../../domain/model/feedback-values.ts";
 import { ListFeedbackQuery } from "../../../queries/list-feedback/list-feedback.query.ts";
-import { str } from "./arguments.ts";
+import { str } from "./feedback.args.ts";
 
 export const LIST_FEEDBACK_EXTERNAL: ExternalPart["tools"][number] = {
   name: "list_feedback",

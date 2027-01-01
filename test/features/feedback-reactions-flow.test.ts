@@ -4,19 +4,18 @@
 import { join } from "node:path";
 import Database from "better-sqlite3";
 import type { Hono } from "hono";
+import { HTTPException } from "hono/http-exception";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SqliteUnitOfWork } from "../../src/adapters/out/sqlite/sqlite-unit-of-work.ts";
 import { systemIds } from "../../src/adapters/out/system/ids.ts";
 import type { Caller } from "../../src/core/shared/caller.ts";
 import { RecordTaskEventUseCase } from "../../src/core/task/commands/record-task-event/record-task-event.use-case.ts";
 import { GetTaskUseCase } from "../../src/core/task/queries/get-task/get-task.use-case.ts";
-import {
-  parseReactionsBody,
-  type ReactionsRequest as ReactionsBody,
-} from "../../src/features/feedback/adapters/in/http/reactions.request.ts";
+import { ReactionsRequest } from "../../src/features/feedback/adapters/in/http/reactions.request.ts";
 import { ReadReactionsCommand } from "../../src/features/feedback/commands/read-reactions/read-reactions.command.ts";
 import { ReadReactionsUseCase } from "../../src/features/feedback/commands/read-reactions/read-reactions.use-case.ts";
 import { RecordReactionUseCase } from "../../src/features/feedback/commands/record-reaction/record-reaction.use-case.ts";
+import type { ReactionMessage } from "../../src/features/feedback/domain/model/reaction-candidates.ts";
 import type {
   ReaderInput,
   ReaderOutput,
@@ -114,6 +113,13 @@ function reads() {
   db.close();
   return rows;
 }
+
+/** What the hook posts. */
+type ReactionsBody = {
+  session: string;
+  tasks: string[];
+  messages: ReactionMessage[];
+};
 
 function body(
   tasks: string[],
@@ -401,7 +407,13 @@ describe("readReactions", () => {
   });
 });
 
-describe("parseReactionsBody", () => {
+describe("ReactionsRequest", () => {
+  const parsed = (raw: unknown) => {
+    const { session, tasks, messages } =
+      ReactionsRequest.parse(raw).toCommand("external:term");
+    return { session, tasks, messages };
+  };
+
   const ok = {
     session: SESSION,
     tasks: ["t_00000001"],
@@ -411,12 +423,12 @@ describe("parseReactionsBody", () => {
   };
 
   it("takes a valid body", () => {
-    expect(parseReactionsBody(ok)).toEqual(ok);
+    expect(parsed(ok)).toStrictEqual(ok);
     const noPrev = {
       ...ok,
       messages: [{ uuid: "u1", at: iso(NOW), text: "ok" }],
     };
-    expect(parseReactionsBody(noPrev)).toEqual(noPrev);
+    expect(parsed(noPrev)).toStrictEqual(noPrev);
   });
 
   it.each([
@@ -452,7 +464,7 @@ describe("parseReactionsBody", () => {
     ],
     ["no uuid", { ...ok, messages: [{ at: iso(NOW), text: "ok" }] }],
   ])("refuses %s", (_name, raw) => {
-    expect(typeof parseReactionsBody(raw)).toBe("string");
+    expect(() => ReactionsRequest.parse(raw)).toThrow(HTTPException);
   });
 });
 

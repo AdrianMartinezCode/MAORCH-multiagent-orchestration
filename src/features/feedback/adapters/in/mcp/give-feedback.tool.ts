@@ -3,7 +3,7 @@ import { SubscribeCommand } from "../../../../../core/subscription/commands/subs
 import type { ExternalPart } from "../../../../types.ts";
 import { GiveFeedbackCommand } from "../../../commands/give-feedback/give-feedback.command.ts";
 import { CATEGORIES, RATINGS } from "../../../domain/model/feedback-values.ts";
-import { str, taskId } from "./arguments.ts";
+import { str, taskId } from "./feedback.args.ts";
 
 export const GIVE_FEEDBACK_EXTERNAL: ExternalPart["tools"][number] = {
   name: "give_feedback",
