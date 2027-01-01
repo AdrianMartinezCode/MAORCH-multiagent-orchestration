@@ -7,6 +7,7 @@ import {
   checkSubagentSkills,
   parseAgentConfig,
 } from "../../../core/agent/domain/model/agent-config.ts";
+import { commonFields } from "../../../core/agent/domain/model/agent-fields.ts";
 import type { AgentId } from "../../../core/agent/domain/model/agent-id.ts";
 import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
 import { pluginDefaultWorkspace } from "../../../core/agent/domain/model/plugin-agent.ts";
@@ -156,7 +157,8 @@ export class FsAgentFolderReader implements AgentFolderReader {
     const scope = this.scope;
     if (scope) {
       checkPluginWorkspaces(file, config, root.repoDir, scope);
-      checkPluginAgent(this.dir, config, root, scope);
+      const fields = commonFields([...registry.fields.values()]);
+      checkPluginAgent(this.dir, config, root, scope, fields);
       const workspace = pluginDefaultWorkspace(config);
       if (workspace) config.workspace = workspace;
     }

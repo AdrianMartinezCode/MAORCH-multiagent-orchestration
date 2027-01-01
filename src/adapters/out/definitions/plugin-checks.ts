@@ -5,6 +5,7 @@
 import { existsSync } from "node:fs";
 import { basename, join } from "node:path";
 import type { AgentConfig } from "../../../core/agent/domain/model/agent-config.ts";
+import type { Field } from "../../../core/agent/domain/model/agent-fields.ts";
 import { checkPluginKeys } from "../../../core/agent/domain/model/plugin-agent.ts";
 import type { PluginScope } from "../../../core/plugin/domain/model/plugin-id.ts";
 import type { PluginRoot } from "../../../core/plugin/domain/model/plugin-root.ts";
@@ -40,6 +41,8 @@ export function checkPluginAgent(
   config: AgentConfig,
   root: PluginRoot,
   scope: PluginScope,
+  /** Every common field, the features' too: which keys are core's only. */
+  fields: readonly Field[],
 ): void {
   const file = join(agentDir, "agent.md");
   const pl = plFiles(agentDir)[0];
@@ -50,7 +53,7 @@ export function checkPluginAgent(
       `a .pl file is not allowed in plugin '${scope.id}': its rules are declared in plugin.md, team.md and agent.md`,
     );
   }
-  checkPluginKeys(config, file, scope.id);
+  checkPluginKeys(config, file, scope.id, fields);
   const code = agentCode(root.definitionsDir, basename(agentDir));
   const bad = code.problems[0];
   if (bad) throw new AgentConfigError(bad.file, "import", bad.problem);

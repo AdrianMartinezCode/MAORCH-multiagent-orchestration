@@ -1,30 +1,24 @@
 // What is different in an outside plugin's agent (ADR 0154).
 import { AgentConfigError } from "../../../shared/agent-config.error.ts";
 import type { AgentConfig } from "./agent-config.ts";
+import type { Field } from "./agent-fields.ts";
 import { RUNNER_KINDS, worksInFolder } from "./runner-kind.ts";
 
-/** Keys a plugin agent may not set: they act on the whole server, not the plugin's repo. */
-const SERVER_WIDE: readonly [string, (c: AgentConfig) => boolean][] = [
-  ["manages_tasks", (c) => c.managesTasks],
-  ["handles_feedback", (c) => Boolean(c.fields?.handlesFeedback)],
-  ["claude_memory", (c) => c.fields?.claudeMemory !== undefined],
-  ["manages_plugins", (c) => Boolean(c.fields?.managesPlugins)],
-  ["judges_evals", (c) => Boolean(c.fields?.judgesEvals)],
-  ["runs_evals", (c) => c.fields?.runsEvals !== undefined],
-  ["labels_evals", (c) => Boolean(c.fields?.labelsEvals)],
-];
-
-/** Throws for a server-wide key, then for the `devserver` capability. */
+/**
+ * Throws for a `coreOnly` key of `fields` that is set (the first in their
+ * order), then for the `devserver` capability.
+ */
 export function checkPluginKeys(
   config: AgentConfig,
   file: string,
   plugin: string,
+  fields: readonly Field[],
 ): void {
-  for (const [field, isSet] of SERVER_WIDE) {
-    if (isSet(config)) {
+  for (const field of fields) {
+    if (field.coreOnly && field.isSet(config)) {
       throw new AgentConfigError(
         file,
-        field,
+        field.key,
         `is not allowed in plugin '${plugin}': it acts on the whole server`,
       );
     }

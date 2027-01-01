@@ -5,6 +5,7 @@ export const MANAGES_PLUGINS = {
   key: "manages_plugins",
   type: "boolean",
   specKey: "managesPlugins",
+  coreOnly: true,
 } as const;
 
 /** A spec with the key this feature sets. */

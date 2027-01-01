@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { commonFields } from "../../../src/core/agent/domain/model/agent-fields.ts";
 import {
   checkSubagentSkills,
   parseAgentConfig,
@@ -8,6 +9,7 @@ import {
   pluginDefaultWorkspace,
 } from "../../../src/core/agent/domain/model/plugin-agent.ts";
 import { readableWorkflows } from "../../../src/core/workflow/domain/model/resolve-workflow.ts";
+import { registry } from "../../../src/features/registry.ts";
 
 const config = (data: object = {}) =>
   parseAgentConfig(
@@ -17,17 +19,76 @@ const config = (data: object = {}) =>
     new Map(),
   );
 
+const fields = commonFields([...registry.fields.values()]);
+
+/** A config with the features' keys read, checked as a plugin agent's. */
+const checkInPlugin = (data: object) =>
+  checkPluginKeys(
+    parseAgentConfig(
+      { runner: "claude-cli", ...data },
+      "agent.md",
+      () => [],
+      registry.fields,
+    ),
+    "agent.md",
+    "p",
+    fields,
+  );
+
 describe("checkPluginKeys", () => {
   it("passes a plugin agent with no server-wide key", () => {
-    expect(() => checkPluginKeys(config(), "agent.md", "p")).not.toThrow();
+    expect(() =>
+      checkPluginKeys(config(), "agent.md", "p", fields),
+    ).not.toThrow();
   });
 
   it("refuses manages_tasks", () => {
     expect(() =>
-      checkPluginKeys(config({ manages_tasks: true }), "agent.md", "p"),
+      checkPluginKeys(config({ manages_tasks: true }), "agent.md", "p", fields),
     ).toThrow(
       `agent.md: "manages_tasks" is not allowed in plugin 'p': it acts on the whole server`,
     );
+  });
+
+  it("marks the server-wide keys as core only", () => {
+    const marked = fields.filter((f) => f.coreOnly).map((f) => f.key);
+    expect(new Set(marked)).toEqual(
+      new Set([
+        "manages_tasks",
+        "handles_feedback",
+        "claude_memory",
+        "manages_plugins",
+        "judges_evals",
+        "runs_evals",
+        "labels_evals",
+      ]),
+    );
+  });
+
+  it.each([
+    ["manages_tasks", true],
+    ["handles_feedback", true],
+    ["claude_memory", "project"],
+    ["manages_plugins", true],
+    ["judges_evals", true],
+    ["runs_evals", "s"],
+    ["labels_evals", true],
+  ])("refuses %s set to %j", (key, value) => {
+    expect(() => checkInPlugin({ [key]: value })).toThrow(
+      new RegExp(
+        `^agent\\.md: "${key}" is not allowed in plugin 'p': it acts on the whole server$`,
+      ),
+    );
+  });
+
+  it.each([
+    "manages_tasks",
+    "handles_feedback",
+    "manages_plugins",
+    "judges_evals",
+    "labels_evals",
+  ])("passes %s set to false", (key) => {
+    expect(() => checkInPlugin({ [key]: false })).not.toThrow();
   });
 
   it("refuses the devserver capability", () => {
@@ -35,7 +96,7 @@ describe("checkPluginKeys", () => {
       ...config(),
       capabilities: [{ name: "devserver", options: {} }],
     };
-    expect(() => checkPluginKeys(with_, "agent.md", "p")).toThrow(
+    expect(() => checkPluginKeys(with_, "agent.md", "p", fields)).toThrow(
       "devserver is not allowed in plugin 'p'",
     );
   });
