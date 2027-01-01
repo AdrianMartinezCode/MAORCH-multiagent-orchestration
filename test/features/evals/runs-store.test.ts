@@ -3,21 +3,20 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { openDatabase } from "../../../src/adapters/out/sqlite/schema.ts";
 import { SqliteDecisionReader } from "../../../src/adapters/out/sqlite/sqlite-decision.reader.ts";
-import { SqliteEvals } from "../../../src/features/evals/adapters/out/sqlite/sqlite.ts";
-import type {
-  ResultRecord,
-  RunRecord,
-} from "../../../src/features/evals/ports/store.ts";
+import { sqliteEvalsRepository } from "../../../src/features/evals/adapters/out/sqlite/evals-repositories.ts";
+import type { EvalResult as ResultRecord } from "../../../src/features/evals/domain/model/eval-result.ts";
+import type { EvalRun as RunRecord } from "../../../src/features/evals/domain/model/eval-run.ts";
+import type { EvalsRepository } from "../../../src/features/evals/ports/out/evals.repository.ts";
 
 type Db = ReturnType<typeof openDatabase>;
 
 let db: Db;
-let store: SqliteEvals;
+let store: EvalsRepository;
 let seq = 0;
 
 beforeEach(() => {
   db = openDatabase(":memory:");
-  store = new SqliteEvals(db, new SqliteDecisionReader(db));
+  store = sqliteEvalsRepository(db, new SqliteDecisionReader(db));
   seq = 0;
 });
 afterEach(() => db.close());
@@ -61,14 +60,14 @@ const result = (o: Partial<ResultRecord> = {}): ResultRecord => ({
 
 describe("runs", () => {
   it("stores a run with its git sha and dirty flag and finishes it", () => {
-    store.createRun(run());
-    expect(store.getRun("e_1")).toEqual(run());
-    store.finishRun("e_1", {
+    store.evalRuns.create(run());
+    expect(store.evalRuns.get("e_1")).toEqual(run());
+    store.evalRuns.finish("e_1", {
       status: "completed",
       costUsd: 1.25,
       endedAt: "2026-12-19T10:05:00.000Z",
     });
-    expect(store.getRun("e_1")).toMatchObject({
+    expect(store.evalRuns.get("e_1")).toMatchObject({
       status: "completed",
       costUsd: 1.25,
       endedAt: "2026-12-19T10:05:00.000Z",
@@ -77,30 +76,36 @@ describe("runs", () => {
   });
 
   it("keeps the ref and the tree a run read its cases from, and has neither for a run of the checkout", () => {
-    store.createRun(run({ id: "e_ref", ref: "agent/designer", tree: "t123" }));
-    expect(store.getRun("e_ref")).toMatchObject({
+    store.evalRuns.create(
+      run({ id: "e_ref", ref: "agent/designer", tree: "t123" }),
+    );
+    expect(store.evalRuns.get("e_ref")).toMatchObject({
       ref: "agent/designer",
       tree: "t123",
     });
-    store.createRun(run({ id: "e_plain", tree: "t456" }));
-    const plain = store.getRun("e_plain");
+    store.evalRuns.create(run({ id: "e_plain", tree: "t456" }));
+    const plain = store.evalRuns.get("e_plain");
     expect(plain?.tree).toBe("t456");
     expect(plain && "ref" in plain).toBe(false);
-    expect(store.listRuns().map((r) => r.ref)).toContain("agent/designer");
+    expect(store.evalRuns.list().map((r) => r.ref)).toContain("agent/designer");
   });
 
   it("has no run for an unknown id", () => {
-    expect(store.getRun("nope")).toBeNull();
+    expect(store.evalRuns.get("nope")).toBeNull();
   });
 });
 
 describe("results", () => {
   it("stores one row per trial and dimension and reads a run's back in order", () => {
-    store.createRun(run());
-    store.addResult(result({ trial: 2, dimension: "policy", value: 3 }));
-    store.addResult(result({ trial: 1, dimension: "success" }));
-    store.addResult(result({ runId: "e_other", dimension: "success" }));
-    const rows = store.results("e_1");
+    store.evalRuns.create(run());
+    store.evalRuns.addResult(
+      result({ trial: 2, dimension: "policy", value: 3 }),
+    );
+    store.evalRuns.addResult(result({ trial: 1, dimension: "success" }));
+    store.evalRuns.addResult(
+      result({ runId: "e_other", dimension: "success" }),
+    );
+    const rows = store.evalRuns.results("e_1");
     expect(rows.map((r) => [r.trial, r.dimension])).toEqual([
       [1, "success"],
       [2, "policy"],
@@ -170,7 +175,7 @@ describe("taskCounts", () => {
     event("t_1", "run.stalled");
     question("t_1");
     audit("builder", "deny", message("t_2", "builder"));
-    expect(store.taskCounts("t_1", false)).toEqual({
+    expect(store.evalTasks.counts("t_1", false)).toEqual({
       denials: 2,
       timeouts: 1,
       stalls: 2,
@@ -185,12 +190,12 @@ describe("taskCounts", () => {
     task("t_2", { agent: "builder", parent: "t_1" });
     audit("builder", "deny", message("t_2", "builder"));
     audit("lead", "deny", message("t_1", "lead"));
-    expect(store.taskCounts("t_1", false).denials).toBe(1);
-    expect(store.taskCounts("t_1", true).denials).toBe(2);
+    expect(store.evalTasks.counts("t_1", false).denials).toBe(1);
+    expect(store.evalTasks.counts("t_1", true).denials).toBe(2);
   });
 
   it("is all zeros for an unknown task", () => {
-    expect(store.taskCounts("nope", true)).toEqual({
+    expect(store.evalTasks.counts("nope", true)).toEqual({
       denials: 0,
       timeouts: 0,
       stalls: 0,

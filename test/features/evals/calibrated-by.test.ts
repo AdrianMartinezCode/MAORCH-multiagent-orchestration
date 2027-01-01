@@ -12,31 +12,25 @@ import type {
   EvalRunView,
   ScorecardsView,
 } from "../../../src/contract/evals.ts";
-import { SqliteEvals } from "../../../src/features/evals/adapters/out/sqlite/sqlite.ts";
-import { calibrationBasisLookup } from "../../../src/features/evals/app/labels.ts";
+import { scorecardLines } from "../../../src/features/evals/adapters/in/cli/get-scorecards.cli.ts";
+import { runLines } from "../../../src/features/evals/adapters/in/cli/show-eval-run.cli.ts";
+import { sqliteEvalsRepository } from "../../../src/features/evals/adapters/out/sqlite/evals-repositories.ts";
 import {
-  runLines,
-  scorecardLines,
-} from "../../../src/features/evals/app/render.ts";
-import {
-  buildScorecard,
-  scorecardFor,
-} from "../../../src/features/evals/app/scorecard.ts";
-import type { CalibrationRow } from "../../../src/features/evals/domain/calibration.ts";
-import { splitOf } from "../../../src/features/evals/domain/judge.ts";
-import type { Profile } from "../../../src/features/evals/domain/profile.ts";
-import {
-  type RunRecord,
-  runView,
-} from "../../../src/features/evals/domain/run-view.ts";
-import type {
-  EvalsStore,
-  SampledGrade,
-} from "../../../src/features/evals/ports/store.ts";
+  type CalibrationRow,
+  calibrationBasisLookup,
+} from "../../../src/features/evals/domain/model/calibration.ts";
+import type { EvalRun as RunRecord } from "../../../src/features/evals/domain/model/eval-run.ts";
+import { splitOf } from "../../../src/features/evals/domain/model/judge.ts";
+import type { Profile } from "../../../src/features/evals/domain/model/profile.ts";
+import { runView } from "../../../src/features/evals/domain/model/run-view.ts";
+import { buildScorecard } from "../../../src/features/evals/domain/model/scorecard.ts";
+import type { SampledGrade } from "../../../src/features/evals/domain/model/scorecard-fact.ts";
+import type { EvalsRepository } from "../../../src/features/evals/ports/out/evals.repository.ts";
 import { systemClock } from "../../clock.ts";
 import { prolog } from "../../prolog.ts";
 import { createApp } from "../../support/app.ts";
 import { idsIn, judge, MODEL, SHA, seedTask } from "./label-seed.ts";
+import { scorecardOf } from "./scorecards-view.ts";
 
 const profile: Profile = {
   name: "writer",
@@ -73,14 +67,14 @@ const run: RunRecord = {
 /** 20 dev tasks of `agent`, judged and labelled alike by the labelling agent: a calibrated judge. */
 function agentCalibrated(
   db: ReturnType<typeof openDatabase>,
-  store: EvalsStore,
+  store: EvalsRepository,
   agent: string,
 ) {
   for (const [i, id] of idsIn("dev", 20).entries()) {
     const real = i % 2 === 0 ? "pass" : "fail";
     seedTask(db, id, { agent });
     judge(store, id, real, { rubric: "covers-request" });
-    store.addLabel({
+    store.evalLabels.add({
       id: `l_${i}`,
       taskId: id,
       rubric: "covers-request",
@@ -141,9 +135,10 @@ const results = [
 describe("calibratedBy", () => {
   it("marks a tile calibrated on agent labels only, and the scorecard says so", () => {
     const db = openDatabase(":memory:");
-    const store = new SqliteEvals(db, new SqliteDecisionReader(db));
-    agentCalibrated(db, store, "writer");
-    const card = scorecardFor(store, "writer", profile);
+    const decisions = new SqliteDecisionReader(db);
+    agentCalibrated(db, sqliteEvalsRepository(db, decisions), "writer");
+    const repos = sqliteEvalsRepository(db, decisions);
+    const card = scorecardOf(repos, "writer", profile);
     db.close();
     expect(card.total.judged?.["covers-request"]).toMatchObject({
       calibrated: true,
@@ -239,7 +234,7 @@ describe("calibratedBy over HTTP", () => {
     // A second connection to the same file seeds tasks.
     db = openDatabase(join(root, "agents.db"));
     // `researcher` is scored by the writer profile, which has judge dimensions.
-    agentCalibrated(db, store.evals, "researcher");
+    agentCalibrated(db, store, "researcher");
   });
   afterEach(() => {
     db.close();
@@ -275,9 +270,9 @@ describe("calibratedBy over HTTP", () => {
   });
 
   it("is on the judge grades of GET /api/evals/runs/:id", async () => {
-    store.evals.createRun(run);
+    store.evalRuns.create(run);
     for (const [i, r] of results.entries()) {
-      store.evals.addResult({
+      store.evalRuns.addResult({
         judgeModel: null,
         ...r,
         id: `er_run_${i}`,

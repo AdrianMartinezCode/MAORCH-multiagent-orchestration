@@ -66,15 +66,15 @@ const run = (id: string, target: string, startedAt: string): EvalRun => ({
 const NOW = "2026-12-19T10:00:00.000Z";
 
 function seed() {
-  store.evals.createRun(run("e_1", "builder", "2026-12-19T09:00:00.000Z"));
-  store.evals.createRun(run("e_2", "reviewer", "2026-12-19T10:00:00.000Z"));
+  store.evalRuns.create(run("e_1", "builder", "2026-12-19T09:00:00.000Z"));
+  store.evalRuns.create(run("e_2", "reviewer", "2026-12-19T10:00:00.000Z"));
   const add = (
     id: string,
     dimension: string,
     verdict: "pass" | "fail",
     o = {},
   ) =>
-    store.evals.addResult({
+    store.evalRuns.addResult({
       id,
       runId: "e_1",
       caseId: "add-slugify",

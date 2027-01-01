@@ -1,6 +1,6 @@
 // labelItem on an item that is already being labelled again: one task at a time.
 import { beforeEach, describe, expect, it } from "vitest";
-import { splitOf } from "../../../src/features/evals/domain/judge.ts";
+import { splitOf } from "../../../src/features/evals/domain/model/judge.ts";
 import {
   CURRENT,
   deps,
@@ -21,7 +21,7 @@ const label = async (ref: string) => (await mod()).labelItem(deps(), ref);
 describe("labelItem on a labelled item", () => {
   it("refuses a second call while the relabelling job is working", async () => {
     queue("t_a");
-    store.evals.addLabel({
+    store.evalLabels.add({
       id: "l_agent",
       taskId: "t_a",
       rubric: "overall",
@@ -40,7 +40,7 @@ describe("labelItem on a labelled item", () => {
   it("refuses an item with a working job at another rubric version", async () => {
     queue("t_a");
     seed("t_old", { agent: "eval-labeller" });
-    store.evals.insertLabelJob({
+    store.labelJobs.insert({
       id: "lj_old",
       taskId: "t_a",
       rubric: "overall",

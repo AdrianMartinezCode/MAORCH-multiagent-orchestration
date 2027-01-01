@@ -19,7 +19,6 @@ import { GitProjectRepoReader } from "../../../src/features/memory/adapters/out/
 import { encodeProjectPath } from "../../../src/features/memory/domain/model/personal-notes.ts";
 import { ListScopeTopicsQuery } from "../../../src/features/memory/queries/list-scope-topics/list-scope-topics.query.ts";
 import { ListScopeTopicsUseCase } from "../../../src/features/memory/queries/list-scope-topics/list-scope-topics.use-case.ts";
-import type { TurnContext } from "../../../src/features/types.ts";
 import {
   memoryContext,
   memoryOverview,
@@ -123,10 +122,11 @@ const section = (workspace: string, extra: Record<string, string> = {}) =>
       ...extra,
     } as unknown as AgentSpec,
     {
-      store: { tasks: { ofThread: () => null } },
+      tasks: { ofThread: () => null },
       thread: "t-main",
       memoryRoot,
-    } as unknown as TurnContext,
+      pluginAgentsOf: () => null,
+    },
   );
 
 const writeClaudeNote = (project: string) => {

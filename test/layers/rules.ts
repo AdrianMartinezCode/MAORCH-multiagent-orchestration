@@ -111,9 +111,6 @@ export const LEGACY_ROOTS: readonly string[] = [
   "src/core/domain",
   "src/core/app",
   "src/ports",
-  "src/features/evals/app",
-  "src/features/evals/domain",
-  "src/features/evals/ports",
 ];
 
 export type AppPair = readonly [from: string, to: string];
@@ -199,7 +196,9 @@ export function classify(file: string): Place {
     if (place) return { ...place, feature };
     const legacy = /^(domain|ports|app|adapters)\//.exec(rest)?.[1];
     if (legacy) return { layer: legacy as Layer, feature };
-    if (rest === "index.ts") return { layer: "feature-index", feature };
+    if (rest === "index.ts" || /^[a-z-]+\.module\.ts$/.test(rest)) {
+      return { layer: "feature-index", feature };
+    }
     return { layer: "unplaced" };
   }
   const sided = /^src\/adapters\/(in|out)\/(?:([^/]+)\/)?/.exec(file);
@@ -303,6 +302,8 @@ function coreMayImport(
         (own &&
           (to.layer === "ports" ||
             (to.layer === from.layer && to.useCase === from.useCase))) ||
+        // The use cases of the feature share the one registry kept beside them.
+        (own && REGISTRIES_OUTSIDE_ENGINE.includes(target)) ||
         (isOutPort(to) && listed())
       );
     case "engine":
@@ -430,7 +431,7 @@ function mayImport(
 ): boolean {
   const to = classify(target);
   // Only main builds a use case (patterns.md, "Dependency injection"), and a
-  // feature's module (its index.ts) its own.
+  // feature's module (its index.ts and the parts beside it) its own.
   if (target.endsWith(".use-case.ts") && from.layer !== "main") {
     const module =
       from.layer === "feature-index" &&
@@ -568,6 +569,14 @@ function folderNeeds(
   }
   return undefined;
 }
+
+/**
+ * The one registry written as an exception in docs/standards/components.md:
+ * evals runs work of its own beyond a call.
+ */
+const REGISTRIES_OUTSIDE_ENGINE = [
+  "src/features/evals/commands/start-eval-run/eval-run.registry.ts",
+];
 
 /** Whether a file with this dot suffix belongs at `place`. */
 function suffixFits(suffix: string, place: Place): boolean {
@@ -771,7 +780,11 @@ function namingViolations(
     out.push(`suffix: ${file} -> none`);
   } else if (needs) {
     out.push(`folder: ${file} -> ${needs}`);
-  } else if (suffix && !suffixFits(suffix, place)) {
+  } else if (
+    suffix &&
+    !suffixFits(suffix, place) &&
+    !REGISTRIES_OUTSIDE_ENGINE.includes(file)
+  ) {
     out.push(`suffix: ${file} -> ${suffix}`);
   } else {
     const required = requiredExport(name, suffix);
@@ -841,7 +854,7 @@ const REPOSITORY =
 
 /** Who may import one: `main` builds it, its neighbours in adapters/out reuse it. */
 const BUILDS_REPOSITORIES =
-  /^src\/(?:main\/|(?:features\/[^/]+\/)?adapters\/out\/|features\/[^/]+\/index\.ts$)/;
+  /^src\/(?:main\/|(?:features\/[^/]+\/)?adapters\/out\/|features\/[^/]+\/(?:index|[a-z-]+\.module)\.ts$)/;
 
 function srcViolations(
   file: string,

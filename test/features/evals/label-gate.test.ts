@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { loadSpecs } from "../../../src/adapters/out/definitions/agents.ts";
 import type { AgentSpec } from "../../../src/core/agent/domain/model/agent-spec.ts";
 import type { GateInput } from "../../../src/core/gate/domain/model/gate-input.ts";
-import * as field from "../../../src/features/evals/app/field.ts";
+import * as field from "../../../src/features/evals/domain/model/eval-role.ts";
 import { evals } from "../../../src/features/evals/index.ts";
 import type { FeatureAction } from "../../../src/features/types.ts";
 import { prolog } from "../../prolog.ts";

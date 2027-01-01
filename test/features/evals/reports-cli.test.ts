@@ -50,7 +50,7 @@ async function cli(...args: string[]) {
 function rows() {
   const store = new SqliteStore(dbFile);
   try {
-    const reports = store.evals.reports({});
+    const reports = store.evalReports.list({});
     return {
       reports,
       tasks: Object.fromEntries(

@@ -29,7 +29,7 @@ export function featureContext(spec: AgentSpec, turn: TurnContext): string {
 /** `spec` with the features' context for this turn. */
 export function withTurnContext(
   spec: AgentSpec,
-  store: Pick<Repositories, "tasks">,
+  tasks: Pick<Repositories["tasks"], "ofThread">,
   thread: string,
   memoryRoot: string,
   pluginAgentsOf: TurnContext["pluginAgentsOf"] = () => null,
@@ -38,7 +38,7 @@ export function withTurnContext(
     ...spec,
     featureContext: featureContext(spec, {
       memoryRoot,
-      store,
+      tasks,
       thread,
       pluginAgentsOf,
     }),

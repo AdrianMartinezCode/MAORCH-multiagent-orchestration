@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   summarizeRun,
   type TrialRow,
-} from "../../../src/features/evals/domain/summary.ts";
+} from "../../../src/features/evals/domain/model/run-summary.ts";
 
 const row = (
   caseId: string,

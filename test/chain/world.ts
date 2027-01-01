@@ -22,7 +22,6 @@ import type { GateResult } from "../../src/core/gate/domain/model/gate-result.ts
 import type { ActionPolicy } from "../../src/core/gate/ports/out/action.policy.ts";
 import type { Message } from "../../src/core/message/domain/model/message.ts";
 import type { EventPublisher } from "../../src/core/shared/event.publisher.ts";
-import type { FeatureDeps } from "../../src/features/feature-deps.ts";
 import type { Feedback } from "../../src/features/feedback/domain/model/feedback.ts";
 import { systemClock } from "../clock.ts";
 import { hostPorts } from "../ports.ts";
@@ -213,7 +212,6 @@ export class World {
       ids: systemIds,
       clock: systemClock,
       approvals: approvalApi({ store: this.store }),
-      store: this.store,
       audit: (e) => audit.push(e),
       outgoing: [],
       questions: [],
@@ -303,7 +301,7 @@ export class World {
     const audit: AuditEntry[] = [];
     const store = this.auditedStore(audit);
     const project = fsProject(this.agentsDir);
-    const deps: FeatureDeps = withTasks({
+    const deps = withTasks({
       clock: systemClock,
       ids: systemIds,
       store,

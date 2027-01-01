@@ -45,7 +45,6 @@ const chain = () => {
   });
   const project = fsProject(agentsDir);
   const useCase = new RunToolCallUseCase({
-    store,
     gate,
     events,
     clock: systemClock,

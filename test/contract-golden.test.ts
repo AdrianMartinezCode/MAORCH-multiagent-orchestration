@@ -785,7 +785,7 @@ const writes: Case[] = [
 
   put(settings, "switch on", {
     body: { enabled: true, maxRunning: 2, dailyUsd: 3, taskUsd: 0.5 },
-    after: (o) => o.store.evals.labellingSettings?.(),
+    after: (o) => o.store.labelJobs.settings(),
   }),
   put(settings, "[wrong-shape]", { body: { maxRunning: 0 } }),
   put(settings, "not JSON [wrong-shape]", { raw: "nope" }),

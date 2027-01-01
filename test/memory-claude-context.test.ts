@@ -7,7 +7,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { loadAgents } from "../src/adapters/out/definitions/agents.ts";
 import { agentFacts } from "../src/adapters/out/swipl/facts.ts";
 import type { AgentSpec } from "../src/core/agent/domain/model/agent-spec.ts";
-import type { Store } from "../src/ports/store/store.ts";
 import { prolog } from "./prolog.ts";
 import { claudeMemoryFacts, memoryContext } from "./support/memory.ts";
 
@@ -142,7 +141,7 @@ describe("the Claude notes block of a turn", () => {
     }) as AgentSpec;
   const turn = () => ({
     memoryRoot: join(root, "mem"),
-    store: { tasks: { ofThread: () => null } } as unknown as Store,
+    tasks: { ofThread: () => null },
     thread: "t-main",
     pluginAgentsOf: () => null,
   });

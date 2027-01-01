@@ -6,7 +6,7 @@ import {
   passHatK,
   type Verdict,
   wilson,
-} from "../../../src/features/evals/domain/stats.ts";
+} from "../../../src/features/evals/domain/model/stats.ts";
 
 describe("wilson", () => {
   it("is null with no trials", () => {

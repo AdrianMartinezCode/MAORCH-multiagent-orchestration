@@ -6,7 +6,6 @@ import { SqliteUnitOfWork } from "../../src/adapters/out/sqlite/sqlite-unit-of-w
 import type { AgentSpec } from "../../src/core/agent/domain/model/agent-spec.ts";
 import type { AgentUseCases } from "../../src/core/engine/entity-use-cases.ts";
 import type { ChainContext } from "../../src/core/engine/tool-call/interceptor.ts";
-import type { FeatureToolRepositories } from "../../src/core/engine/tool-call/tool-call-context.ts";
 import { FindMessageUseCase } from "../../src/core/message/queries/find-message/find-message.use-case.ts";
 import { workspaceOf } from "../../src/core/task/domain/model/task-workspace.ts";
 import { FindThreadTaskUseCase } from "../../src/core/task/queries/find-thread-task/find-thread-task.use-case.ts";
@@ -51,7 +50,7 @@ import { GetMemoryOverviewUseCase } from "../../src/features/memory/queries/get-
 import { RecallPersonalNoteUseCase } from "../../src/features/memory/queries/recall-personal-note/recall-personal-note.use-case.ts";
 import { RecallTopicUseCase } from "../../src/features/memory/queries/recall-topic/recall-topic.use-case.ts";
 import type { TurnContext } from "../../src/features/types.ts";
-import type { Repositories } from "../../src/ports/store/store.ts";
+import type { Repositories, Store } from "../../src/ports/store/store.ts";
 
 const projectRepos = new GitProjectRepoReader();
 const topics = new FsTopicRepository(projectRepos);
@@ -229,7 +228,7 @@ export function applyImport(
 }
 
 export type NotesCtx = {
-  store: FeatureToolRepositories;
+  store: Store;
   memoryRoot: string;
   agents: AgentUseCases;
   agentsDir: string;

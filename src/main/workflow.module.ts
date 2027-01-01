@@ -12,19 +12,26 @@ import { ListThreadWorkflowsUseCase } from "../core/workflow/queries/list-thread
 import { ListWorkflowsUseCase } from "../core/workflow/queries/list-workflows/list-workflows.use-case.ts";
 import type { FeatureWorkflowViews } from "../features/feature-deps.ts";
 import { registry } from "../features/registry.ts";
-import type { WorkflowKindDeps } from "../features/types.ts";
+import type {
+  FeatureRepositories,
+  Repositories,
+} from "../ports/store/store.ts";
 
 export function workflowModule({
   store,
   workflows,
   agentsDir,
   listSubtasks,
-}: WorkflowKindDeps & {
+}: {
+  store: Pick<Repositories, "tasks"> & Partial<FeatureRepositories>;
+  agentsDir: string;
   workflows: WorkflowRepository;
   listSubtasks: ListSubtasksPort;
 }): FeatureWorkflowViews {
   const kinds: WorkflowKindReaders = (kind) =>
-    registry.workflowKinds.get(kind)?.create({ store, agentsDir });
+    registry.workflowKinds
+      .get(kind)
+      ?.create({ tasks: store.tasks, repositories: store, agentsDir });
   const listWorkflowTasks = new ListWorkflowTasksUseCase(store.tasks);
   const findRunSteps = new FindRunStepsUseCase(listSubtasks, workflows, kinds);
   return {

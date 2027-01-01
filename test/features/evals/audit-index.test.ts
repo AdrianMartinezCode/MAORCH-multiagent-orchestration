@@ -6,7 +6,7 @@ import { join } from "node:path";
 import type Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { openDatabase } from "../../../src/adapters/out/sqlite/schema.ts";
-import { SCORECARD_FACTS_SQL } from "../../../src/features/evals/adapters/out/sqlite/sqlite.ts";
+import { SCORECARD_FACTS_SQL } from "../../../src/features/evals/adapters/out/sqlite/sqlite-scorecard.reader.ts";
 
 type Db = Database.Database;
 

@@ -83,7 +83,7 @@ function contextOf(id: string, workspace: string | undefined): string {
   };
   return withTurnContext(
     agent.load(),
-    store as never,
+    store.tasks as never,
     "task:t1",
     agent.memoryRoot,
     agent.pluginAgentsOf,

@@ -10,7 +10,10 @@ import { listTasksRoute } from "./list-tasks.route.ts";
 import { replyTaskRoute } from "./reply-task.route.ts";
 import { streamTaskRoute } from "./stream-task.route.ts";
 
-export function taskRoutes(app: Hono, deps: FeatureDeps): void {
+export function taskRoutes(
+  app: Hono,
+  deps: Pick<FeatureDeps, "tasks" | "workflowViews" | "pollMs">,
+): void {
   const { tasks } = deps;
   // `workflow` and `step` are derived on the way out, never stored (ADR 0115).
   const { annotateTasks } = deps.workflowViews;

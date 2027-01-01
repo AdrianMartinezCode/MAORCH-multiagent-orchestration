@@ -4,7 +4,7 @@ import { ListFeedbackQuery } from "../../../queries/list-feedback/list-feedback.
 
 /** Lists feedback on task results and what was done about it (ADR 0126). */
 export function listFeedbackCommand(
-  ctx: CommandContext,
+  ctx: Pick<CommandContext, "features" | "out">,
   opts: { taskId?: string; json: boolean },
 ): void {
   const list = ctx.features.feedback.listFeedback.execute(

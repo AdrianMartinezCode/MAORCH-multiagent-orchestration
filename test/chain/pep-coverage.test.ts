@@ -17,6 +17,7 @@ import { OpenTurnRegistry } from "../../src/core/engine/open-turn.registry.ts";
 import { agentToolSpecs } from "../../src/core/engine/tool-call/bus-tools.ts";
 import { runTool } from "../../src/core/engine/tool-call/run-tool.ts";
 import { newEffectSink } from "../../src/core/engine/tool-call/tool-call-chain.ts";
+import type { AuditEntry } from "../../src/core/gate/domain/model/audit-entry.ts";
 import type { GateInput } from "../../src/core/gate/domain/model/gate-input.ts";
 import type { ActionPolicy } from "../../src/core/gate/ports/out/action.policy.ts";
 import { CancelTaskCommand } from "../../src/core/task/commands/cancel-task/cancel-task.command.ts";
@@ -131,7 +132,7 @@ async function viaAgentbus(
   });
   const project = fsProject(world.agentsDir);
   const deps = {
-    store: world.store,
+    audit: (entry: AuditEntry) => world.store.audit(entry),
     tasks: taskApi({
       store: world.store,
       gate,
@@ -292,16 +293,20 @@ const EFFECT_WRITERS: Record<string, string> = {
     "after authorize-action resolves, which throws unless the gate allows",
   "src/core/engine/task-tools/execute-task.ts":
     "the task tools' effect, called only by core:execute",
-  "src/features/evals/adapters/in/mcp/team-tools.ts":
+  "src/features/evals/adapters/in/turn/proposal.tools.ts":
     "propose_change's effect, run only after the human's grant (ADR 0162)",
-  "src/features/evals/adapters/in/mcp/run-tool.ts":
+  "src/features/evals/commands/start-investigation/start-investigation.use-case.ts":
+    "creates the investigation task as the human (eval-lead takes tasks from the human only), after the gate allowed report_behaviour or for the human's own report (ADR 0173)",
+  "src/features/evals/commands/close-report/close-report.use-case.ts":
+    "tells each agent that reported the verdict, after the gate allowed close_report (ADR 0173)",
+  "src/features/evals/commands/tell-run-end/tell-run-end.use-case.ts":
     "tells the starter of a run, from the server, that its run ended; it moves no task and runs no tool (ADR 0168)",
-  "src/features/evals/adapters/in/mcp/reports.ts":
-    "report_behaviour's execute, run only after the gate allowed the call, creates the investigation task as the human (eval-lead takes tasks from the human only) (ADR 0173)",
   "src/features/plugins/commands/unregister-plugin/unregister-plugin.use-case.ts":
     "plugins remove --force cancels the plugin's tasks: the human's operator command, or a tool the gate already decided (ADR 0154)",
-  "src/features/evals/adapters/in/timer/labelling.ts":
+  "src/features/evals/commands/start-labelling-task/start-labelling-task.use-case.ts":
     "the server's labelling dispatcher and the operator's command create eval-labeller's tasks; no agent asks for one, and the labeller accepts no caller's create_task (L2)",
+  "src/features/evals/commands/dispatch-labelling/dispatch-labelling.use-case.ts":
+    "the server's labelling dispatcher cancels a labelling task that asked a question, which nobody can answer (L2)",
 };
 const EFFECT_WRITE =
   /outgoing\.push\(|taskOps\.push\(|effects\.push\(|(?:applyTaskChanges|changeTasks)\s*\.execute\(|session\.call\(|tool\.run\(/;

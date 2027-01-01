@@ -35,9 +35,9 @@ beforeEach(() => {
         requestedBy: "human",
         input: "Add slugify",
       });
-      judge(store.evals, id, "fail");
+      judge(store, id, "fail");
     }
-    store.evals.addLabel({
+    store.evalLabels.add({
       id: "l_1",
       taskId: "t_2",
       rubric: "overall",
@@ -61,8 +61,8 @@ async function cli(...args: string[]) {
   return { code, out, err };
 }
 
-const settings = () => withStore((s) => s.evals.labellingSettings());
-const jobs = () => withStore((s) => s.evals.labelJobs());
+const settings = () => withStore((s) => s.labelJobs.settings());
+const jobs = () => withStore((s) => s.labelJobs.list());
 const made = (requestedBy: "evals:label" | "evals:label-trial") =>
   withStore((s) => s.tasks.list({ requestedBy }));
 
@@ -112,7 +112,7 @@ describe("cli evals labelling on|off", () => {
   });
 
   it("off disables and stores the flags", async () => {
-    withStore((s) => s.evals.setLabellingSettings({ enabled: true }));
+    withStore((s) => s.labelJobs.setSettings({ enabled: true }));
     const { code } = await cli(
       "evals",
       "labelling",
@@ -166,7 +166,7 @@ describe("cli evals labelling run", () => {
 
   it("refuses an item of a held-out run and makes no task", async () => {
     withStore((store) => {
-      store.evals.createRun({
+      store.evalRuns.create({
         id: "e_h",
         target: "builder",
         suite: "holdout",
@@ -188,7 +188,7 @@ describe("cli evals labelling run", () => {
         requestedBy: "evals:e_h",
         input: "Add slugify",
       });
-      judge(store.evals, "t_h", "fail");
+      judge(store, "t_h", "fail");
     });
     const { code, err } = await cli("evals", "labelling", "run", "t_h:overall");
     expect(code).not.toBe(0);

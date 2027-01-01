@@ -163,6 +163,7 @@ it("classifies paths into layers", () => {
   expect(layer("src/core/domain/x.ts")).toBe("domain");
   expect(layer("src/features/memory/adapters/x.ts")).toBe("adapters");
   expect(layer("src/features/memory/index.ts")).toBe("feature-index");
+  expect(layer("src/features/memory/notes.module.ts")).toBe("feature-index");
   expect(layer("src/features/registry.ts")).toBe("bridge");
   expect(layer("src/features/adapter-types.ts")).toBe("adapter-bridge");
   expect(layer("src/features/adapter-registry.ts")).toBe("adapter-bridge");
