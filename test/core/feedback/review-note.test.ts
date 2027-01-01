@@ -7,6 +7,7 @@ import type { ListPendingApprovalsQuery } from "../../../src/core/approval/queri
 import type { ChargeTaskCommand } from "../../../src/core/task/commands/charge-task/charge-task.command.ts";
 import { Task } from "../../../src/core/task/domain/model/task.ts";
 import { ReviewNoteCommand } from "../../../src/features/feedback/commands/review-note/review-note.command.ts";
+import { NoteReviewRegistry } from "../../../src/features/feedback/commands/review-note/note-review.registry.ts";
 import { ReviewNoteUseCase } from "../../../src/features/feedback/commands/review-note/review-note.use-case.ts";
 import type { FeedbackAction } from "../../../src/features/feedback/domain/model/feedback.ts";
 import type {
@@ -121,6 +122,7 @@ const setup = (
     opts.reviewer === false ? undefined : reviewer,
     new ImmediateUnitOfWork(),
     clock,
+    new NoteReviewRegistry(),
   );
   const propose = (action: AmendMemory = note) =>
     useCase.execute(new ReviewNoteCommand(action, call, "/mem"));

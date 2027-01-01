@@ -37,6 +37,7 @@ import { AmendMemoryUseCase } from "./commands/amend-memory/amend-memory.use-cas
 import { ChangeReactionSettingsUseCase } from "./commands/change-reaction-settings/change-reaction-settings.use-case.ts";
 import { ConfirmReactionUseCase } from "./commands/confirm-reaction/confirm-reaction.use-case.ts";
 import { GiveFeedbackUseCase } from "./commands/give-feedback/give-feedback.use-case.ts";
+import { NoteReviewRegistry } from "./commands/review-note/note-review.registry.ts";
 import { RateSubtaskUseCase } from "./commands/rate-subtask/rate-subtask.use-case.ts";
 import { ReadReactionsUseCase } from "./commands/read-reactions/read-reactions.use-case.ts";
 import { RecordReactionUseCase } from "./commands/record-reaction/record-reaction.use-case.ts";
@@ -182,6 +183,7 @@ export function feedbackModule(deps: FeedbackModuleDeps): FeedbackUseCases {
       deps.noteReviewer,
       unitOfWork,
       clock,
+      new NoteReviewRegistry(),
     ),
     amendMemory: new AmendMemoryUseCase(
       feedback,
