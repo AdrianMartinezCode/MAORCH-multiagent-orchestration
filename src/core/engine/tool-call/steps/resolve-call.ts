@@ -10,7 +10,7 @@ import { toAction } from "../bus-tools.ts";
 import type { Interceptor } from "../interceptor.ts";
 import { runCapabilityTool } from "../run-capability-tool.ts";
 import { runCodeTool } from "../run-code-tool.ts";
-import { stop } from "./stop.ts";
+import { refusalAsError, stop } from "./stop.ts";
 
 /** Parse the call; `team:<id>` becomes the team's lead before any check looks at the target (ADR 0096). */
 export const resolveCall: Interceptor = {
@@ -39,12 +39,12 @@ export const resolveCall: Interceptor = {
     // Then a feature's tool, found by call name (ADR 0128).
     const feature = registry.tools.get(call.name);
     if (feature && feature.offered?.(ctx.spec) !== false) {
-      const made = feature.toAction(call);
+      const made = refusalAsError(() => feature.toAction(call));
       if ("error" in made) return stop(state, made.error);
       state.action = made.action;
       return next();
     }
-    const parsed = toAction(state.call);
+    const parsed = refusalAsError(() => toAction(state.call));
     if ("error" in parsed) return stop(state, parsed.error);
     // A feature tool not offered to this agent still reaches the gate.
     if (isFeatureAction(parsed.action)) {
