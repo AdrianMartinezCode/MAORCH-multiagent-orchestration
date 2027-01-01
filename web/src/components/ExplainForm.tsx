@@ -24,6 +24,9 @@ export function ExplainForm({ agents, query, onRoute }: Props) {
     decision: string;
     rule: string;
     id: number;
+    agent: string;
+    action: string;
+    facts: string[];
   } | null>(null);
   const [out, setOut] = useState<Explanation | null>(null);
   const [problem, setProblem] = useState("");
@@ -32,15 +35,20 @@ export function ExplainForm({ agents, query, onRoute }: Props) {
   const [step, setStep] = useState<number | null>(null);
   const from = query.from === undefined ? null : Number(query.from);
 
+  const fill = (d: NonNullable<typeof was>) => {
+    setAgent(d.agent);
+    setAction(d.action);
+    setFacts(d.facts.join("\n"));
+  };
+
   // ?from=<id> pre-fills the form from a stored decision.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: fill only calls state setters
   useEffect(() => {
     if (from === null) return;
     api.gateDecision(from).then(
       (d) => {
-        setAgent(d.agent);
-        setAction(d.action);
-        setFacts(d.facts.join("\n"));
-        setWas({ decision: d.decision, rule: d.rule, id: d.id });
+        fill(d);
+        setWas(d);
       },
       () => {},
     );
@@ -142,13 +150,15 @@ export function ExplainForm({ agents, query, onRoute }: Props) {
             <button
               type="button"
               className="btn"
-              onClick={() =>
+              onClick={() => {
+                // The address may not change, so the fields are filled here.
+                fill(was);
                 onRoute({
                   view: "gate",
                   id: "explain",
                   query: { from: String(was.id) },
-                })
-              }
+                });
+              }}
             >
               Reset to decision #{was.id}
             </button>
