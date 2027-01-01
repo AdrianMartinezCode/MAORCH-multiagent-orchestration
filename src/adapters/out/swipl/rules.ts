@@ -11,6 +11,7 @@ import type {
   Origin,
 } from "../../../core/gate/domain/model/gate-trace.ts";
 import { pluginOf } from "../../../core/plugin/domain/model/plugin-id.ts";
+import { PLUGIN_DIR } from "../../../core/plugin/domain/model/plugin-root.ts";
 import { absent, isNoEntry } from "../definitions/file-errors.ts";
 import type { PrologEngine } from "./engine.ts";
 
@@ -92,7 +93,7 @@ function pluginParts(registry: string): string[] {
   if (!Array.isArray(rows)) return parts;
   for (const row of rows as { path?: unknown; enabled?: unknown }[]) {
     if (row?.enabled !== true || typeof row.path !== "string") continue;
-    parts.push(...pluginRuleFiles(join(row.path, ".agentbus")).map(stamp));
+    parts.push(...pluginRuleFiles(join(row.path, PLUGIN_DIR)).map(stamp));
   }
   return parts;
 }

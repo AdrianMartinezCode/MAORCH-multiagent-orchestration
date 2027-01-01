@@ -5,9 +5,15 @@ export type PluginIssue = {
   file: string;
   field: string | null;
   problem: string;
-  /** Set on a warning, so a reader can tell which kind it is. */
-  code?: "overlaps_core";
+  /** Which kind it is: `overlaps_core` a warning, `code_off` code that is not trusted. */
+  code?: "overlaps_core" | "code_off";
 };
+
+/** An error as `plugins list` and `validate` give it: without its code. */
+export const shownIssue = ({
+  code: _code,
+  ...issue
+}: PluginIssue): PluginIssue => issue;
 
 /** What the plugin's manifest says, as the registry needs it. */
 export type ManifestInfo = { id: string; name: string; version: string };

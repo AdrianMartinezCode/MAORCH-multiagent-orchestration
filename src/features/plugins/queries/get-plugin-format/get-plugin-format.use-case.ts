@@ -6,9 +6,13 @@ import type { PluginSourceReader } from "../../ports/out/plugin-source.reader.ts
 import type { GetPluginFormatQuery } from "./get-plugin-format.query.ts";
 
 export class GetPluginFormatUseCase implements GetPluginFormatPort {
-  constructor(private readonly source: Pick<PluginSourceReader, "catalogue">) {}
+  constructor(
+    private readonly source: Pick<PluginSourceReader, "catalogue">,
+    /** The frontmatter keys a plugin agent may not set (`coreOnly`). */
+    private readonly coreOnlyKeys: readonly string[],
+  ) {}
 
   execute(_query: GetPluginFormatQuery): PluginFormat {
-    return formatWith(this.source.catalogue());
+    return formatWith(this.source.catalogue(), this.coreOnlyKeys);
   }
 }

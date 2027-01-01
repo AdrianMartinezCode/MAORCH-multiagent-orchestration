@@ -1,7 +1,8 @@
 // The rules of `land_plugin` (ADR 0160): what is checked, in which order, and
 // which changed path may not land and why. Pure: git is the gateway's.
 
-const PLUGIN_DIR = ".agentbus";
+import { PLUGIN_DIR } from "../../../../core/plugin/domain/model/plugin-root.ts";
+
 const SYMLINK = "120000";
 const GITLINK = "160000";
 
