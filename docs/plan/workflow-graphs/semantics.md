@@ -167,7 +167,10 @@ They ask the caller of the owner's task when there is one, and the human otherwi
 
 - A new version needs a reason and passes all checks.
 - Nodes that ran, are running or have an arrival keep their id, kind and agent.
-- An agent cannot raise `max_times` or `max_runs`; the human can.
+- An agent cannot raise `max_times`, `max_runs` or `max_executions`; the human can. It may draw a new loop: the caps on executions and revisions hold for the whole run.
+- Counts stay. They belong to `from`, `to` and `on`, so an edge that is removed and drawn again goes on counting where it was.
+- Marks stay when their two nodes exist and the first still leads to the second by forward edges. The edges that a node took stay taken. A branch that turned away before a join existed is not counted against the new join: its owner saw that when it drew it.
+- Because of that, and because a node may run that the first graph did not have, a required input can turn out to have no value when its node is due. Then the node does not start, and the owner decides.
 - A revision that raises the budget above the approval limit needs approval again; meanwhile running nodes finish and nothing new starts.
 
 ## Left to settle against the new code
