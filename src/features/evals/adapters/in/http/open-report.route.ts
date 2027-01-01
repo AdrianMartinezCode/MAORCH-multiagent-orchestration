@@ -2,8 +2,8 @@
 // running server carries out.
 import type { Hono } from "hono";
 import type { FeatureDeps } from "../../../../feature-deps.ts";
-import { reportView } from "../../../domain/model/report-view.ts";
 import { OpenReportRequest } from "./open-report.request.ts";
+import { reportResponse } from "./report.response.ts";
 
 export function openReportRoute(
   app: Hono,
@@ -14,7 +14,7 @@ export function openReportRoute(
     const command = OpenReportRequest.parse(body).toCommand("human");
     const made = deps.features.evals.reports.openReport.execute(command);
     return c.json({
-      report: reportView(made.report),
+      report: reportResponse(made.report),
       outcome: made.outcome,
       ...(made.startError !== undefined && {
         warning: `recorded, but its investigation did not start: ${made.startError}`,

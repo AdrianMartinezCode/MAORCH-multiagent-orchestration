@@ -2,6 +2,7 @@
 // error analysis. Weighted to failure signals, with a few plain completed tasks
 // for contrast. The facts leave out every eval trial, so a held-out one is never
 // named here (ADR 0167).
+import { Task } from "../../../../core/task/domain/model/task.ts";
 import type { ScorecardFact } from "./scorecard-fact.ts";
 
 export const DEFAULT_SAMPLE = 10;
@@ -47,8 +48,6 @@ export function signalsOf(f: ScorecardFact): Signal[] {
   return PRIORITY.filter((s) => has[s]);
 }
 
-const FINISHED = ["completed", "failed", "canceled"];
-
 /** Newest first; ties keep the order of the facts. */
 const newestFirst = (a: ScorecardFact, b: ScorecardFact) =>
   a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0;
@@ -62,7 +61,7 @@ export function pickSignalTasks(
   facts: readonly ScorecardFact[],
   n: number,
 ): TaskSampleView {
-  const done = facts.filter((f) => FINISHED.includes(f.state));
+  const done = facts.filter((f) => Task.isFinal(f.state));
   const marked = done.map((f) => ({ f, signals: signalsOf(f) }));
   const withSignal = marked.filter((m) => m.signals.length > 0);
   const contrastSlots = n >= 2 ? Math.max(1, Math.floor(n / 5)) : 0;

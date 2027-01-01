@@ -1,4 +1,8 @@
 import type Database from "better-sqlite3";
+import {
+  namesTeam,
+  TEAM_PREFIX,
+} from "../../../../../core/agent/domain/model/team-address.ts";
 import type {
   EvalResult,
   RealJudgeRow,
@@ -41,6 +45,7 @@ export class SqliteJudgedItemReader implements JudgedItemReader {
   }
 
   candidates(since: string, target?: string): SampleCandidate[] {
+    const team = target !== undefined && namesTeam(target);
     const rows = this.db
       .prepare(
         `SELECT t.id, t.agent, t.team, t.created_at, t.requested_by, t.result,
@@ -55,8 +60,8 @@ export class SqliteJudgedItemReader implements JudgedItemReader {
       .all({
         since,
         target: target ?? null,
-        team: target?.startsWith("team:") ? 1 : 0,
-        id: target?.startsWith("team:") ? target.slice(5) : (target ?? null),
+        team: team ? 1 : 0,
+        id: team ? target?.slice(TEAM_PREFIX.length) : (target ?? null),
       }) as {
       id: string;
       agent: string;

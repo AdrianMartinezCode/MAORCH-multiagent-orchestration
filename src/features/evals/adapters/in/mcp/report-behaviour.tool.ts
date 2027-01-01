@@ -8,7 +8,7 @@ import { SubscribeCommand } from "../../../../../core/subscription/commands/subs
 import type { ExternalTool } from "../../../../types.ts";
 import { OpenReportCommand } from "../../../commands/open-report/open-report.command.ts";
 import { REPORT_KINDS } from "../../../domain/model/report.ts";
-import { reportView } from "../../../domain/model/report-view.ts";
+import { reportResponse } from "../http/report.response.ts";
 import { parseReport } from "../turn/report.args.ts";
 
 export const REPORT_BEHAVIOUR_EXTERNAL: ExternalTool = {
@@ -64,7 +64,7 @@ export const REPORT_BEHAVIOUR_EXTERNAL: ExternalTool = {
       );
     }
     return {
-      report: reportView(report),
+      report: reportResponse(report),
       outcome,
       ...(startError !== undefined && {
         warning: `recorded, but its investigation did not start: ${startError}`,

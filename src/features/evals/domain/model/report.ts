@@ -1,3 +1,5 @@
+import { hasInbox } from "../../../../core/task/domain/model/task-notice.ts";
+
 export const REPORT_KINDS = [
   "bug",
   "bad-decision",
@@ -156,7 +158,4 @@ export function reportClosedMessage(report: Report): string {
 
 /** An agent that filed a report from a task; humans, the system and outside sessions hear another way. */
 export const hearsByMessage = (r: Report): boolean =>
-  r.replyThread !== null &&
-  r.reporter !== "human" &&
-  r.reporter !== "system" &&
-  !r.reporter.startsWith("external:");
+  r.replyThread !== null && r.reporter !== "system" && hasInbox(r.reporter);

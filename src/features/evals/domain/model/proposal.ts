@@ -1,4 +1,8 @@
 import { createHash } from "node:crypto";
+import {
+  namesTeam,
+  TEAM_PREFIX,
+} from "../../../../core/agent/domain/model/team-address.ts";
 import type { TaskChange } from "../../../../core/task/domain/model/task-change.ts";
 import type { CaseChanges } from "./case-changes.ts";
 
@@ -66,8 +70,6 @@ export type ProposedTasks = {
 /** Who owns a target nobody leads: the ops agent. */
 export const FALLBACK_LEAD = "ops";
 
-export const TEAM_PREFIX = "team:";
-
 type TeamLike = { id: string; lead: string; members: readonly string[] };
 
 /**
@@ -79,7 +81,7 @@ export function owningLead(
   teams: readonly TeamLike[],
   target: string,
 ): string | null {
-  if (target.startsWith(TEAM_PREFIX)) {
+  if (namesTeam(target)) {
     const id = target.slice(TEAM_PREFIX.length);
     return teams.find((t) => t.id === id)?.lead ?? null;
   }

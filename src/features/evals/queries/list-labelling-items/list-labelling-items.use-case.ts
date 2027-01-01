@@ -6,7 +6,6 @@ import type { Clock } from "../../../../core/shared/clock.ts";
 import type { FindTaskChainPort } from "../../../../core/task/ports/in/find-task-chain.port.ts";
 import { FindTaskChainQuery } from "../../../../core/task/queries/find-task-chain/find-task-chain.query.ts";
 import { isLabeller, JUDGE_AGENT } from "../../domain/model/eval-item.ts";
-import { startOfDay } from "../../domain/model/label-job.ts";
 import {
   type LabellingItem,
   type LabellingView,
@@ -16,6 +15,7 @@ import {
   labellingPage,
   withAttempts,
 } from "../../domain/model/labelling-item.ts";
+import { startOfDay } from "../../domain/model/utc-day.ts";
 import type { IsHeldOutPort } from "../../ports/in/is-held-out.port.ts";
 import type { ListLabellingItemsPort } from "../../ports/in/list-labelling-items.port.ts";
 import type { EvalTaskReader } from "../../ports/out/eval-task.reader.ts";

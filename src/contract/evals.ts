@@ -3,6 +3,12 @@
 
 import type { EvalRun } from "../features/evals/domain/model/eval-run.ts";
 import type { LabellingView } from "../features/evals/domain/model/labelling-item.ts";
+import type {
+  ReportKind,
+  ReportSeverity,
+  ReportStatus,
+  ReportVerdict,
+} from "../features/evals/domain/model/report.ts";
 
 export type { LabelEvidence as EvalLabelEvidence } from "../features/evals/domain/model/label.ts";
 // Automatic labelling (L2): every judged item with its state, and the settings.
@@ -20,8 +26,25 @@ export type {
   CalibrationRow as EvalCalibrationRow,
   LabelQueueItem as EvalLabelQueueItem,
 } from "../features/evals/domain/model/calibration.ts";
-// A behaviour report as `GET /api/evals/reports` lists it (ADR 0173).
-export type { ReportView as EvalReportView } from "../features/evals/domain/model/report-view.ts";
+/** A behaviour report as `GET /api/evals/reports` lists it (ADR 0173). */
+export type EvalReportView = {
+  id: string;
+  target: string;
+  tasks: string[];
+  kind: ReportKind;
+  what: string;
+  expected: string | null;
+  reporter: string;
+  status: ReportStatus;
+  investigation_task: string | null;
+  verdict: null | {
+    verdict: ReportVerdict;
+    severity: ReportSeverity | null;
+    summary: string;
+    closed_at: string;
+  };
+  created_at: string;
+};
 // A suite run: the list row, and the grid of cases by trials.
 export type {
   CaseView as EvalCaseView,

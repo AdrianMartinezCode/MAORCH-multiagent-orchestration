@@ -1,5 +1,6 @@
 // One trial (ADR 0162 §2, §4): a fresh workspace, a real task to the target, its
 // checks graded by code and judges, and one row per dimension plus a roll-up.
+import { namesTeam } from "../../../../core/agent/domain/model/team-address.ts";
 import type { Action } from "../../../../core/gate/domain/model/action.ts";
 import {
   describeDecision,
@@ -29,6 +30,7 @@ import type { JudgeGrade } from "../../domain/model/judge.ts";
 import {
   CANCELED_REASON,
   DEFAULT_TRIAL_TIMEOUT_MS,
+  SKIPPED_GRADER,
   type TrialResultInput,
   trialResult,
 } from "../../domain/model/run-plan.ts";
@@ -117,13 +119,13 @@ export class RunTrialUseCase implements RunTrialPort {
         dimension: "trial",
         verdict: "unknown",
         value: snap.costUsd,
-        grader: "runner:skipped",
+        grader: SKIPPED_GRADER,
         reason: CANCELED_REASON,
       });
       await this.workspaces.cleanup(ws, workdir);
       return { verdict: "unknown", costUsd: snap.costUsd, dropped: true };
     }
-    const counts = this.evalTasks.counts(made.id, target.startsWith("team:"));
+    const counts = this.evalTasks.counts(made.id, namesTeam(target));
     const changedFiles = workdir
       ? await this.versions.changedFiles(workdir, ws.baseSha).catch(() => null)
       : null;

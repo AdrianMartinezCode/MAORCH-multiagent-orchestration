@@ -2,6 +2,7 @@
 // from the tables the core already has. Turning them into weeks and rates is
 // domain/model/scorecard.ts; the SQL is adapters/out/sqlite/sqlite-scorecard.reader.ts.
 import type { AgentId } from "../../../../core/agent/domain/model/agent-id.ts";
+import type { TaskState } from "../../../../core/task/domain/model/task-state.ts";
 
 /** A requester's rating of a finished task (`feedback`). */
 export type FactRating = "good" | "mixed" | "bad";
@@ -20,7 +21,7 @@ export type ScorecardFact = {
   readonly id: string;
   readonly agent: AgentId;
   /** The task's state (`submitted` ... `canceled`). */
-  readonly state: string;
+  readonly state: TaskState;
   readonly createdAt: string;
   readonly updatedAt: string;
   /**

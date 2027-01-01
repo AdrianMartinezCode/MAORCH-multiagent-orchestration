@@ -6,6 +6,10 @@
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { splitFrontmatter } from "../../../../../adapters/out/definitions/frontmatter.ts";
+import {
+  namesTeam,
+  TEAM_PREFIX,
+} from "../../../../../core/agent/domain/model/team-address.ts";
 import { AgentConfigError } from "../../../../../core/shared/agent-config.error.ts";
 import {
   HOLDOUT_FOLDER,
@@ -18,7 +22,7 @@ import { addCase, type CaseLoad } from "../fs/cases.ts";
 import { isSafeRef, resolveRef } from "./eval-git.ts";
 
 /** An agent id, or `team:<id>`; no dots (a plugin's `<plugin>.<name>`) and no path characters. */
-const CORE_TARGET = /^(team:)?[A-Za-z0-9][A-Za-z0-9_-]*$/;
+const CORE_TARGET = new RegExp(`^(${TEAM_PREFIX})?[A-Za-z0-9][A-Za-z0-9_-]*$`);
 
 const SUITE_FOLDERS: readonly string[] = SUITES;
 
@@ -44,8 +48,8 @@ export function loadCasesAt(
   const at = resolveRef(dir, ref);
   if (!at) return { error: `no commit '${ref}' in the server repository` };
 
-  const owner = target.startsWith("team:")
-    ? `teams/${target.slice(5)}`
+  const owner = namesTeam(target)
+    ? `teams/${target.slice(TEAM_PREFIX.length)}`
     : `agents/${target}`;
   const load: CaseLoad = { cases: [], errors: [] };
   let listing: string;
@@ -124,7 +128,7 @@ export function fileErrorAt(
     const text = git(dir, "cat-file", "blob", `${sha}:${path}`);
     const split = splitFrontmatter(text, path);
     if (owner) {
-      const target = owner === "teams" ? `team:${id}` : (id as string);
+      const target = owner === "teams" ? `${TEAM_PREFIX}${id}` : (id as string);
       parseCase(path, split, { target });
     } else {
       parseRubric(path, text, split);

@@ -1,9 +1,10 @@
 // Where each judged item (task, rubric) stands under automatic labelling (L2).
 // Pure: the judge rows, resolved labels and attempts are given, and so is what
 // has to be looked up.
-import { JUDGE_AGENT } from "./eval-item.ts";
+import { neverJudged } from "./eval-item.ts";
+import type { JudgedItem } from "./judged-item.ts";
 import type { LabelEvidence } from "./label.ts";
-import type { LabellingSettings } from "./label-job.ts";
+import type { LabelJobState, LabellingSettings } from "./label-job.ts";
 import type { FactRating } from "./scorecard-fact.ts";
 
 export const DEFAULT_LABELLING_LIMIT = 50;
@@ -32,17 +33,6 @@ export const isAmountUsd = (n: unknown): n is number =>
 
 export type LabellingReason = "unsure" | "held_out";
 
-export type ItemJudgeRow = {
-  taskId: string;
-  agent: string;
-  rubric: string;
-  rubricSha: string;
-  judgeModel: string;
-  verdict: "pass" | "fail" | "unknown";
-  reason: string | null;
-  at: string;
-};
-
 export type ItemLabel = {
   taskId: string;
   rubric: string;
@@ -59,7 +49,7 @@ export type ItemJob = {
   rubricSha: string;
   attempt: number;
   labelTaskId: string;
-  state: "working" | "labelled" | "unsure" | "failed" | "retried";
+  state: LabelJobState;
   verdict: "pass" | "fail" | "unsure" | null;
   rationale: string | null;
   evidence: LabelEvidence[];
@@ -94,7 +84,7 @@ export type LabellingItem = {
   costUsd: number | null;
   error: string | null;
   judges: Pick<
-    ItemJudgeRow,
+    JudgedItem,
     "rubricSha" | "judgeModel" | "verdict" | "reason" | "at"
   >[];
   feedback: FactRating | null;
@@ -173,7 +163,7 @@ export type ItemAttempts = {
   sha: string | null;
   label: ItemLabel | null;
   /** Oldest first. */
-  rows: ItemJudgeRow[];
+  rows: JudgedItem[];
   attempts: ItemJob[];
 };
 
@@ -183,7 +173,7 @@ export type ItemAttempts = {
  * `shas` the current version of each rubric that has a file.
  */
 export function withAttempts(input: {
-  judged: readonly ItemJudgeRow[];
+  judged: readonly JudgedItem[];
   labels: readonly ItemLabel[];
   jobs: readonly ItemJob[];
   shas: ReadonlyMap<string, string>;
@@ -191,7 +181,7 @@ export function withAttempts(input: {
   const labels = new Map(input.labels.map((l) => [itemKey(l), l]));
   const jobs = groupByItem(input.jobs);
   return [...groupByItem(input.judged)].map(([key, rows]) => {
-    const { taskId, rubric, agent } = rows[0] as ItemJudgeRow;
+    const { taskId, rubric, agent } = rows[0] as JudgedItem;
     const label = labels.get(key) ?? null;
     const sha = input.shas.get(rubric) ?? null;
     const all = jobs.get(key) ?? [];
@@ -264,7 +254,7 @@ export function labellingItems(
         at: r.at,
       })),
       feedback: input.feedback.get(taskId) ?? null,
-      judgedAt: (rows.at(-1) as ItemJudgeRow).at,
+      judgedAt: (rows.at(-1) as JudgedItem).at,
     });
   }
   return items.sort(
@@ -279,8 +269,7 @@ export function labellingItems(
 export const labellable = <T extends { agent: string }>(
   judged: readonly T[],
   labellers: ReadonlySet<string>,
-): T[] =>
-  judged.filter((j) => j.agent !== JUDGE_AGENT && !labellers.has(j.agent));
+): T[] => judged.filter((j) => !neverJudged(j.agent, labellers.has(j.agent)));
 
 /** The view of automatic labelling, as `GET /api/evals/labelling` gives it. */
 export type LabellingView = {

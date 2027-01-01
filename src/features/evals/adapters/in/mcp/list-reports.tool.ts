@@ -6,8 +6,8 @@ import {
   isReportStatus,
   REPORT_STATUSES,
 } from "../../../domain/model/report.ts";
-import { reportView } from "../../../domain/model/report-view.ts";
 import { ListReportsQuery } from "../../../queries/list-reports/list-reports.query.ts";
+import { reportResponse } from "../http/report.response.ts";
 
 export const LIST_REPORTS_EXTERNAL: ExternalTool = {
   name: "list_reports",
@@ -33,6 +33,6 @@ export const LIST_REPORTS_EXTERNAL: ExternalTool = {
         ...(status !== undefined && { status }),
       }),
     );
-    return { reports: reports.map(reportView) };
+    return { reports: reports.map(reportResponse) };
   },
 };

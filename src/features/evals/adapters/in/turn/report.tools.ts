@@ -21,8 +21,8 @@ import {
   type ReportStatus,
   type ReportVerdict,
 } from "../../../domain/model/report.ts";
-import { reportView } from "../../../domain/model/report-view.ts";
 import { ListReportsQuery } from "../../../queries/list-reports/list-reports.query.ts";
+import { reportResponse } from "../http/report.response.ts";
 import { isText, parseReport } from "./report.args.ts";
 
 /** The action's own `kind` is its name, so the report's kind is `reportKind`. */
@@ -191,7 +191,7 @@ export const LIST_REPORTS: FeatureTool = {
         limit: limit ?? LIST_REPORTS_DEFAULT,
       }),
     );
-    return JSON.stringify({ reports: reports.map(reportView) });
+    return JSON.stringify({ reports: reports.map(reportResponse) });
   },
 };
 
