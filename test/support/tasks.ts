@@ -73,7 +73,10 @@ export const taskPorts = (
   store: Store,
   events: EventPublisher = new EventBus(),
   clock: Clock = systemClock,
-): TaskLifecycleModule & QuestionModule & EngineModule & CancellingModule => {
+): TaskLifecycleModule &
+  QuestionModule &
+  EngineModule &
+  CancellingModule & { events: EventPublisher } => {
   const message = messageModule({ store, events, clock, ids: systemIds });
   const externalCallers = externalCallerModule({
     store,
@@ -87,7 +90,8 @@ export const taskPorts = (
   return {
     ...tasks,
     ...engineModule({ ...tasks, store, events }),
-    ...cancellingModule({ ...tasks, store }),
+    ...cancellingModule({ ...tasks, store, events }),
+    events,
   };
 };
 

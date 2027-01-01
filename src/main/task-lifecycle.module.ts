@@ -89,8 +89,6 @@ export function taskLifecycleModule({
     cancelSubtasks,
     cancelThreadTask: new CancelThreadTaskUseCase(
       moveTask,
-      unitOfWork,
-      events,
       cancelSubtasks,
       notifyTaskCaller,
     ),

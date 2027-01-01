@@ -262,7 +262,7 @@ export async function main(
   const tasks = {
     ...lifecycle,
     ...question,
-    ...cancellingModule({ ...lifecycle, store }),
+    ...cancellingModule({ ...lifecycle, store, events }),
   };
   const approvals = approvalModule({
     store,

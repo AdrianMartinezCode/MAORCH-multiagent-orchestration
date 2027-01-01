@@ -81,6 +81,7 @@ export type CancellingModuleDeps = {
   endThread: EndThreadPort;
   cancelThreadTask: CancelThreadTaskPort;
   announceEndedThreads: AnnounceEndedThreadsPort;
+  events: EventPublisher;
   /** The turns this process runs; none in the CLI. */
   cancels?: RunningTurnRegistry | undefined;
 };
@@ -207,6 +208,7 @@ export function cancellingModule(d: CancellingModuleDeps): CancellingModule {
     d.endThread,
     d.cancelThreadTask,
     d.announceEndedThreads,
+    d.events,
     d.cancels,
   );
   return {

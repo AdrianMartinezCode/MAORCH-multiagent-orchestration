@@ -135,8 +135,6 @@ export function setup() {
     ),
     cancelThread: new CancelThreadTaskUseCase(
       moveTask,
-      unitOfWork,
-      events,
       cancelSubtasks,
       notify,
     ),
