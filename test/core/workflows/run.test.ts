@@ -313,7 +313,135 @@ describe("joins", () => {
   );
 });
 
+describe("dropped joins", () => {
+  const all = { join: "all" } as const;
+
+  /** `a` and `b` meet at `t`; `b` may go by `c` instead. `t`, `c` meet at `m`. */
+  const fork = (ids = "", extra: GraphEdge[] = []): Graph =>
+    graph(
+      `s a b c t m ${ids} ok`.replace("  ", " "),
+      [
+        edge("s", "a"),
+        edge("s", "b"),
+        edge("a", "t", "pass"),
+        edge("b", "t", "pass"),
+        edge("b", "c", "fail"),
+        edge("c", "m", "pass"),
+        edge("t", "m"),
+        edge("m", "ok"),
+        ...extra,
+      ],
+      { nodes: { t: all, m: all } },
+    );
+
+  const tDropped = (g: Graph): WorkflowRun =>
+    done(done(done(begin(g), "s"), "a", "pass"), "b", "fail");
+
+  const droppedAt = (run: WorkflowRun) => run.dropped.map((d) => d.at);
+
+  it("a dropped join turns its branches away from later joins", () => {
+    const run = done(tDropped(fork()), "c", "pass");
+    expect(ran(run, "m")).toBe(0);
+    expect(droppedAt(run)).toEqual(["t", "m"]);
+    expect(runResult(run)).toBe("stopped");
+  });
+
+  it("...but not a branch that feeds the later join another way", () => {
+    const g = fork("u", [edge("a", "u", "pass"), edge("u", "m")]);
+    const run = done(done(tDropped(g), "c", "pass"), "u");
+    expect(droppedAt(run)).toEqual(["t"]);
+    expect(running(run)).toEqual(["m"]);
+  });
+
+  it("a later drop sees the edges that earlier drops lost", () => {
+    const g = graph(
+      "s a b c x y t u m ok",
+      [
+        edge("s", "a"),
+        edge("s", "b"),
+        edge("s", "c"),
+        edge("a", "t", "pass"),
+        edge("a", "u", "pass"),
+        edge("b", "t", "pass"),
+        edge("b", "x", "fail"),
+        edge("c", "u", "pass"),
+        edge("c", "y", "fail"),
+        edge("t", "m"),
+        edge("u", "m"),
+        edge("x", "m"),
+        edge("y", "m"),
+        edge("m", "ok"),
+      ],
+      { nodes: { t: all, u: all, m: all } },
+    );
+    let run = done(done(begin(g), "s"), "a", "pass");
+    run = done(done(run, "b", "fail"), "c", "fail");
+    run = done(done(run, "x"), "y");
+    expect(ran(run, "m")).toBe(0);
+    expect(droppedAt(run)).toEqual(["t", "u", "m"]);
+    expect(runResult(run)).toBe("stopped");
+  });
+
+  /** `w` is redone by the loop from `q`; `p` is not. */
+  const redone = (extra: GraphEdge[], ids = ""): Graph =>
+    graph(
+      `s p r w q t ${ids} ok`.replace("  ", " "),
+      [
+        edge("s", "p"),
+        edge("s", "r"),
+        edge("p", "t", "pass"),
+        edge("r", "w"),
+        edge("w", "t", "pass"),
+        edge("w", "q", "pass"),
+        loop("q", "r"),
+        edge("q", "ok", "exhausted"),
+        edge("q", "ok", "pass"),
+        ...extra,
+      ],
+      { nodes: { t: all, m: all } },
+    );
+
+  it("a branch that turned away stays away when the round is redone", () => {
+    const g = redone([edge("p", "no", "fail"), edge("t", "ok")], "no");
+    let run = done(done(begin(g), "s"), "p", "fail");
+    run = done(done(run, "r"), "w", "pass");
+    run = done(run, "q", "fail");
+    run = done(done(run, "r"), "w", "pass");
+    expect(ran(run, "w")).toBe(2);
+    expect(ran(run, "t")).toBe(0);
+    run = done(run, "q", "pass");
+    expect(runResult(run)).toBe("failed");
+  });
+
+  it("a mark of a dropped join goes when the join runs", () => {
+    const g = redone(
+      [edge("w", "q", "fail"), edge("t", "m"), edge("m", "ok")],
+      "m",
+    );
+    let run = done(done(begin(g), "s"), "p", "pass");
+    run = done(done(run, "r"), "w", "fail");
+    expect(droppedAt(run)).toEqual(["t"]);
+    expect(run.marks).toContainEqual({ at: "m", from: "p", via: "t" });
+
+    run = done(run, "q", "fail");
+    run = done(done(run, "r"), "w", "pass");
+    expect(running(run)).toEqual(["q", "t"]);
+    expect(run.marks.filter((m) => m.via === "t")).toEqual([]);
+    run = done(run, "t");
+    expect(running(run)).toEqual(["m", "q"]);
+  });
+});
+
 describe("loops", () => {
+  it("records the exhausted edge as the one the node took", () => {
+    let run = done(begin(reviewFix(1)), "build");
+    run = done(done(run, "review", "fail"), "fix");
+    run = done(run, "review", "fail");
+    expect(run.executions.at(-1)?.took).toEqual([
+      { to: "gaveUp", on: "exhausted" },
+    ]);
+  });
+
   it("goes round a review loop and leaves by its exhausted edge", () => {
     let run = done(begin(reviewFix(2)), "build");
     for (let round = 0; round < 2; round++) {
@@ -405,6 +533,13 @@ describe("loops", () => {
     );
     expect(run.ends).toEqual(["stuck"]);
     expect(ran(run, "fix")).toBe(1);
+  });
+
+  it("records the unchanged edge as the one the node took", () => {
+    const run = twoReviews(["No tests"], ["No tests"]);
+    expect(run.executions.at(-1)?.took).toEqual([
+      { to: "stuck", on: "unchanged" },
+    ]);
   });
 
   it("loops again when the findings differ", () => {
@@ -512,6 +647,22 @@ describe("choosing edges", () => {
     expect(running(run)).toEqual(["empty"]);
   });
 
+  it("records a forward edge once the node ended, none while it runs", () => {
+    let run = begin(line);
+    expect(run.executions[0]?.took).toBeUndefined();
+    run = done(run, "a");
+    expect(run.executions.map((e) => e.took)).toEqual([
+      [{ to: "b", on: "done" }],
+      undefined,
+    ]);
+  });
+
+  it("records the error edge as the one a failed node took", () => {
+    const g = graph("a recover", [edge("a", "recover", "error")]);
+    const run = go(failNode(begin(g), "a", "boom"));
+    expect(run.executions[0]?.took).toEqual([{ to: "recover", on: "error" }]);
+  });
+
   it("takes the error edges of a node that failed", () => {
     const g = graph("a recover ok", [
       edge("a", "ok"),
@@ -594,6 +745,23 @@ describe("decideNode", () => {
     expect(ran(run, "c")).toBe(0);
     expect(run.executions[0]).toMatchObject({ node: "a", state: "ended" });
     expect(run.counts).toEqual([{ from: "a", to: "b", on: "done", times: 1 }]);
+  });
+
+  it("records no take while held, then the edge the owner chose", () => {
+    const held = asked();
+    expect(held.executions[0]?.took).toBeUndefined();
+    const run = decide(held, "a", { kind: "take", to: "b", on: "done" });
+    expect(run.executions[0]?.took).toEqual([{ to: "b", on: "done" }]);
+  });
+
+  it("records that a skipped node took no edge", () => {
+    const run = decide(asked(), "a", { kind: "skip" });
+    expect(run.executions[0]?.took).toEqual([]);
+  });
+
+  it("records that an execution run again took no edge", () => {
+    const run = decide(asked(), "a", { kind: "again" });
+    expect(run.executions.map((e) => e.took)).toEqual([[], undefined]);
   });
 
   it("runs the node again as a new execution", () => {

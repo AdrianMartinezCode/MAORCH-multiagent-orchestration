@@ -16,7 +16,15 @@ export type Arrival = {
 };
 
 /** A branch turned away: `from` ended and can no longer lead to `at`. */
-export type Mark = { readonly at: string; readonly from: string };
+export type Mark = {
+  readonly at: string;
+  readonly from: string;
+  /** The join whose drop made the mark. The mark goes when that join runs. */
+  readonly via?: string;
+};
+
+/** An edge an execution took: where the run went. */
+export type TakenEdge = { readonly to: string; readonly on: string };
 
 /** What a held execution waits for. */
 export type HoldReason = "owner" | "answer" | "approval";
@@ -31,6 +39,11 @@ export type Execution = {
   readonly outcome?: string;
   readonly outputs?: RunValues;
   readonly error?: string;
+  /**
+   * Set when the execution ends: by its outcome, `error`, `exhausted`,
+   * `unchanged` or the owner's choice. Empty when it took none.
+   */
+  readonly took?: readonly TakenEdge[];
 };
 
 export type EdgeCount = {

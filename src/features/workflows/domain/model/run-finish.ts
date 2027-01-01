@@ -39,8 +39,7 @@ function close(
       heldFor: "owner",
     });
   }
-  const ended = withExecution(stored, { ...execution, state: "ended" });
-  return takeEdges(ended, execution.node, edges);
+  return takeEdges(stored, execution, edges);
 }
 
 /** The running execution of `node` ended with one of its outcomes. */

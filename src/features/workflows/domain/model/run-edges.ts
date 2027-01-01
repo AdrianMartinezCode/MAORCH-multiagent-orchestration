@@ -1,14 +1,17 @@
 // The edges a node takes when it ends, and what taking them leaves in the run.
 
 import { type ConditionValues, conditionHolds } from "./condition.ts";
-import type { GraphEdge } from "./graph.ts";
+import type { Graph, GraphEdge } from "./graph.ts";
 import { forwardReach } from "./graph-paths.ts";
 import {
   type Execution,
   leadsTo,
+  type Mark,
   maxRunsOf,
   runsOf,
+  type TakenEdge,
   type WorkflowRun,
+  withExecution,
 } from "./run.ts";
 import { sameFindings } from "./run-unchanged.ts";
 
@@ -88,15 +91,68 @@ export function chooseEdges(
   return instead(spent, edgesOn(run, node, "exhausted"));
 }
 
+/** The nodes forward of `from` that none of the edges `took` leads to. */
+function notLedTo(
+  graph: Graph,
+  from: string,
+  took: readonly TakenEdge[],
+): readonly string[] {
+  return [...forwardReach(graph, from)].filter(
+    (at) => at !== from && !took.some((e) => leadsTo(graph, e.to, at)),
+  );
+}
+
+function withMarks(run: WorkflowRun, added: readonly Mark[]): WorkflowRun {
+  const fresh = added.filter(
+    (a) =>
+      !run.marks.some(
+        (m) => m.at === a.at && m.from === a.from && m.via === a.via,
+      ),
+  );
+  return { ...run, marks: [...run.marks, ...fresh] };
+}
+
 /**
- * Counts the edges, stores their arrivals and marks every node that `from` could
- * have led to by forward edges and now cannot. No edge may go to `$owner`.
+ * Judges again each of `senders`, whose arrival `join` dropped, as if it had not
+ * taken that edge. An edge that an earlier drop lost stays lost until its join
+ * runs: its mark at that join says so.
+ */
+export function turnAway(
+  run: WorkflowRun,
+  join: string,
+  senders: readonly string[],
+): WorkflowRun {
+  const added = senders.flatMap((from) => {
+    const lost = new Set(
+      run.marks
+        .filter((m) => m.from === from && m.via === m.at)
+        .map((m) => m.at),
+    ).add(join);
+    const last = run.executions.findLast((e) => e.node === from);
+    const left = (last?.took ?? []).filter((e) => !lost.has(e.to));
+    return notLedTo(run.graph, from, left).map((at) => ({
+      at,
+      from,
+      via: join,
+    }));
+  });
+  return withMarks(run, added);
+}
+
+/**
+ * Ends `execution` with the edges it takes: counts them, stores their arrivals
+ * and marks every node it could have led to by forward edges and now cannot. No
+ * edge may go to `$owner`.
  */
 export function takeEdges(
   run: WorkflowRun,
-  from: string,
+  execution: Execution,
   edges: readonly GraphEdge[],
 ): WorkflowRun {
+  const from = execution.node;
+  const took = edges.map(({ to, on }) => ({ to, on }));
+  const { heldFor: _, ...rest } = execution;
+  const ended = withExecution(run, { ...rest, state: "ended", took });
   const counts = [...run.counts];
   for (const edge of edges) {
     const at = counts.findIndex((c) => sameCount(c, edge));
@@ -110,18 +166,9 @@ export function takeEdges(
     from,
     loop: e.maxTimes !== undefined,
   }));
-  const marks = [...forwardReach(run.graph, from)]
-    .filter(
-      (at) =>
-        at !== from &&
-        !edges.some((e) => leadsTo(run.graph, e.to, at)) &&
-        !run.marks.some((m) => m.at === at && m.from === from),
-    )
-    .map((at) => ({ at, from }));
-  return {
-    ...run,
-    counts,
-    arrivals: [...run.arrivals, ...arrivals],
-    marks: [...run.marks, ...marks],
-  };
+  const marks = notLedTo(run.graph, from, took).map((at) => ({ at, from }));
+  return withMarks(
+    { ...ended, counts, arrivals: [...run.arrivals, ...arrivals] },
+    marks,
+  );
 }

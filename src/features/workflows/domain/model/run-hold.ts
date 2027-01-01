@@ -68,7 +68,7 @@ export type Decision =
 
 function endRun(run: WorkflowRun): WorkflowRun {
   const executions = run.executions.map((e) =>
-    e.state === "ended" ? e : moved(e, "ended"),
+    e.state === "ended" ? e : ended(e),
   );
   return { ...run, executions, arrivals: [], marks: [], stopped: "owner" };
 }
@@ -88,8 +88,12 @@ function takeNamed(
     const why = named.length > 0 ? "cannot be taken" : "does not exist";
     throw new InvalidRunStepError(`the edge ${node} -${on}-> ${to} ${why}`);
   }
-  const ended = withExecution(run, moved(execution, "ended"));
-  return takeEdges(ended, node, [edge]);
+  return takeEdges(run, execution, [edge]);
+}
+
+/** Ends the execution without an edge, marking nothing. */
+function ended(execution: Execution): Execution {
+  return { ...moved(execution, "ended"), took: [] };
 }
 
 function runAgain(run: WorkflowRun, execution: Execution): WorkflowRun {
@@ -101,11 +105,11 @@ function runAgain(run: WorkflowRun, execution: Execution): WorkflowRun {
   ) {
     throw new InvalidRunStepError(`node ${node} cannot run again: a cap`);
   }
-  const ended = withExecution(run, moved(execution, "ended"));
+  const closed = withExecution(run, ended(execution));
   return {
-    ...ended,
+    ...closed,
     executions: [
-      ...ended.executions,
+      ...closed.executions,
       { node, number: runs + 1, state: "running" },
     ],
   };
@@ -126,7 +130,7 @@ export function decideNode(
     case "again":
       return runAgain(run, execution);
     case "skip":
-      return takeEdges(withExecution(run, moved(execution, "ended")), node, []);
+      return takeEdges(run, execution, []);
     case "end":
       return endRun(run);
   }
