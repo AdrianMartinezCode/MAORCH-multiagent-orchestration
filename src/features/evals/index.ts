@@ -90,7 +90,7 @@ export const evals = defineFeature({
   routes: evalsRoutes,
   cli: [EVALS_CLI],
   // A task whose run is still going waits for its end (ADR 0198).
-  holdsTask: (store, task) => store.evals.runWaits(task.thread).length > 0,
+  holdsTask: (store, task) => store.evalRuns.waits(task.thread).length > 0,
   onStart(deps) {
     interruptDeadRuns(deps);
     // A restart asked for waits for the runs this server works on (ADR 0091).

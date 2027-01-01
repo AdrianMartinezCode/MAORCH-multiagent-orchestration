@@ -74,7 +74,7 @@ export function tellStarter(
 ) {
   const { store } = deps;
   const queued = store.transaction(() => {
-    const wait = store.evals.takeRunWait(runId);
+    const wait = store.evalRuns.takeWait(runId);
     if (!wait) return [];
     const from = `evals:${runId}`;
     const taskId = Task.idOf(wait.thread);
@@ -109,11 +109,11 @@ export function tellStarter(
 export function tellLostRuns(
   deps: Pick<FeatureDeps, "store" | "tasks" | "events" | "clock">,
 ) {
-  const { evals } = deps.store;
-  for (const { runId } of evals.runWaits()) {
+  const { evalRuns } = deps.store;
+  for (const { runId } of evalRuns.waits()) {
     if (liveRuns.has(runId)) continue;
-    evals.interruptRun(runId, new Date(deps.clock.now()).toISOString());
-    tellStarter(deps, runId, lostRunMessage(runId, evals.getRun(runId)));
+    evalRuns.interrupt(runId, new Date(deps.clock.now()).toISOString());
+    tellStarter(deps, runId, lostRunMessage(runId, evalRuns.get(runId)));
   }
 }
 
@@ -129,7 +129,7 @@ export function runStarterFor(
     liveRuns.set(started.runId, started.cancel);
     // Until its end is told, the starter's task stays open (ADR 0198).
     if (replyThread !== undefined) {
-      deps.store.evals.addRunWait({
+      deps.store.evalRuns.addWait({
         runId: started.runId,
         thread: replyThread,
         agent: opts.createdBy,
@@ -277,7 +277,7 @@ export const CANCEL_EVAL_RUN: FeatureTool = {
   ],
   execute(action, ctx: ChainContext) {
     const { runId } = action as unknown as CancelEvalRun;
-    const run = ctx.store.evals.getRun(runId);
+    const run = ctx.store.evalRuns.get(runId);
     if (!run) return `error: no run ${runId}`;
     // The gate lets the evals leads in; whose run it is stays here.
     if (run.createdBy !== ctx.spec.id) {

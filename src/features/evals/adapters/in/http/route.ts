@@ -181,9 +181,7 @@ export function evalsRoutes(app: Hono, deps: FeatureDeps): void {
       patch[field] = o[field];
     }
     return c.json(
-      deps.store.evals.setLabellingSettings(
-        patch as Partial<LabellingSettings>,
-      ),
+      deps.store.labelJobs.setSettings(patch as Partial<LabellingSettings>),
     );
   });
 
@@ -221,7 +219,7 @@ export function evalsRoutes(app: Hono, deps: FeatureDeps): void {
     if (raw?.trim() === "" || !Number.isInteger(limit) || limit < 1) {
       return c.json({ error: "limit must be a whole number above 0" }, 400);
     }
-    const reports = deps.store.evals.reports({
+    const reports = deps.store.evalReports.list({
       ...(target && { target }),
       ...(status !== undefined && { status: status as ReportStatus }),
       limit,
@@ -230,7 +228,7 @@ export function evalsRoutes(app: Hono, deps: FeatureDeps): void {
   });
 
   app.get("/api/evals/reports/:id", (c) => {
-    const report = deps.store.evals.getReport(c.req.param("id"));
+    const report = deps.store.evalReports.get(c.req.param("id"));
     return report
       ? c.json(reportView(report))
       : c.json({ error: "no such report" }, 404);
