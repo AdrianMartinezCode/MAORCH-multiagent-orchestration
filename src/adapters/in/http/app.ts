@@ -142,8 +142,6 @@ export type AppDeps = {
   taskPollMs?: number;
   /** Where agents' notes live; default `data/memory` under the process root (ADR 0125). */
   memoryRoot?: string;
-  /** The plugin registry file, listed by `GET /api/plugins` (ADR 0154); none lists no plugins. */
-  pluginsFile?: string;
   /** The gate's decisions, rules and trace settings (ADR 0153), built in `main/`. */
   gateQueries: GatePorts;
   /** Where the slow request warning goes; stderr by default. */
@@ -291,13 +289,7 @@ export function createApp(deps: AppDeps): Hono {
         ...(deps.cancels && { cancels: deps.cancels }),
         ...(deps.taskPollMs !== undefined && { pollMs: deps.taskPollMs }),
       },
-      {
-        agentsDir,
-        ...withMemory,
-        ...(deps.pluginsFile !== undefined && {
-          pluginsFile: deps.pluginsFile,
-        }),
-      },
+      { agentsDir, ...withMemory },
     );
   }
   dbRoutes(app, { store });
@@ -334,9 +326,6 @@ export function createApp(deps: AppDeps): Hono {
       ids: deps.ids,
       clock: deps.clock,
       ...(deps.cancels && { cancels: deps.cancels }),
-      ...(deps.pluginsFile !== undefined && {
-        pluginsFile: deps.pluginsFile,
-      }),
     });
   });
 
@@ -366,9 +355,6 @@ export function createApp(deps: AppDeps): Hono {
         ids: deps.ids,
         events,
         ...(deps.cancels && { cancels: deps.cancels }),
-        ...(deps.pluginsFile !== undefined && {
-          pluginsFile: deps.pluginsFile,
-        }),
         ...(deps.worktreesDir !== undefined && {
           worktreesDir: deps.worktreesDir,
         }),

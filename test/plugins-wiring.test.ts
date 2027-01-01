@@ -24,17 +24,20 @@ import { SqliteStore } from "../src/adapters/out/sqlite/sqlite-store.ts";
 import { splitEventName } from "../src/core/schedule/domain/model/event-sources.ts";
 import { FsPluginEntryRepository } from "../src/features/plugins/adapters/out/fs/fs-plugin-entry.repository.ts";
 import { FsPluginSourceReader } from "../src/features/plugins/adapters/out/fs/fs-plugin-source.reader.ts";
-import type { PluginsDeps } from "../src/features/plugins/app/deps.ts";
-import { disable } from "../src/features/plugins/app/enable.ts";
-import { register } from "../src/features/plugins/app/register.ts";
-import { loadableRoots } from "../src/features/plugins/app/roots.ts";
-import { trust, untrust } from "../src/features/plugins/app/trust.ts";
-import { unregister } from "../src/features/plugins/app/unregister.ts";
 import { type Stack, startStack } from "../src/main/stack.ts";
 import { testClock } from "./clock.ts";
 import { pluginRepo, tempHome } from "./plugins-repo.ts";
 import { RULES_DIR } from "./prolog.ts";
 import { fsProject } from "./support/agents.ts";
+import {
+  disable,
+  loadableRoots,
+  type PluginsDeps,
+  register,
+  trust,
+  unregister,
+  untrust,
+} from "./support/plugins.ts";
 import { taskPorts } from "./support/tasks.ts";
 
 let serverRoot: string;

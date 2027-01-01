@@ -21,11 +21,11 @@ import { systemIds } from "../../src/adapters/out/system/ids.ts";
 import { OpenTurnRegistry } from "../../src/core/engine/open-turn.registry.ts";
 import { RunningTurnRegistry } from "../../src/core/engine/running-turn.registry.ts";
 import { TraceSettings } from "../../src/core/gate/domain/model/trace-settings.ts";
-import { pluginsDeps } from "../../src/features/plugins/adapters/out/fs/wiring.ts";
-import { loadableRoots } from "../../src/features/plugins/app/roots.ts";
+import { ListLoadableRootsQuery } from "../../src/features/plugins/queries/list-loadable-roots/list-loadable-roots.query.ts";
 import { prologDeps } from "../../src/main/deps.ts";
 import { wireFeatures } from "../../src/main/features.ts";
 import { modelCatalogOf, modelModule } from "../../src/main/model.module.ts";
+import { pluginRootModule } from "../../src/main/plugin-root.module.ts";
 import { Masker } from "../features/golden.ts";
 import { fsProject } from "../support/agents.ts";
 import { createApp } from "../support/app.ts";
@@ -324,16 +324,12 @@ export async function buildWorld(): Promise<World> {
   const memoryRoot = join(data, "memory");
   const engine = await PrologEngine.start();
   let current: SqliteStore;
+  const { listLoadableRoots } = pluginRootModule({
+    file: pluginsFile,
+    serverRoot: root,
+  });
   const pluginRoots = () =>
-    loadableRoots(
-      pluginsDeps({
-        file: pluginsFile,
-        serverRoot: root,
-        store: current,
-        tasks: taskPorts(current),
-        clock: systemClock,
-      }),
-    );
+    listLoadableRoots.execute(new ListLoadableRootsQuery());
   const project = fsProject(agentsDir, pluginRoots, memoryRoot);
   const prologOpts = {
     engine,

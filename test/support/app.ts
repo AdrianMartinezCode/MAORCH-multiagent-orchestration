@@ -63,6 +63,8 @@ export function createApp({
       "decisions" | "gateTraces" | "traceSettings" | "turnReader"
     >;
     project?: TestProject;
+    /** The plugin registry file `featureUseCases` is built with; none lists no plugins. */
+    pluginsFile?: string;
     /** What `prologDeps` gives; `main` wires the ports over it. */
     reachReader: ReachReader;
     rulesDir?: string;

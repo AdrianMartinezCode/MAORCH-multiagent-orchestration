@@ -22,18 +22,22 @@ import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
 import type { LiveEvent } from "../src/core/shared/live-event.ts";
 import { FsPluginEntryRepository } from "../src/features/plugins/adapters/out/fs/fs-plugin-entry.repository.ts";
 import { FsPluginSourceReader } from "../src/features/plugins/adapters/out/fs/fs-plugin-source.reader.ts";
-import type { PluginsDeps } from "../src/features/plugins/app/deps.ts";
-import { disable, enable } from "../src/features/plugins/app/enable.ts";
-import { list } from "../src/features/plugins/app/list.ts";
-import { register } from "../src/features/plugins/app/register.ts";
-import { loadableRoots } from "../src/features/plugins/app/roots.ts";
-import { trust, untrust } from "../src/features/plugins/app/trust.ts";
-import { unregister } from "../src/features/plugins/app/unregister.ts";
-import { validate } from "../src/features/plugins/app/validate.ts";
 import { PluginError } from "../src/features/plugins/domain/errors/plugin.error.ts";
 import { testClock } from "./clock.ts";
 import { Harness } from "./harness.ts";
 import { enqueue } from "./support/messages.ts";
+import {
+  disable,
+  enable,
+  list,
+  loadableRoots,
+  type PluginsDeps,
+  register,
+  trust,
+  unregister,
+  untrust,
+  validate,
+} from "./support/plugins.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";
 import { taskPorts } from "./support/tasks.ts";
 

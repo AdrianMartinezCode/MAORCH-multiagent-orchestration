@@ -354,7 +354,6 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     webhooks: sources.webhooks,
     ...(catalog && { models: modelModule({ catalog }) }),
     ...(opts.memoryDir !== undefined && { memoryRoot: opts.memoryDir }),
-    ...(opts.pluginsFile !== undefined && { pluginsFile: opts.pluginsFile }),
   });
   // The CLI writes the registry from another process: poll its mtime (ADR 0154).
   const stopPluginsWatch = opts.pluginsFile
@@ -376,7 +375,6 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
     ids,
     clock,
     events,
-    ...(opts.pluginsFile !== undefined && { pluginsFile: opts.pluginsFile }),
   });
   const { native } = nativeRunnerModule({
     store,
