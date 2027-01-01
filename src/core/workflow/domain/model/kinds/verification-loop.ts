@@ -4,6 +4,7 @@
 
 import { AgentConfigError } from "../../../../shared/agent-config.error.ts";
 import type { Workflow, WorkflowFile } from "../workflow.ts";
+import { WORKFLOW_PREFIX } from "../workflow-title.ts";
 import type { WorkflowKindDef } from "./workflow-kind-def.ts";
 
 /** Iterations when `max_iterations` is absent (Aider and CrewAI also stop at 3). */
@@ -191,7 +192,7 @@ function routerNote(wf: Workflow): string {
     .map((v) => `\`${v.file}\` (${v.agent}, ${v.check} check)`)
     .join(", ");
   const head = (file: string) =>
-    `Workflow: ${wf.name}, file: ${file}, iteration: <n>/${s.maxIterations}`;
+    `${WORKFLOW_PREFIX}${wf.name}, file: ${file}, iteration: <n>/${s.maxIterations}`;
   const exhausted: Record<OnExhausted, string> = {
     escalate:
       "ask your caller with `update_task` (state `input-required`; `ask_human` when you have none): the last artifact, the open blocking findings and one line per iteration. Offer Accept, One more iteration and Stop. End your turn.",

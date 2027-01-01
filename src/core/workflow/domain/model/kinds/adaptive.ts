@@ -4,6 +4,7 @@
 // plan tools, checks, CLI, route, page view and run step are the plans feature
 // (ADR 0136; features/plans/index.ts).
 import { FILE_KEYS, ROOT_KEYS, readAdaptive } from "../adaptive-settings.ts";
+import { WORKFLOW_PREFIX } from "../workflow-title.ts";
 import type { WorkflowKindDef } from "./workflow-kind-def.ts";
 
 export const adaptive: WorkflowKindDef = {
@@ -26,7 +27,7 @@ export const adaptive: WorkflowKindDef = {
           ? "Plans need no approval."
           : `Plans larger than ${st.approveAbove} need your caller's approval before their first step.`;
     const plan = st.planner
-      ? `Task \`${st.planner}\` with the request (first line \`Workflow: ${wf.name}, step: plan\`, plus your task's \`Workspace:\`). It sizes the task and stores the plan on your task with set_plan; read it with get_plan("${wf.name}").`
+      ? `Task \`${st.planner}\` with the request (first line \`${WORKFLOW_PREFIX}${wf.name}, step: plan\`, plus your task's \`Workspace:\`). It sizes the task and stores the plan on your task with set_plan; read it with get_plan("${wf.name}").`
       : `Size the task yourself and store the plan with set_plan("${wf.name}", …).`;
     const library = st.library.map((t) => {
       const tags = [
@@ -49,7 +50,7 @@ export const adaptive: WorkflowKindDef = {
       `A plan takes only the library steps this task needs: the smallest plan that covers it, at most ${st.maxSteps} steps, sizes ${st.sizes.join(", ")}.${review}`,
       `1. Plan. ${plan}`,
       `2. Approve. ${approval} Ask with update_task (state input-required), showing the size, rationale and steps; record the answer with update_plan(approval). Never run a step of a plan that waits for approval.`,
-      `3. Run. Hand each step to its agent with create_task, first line \`Workflow: ${wf.name}, step: <id>\`, then what its template says; a step with no agent is yours. Steps whose depends_on are all done may run at the same time. Subtasks mark their step running, done or failed; mark skipped or failed steps yourself with update_plan(step, status).`,
+      `3. Run. Hand each step to its agent with create_task, first line \`${WORKFLOW_PREFIX}${wf.name}, step: <id>\`, then what its template says; a step with no agent is yours. Steps whose depends_on are all done may run at the same time. Subtasks mark their step running, done or failed; mark skipped or failed steps yourself with update_plan(step, status).`,
       "4. Re-plan with set_plan and a reason when a step fails twice, a check rejects the work twice, or a result changes what later steps need. Steps that are done or running stay.",
       "5. When every step is done or skipped, end your turn with the report.",
     ].join("\n");
