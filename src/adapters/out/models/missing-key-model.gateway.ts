@@ -10,7 +10,7 @@ export class MissingKeyModelGateway implements ModelGateway {
   // biome-ignore lint/correctness/useYield: always throws
   async *complete(): AsyncIterable<ModelEvent> {
     throw Object.assign(
-      new Error(`${this.env} is not set (see .env.example)`),
+      new Error(`${this.env} is not set (see config/env.example)`),
       {
         status: 401,
       },
