@@ -1,17 +1,17 @@
 # Channels: exact rules (draft)
 
-Draft of 2027-01-02, written before the workflow cutover (W7, W8) was on `main`. Check it against the final code before the ADR.
+Draft of 2027-01-02, checked against `main` at 18f7f72c.
 
 An **instance** is an agent working on one task. A **channel** is a shared place where the instances of one piece of work post messages that all of them can read.
 
 ## Which channel a task has
 
-1. A task given to the lead of a team opens a channel. It belongs to that task, and every task below it takes part. Two pieces of work of one team never share a channel.
-2. A workflow shape has `channel`: `run` opens a channel for each run (its owner and the tasks of its steps), `off` gives its steps none. Left out, the steps use the channel that the owner's task is in. `start` may override it.
-3. A task takes part in the nearest channel above it, itself included. Only an owner can be in more: also those of the runs it owns.
-4. `channel: false` in `team.md` opens none for that team; in `agent.md` it keeps the agent out. `eval-judge` and `eval-labeller` have it, since they must judge blind.
+1. A task whose agent leads a team opens a channel. It belongs to that task, its **owner**, and every task below it takes part. Two pieces of work of one team never share a channel.
+2. A workflow shape has an optional `channel`: `own` gives each run its own channel, for the run's owner task and the tasks of its steps; `none` gives its steps no channel. Left out, the steps use the channel that the owner's task is in. `start` may override it. A run keeps the value it was started with.
+3. A task takes part in the nearest channel above it, itself included. Only the owner of a run can be in more: also those of its open runs.
+4. `channel: false` in `team.md` opens none for that team; in `agent.md` it keeps the agent out. Judges have it, since they must judge blind.
 5. No task, no channel: plain conversations stay as they are.
-6. When the owner's task or run ends, the channel takes no more posts. Nothing is deleted.
+6. Nothing is stored before the first post. When the owner's task or run ends, the channel takes no more posts. Nothing is deleted.
 
 ## Messages
 
@@ -70,18 +70,23 @@ A subagent never reads, never posts and does not know that channels exist:
 - nothing is added to a step of a subagent;
 - the texts given to an agent never tell it to pass the channel on.
 
-## To check against the final code
+## How it fits the code
 
-1. Which hook can add text after a tool call for the SDK runner and for the CLI runner, and that it can tell a subagent's call from the agent's own. Native agents get it with the tool's result; Antigravity agents only at the start of a turn.
-2. How to take a tool from a subagent without a `tools` list, and from Claude Code's built-in ones.
-3. How the task of a step finds its run.
-4. The next free migration and ADR numbers.
+- **Inside a turn, `claude-sdk`:** a `PostToolUse` hook answers with `additionalContext`. The hook's input has `agent_id` only for a subagent's call, so those get nothing. A `Stop` hook adds a mention that came while the agent was finishing, at most twice in a turn. Every agent of this repo uses this runner.
+- **Inside a turn, `native`:** the text is added to the last tool result of a round.
+- **Other runners** (`claude-cli`, `antigravity-cli`, `code`): only at the start of a turn.
+- **At the start of a turn, all runners:** the `now` part of `TurnBlocks`, which reaches resumed sessions too.
+- **Posts** are written by the tool at once. The open turn holds the new read position, and the commit of the turn writes it.
+- **Subagents:** `/mcp` cannot tell who calls, but the `PreToolUse` hook can, and refuses. The tool is taken out of a subagent's list with `disallowedTools` in its definition.
+- **Taint:** `Task.tainted` is the mark of a task's thread, never taken away once set.
+- **Steps of a run:** `TaskPlaceReader.placesOf` names the run of a task. A step's task has the run's owner task above it.
+- A feature module `src/features/channels/` holds all of it; the core gets only the seams it lacks.
 
 ## Epics
 
 | # | Epic | Team |
 |---|---|---|
-| C0 | These rules checked by an independent reader, map of the code, ADR | `scout`, `architect`, `reviewer` |
+| C0 | These rules checked by an independent reader, ADR | `architect` |
 | C1 | Domain and store: channels, posts, replies, mentions, read positions, membership | `team:dev` |
 | C2 | The tool, gate rules, `channel:` in `agent.md` and `team.md`, subagents kept out | `team:dev` |
 | C3 | Delivery at each step, for every runner | `team:dev` |
