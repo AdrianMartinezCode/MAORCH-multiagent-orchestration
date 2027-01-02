@@ -31,7 +31,9 @@ export class InMemoryTaskRepository implements TaskRepository {
   }
 
   save(task: Task): void {
-    if (this.rows.has(task.id)) this.store(task);
+    const stored = this.rows.get(task.id);
+    if (!stored) return;
+    this.store(stored.tainted ? { ...task, tainted: true } : task);
   }
 
   get(id: string): Task | null {

@@ -23,6 +23,29 @@ it("creates a task at the clock's time, recording it as submitted", () => {
   ).toEqual([{ type: "task.state", data: { state: "submitted" } }]);
 });
 
+it("marks a task tainted on create or by a taint change, and only then", () => {
+  const s = setup();
+  s.task("a");
+  const create = {
+    op: "create",
+    agent: "helper",
+    requestedBy: "worker",
+    input: "sub",
+  } as const;
+  s.apply.execute(
+    new ApplyTaskChangesCommand([
+      { ...create, id: "b", tainted: true },
+      { ...create, id: "c" },
+      { op: "taint", taskId: "a" },
+    ]),
+  );
+  expect(["a", "b", "c"].map((id) => s.tasks.get(id)?.tainted)).toEqual([
+    true,
+    true,
+    undefined,
+  ]);
+});
+
 it("ends failed tasks after all changes, with the notice last", () => {
   const s = setup();
   s.task("a");

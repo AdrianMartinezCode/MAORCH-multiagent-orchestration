@@ -46,6 +46,9 @@ export type RouteEnv = {
   memoryRoot?: string;
 };
 
+/** Stops what a feature's `onStart` started. */
+export type FeatureStop = () => void | Promise<void>;
+
 /** What a feature adds on the outside: HTTP routes, schema steps, CLI commands, its repositories. */
 export type FeatureAdapters = {
   migrations?: Migration[];
@@ -56,8 +59,13 @@ export type FeatureAdapters = {
   stores?: (db: Database.Database) => Partial<FeatureRepositories>;
   routes?: (app: Hono, deps: FeatureDeps, env: RouteEnv) => void;
   cli?: CliCommand[];
-  /** Called once when the server starts, with the task use cases' deps; the stack calls it next to the watchdog. */
-  onStart?: (deps: FeatureDeps) => void;
+  /**
+   * Called once when the server starts, with the task use cases' deps; the stack
+   * calls it next to the watchdog. It may return how to stop what it started:
+   * the stack calls that when it closes, before the database closes.
+   */
+  // biome-ignore lint/suspicious/noConfusingVoidType: a start with nothing to stop returns nothing
+  onStart?: (deps: FeatureDeps) => void | FeatureStop;
 };
 
 /** A feature module as its `index.ts` writes it: both kinds of slot. */

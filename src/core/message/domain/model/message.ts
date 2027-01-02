@@ -21,6 +21,12 @@ export type Message = {
   readonly createdAt: string; // ISO 8601
 };
 
+/**
+ * The sender of what the server itself puts in a thread: neither an agent nor
+ * the human. Nothing is sent to it, and no agent may be named it.
+ */
+export const SERVER_SENDER = "server";
+
 /** What a sender gives of a new message. */
 export type NewMessage = Omit<Message, "id" | "createdAt">;
 

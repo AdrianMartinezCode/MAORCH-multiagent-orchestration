@@ -66,6 +66,14 @@ describe.each(implementations)("TaskRepository contract: %s", (_name, open) => {
     });
 
   describe("states and events", () => {
+    it("keeps the taint mark when a task without it is saved", () => {
+      const { tainted: _, ...plain } = newTask({ tainted: true });
+      expect(tasks.get(plain.id)?.tainted).toBe(true);
+      tasks.save(plain);
+      expect(tasks.get(plain.id)?.tainted).toBe(true);
+      expect(newTask().tainted).toBeUndefined();
+    });
+
     it("creates a submitted task in its own thread with seq 1", () => {
       const t = newTask({ budgetUsd: 3 });
       expect(t).toMatchObject({

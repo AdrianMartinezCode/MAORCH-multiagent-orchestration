@@ -120,12 +120,8 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
   const services = await stackServices(core, opts);
   const { server, stopPluginsWatch } = await startHttp(core, services, opts);
   const dispatcher = stackDispatcher(core, services, opts);
-  const { fireSchedules, stopWatchdog, stopSweeps } = startBackground(
-    core,
-    services,
-    dispatcher,
-    opts,
-  );
+  const { fireSchedules, stopWatchdog, stopSweeps, stopFeatures } =
+    startBackground(core, services, dispatcher, opts);
   return {
     dispatcher,
     fireSchedules,
@@ -136,8 +132,11 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
       stopPluginsWatch();
       // Aborted at once; awaited last, so nothing is removed once closed.
       const swept = stopSweeps();
+      // The caller closes the database after this resolves.
+      const stopped = stopFeatures();
       await server.close();
       await swept;
+      await stopped;
     },
   };
 }

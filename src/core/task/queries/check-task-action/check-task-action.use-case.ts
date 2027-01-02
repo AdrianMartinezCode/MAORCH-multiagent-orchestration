@@ -16,6 +16,7 @@ import {
 import { humanWaits } from "../../domain/model/task-run.ts";
 import type { CheckTaskActionPort } from "../../ports/in/check-task-action.port.ts";
 import type { TaskRepository } from "../../ports/out/task.repository.ts";
+import type { TaskHoldReader } from "../../ports/out/task-hold.reader.ts";
 import type { CheckTaskActionQuery } from "./check-task-action.query.ts";
 
 /**
@@ -27,6 +28,7 @@ export class CheckTaskActionUseCase implements CheckTaskActionPort {
     private readonly tasks: Pick<TaskRepository, "get" | "ofThread">,
     private readonly listPendingApprovals: ListPendingApprovalsPort,
     private readonly listPendingQuestions: ListPendingQuestionsPort,
+    private readonly holds: TaskHoldReader,
   ) {}
 
   execute({ action, actor, thread }: CheckTaskActionQuery): void {
@@ -45,7 +47,9 @@ export class CheckTaskActionUseCase implements CheckTaskActionPort {
         return createRefusal(action.agent, actor);
       case "update_task": {
         const task = thread === undefined ? null : this.tasks.ofThread(thread);
-        return updateRefusal(task, actor);
+        const refusal = updateRefusal(task, actor);
+        if (refusal || !task || action.state !== "completed") return refusal;
+        return this.heldRefusal(task);
       }
       case "reply_task": {
         const task = this.existing(action.taskId);
@@ -56,6 +60,13 @@ export class CheckTaskActionUseCase implements CheckTaskActionPort {
       default:
         return null;
     }
+  }
+
+  /** A held task is not completed by its agent; it may still fail. */
+  private heldRefusal(task: Task): DomainError | null {
+    const why = this.holds.holdReason(task);
+    if (why === undefined) return null;
+    return new InvalidTaskError(`task ${task.id} cannot be completed: ${why}`);
   }
 
   private existing(id: string): Task {

@@ -1,0 +1,115 @@
+import type { FeatureAction } from "../../../features/types.ts";
+import { FindAgentQuery } from "../../agent/queries/find-agent/find-agent.query.ts";
+import {
+  actionLabel,
+  auditEntry,
+} from "../../gate/domain/model/audit-entry.ts";
+import { describeDecision } from "../../gate/domain/model/gate-result.ts";
+import type { ActionPolicy } from "../../gate/ports/out/action.policy.ts";
+import type { AuditLog } from "../../gate/ports/out/audit.log.ts";
+import type { GetThreadContextPort } from "../../message/ports/in/get-thread-context.port.ts";
+import type { ThreadReader } from "../../message/ports/out/thread.reader.ts";
+import { GetThreadContextQuery } from "../../message/queries/get-thread-context/get-thread-context.query.ts";
+import { DomainError } from "../../shared/domain.error.ts";
+import { Task } from "../../task/domain/model/task.ts";
+import { FindTaskChainQuery } from "../../task/queries/find-task-chain/find-task-chain.query.ts";
+import type { TurnAgentQueries } from "../entity-use-cases.ts";
+import { createFields } from "../task-tools/create-fields.ts";
+import {
+  prepareTask,
+  type TaskCheckContext,
+  taskGateFacts,
+} from "../task-tools/prepare-task.ts";
+import type {
+  CheckTaskCreationPort,
+  TaskCreationCheck,
+} from "./check-task-creation.port.ts";
+import type { CheckTaskCreationQuery } from "./check-task-creation.query.ts";
+
+/** The rules whose refusal passes by itself, as the caller's open tasks end. */
+const PASSING_RULES: readonly string[] = ["open_tasks/1"];
+
+/** What is refused before the gate is asked: it stays refused. */
+const refused = (reason: string): TaskCreationCheck => ({
+  decision: "deny",
+  rule: "refused",
+  reason,
+  passes: false,
+});
+
+/**
+ * The answer an in-turn `create_task` of the agent would get, for server code:
+ * the same checks and gate facts, its thread's included, and it is audited.
+ * Nothing is created; what was created before is counted from the store.
+ */
+export class CheckTaskCreationUseCase implements CheckTaskCreationPort {
+  constructor(
+    private readonly agents: Pick<TurnAgentQueries, "find" | "resolveAddress">,
+    private readonly tasks: TaskCheckContext["tasks"],
+    private readonly threads: Pick<ThreadReader, "threadMessages">,
+    private readonly getThreadContext: GetThreadContextPort,
+    private readonly policy: ActionPolicy,
+    private readonly auditLog: Pick<AuditLog, "audit">,
+  ) {}
+
+  async execute(query: CheckTaskCreationQuery): Promise<TaskCreationCheck> {
+    const { agent, to, input, workspace } = query;
+    const spec = this.agents.find.execute(new FindAgentQuery(agent));
+    if (!spec) return refused(`unknown agent '${agent}'`);
+    const chain = new FindTaskChainQuery(query.taskId);
+    if (this.tasks.findTaskChain.execute(chain).length === 0) {
+      return refused(`no task ${query.taskId}`);
+    }
+    const thread = Task.threadOf(query.taskId);
+    // The message the agent's turns in this thread answer.
+    const latest = this.threads
+      .threadMessages(thread)
+      .findLast((m) => m.to === agent);
+    const ctx: TaskCheckContext = {
+      spec,
+      trigger: { thread },
+      agents: this.agents,
+      tasks: this.tasks,
+      taskOps: [],
+    };
+    let prepared: ReturnType<typeof prepareTask>;
+    try {
+      const asked = { kind: "create_task", agent: to, input };
+      prepared = prepareTask(
+        {
+          ...asked,
+          ...(workspace && { workspace }),
+        } as unknown as FeatureAction,
+        ctx,
+      );
+    } catch (e) {
+      if (e instanceof DomainError) return refused(e.message);
+      throw e;
+    }
+    if ("error" in prepared) return refused(prepared.error);
+    const { action, team } = prepared;
+    const facts = taskGateFacts(action, ctx);
+    const result = await this.policy.decide({
+      agent,
+      action,
+      spec,
+      thread: this.getThreadContext.execute(
+        new GetThreadContextQuery({ thread, hops: latest?.hops ?? 0 }),
+      ),
+      ...(facts && { task: facts }),
+      ...(team && { team }),
+    });
+    this.auditLog.audit(auditEntry(agent, actionLabel(action), result));
+    const answer = { rule: result.rule, reason: describeDecision(result) };
+    if (result.decision !== "allow") {
+      const passes = PASSING_RULES.includes(result.rule);
+      return { decision: result.decision, ...answer, passes };
+    }
+    const task = createFields(
+      action as unknown as { agent: string; input: string; workspace?: string },
+      { agent, thread, cause: latest?.id, team, facts: facts ?? {} },
+      this.agents.find,
+    );
+    return { decision: "allow", ...answer, task };
+  }
+}

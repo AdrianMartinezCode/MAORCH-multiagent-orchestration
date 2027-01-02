@@ -187,12 +187,16 @@ export type Feature = {
   factNames?: string[];
   external?: ExternalPart;
   /**
-   * Whether the task still waits on something of this feature's, read when its
-   * thread goes quiet (ADR 0198). While true the task stays `working`, so the
+   * Why the task still waits on something of this feature's, or undefined, read
+   * when its thread goes quiet (ADR 0198). While held the task stays `working`
+   * and its agent cannot complete it; the words are the answer it gets. The
    * feature must send a message into the task's thread when the wait ends, also
    * after a restart: nothing else moves the task on.
    */
-  holdsTask?: (repositories: FeatureRepositories, task: Task) => boolean;
+  holdsTask?: (
+    repositories: FeatureRepositories,
+    task: Task,
+  ) => string | undefined;
   /** What a workflow kind reads, by kind name (ADR 0122). */
   workflowKinds?: Record<
     string,

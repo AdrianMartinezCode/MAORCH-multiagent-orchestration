@@ -1,11 +1,15 @@
 // The texts a task's messages carry, and who gets a notice.
+import { SERVER_SENDER } from "../../../message/domain/model/message.ts";
 import { type Caller, isEvalCaller } from "../../../shared/caller.ts";
 import { isExternal } from "../../../shared/external-name.ts";
 import type { Task } from "./task.ts";
 
-/** Callers that hear back through their inbox: agents, not the human, outside sessions or eval runs (ADR 0162). */
+/** Callers that hear back through their inbox: agents, not the human, outside sessions or eval runs (ADR 0162), nor the server. */
 export const hasInbox = (caller: Caller) =>
-  caller !== "human" && !isExternal(caller) && !isEvalCaller(caller);
+  caller !== "human" &&
+  caller !== SERVER_SENDER &&
+  !isExternal(caller) &&
+  !isEvalCaller(caller);
 
 /**
  * Whether the one who cancels a task already knows: only its requester, from the

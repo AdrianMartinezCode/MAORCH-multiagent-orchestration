@@ -17,6 +17,21 @@ import type { ChainContext } from "../tool-call/interceptor.ts";
 import { toTeamLead } from "../tool-call/to-team-lead.ts";
 import { asTask } from "./task-action.ts";
 
+/** What the checks before the gate read of a call's context. */
+export type TaskCheckContext = Pick<ChainContext, "spec" | "taskOps"> & {
+  trigger: Pick<ChainContext["trigger"], "thread">;
+  agents: Pick<ChainContext["agents"], "resolveAddress">;
+  tasks: Pick<
+    ChainContext["tasks"],
+    | "checkTaskAction"
+    | "findTaskChain"
+    | "resolveTaskWorkspace"
+    | "findDelegationFacts"
+    | "findThreadTask"
+    | "listTaskEventsOfType"
+  >;
+};
+
 /**
  * A task tool's checks before the gate, in the order core ran them: `team:<id>`
  * becomes its lead (ADR 0096), then the delegation guards (ADR 0067), a read of
@@ -24,7 +39,7 @@ import { asTask } from "./task-action.ts";
  */
 export function prepareTask(
   action: FeatureAction,
-  ctx: ChainContext,
+  ctx: TaskCheckContext,
 ): { action: FeatureAction; team?: TeamId } | { error: string } {
   const { spec, trigger } = ctx;
   const led = toTeamLead(asTask(action), ctx.agents.resolveAddress);
@@ -60,7 +75,7 @@ export function prepareTask(
  */
 export function taskGateFacts(
   action: FeatureAction,
-  ctx: ChainContext,
+  ctx: TaskCheckContext,
 ): NonNullable<GateInput["task"]> | undefined {
   const { spec, trigger } = ctx;
   const task = asTask(action);

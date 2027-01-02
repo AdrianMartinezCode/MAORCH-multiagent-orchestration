@@ -13,6 +13,7 @@ import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
 import { pluginDefaultWorkspace } from "../../../core/agent/domain/model/plugin-agent.ts";
 import { RUNNER_KINDS } from "../../../core/agent/domain/model/runner-kind.ts";
 import type { AgentFolderReader } from "../../../core/agent/ports/out/agent-folder.reader.ts";
+import { SERVER_SENDER } from "../../../core/message/domain/model/message.ts";
 import { within } from "../../../core/plugin/domain/model/plugin-code.ts";
 import {
   type PluginScope,
@@ -144,6 +145,11 @@ export class FsAgentFolderReader implements AgentFolderReader {
     const file = this.agentFile;
     if (!existsSync(file)) {
       throw new AgentConfigError(file, null, "not found");
+    }
+    // A plugin's agents are `<plugin>.<name>`, so only a bare one can clash.
+    if (!this.scope && basename(this.dir) === SERVER_SENDER) {
+      const why = `'${SERVER_SENDER}' names the server as a sender, not an agent`;
+      throw new AgentConfigError(file, null, why);
     }
     const { data, body } = splitFrontmatter(readFileSync(file, "utf8"), file);
     const config = parseAgentConfig(

@@ -18,6 +18,7 @@ describe("CheckTaskActionUseCase", () => {
       s.tasks,
       new ListPendingApprovalsUseCase(s.approvals),
       new ListPendingQuestionsUseCase(s.questions),
+      s.holds,
     );
     const why = (action: Action, actor: Caller = "boss", thread?: string) => {
       try {
@@ -61,12 +62,36 @@ describe("CheckTaskActionUseCase", () => {
     expect(why(reply("t_1"), "external:x")).toMatch("answer_question q1");
   });
 
+  it("refuses to complete a held task, saying why it is held", () => {
+    const s = setup();
+    const useCase = new CheckTaskActionUseCase(
+      s.tasks,
+      new ListPendingApprovalsUseCase(s.approvals),
+      new ListPendingQuestionsUseCase(s.questions),
+      s.holds,
+    );
+    const mine = s.task("t_1");
+    s.holds.held.add("t_1");
+    const run =
+      (action: Action, actor = "worker") =>
+      () =>
+        useCase.execute(new CheckTaskActionQuery(action, actor, mine.thread));
+    const update = (state: "completed" | "failed" | "input-required") =>
+      run({ kind: "update_task", state, message: "m" });
+
+    expect(update("completed")).toThrow("waiting on a probe");
+    expect(update("failed")).not.toThrow();
+    expect(update("input-required")).not.toThrow();
+    expect(run({ kind: "cancel_task", taskId: "t_1" }, "boss")).not.toThrow();
+  });
+
   it("throws InvalidTaskError for a missing task", () => {
     const s = setup();
     const useCase = new CheckTaskActionUseCase(
       s.tasks,
       new ListPendingApprovalsUseCase(s.approvals),
       new ListPendingQuestionsUseCase(s.questions),
+      s.holds,
     );
     const query = new CheckTaskActionQuery(
       { kind: "cancel_task", taskId: "x" },

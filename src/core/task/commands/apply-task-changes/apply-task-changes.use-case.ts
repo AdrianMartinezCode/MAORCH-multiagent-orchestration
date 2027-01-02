@@ -35,7 +35,10 @@ import type { ApplyTaskChangesCommand } from "./apply-task-changes.command.ts";
  */
 export class ApplyTaskChangesUseCase implements ApplyTaskChangesPort {
   constructor(
-    private readonly tasks: Pick<TaskRepository, "get" | "add" | "append">,
+    private readonly tasks: Pick<
+      TaskRepository,
+      "get" | "add" | "append" | "save"
+    >,
     private readonly moveTask: MoveTaskPort,
     private readonly cancelThreadMessages: CancelThreadMessagesPort,
     private readonly sendMessage: SendMessagePort,
@@ -78,6 +81,7 @@ export class ApplyTaskChangesUseCase implements ApplyTaskChangesPort {
             ...(op.team && { team: op.team }),
             ...(op.effort && { effort: op.effort }),
             ...(op.notifiesCaller === false && { notifiesCaller: false }),
+            ...(op.tainted && { tainted: true }),
           },
           new Date(this.clock.now()).toISOString(),
         );
@@ -95,6 +99,9 @@ export class ApplyTaskChangesUseCase implements ApplyTaskChangesPort {
             hops: 0,
           }),
         );
+      } else if (op.op === "taint") {
+        const task = this.tasks.get(op.taskId);
+        if (task) this.tasks.save({ ...task, tainted: true });
       } else if (op.op === "update") {
         const task = this.move(
           op.taskId,
