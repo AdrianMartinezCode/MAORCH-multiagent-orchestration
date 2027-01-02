@@ -189,9 +189,10 @@ Errors go through `error.mapper.ts`. Response types go in `src/contract/skills.t
 | 1a | Reference, checks, likeness, `secretIn` (`skill-ref`, `skill-check`, `skill-similarity`). Takes files and other skills as plain shapes, and imports nothing from 1c | |
 | 1b | Migration, `skill.repository.ts`, SQLite repository, the in-memory fake, `index.ts`, `feature-list.ts`, tables and goldens | 1c |
 | 1c | Scope, tags, `Skill`, `SkillVersion`, decisions, seed rule, all error files | |
-| 1d | Content and folder gateways, seed reader (`adapters/out/{json,fs}`) | 1a, 1c |
+| 1d | Content gateway: frontmatter and hashes (`adapters/out/json`); a path that is both a file and a folder is an error | 1a, 1c |
+| 1d2 | Folder gateway and seed reader (`adapters/out/fs`); bytes that are not UTF-8 are a problem | 1d |
 | 1e | The five write use cases and their ports | 1a, 1b |
-| 1f | `sync-seed-skills`, `skill.module.ts`, `features.ts`, start hook, empty CLI and route lists | 1d, 1e, 1g |
+| 1f | `sync-seed-skills`, `skill.module.ts`, `features.ts`, start hook, empty CLI and route lists | 1d2, 1e, 1g |
 | 1g | `get-skill`, `list-skills`, `SkillUserReader` | 1b |
 | 1h | CLI and its golden | 1f |
 | 1i | Routes, `src/contract/skills.ts` and their golden | 1f |
