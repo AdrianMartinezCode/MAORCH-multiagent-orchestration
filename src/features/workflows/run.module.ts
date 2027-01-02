@@ -149,6 +149,7 @@ export function runModule(deps: RunModuleDeps): RunUseCases {
     unitOfWork,
     clock,
     questions,
+    ids,
   );
   const advance = new AdvanceRunUseCase(steps, runs, nodeTasks);
   return {

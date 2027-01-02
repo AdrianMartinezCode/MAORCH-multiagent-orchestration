@@ -106,6 +106,7 @@ function crashAt(w: World, at: number) {
       unitOfWork,
       w.clock,
       w.questions,
+      w.ids,
     );
     w.advance = new AdvanceRunUseCase(steps, w.runs, w.nodeTasks);
     w.finishNode = new FinishNodeUseCase(steps, w.runs, w.nodeTasks);

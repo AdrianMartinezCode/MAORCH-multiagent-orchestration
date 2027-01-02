@@ -215,6 +215,7 @@ export function runWorld() {
     unitOfWork,
     clock,
     questions,
+    ids,
   );
   const advance = new AdvanceRunUseCase(steps, runs, nodeTasks);
   /** The lines the timer logged. */
@@ -262,6 +263,7 @@ export function runWorld() {
       questions,
     ),
     questions,
+    ids,
     finishNode: new FinishNodeUseCase(steps, runs, nodeTasks),
     decide: new DecideNodeUseCase(steps, runs),
     advance,

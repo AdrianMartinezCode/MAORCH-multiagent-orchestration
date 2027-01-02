@@ -10,7 +10,13 @@ export type RunRef = {
   readonly workflow: string;
   /** Short id of the run the owner started. */
   readonly run: string;
-  readonly nested?: { readonly workflow: string; readonly run: string };
+  readonly nested?: {
+    readonly workflow: string;
+    readonly run: string;
+    /** The step of the outermost run that it is in, and its item from 1. */
+    readonly step?: string;
+    readonly item?: number;
+  };
 };
 
 export type HeldReason =
@@ -24,7 +30,8 @@ export type HeldReason =
   | { readonly kind: "no-outcome"; readonly lastWords: string }
   | { readonly kind: "missing-input"; readonly inputs: readonly string[] }
   | { readonly kind: "question"; readonly question: string }
-  | { readonly kind: "canceled" }
+  /** Its task, or the nested run `nested`. */
+  | { readonly kind: "canceled"; readonly nested?: string }
   /** The question of a `human` step was closed without an answer. */
   | { readonly kind: "dismissed" }
   /** A kind of node the engine cannot carry out yet; `what` names it. */
@@ -60,9 +67,10 @@ export const money = (usd: number): string => `$${usd.toFixed(2)}`;
 /** Names the run, and the nested one when the message is about it. */
 export function runLabel({ workflow, run, nested }: RunRef): string {
   const outer = `Run ${name(run)} of workflow ${name(workflow)}`;
-  return nested
-    ? `${outer}, in its nested workflow ${name(nested.workflow)}, run ${name(nested.run)}`
-    : outer;
+  if (!nested) return outer;
+  const item = nested.item === undefined ? "" : `, item ${nested.item}`;
+  const step = nested.step ? `, at its step ${name(nested.step)}${item}` : "";
+  return `${outer}${step}, in its nested workflow ${name(nested.workflow)}, run ${name(nested.run)}`;
 }
 
 /** How the owner calls the tool about this run. */
@@ -119,7 +127,7 @@ function happened(held: Held): readonly string[] {
       ];
     case "canceled":
       return [
-        `Someone canceled its ${its}. A canceled step is not tried again on its own.`,
+        `Someone canceled its ${reason.nested ? `nested run ${name(reason.nested)}` : its}. A canceled step is not tried again on its own.`,
       ];
     case "dismissed":
       return ["Its question was closed without an answer."];

@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { CancelRunCommand } from "../../../src/features/workflows/commands/cancel-run/cancel-run.command.ts";
-import { InvalidRunStepError } from "../../../src/features/workflows/domain/errors/invalid-run-step.error.ts";
 import { RunNotFoundError } from "../../../src/features/workflows/domain/errors/run-not-found.error.ts";
 import { runWorld } from "./support/engine-fakes.ts";
 import { attempt, graphRevision, storedRun } from "./support/stored-runs.ts";
@@ -82,13 +81,16 @@ describe("cancel-run", () => {
     expect(w.runs.get("r1")?.status).toBe("open");
   });
 
-  it("refuses a nested run", () => {
+  it("cancels a nested run alone, with all below it", () => {
     const w = world();
 
-    expect(() => cancel(w, "human", undefined, "r2")).toThrow(
-      InvalidRunStepError,
-    );
-    expect(w.runs.get("r2")?.status).toBe("open");
+    expect(cancel(w, "human", undefined, "r2")).toBe(true);
+
+    expect(["r1", "r2", "r3"].map((id) => w.runs.get(id)?.status)).toEqual([
+      "open",
+      "canceled",
+      "canceled",
+    ]);
   });
 
   it("cancels the run and every nested run", () => {
