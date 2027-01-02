@@ -1,5 +1,6 @@
 // `get-run`: the whole record of one run.
 import { RunNotFoundError } from "../../domain/errors/run-not-found.error.ts";
+import { executionsUsed, maxExecutionsOf } from "../../domain/model/run.ts";
 import {
   attemptRecord,
   endResults,
@@ -62,6 +63,10 @@ export class GetRunUseCase implements GetRunPort {
         return attemptRecord({ ...a, costUsd });
       }),
       executions: state.executions,
+      used: {
+        executions: executionsUsed(state),
+        most: maxExecutionsOf(state.graph),
+      },
       loops: loopCounts(state),
       dropped: state.dropped,
       ...(state.stopped && { cutShort: state.stopped }),

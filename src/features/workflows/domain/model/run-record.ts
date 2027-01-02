@@ -99,6 +99,8 @@ export type RunRecord = RunEntry & {
   readonly attempts: readonly AttemptRecord[];
   /** Where the run went, as the domain has it. */
   readonly executions: readonly Execution[];
+  /** The executions that count toward the cap, retries with them, and the cap. */
+  readonly used: { readonly executions: number; readonly most: number };
   /** The loop edges taken, with their count. */
   readonly loops: readonly EdgeCount[];
   readonly dropped: readonly DroppedJoin[];
