@@ -99,10 +99,7 @@ export class FsSeedSkillReader implements SeedSkillReader {
         const stats = lstatSync(reached, { throwIfNoEntry: false });
         if (stats?.isSymbolicLink()) {
           const problem = "It is a link, which is not followed.";
-          // `agents/<id>` is on the way of one root only, `agents` of all.
-          if (!problems.some((p) => p.at === path)) {
-            problems.push({ at: path, problem });
-          }
+          problems.push({ at: path, problem });
           return [];
         }
         if (!stats?.isDirectory()) return [];
@@ -124,6 +121,8 @@ export class FsSeedSkillReader implements SeedSkillReader {
     const tags = new Map<string, readonly SkillTag[]>();
     const wrong = (problem: string) =>
       problems.push({ at: TAGS_FILE, problem });
+    // A `skills` that is a link or cannot be read was told of already.
+    if (problems.some((p) => p.at === "skills")) return tags;
     const file = join(this.definitions, TAGS_FILE);
     let json: unknown;
     try {
