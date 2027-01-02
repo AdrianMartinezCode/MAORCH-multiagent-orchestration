@@ -46,7 +46,7 @@ The agent, team, workflow and skill formats are the ones of the rest of this pro
 
 **In the store** a shape of plugin `audio` is `audio.<name>`, in the scope `plugin:audio`, so it never hides a default or another plugin's shape. The server brings them in when it starts and every 10 seconds: a new version when the content changes, archived when the workflow or the plugin is gone (or the plugin is disabled) and back with its versions when it returns. A file that stops reading or passing its checks leaves the stored version as it was. A person cannot archive one by hand, and nobody changes one: copy it under another name. Who may see and start it follows the rules of any shape: a node that names a plugin's agent starts only from a folder inside the plugin's repo, and an agent with special powers needs an approval.
 
-`pnpm cli plugins` and `GET /api/plugins` show each workflow's shape, or why there is none. `validate_plugin` reports every problem of both forms with its place and stores nothing.
+`pnpm cli plugins` and `GET /api/plugins` show each workflow's shape, or why there is none. `validate_plugin` reports every problem of both forms with its place and stores nothing: a problem of a `.json` file is an error, and a folder that gives no shape is a warning, since it still works as a folder.
 
 ## The manifest: `plugin.md`
 

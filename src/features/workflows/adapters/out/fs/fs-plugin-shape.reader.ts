@@ -254,7 +254,8 @@ export class FsPluginShapeReader implements PluginShapeReader {
     name: string,
     forms: { json?: true; folder?: true } = {},
   ): PluginShapeFile {
-    const path = join(dir, forms.folder ? name : `${name}${SUFFIX}`);
+    // With both forms the `.json` file is what is wrong.
+    const path = join(dir, forms.json ? `${name}${SUFFIX}` : name);
     const head = { name, ref: `${own.plugin}.${name}`, path };
     let read: Read;
     try {
@@ -267,9 +268,9 @@ export class FsPluginShapeReader implements PluginShapeReader {
       } else if (why) {
         read = no(why);
       } else {
-        read = forms.folder
-          ? folderDraft(plugin, this.coreAgentsDir, path, name)
-          : jsonDraft(path, name);
+        read = forms.json
+          ? jsonDraft(path, name)
+          : folderDraft(plugin, this.coreAgentsDir, path, name);
       }
     } catch (e) {
       read = no((e as Error).message);

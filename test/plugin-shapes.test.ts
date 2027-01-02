@@ -66,6 +66,19 @@ describe("the workflows of a plugin as a person sees them", () => {
     expect(text).toMatch(/two\.json \W*graph\W*: `nodes` is missing/);
   });
 
+  it("only warns of a folder with no shape, which still works as a folder", async () => {
+    rmSync(join(repo, ".agentbus/workflows/broken.json"));
+    write(repo, {
+      ".agentbus/workflows/free/WORKFLOW.md":
+        "---\nname: free\ndescription: Any way.\n---\n",
+    });
+    const { code, text } = await cli("plugins", "validate", repo);
+
+    expect(code, text).toBe(0);
+    expect(text).toMatch(/warning: .*free.*no file to make a step of/);
+    expect(text).not.toContain("error:");
+  });
+
   it("lists each shape of a registered plugin, or why there is none", async () => {
     const added = await cli("plugins", "add", repo);
     expect(added.code, added.text).toBe(0);

@@ -41,14 +41,30 @@ export const validationOf = (
   trust: trust ?? "none",
 });
 
-/** The validation with what the workflows say: their problems are errors. */
+/**
+ * The validation with what the workflows say. A `.json` file is there to be a
+ * shape, so its problems are errors. A folder that gives none still works as a
+ * folder, so its problems are warnings.
+ */
 export function withWorkflows(
   validation: Validation,
   shapes: readonly PluginWorkflow[],
 ): Validation {
   if (shapes.length === 0) return validation;
-  const errors = shapes.flatMap((w) =>
-    w.problems.map((p) => ({ file: w.path, field: p.at, problem: p.problem })),
-  );
-  return { ...validation, errors: [...validation.errors, ...errors], shapes };
+  const issues = (json: boolean) =>
+    shapes
+      .filter((w) => w.path.endsWith(".json") === json)
+      .flatMap((w) =>
+        w.problems.map((p) => ({
+          file: w.path,
+          field: p.at,
+          problem: p.problem,
+        })),
+      );
+  return {
+    ...validation,
+    errors: [...validation.errors, ...issues(true)],
+    warnings: [...validation.warnings, ...issues(false)],
+    shapes,
+  };
 }
