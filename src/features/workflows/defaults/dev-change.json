@@ -1,0 +1,158 @@
+{
+  "shape": {
+    "name": "dev-change",
+    "title": "A change from request to a reviewed branch",
+    "description": "The architect writes a spec, your caller approves it, the builder builds it with tests first, the reviewer checks the branch, and findings get one fix round. Nothing is merged or pushed. For a big or unfamiliar area, add a scout step in front.",
+    "when_to_use": "A code change that needs a spec and an approval before it is built: take a change from request to a reviewed branch.",
+    "not_for": "A small clear fix (use quick-change). A change with an approved spec or clear acceptance criteria that must be checked until it passes (use verify-change). A question that changes no code.",
+    "start": "spec",
+    "parameters": [
+      {
+        "name": "request",
+        "type": "text",
+        "description": "The change to make, as given, plus anything the caller added.",
+        "required": true
+      },
+      {
+        "name": "base",
+        "type": "text",
+        "description": "The branch the change will be merged into.",
+        "required": false,
+        "default": "main"
+      },
+      {
+        "name": "reviews",
+        "type": "list",
+        "description": "One focus per review, at most 2. Give 2 for a risky change: secrets or permissions, deleting or publishing data, the gate's rules, database schema changes, concurrency in the queue or the dispatcher.",
+        "required": false,
+        "default": ["correctness against the spec"]
+      }
+    ],
+    "nodes": [
+      {
+        "id": "spec",
+        "kind": "agent",
+        "agent": "architect",
+        "instructions": { "$file": "dev-change/spec.md" },
+        "inputs": [
+          { "node": "spec", "output": "spec", "optional": true },
+          { "node": "approve", "output": "text", "optional": true }
+        ],
+        "outcomes": ["written"],
+        "outputs": [
+          { "name": "spec", "type": "text" },
+          { "name": "summary", "type": "text" }
+        ],
+        "retry": 1
+      },
+      {
+        "id": "approve",
+        "kind": "human",
+        "instructions": { "$file": "dev-change/approve.md" },
+        "inputs": [{ "node": "spec", "output": "summary" }],
+        "outcomes": ["approve", "change"]
+      },
+      {
+        "id": "build",
+        "kind": "agent",
+        "agent": "builder",
+        "instructions": { "$file": "dev-change/build.md" },
+        "inputs": [
+          { "node": "spec", "output": "spec" },
+          { "node": "approve", "output": "text", "optional": true }
+        ],
+        "outcomes": ["built"],
+        "outputs": [
+          { "name": "branch", "type": "text" },
+          { "name": "done", "type": "text" },
+          { "name": "evidence", "type": "text" }
+        ],
+        "retry": 1,
+        "tags": ["writes"]
+      },
+      {
+        "id": "review",
+        "kind": "agent",
+        "agent": "reviewer",
+        "join": "some",
+        "instructions": { "$file": "dev-change/review.md" },
+        "inputs": [
+          { "node": "spec", "output": "spec" },
+          { "node": "build", "output": "branch" },
+          { "node": "fix", "output": "branch", "optional": true },
+          { "node": "review", "output": "results", "optional": true }
+        ],
+        "outcomes": ["pass", "findings"],
+        "outputs": [{ "name": "findings", "type": "list" }],
+        "for_each": { "over": { "parameter": "reviews" }, "max": 2, "at_once": 2 },
+        "retry": 1,
+        "tags": ["checks"]
+      },
+      {
+        "id": "fix",
+        "kind": "agent",
+        "agent": "builder",
+        "instructions": { "$file": "dev-change/fix.md" },
+        "inputs": [
+          { "node": "spec", "output": "spec" },
+          { "node": "build", "output": "branch" },
+          { "node": "review", "output": "results" }
+        ],
+        "outcomes": ["fixed"],
+        "outputs": [
+          { "name": "branch", "type": "text" },
+          { "name": "done", "type": "text" },
+          { "name": "evidence", "type": "text" }
+        ],
+        "retry": 1,
+        "tags": ["writes"]
+      },
+      {
+        "id": "reviewed",
+        "kind": "end",
+        "name": "reviewed",
+        "result": "success",
+        "outputs": [
+          { "name": "branch", "node": "build", "output": "branch" },
+          { "name": "fixed_branch", "node": "fix", "output": "branch", "optional": true },
+          { "name": "spec", "node": "spec", "output": "summary" },
+          { "name": "done", "node": "build", "output": "done" },
+          { "name": "evidence", "node": "build", "output": "evidence" },
+          { "name": "review", "node": "review", "output": "results" }
+        ]
+      },
+      {
+        "id": "findings_left",
+        "kind": "end",
+        "name": "findings_left",
+        "result": "stopped",
+        "outputs": [
+          { "name": "branch", "node": "build", "output": "branch" },
+          { "name": "fixed_branch", "node": "fix", "output": "branch", "optional": true },
+          { "name": "spec", "node": "spec", "output": "summary" },
+          { "name": "done", "node": "build", "output": "done" },
+          { "name": "evidence", "node": "build", "output": "evidence" },
+          { "name": "review", "node": "review", "output": "results" }
+        ]
+      },
+      {
+        "id": "not_approved",
+        "kind": "end",
+        "name": "not_approved",
+        "result": "stopped",
+        "outputs": [{ "name": "spec", "node": "spec", "output": "spec" }]
+      }
+    ],
+    "edges": [
+      { "from": "spec", "to": "approve", "on": "written" },
+      { "from": "approve", "to": "build", "on": "approve" },
+      { "from": "approve", "to": "spec", "on": "change", "max_times": 3 },
+      { "from": "approve", "to": "not_approved", "on": "exhausted" },
+      { "from": "build", "to": "review", "on": "built" },
+      { "from": "review", "to": "reviewed", "on": "pass" },
+      { "from": "review", "to": "fix", "on": "findings", "max_times": 1 },
+      { "from": "review", "to": "findings_left", "on": "exhausted" },
+      { "from": "fix", "to": "review", "on": "fixed" }
+    ]
+  }
+}

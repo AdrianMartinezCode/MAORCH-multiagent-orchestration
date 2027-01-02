@@ -54,7 +54,7 @@ function kindOf(value: unknown): string {
 }
 
 /** The node, edge or entry a path is in, and the rest of the path. */
-function place(json: unknown, path: Path): { at: string; rest: Path } {
+export function place(json: unknown, path: Path): { at: string; rest: Path } {
   const [list, index] = path;
   if (typeof index !== "number") return { at: "graph", rest: path };
   const field = (name: string) => {
@@ -80,7 +80,7 @@ function place(json: unknown, path: Path): { at: string; rest: Path } {
   return { at: "graph", rest: path };
 }
 
-const named = (path: Path): string =>
+export const named = (path: Path): string =>
   path.reduce<string>((name, key) => {
     if (typeof key === "number") return `${name}[${key}]`;
     return name === "" ? String(key) : `${name}.${String(key)}`;
