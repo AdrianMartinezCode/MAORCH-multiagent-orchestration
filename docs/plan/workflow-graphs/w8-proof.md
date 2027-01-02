@@ -45,7 +45,7 @@ On 2027-01-02, on a server of their own with a repo made for it, on real models 
 | Three documents with a comparison and at most two rounds of correction, "keep the workflow" | No shape fitted: `lead` drew one of six steps with a bounded loop, kept it for the project, and ran it | Success |
 | "As last time", in a new task | `lead` found the kept shape and started it with other parameters | Success |
 
-The server was stopped in the middle of two of these runs, while `architect` and `scout` worked. After the start both steps went on and both runs ended in success.
+The server was stopped while two of these runs were open and `lead`, `builder` and `scout` were in the middle of a turn. After the start all three turns ran again and both runs ended in success.
 
 Faults it found, both fixed:
 
