@@ -97,10 +97,14 @@ const same = (a: readonly SkillFile[], b: readonly SkillFile[]) => {
 const refused = (at: string, problem: string) =>
   new SkillRefusedError([{ at, problem }]);
 
-/** Builds the folder beside `target` and renames it there. */
+/**
+ * Builds the folder beside `target` and renames it there. The temporary folder
+ * stays only when it holds the one copy of the old folder, which the error names.
+ */
 function replace(target: string, files: readonly SkillFile[]): void {
   mkdirSync(dirname(target), { recursive: true });
   const temporary = mkdtempSync(join(dirname(target), `.${basename(target)}-`));
+  let keep = false;
   try {
     // Not `temporary` itself, which only its owner may open.
     const next = join(temporary, "next");
@@ -115,11 +119,21 @@ function replace(target: string, files: readonly SkillFile[]): void {
     try {
       renameSync(next, target);
     } catch (e) {
-      if (existed) renameSync(old, target);
+      if (existed) {
+        try {
+          renameSync(old, target);
+        } catch {
+          keep = true;
+          throw new Error(
+            `${(e as Error).message}. The old folder could not be put back; it is kept at ${old}`,
+            { cause: e },
+          );
+        }
+      }
       throw e;
     }
   } finally {
-    rmSync(temporary, { recursive: true, force: true });
+    if (!keep) rmSync(temporary, { recursive: true, force: true });
   }
 }
 
