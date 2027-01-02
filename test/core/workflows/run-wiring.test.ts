@@ -7,8 +7,11 @@ import { GitWorkspaceGateway } from "../../../src/adapters/out/git/git-workspace
 import { EventBus } from "../../../src/adapters/out/memory/event-bus.ts";
 import { systemIds } from "../../../src/adapters/out/system/ids.ts";
 import { CreateTaskCommand } from "../../../src/core/task/commands/create-task/create-task.command.ts";
+import { CoreNodeTaskGateway } from "../../../src/features/workflows/adapters/out/core/core-node-task.gateway.ts";
+import { CoreOwnerThreadGateway } from "../../../src/features/workflows/adapters/out/core/core-owner-thread.gateway.ts";
 import { CancelRunCommand } from "../../../src/features/workflows/commands/cancel-run/cancel-run.command.ts";
 import { StartRunCommand } from "../../../src/features/workflows/commands/start-run/start-run.command.ts";
+import { runEngineModule } from "../../../src/main/run-engine.module.ts";
 import { systemClock } from "../../clock.ts";
 import { Harness } from "../../harness.ts";
 import { prolog } from "../../prolog.ts";
@@ -185,6 +188,62 @@ describe("workflow runs on SQLite", () => {
     expect(h.store.workflowRuns.attempts("nested")[0]?.state).toBe("ended");
     expect(stateOf(node)).toBe("canceled");
     expect(h.store.threadMessages(thread).at(-1)?.body).toContain(run.id);
+  });
+
+  it("creates, taints and reads a node's task over the core", async () => {
+    const s = server();
+    const { id, thread } = await ownerTask(s);
+    const engine = runEngineModule({
+      tasks: s.tasks,
+      agents: s.agents,
+      checkApprovalGrant: s.approvals.checkGrant,
+      store: h.store,
+      gate: s.gate,
+    });
+    const events = new EventBus();
+    const nodeTasks = new CoreNodeTaskGateway(
+      engine.checkTaskCreation,
+      s.tasks.applyTaskChanges,
+      s.tasks.announceEndedThreads,
+      s.tasks.findTaskChain,
+      s.tasks.listTaskEventsOfType,
+      engine.getThreadContext,
+      systemIds,
+      events,
+    );
+    const ownerThread = new CoreOwnerThreadGateway(
+      s.tasks.sendMessage,
+      h.store,
+      engine.checkThreadEnded,
+      engine.checkThreadQuiet,
+      events,
+    );
+
+    const check = await nodeTasks.check({
+      owner: "builder",
+      ownerTask: id,
+      to: "reviewer",
+      input: "Review",
+    });
+    if (check.decision !== "allow") throw new Error(check.decision);
+    const { taskId } = nodeTasks.create({
+      draft: check.draft,
+      budgetUsd: 0.5,
+      tainted: false,
+    });
+
+    expect(h.store.tasks.get(taskId)).toMatchObject({
+      agent: "reviewer",
+      parentTaskId: id,
+      budgetUsd: 0.5,
+      notifiesCaller: false,
+    });
+    expect(nodeTasks.state(taskId)).toMatchObject({ tainted: false });
+    nodeTasks.taint(taskId);
+    expect(nodeTasks.state(taskId)).toMatchObject({ tainted: true });
+    expect(ownerThread.quiet(`task:${taskId}`).quiet).toBe(false);
+    ownerThread.send(thread, "builder", "a word")();
+    expect(h.store.threadMessages(thread).at(-1)?.body).toBe("a word");
   });
 
   it("leaves nothing of a start that fails halfway", async () => {
