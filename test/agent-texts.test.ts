@@ -2,7 +2,7 @@
 // (docs/plan/workflow-graphs/w7-cutover.md, "Where it can go wrong"): no old
 // tool, no folder of markdown, and no shape or agent that does not exist.
 import { type Dirent, readdirSync, readFileSync } from "node:fs";
-import { join, relative } from "node:path";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const ROOT = join(import.meta.dirname, "..");
@@ -69,7 +69,7 @@ const read = (file: string): string => readFileSync(join(ROOT, file), "utf8");
 
 const texts = GIVEN.flatMap(files)
   .filter((f) => /\.(md|json|ts)$/.test(f))
-  .map((file) => ({ file: relative(ROOT, join(ROOT, file)), text: read(file) }));
+  .map((file) => ({ file, text: read(file) }));
 
 const shapes = new Set(
   readdirSync(join(ROOT, DEFAULTS))
