@@ -5,6 +5,7 @@ import { WORKFLOWS_CLI } from "../../adapters/in/cli/workflow/workflow.commands.
 import { workflowRoutes } from "../../adapters/in/http/workflow/workflow.routes.ts";
 import { WORKFLOWS_TOOLS } from "../../core/engine/workflow-tools/workflow-tools.ts";
 import { defineFeature } from "../adapter-types.ts";
+import { syncDefaultsAtStart } from "./adapters/in/server/sync-defaults.ts";
 import { SHAPES_MIGRATION } from "./adapters/out/sqlite/migration.ts";
 import { SqliteShapeRepository } from "./adapters/out/sqlite/sqlite-shape.repository.ts";
 import type { ShapeRepository } from "./ports/out/shape.repository.ts";
@@ -25,4 +26,5 @@ export const workflows = defineFeature({
   context: (spec) => spec.workflowContext ?? "",
   cli: WORKFLOWS_CLI,
   routes: workflowRoutes,
+  onStart: ({ features }) => syncDefaultsAtStart(features.shapes.syncDefaults),
 });

@@ -40,6 +40,8 @@ type Pass = {
   readonly parts: ShapeParts;
   readonly candidate: Shape;
   readonly pool: readonly ShapeSummary[];
+  /** Shapes whose graphs are given rather than stored. */
+  readonly given?: readonly Shape[] | undefined;
 };
 
 export class CheckShapeUseCase implements CheckShapePort {
@@ -48,15 +50,21 @@ export class CheckShapeUseCase implements CheckShapePort {
     private readonly parts: ShapePartsReader,
   ) {}
 
-  execute({ actor, candidate, workspace }: CheckShapeQuery): ShapeChecked {
-    const stored = this.shapes.list();
+  execute({
+    actor,
+    candidate,
+    workspace,
+    among,
+  }: CheckShapeQuery): ShapeChecked {
+    const stored = among ?? this.shapes.list();
     const parts = this.parts.usableBy(actor, workspace);
     const after = [...stored.filter((s) => s.id !== candidate.id), candidate];
-    const pass = { actor, parts, candidate, pool: after };
+    const pass = { actor, parts, candidate, pool: after, given: among };
     const nested = new Map<string, ShapeSummary>();
     const problems = this.check(pass, candidate, candidate.graph, nested);
+    // Among given shapes each is checked itself, so none is looked for here.
     const broken =
-      candidate.lifetime === "persistent"
+      candidate.lifetime === "persistent" && !among
         ? this.broken(pass, { ...pass, pool: stored })
         : [];
     return {
@@ -97,10 +105,12 @@ export class CheckShapeUseCase implements CheckShapePort {
   }
 
   private graphOf(
-    { candidate }: Pass,
+    { candidate, given }: Pass,
     shape: ShapeSummary,
   ): { readonly graph: Graph } | { readonly unusable: string } {
     if (shape === candidate) return { graph: candidate.graph };
+    const other = given?.find((s) => s.id === shape.id);
+    if (other) return { graph: other.graph };
     try {
       const held = this.shapes.get(shape.id);
       return held

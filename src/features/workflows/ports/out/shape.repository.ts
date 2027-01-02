@@ -60,6 +60,11 @@ export interface ShapeRepository {
     status: ShapeStatus,
   ): void;
   /**
+   * Changes whether the server starts the shape, which is not part of a version.
+   * Only the sync of the defaults does.
+   */
+  setSystem(id: string, system: boolean): void;
+  /**
    * The latest version, or the given one with the status of now. Throws
    * `UnreadableShapeError` for a stored one that no longer reads.
    */

@@ -1,18 +1,22 @@
 // The use cases of workflow shapes
-// (docs/plan/workflow-graphs/w2-store.md, "Use cases"). Nothing calls them yet:
-// the CLI, the routes and the agents' tool are later slices.
+// (docs/plan/workflow-graphs/w2-store.md, "Use cases"). Only the sync of the
+// defaults is called yet, at the server's start: the CLI, the routes and the
+// agents' tool are later slices.
 import type { ListAgentsPort } from "../../core/agent/ports/in/list-agents.port.ts";
 import type { ListTeamsPort } from "../../core/agent/ports/in/list-teams.port.ts";
 import type { Clock } from "../../core/shared/clock.ts";
 import type { IdGenerator } from "../../core/shared/id.generator.ts";
 import type { UnitOfWork } from "../../core/shared/unit-of-work.ts";
 import { CoreShapePartsReader } from "./adapters/out/core/core-shape-parts.reader.ts";
+import { FsDefaultShapeReader } from "./adapters/out/fs/fs-default-shape.reader.ts";
 import { ZodShapeJsonGateway } from "./adapters/out/json/zod-shape-json.gateway.ts";
 import { ArchiveShapeUseCase } from "./commands/archive-shape/archive-shape.use-case.ts";
 import { ChangeShapeUseCase } from "./commands/change-shape/change-shape.use-case.ts";
 import { DefineShapeUseCase } from "./commands/define-shape/define-shape.use-case.ts";
 import { ExpireShapesUseCase } from "./commands/expire-shapes/expire-shapes.use-case.ts";
 import { PersistShapeUseCase } from "./commands/persist-shape/persist-shape.use-case.ts";
+import { SwitchDefaultShapesUseCase } from "./commands/switch-default-shapes/switch-default-shapes.use-case.ts";
+import { SyncDefaultShapesUseCase } from "./commands/sync-default-shapes/sync-default-shapes.use-case.ts";
 import type { ArchiveShapePort } from "./ports/in/archive-shape.port.ts";
 import type { ChangeShapePort } from "./ports/in/change-shape.port.ts";
 import type { DefineShapePort } from "./ports/in/define-shape.port.ts";
@@ -20,6 +24,8 @@ import type { ExpireShapesPort } from "./ports/in/expire-shapes.port.ts";
 import type { GetShapePort } from "./ports/in/get-shape.port.ts";
 import type { ListShapesPort } from "./ports/in/list-shapes.port.ts";
 import type { PersistShapePort } from "./ports/in/persist-shape.port.ts";
+import type { SwitchDefaultShapesPort } from "./ports/in/switch-default-shapes.port.ts";
+import type { SyncDefaultShapesPort } from "./ports/in/sync-default-shapes.port.ts";
 import type { ShapeRepository } from "./ports/out/shape.repository.ts";
 import { CheckShapeUseCase } from "./queries/check-shape/check-shape.use-case.ts";
 import { GetShapeUseCase } from "./queries/get-shape/get-shape.use-case.ts";
@@ -33,6 +39,8 @@ export type ShapeUseCases = {
   expire: ExpireShapesPort;
   list: ListShapesPort;
   get: GetShapePort;
+  syncDefaults: SyncDefaultShapesPort;
+  switchDefaults: SwitchDefaultShapesPort;
 };
 
 declare module "../types.ts" {
@@ -61,7 +69,23 @@ export function shapeModule({
     shapes,
     new CoreShapePartsReader(listAgents, listTeams),
   );
+  const defaults = new FsDefaultShapeReader();
+  const syncDefaults = new SyncDefaultShapesUseCase(
+    shapes,
+    defaults,
+    check,
+    unitOfWork,
+    ids,
+    clock,
+  );
   return {
+    syncDefaults,
+    switchDefaults: new SwitchDefaultShapesUseCase(
+      shapes,
+      defaults,
+      syncDefaults,
+      unitOfWork,
+    ),
     define: new DefineShapeUseCase(shapes, json, check, unitOfWork, ids, clock),
     change: new ChangeShapeUseCase(shapes, json, check, unitOfWork, clock),
     persist: new PersistShapeUseCase(shapes, check, unitOfWork, ids, clock),

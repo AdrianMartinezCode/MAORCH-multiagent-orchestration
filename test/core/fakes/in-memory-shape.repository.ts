@@ -57,6 +57,14 @@ export class InMemoryShapeRepository implements ShapeRepository {
     versions[versions.length - 1] = { ...held, status } as Shape;
   }
 
+  setSystem(id: string, system: boolean): void {
+    const versions = (this.rows.get(id) ?? []).map(
+      ({ system: _, ...rest }) =>
+        (system ? { ...rest, system } : rest) as Shape,
+    );
+    if (versions.length > 0) this.rows.set(id, versions);
+  }
+
   get(id: string, version?: number): Shape | null {
     const held = this.latest(id);
     const asked = version
