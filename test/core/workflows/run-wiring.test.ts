@@ -6,13 +6,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GitWorkspaceGateway } from "../../../src/adapters/out/git/git-workspace.gateway.ts";
 import { EventBus } from "../../../src/adapters/out/memory/event-bus.ts";
 import { systemIds } from "../../../src/adapters/out/system/ids.ts";
-import { CreateTaskCommand } from "../../../src/core/task/commands/create-task/create-task.command.ts";
+import { ApplyTaskChangesCommand } from "../../../src/core/task/commands/apply-task-changes/apply-task-changes.command.ts";
+import { CreateTaskCommand }from "../../../src/core/task/commands/create-task/create-task.command.ts";
 import { SettleTaskRunCommand } from "../../../src/core/task/commands/settle-task-run/settle-task-run.command.ts";
 import { StartTaskRunCommand } from "../../../src/core/task/commands/start-task-run/start-task-run.command.ts";
 import { CoreNodeTaskGateway } from "../../../src/features/workflows/adapters/out/core/core-node-task.gateway.ts";
 import { CoreOwnerThreadGateway } from "../../../src/features/workflows/adapters/out/core/core-owner-thread.gateway.ts";
 import { AdvanceRunCommand } from "../../../src/features/workflows/commands/advance-run/advance-run.command.ts";
 import { CancelRunCommand } from "../../../src/features/workflows/commands/cancel-run/cancel-run.command.ts";
+import { DecideNodeCommand } from "../../../src/features/workflows/commands/decide-node/decide-node.command.ts";
 import { FinishNodeCommand } from "../../../src/features/workflows/commands/finish-node/finish-node.command.ts";
 import { StartRunCommand } from "../../../src/features/workflows/commands/start-run/start-run.command.ts";
 import { runEngineModule } from "../../../src/main/run-engine.module.ts";
@@ -120,6 +122,25 @@ async function running(s: Server, runId: string) {
 }
 
 const stateOf = (id: string) => h.store.tasks.get(id)?.state;
+
+/** What a turn of the next queued message does to its task. */
+const turnsOf =
+  (s: Server) =>
+  async (does: (task: string) => unknown = () => {}) => {
+    const message = h.store.claimNext();
+    if (!message) throw new Error("nothing is queued");
+    s.tasks.startTaskRun.execute(new StartTaskRunCommand(message));
+    const task = message.thread.slice("task:".length);
+    await does(task);
+    // A task that the turn failed takes its message with it.
+    if (h.store.get(message.id)?.status === "claimed") {
+      h.store.complete(message.id);
+    }
+    s.tasks.settleTaskRun.execute(
+      new SettleTaskRunCommand(message, message.to, "my words", 0.01),
+    );
+    return { task, to: message.to, body: message.body };
+  };
 
 describe("workflow runs on SQLite", () => {
   it("starts a run and stores it with its shape", async () => {
@@ -253,19 +274,7 @@ describe("workflow runs on SQLite", () => {
   it("runs three nodes from start to report, then lets the owner end", async () => {
     const s = server();
     const { id, thread } = await ownerTask(s);
-    /** What a turn of the next queued message does to its task. */
-    const turn = async (does: (task: string) => unknown = () => {}) => {
-      const message = h.store.claimNext();
-      if (!message) throw new Error("nothing is queued");
-      s.tasks.startTaskRun.execute(new StartTaskRunCommand(message));
-      const task = message.thread.slice("task:".length);
-      await does(task);
-      h.store.complete(message.id);
-      s.tasks.settleTaskRun.execute(
-        new SettleTaskRunCommand(message, message.to, "my words", 0.01),
-      );
-      return { task, to: message.to, body: message.body };
-    };
+    const turn = turnsOf(s);
     const advance = (runId: string) =>
       s.features.runs.advance.execute(new AdvanceRunCommand(runId));
     const finish = (task: string) =>
@@ -337,6 +346,96 @@ describe("workflow runs on SQLite", () => {
     expect(h.store.threadMessages(thread).at(-1)?.body).toContain("success");
     const report = await turn();
     expect(report.task).toBe(id);
+    expect(stateOf(id)).toBe("completed");
+  });
+
+  it("runs a step of the owner, and one that fails twice and is run again", async () => {
+    const s = server();
+    const { id } = await ownerTask(s);
+    const owner = { agent: "builder", task: id };
+    const turn = turnsOf(s);
+    let runId = "";
+    const advance = () =>
+      s.features.runs.advance.execute(new AdvanceRunCommand(runId));
+    const fail = (task: string) =>
+      s.tasks.applyTaskChanges.execute(
+        new ApplyTaskChangesCommand([
+          { op: "update", taskId: task, state: "failed", message: "boom" },
+        ]),
+      );
+    const finish = (agent: string, task: string) =>
+      expect(
+        s.features.runs.finishNode.execute(
+          new FinishNodeCommand({ agent, task }, "done"),
+        ),
+      ).toEqual({ kind: "stored" });
+
+    await turn(async () => {
+      const step = (node: string, agent: string) => ({
+        ...agentStep,
+        id: node,
+        agent,
+      });
+      const answer = await s.features.runs.start.execute(
+        new StartRunCommand(
+          { ...owner, project: null },
+          {
+            kind: "drawn",
+            content: content({
+              nodes: [
+                step("a", "$owner"),
+                step("b", "reviewer"),
+                content().nodes[1],
+              ],
+              edges: [
+                { from: "a", to: "b", on: "done" },
+                { from: "b", to: "done", on: "done" },
+              ],
+            }),
+          },
+          {},
+          1,
+        ),
+      );
+      if (answer.kind !== "started") throw new Error(JSON.stringify(answer));
+      runId = answer.run.id;
+    });
+
+    await advance();
+    const brief = await turn(() => finish("builder", id));
+    expect(brief.body).toContain("has a step for you: `a`");
+
+    for (const _ of ["first try", "second try"]) {
+      await advance();
+      const node = await turn(fail);
+      expect(stateOf(node.task)).toBe("failed");
+    }
+    await advance();
+    const held = await turn(() =>
+      expect(
+        s.features.runs.decideNode.execute(
+          new DecideNodeCommand(owner, runId, "b", { kind: "again" }),
+        ),
+      ).toEqual({ kind: "decided" }),
+    );
+    expect(held.task).toBe(id);
+    expect(held.body).toContain("boom");
+
+    await advance();
+    await turn((task) => finish("reviewer", task));
+    await advance();
+
+    const attempts = h.store.workflowRuns.attempts(runId);
+    expect(
+      attempts.map((a) => [a.node, a.execution, a.try, a.state, a.by?.kind]),
+    ).toEqual([
+      ["a", 1, 1, "ended", "message"],
+      ["b", 1, 1, "ended", "task"],
+      ["b", 1, 2, "ended", "task"],
+      ["b", 2, 1, "ended", "task"],
+    ]);
+    const report = await turn();
+    expect(report.body).toContain("success");
     expect(stateOf(id)).toBe("completed");
   });
 
