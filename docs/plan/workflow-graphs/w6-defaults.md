@@ -136,3 +136,28 @@ A file "kept word for word" is the body of the old file without its front matter
 | `workflows/eval-investigate/act.md` | node `act` |
 | `workflows/eval-investigate/close.md` | the document `closing`, used by `measure` and `act` |
 | `workflows/eval-investigate/templates/task-input.md` | the parameters `report`, `target` and `tasks`; the server writes the brief |
+
+## After the review
+
+A `reviewer` that did not write the shapes read every brief as its agent gets it (2027-01-02) and found four important and twelve minor faults. What is done about each:
+
+| # | Where | Change |
+|---|---|---|
+| 1 | `bug-hunt-package` | `review`, `repair` and `repair_check` get `fix.bugs`. A bug that it lists as `returned` is not part of the branch, and its trigger is not checked |
+| 2 | `bug-hunt` | When the repo has moved since the rig check, `scope` has `verifier` repeat it and updates `map.md` before it ends with `packages` or `rank` |
+| 3 | `onboard-repo` | A `human` node gets the field `asks`: `caller` (the default, as today) or `human`, which always asks the human. `approval` and `check_files` use `human` |
+| 4 | `verify-change`, `bug-hunt-package` | A third outcome `not_checked` of a verifier's step, for a check that could not run. It goes to the owner's decision, never on as passed and never to the builder as a failure |
+| 5 | `dev-change` | `review` and `fix` get `approve.text`, with the sentence that `build` has |
+| 6 | `quick-change`, `dev-change` | The ends return `fix.done` and `fix.evidence` beside those of `build` |
+| 7 | `step-debug` | Outcome and end `not_fixed`, with what was tried |
+| 8 | Every `reviews` parameter | A list parameter may have `min_items`; here 1, checked when the run starts |
+| 9 | `step-ui-check` | A page that could not be opened is a finding, and `passed` returns what was looked at |
+| 10 | `bug-hunt-package`, `bug-hunt` | The ends return `evidence`, and `packages` declares it |
+| 11 | `bug-hunt` | `not_for` names `step-review` |
+| 12 | `server-health` | Outcome and end `reported` when only the human has something to do: nothing is confirmed |
+| 13 | `eval-investigate` | `measure` closes `not_an_agent_problem` too, and says who should look. Only `confirmed` goes on to `act` |
+| 14 | `bug-hunt` | An item may name a file in the hunt's folder when the list would pass 16 KB |
+| 15 | `step-research` | The absolute path of the report, and its summary |
+| 16 | `verify-change` | `passed` returns the minor findings of the checks |
+| | `onboard-repo` | After the last round of changes the owner decides; it does not end as denied |
+| | `dev-change` | `not_approved` returns the caller's last words |
