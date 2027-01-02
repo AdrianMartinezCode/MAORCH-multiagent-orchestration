@@ -3,6 +3,7 @@
 // (docs/plan/skill-store/s1-store.md, "Domain").
 
 import type { CheckedSkill } from "../../domain/model/skill-check-problem.ts";
+import type { SkillSetItem } from "../../domain/model/skill-set.ts";
 import type { SkillFile } from "../../domain/model/skill-version.ts";
 
 export type SkillContentFile = SkillFile & {
@@ -26,4 +27,6 @@ export type SkillContent = {
 export interface SkillContentGateway {
   /** Never throws on bad files: `checkSkill` says what is wrong with them. */
   read(files: readonly SkillFile[]): SkillContent;
+  /** docs/plan/skill-store/epics.md, "Content hash": the hash of a set. */
+  setHash(items: readonly SkillSetItem[]): string;
 }
