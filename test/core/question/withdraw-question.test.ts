@@ -19,8 +19,7 @@ function setup(question: Question) {
   const clock = new FakeClock();
   clock.time = Date.parse(AT);
   const withdraw = new WithdrawQuestionUseCase(repo, clock);
-  const take = (id = "q1") =>
-    withdraw.execute(new WithdrawQuestionCommand(id));
+  const take = (id = "q1") => withdraw.execute(new WithdrawQuestionCommand(id));
   return { repo, take };
 }
 
