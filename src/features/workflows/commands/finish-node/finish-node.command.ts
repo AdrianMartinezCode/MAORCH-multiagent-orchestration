@@ -1,4 +1,4 @@
-import type { AgentId } from "../../../../core/agent/domain/model/agent-spec.ts";
+import type { AgentId } from "../../../../core/agent/domain/model/agent-id.ts";
 import type { RunValues } from "../../domain/model/run.ts";
 
 export class FinishNodeCommand {

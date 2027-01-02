@@ -1,5 +1,6 @@
 // The runs of one task as trees: a run and those nested in it.
 
+import type { Attempt } from "./attempt.ts";
 import type { RunSummary } from "./stored-run.ts";
 
 /** The runs nested in `runId`, at any level, among `all`. */
@@ -15,6 +16,13 @@ export function runsBelow(
 /** The open runs that are not nested in another. */
 export function openTopRuns(all: readonly RunSummary[]): readonly RunSummary[] {
   return all.filter((run) => run.status === "open" && !run.parent);
+}
+
+/** Why the task that carries out `attempt` is not over yet, or undefined. */
+export function stepHold(attempt: Attempt | null): string | undefined {
+  return attempt?.state === "running" && attempt.outcome === undefined
+    ? "This task is a step of a workflow and has no result yet. Call `finish_node` with an outcome before the task ends."
+    : undefined;
 }
 
 /** Why a task with these runs is not over yet, or undefined. */

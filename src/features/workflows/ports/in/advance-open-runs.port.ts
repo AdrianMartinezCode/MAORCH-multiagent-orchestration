@@ -1,5 +1,8 @@
+import type { UseCase } from "../../../../core/shared/use-case.ts";
+import type { AdvanceOpenRunsCommand } from "../../commands/advance-open-runs/advance-open-runs.command.ts";
+
 /** Advances every open run once, the oldest first, one after another. */
-export interface AdvanceOpenRunsPort {
-  /** `stopped` is asked before each run. */
-  execute(stopped?: () => boolean): Promise<void>;
+export interface AdvanceOpenRunsPort
+  extends UseCase<AdvanceOpenRunsCommand, Promise<void>> {
+  execute(command?: AdvanceOpenRunsCommand): Promise<void>;
 }

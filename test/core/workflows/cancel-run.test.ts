@@ -46,6 +46,8 @@ function world() {
     state: "working",
     costUsd: 0.5,
     tainted: false,
+    agent: "builder",
+    thread: "task:task-1",
   });
   return w;
 }

@@ -1,9 +1,12 @@
 // In-memory fakes of the engine's ports, and `runWorld()` for its use cases.
 
 import { DraftShapeRepository } from "../../../../src/features/workflows/adapters/out/draft/draft-shape.repository.ts";
+import { AdvanceOpenRunsUseCase } from "../../../../src/features/workflows/commands/advance-open-runs/advance-open-runs.use-case.ts";
+import { AdvanceRunUseCase } from "../../../../src/features/workflows/commands/advance-run/advance-run.use-case.ts";
 import { CancelRunUseCase } from "../../../../src/features/workflows/commands/cancel-run/cancel-run.use-case.ts";
 import { DefineShapeCommand } from "../../../../src/features/workflows/commands/define-shape/define-shape.command.ts";
 import { DefineShapeUseCase } from "../../../../src/features/workflows/commands/define-shape/define-shape.use-case.ts";
+import { FinishNodeUseCase } from "../../../../src/features/workflows/commands/finish-node/finish-node.use-case.ts";
 import { StartRunUseCase } from "../../../../src/features/workflows/commands/start-run/start-run.use-case.ts";
 import type { AgentPowerReader } from "../../../../src/features/workflows/ports/out/agent-power.reader.ts";
 import type {
@@ -56,6 +59,8 @@ export class InMemoryOwnerTasks implements OwnerTaskReader {
   }
 }
 
+const FINAL = new Set(["completed", "failed", "canceled", "rejected"]);
+
 export class FakeNodeTasks implements NodeTaskGateway {
   /** The answer to a check, by `to`; `allow` for the others. */
   readonly answers = new Map<string, NodeTaskCheck>();
@@ -75,11 +80,24 @@ export class FakeNodeTasks implements NodeTaskGateway {
   create(task: NewNodeTask) {
     this.created.push(task);
     const taskId = `task-${this.created.length}`;
+    const draft = task.draft as NodeTaskAsk;
+    this.states.set(taskId, {
+      state: "working",
+      agent: draft.to,
+      thread: `task:${taskId}`,
+      costUsd: 0,
+      tainted: task.tainted,
+      ...(task.budgetUsd === undefined ? {} : { budgetUsd: task.budgetUsd }),
+    });
     return { taskId, announce: () => this.announce(`create ${taskId}`) };
   }
 
   cancel(taskId: string, by: string, reason: string) {
     this.canceled.push({ taskId, by, reason });
+    const state = this.states.get(taskId);
+    if (state && !FINAL.has(state.state)) {
+      this.states.set(taskId, { ...state, state: "canceled" });
+    }
     return () => this.announce(`cancel ${taskId}`);
   }
 
@@ -92,6 +110,13 @@ export class FakeNodeTasks implements NodeTaskGateway {
     return this.states.get(taskId) ?? null;
   }
 
+  /** What the task's agent did, as the test says. */
+  set(taskId: string, extra: Partial<NodeTaskState>): void {
+    const state = this.states.get(taskId);
+    if (!state) throw new Error(`no task ${taskId}`);
+    this.states.set(taskId, { ...state, ...extra });
+  }
+
   private announce(what: string): void {
     this.announced.push(what);
   }
@@ -100,7 +125,10 @@ export class FakeNodeTasks implements NodeTaskGateway {
 export class FakeOwnerThreads implements OwnerThreadGateway {
   readonly sent: { thread: string; to: string; body: string }[] = [];
   readonly announced: string[] = [];
-  state: OwnerThreadState = { quiet: true, openSubtasks: false };
+  /** By thread; a task's thread is busy and any other quiet unless set. */
+  readonly states = new Map<string, OwnerThreadState>();
+  /** By `<thread> <agent>`. */
+  readonly words = new Map<string, string>();
 
   send(thread: string, to: string, body: string) {
     this.sent.push({ thread, to, body });
@@ -109,8 +137,17 @@ export class FakeOwnerThreads implements OwnerThreadGateway {
     };
   }
 
-  quiet(): OwnerThreadState {
-    return this.state;
+  quiet(thread: string): OwnerThreadState {
+    return (
+      this.states.get(thread) ?? {
+        quiet: !thread.startsWith("task:"),
+        openSubtasks: false,
+      }
+    );
+  }
+
+  lastWords(thread: string, agent: string): string {
+    return this.words.get(`${thread} ${agent}`) ?? "";
   }
 }
 
@@ -132,7 +169,13 @@ export function runWorld() {
   };
   let made = 0;
   const ids = { uuid: () => `id-${++made}` };
-  const clock = { now: () => Date.parse("2027-01-01T00:00:00.000Z") };
+  const time = { at: Date.parse("2027-01-01T00:00:00.000Z") };
+  const clock = {
+    now: () => time.at,
+    pass: (minutes: number) => {
+      time.at += minutes * 60_000;
+    },
+  };
   const unitOfWork = new ImmediateUnitOfWork();
   const check = new CheckShapeUseCase(shapes, parts);
   const define = new DefineShapeUseCase(
@@ -151,6 +194,17 @@ export function runWorld() {
     ids,
     clock,
   );
+  const advance = new AdvanceRunUseCase(
+    runs,
+    shapes,
+    ownerTasks,
+    nodeTasks,
+    ownerThreads,
+    unitOfWork,
+    clock,
+  );
+  /** The lines the timer logged. */
+  const logged: string[] = [];
   ownerTasks.put();
   return {
     shapes,
@@ -160,6 +214,8 @@ export function runWorld() {
     ownerThreads,
     special,
     agents,
+    clock,
+    logged,
     /** Stores an ephemeral shape of the tree of `t1`, made by `agent`. */
     shape: (content: unknown, agent = "builder") =>
       define.execute(
@@ -190,5 +246,10 @@ export function runWorld() {
       unitOfWork,
       clock,
     ),
+    finishNode: new FinishNodeUseCase(runs, nodeTasks, unitOfWork),
+    advance,
+    advanceOpen: new AdvanceOpenRunsUseCase(runs, advance, (line) => {
+      logged.push(line);
+    }),
   };
 }

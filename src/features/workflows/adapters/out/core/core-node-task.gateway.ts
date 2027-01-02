@@ -12,12 +12,12 @@ import type { EventPublisher } from "../../../../../core/shared/event.publisher.
 import type { IdGenerator } from "../../../../../core/shared/id.generator.ts";
 import { ApplyTaskChangesCommand } from "../../../../../core/task/commands/apply-task-changes/apply-task-changes.command.ts";
 import { Task } from "../../../../../core/task/domain/model/task.ts";
-import type { TaskHoldReader } from "../../../../../core/task/ports/out/task-hold.reader.ts";
 import type { TaskChange } from "../../../../../core/task/domain/model/task-change.ts";
 import { askedQuestion } from "../../../../../core/task/domain/model/task-event.ts";
 import type { ApplyTaskChangesPort } from "../../../../../core/task/ports/in/apply-task-changes.port.ts";
 import type { FindTaskChainPort } from "../../../../../core/task/ports/in/find-task-chain.port.ts";
 import type { ListTaskEventsOfTypePort } from "../../../../../core/task/ports/in/list-task-events-of-type.port.ts";
+import type { TaskHoldReader } from "../../../../../core/task/ports/out/task-hold.reader.ts";
 import { FindTaskChainQuery } from "../../../../../core/task/queries/find-task-chain/find-task-chain.query.ts";
 import { ListTaskEventsOfTypeQuery } from "../../../../../core/task/queries/list-task-events-of-type/list-task-events-of-type.query.ts";
 import type {
