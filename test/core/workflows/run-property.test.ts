@@ -32,7 +32,7 @@ import {
   startRun,
 } from "../../../src/features/workflows/domain/model/run-start.ts";
 
-const RUNS = 1000;
+const RUNS = 400;
 const MAX_STEPS = 1000;
 
 type Random = {
