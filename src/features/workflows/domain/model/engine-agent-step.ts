@@ -223,8 +223,8 @@ function resumed(draft: EngineDraft, attempt: Attempt): Attempt {
   const startedAt = new Date(draft.view.now).toISOString();
   const next = { ...rest, startedAt, told: false };
   draft.put(next);
-  // A question that was answered: the owner acted.
-  if (ownerReminded) draft.beginAnew();
+  // A question of the agent that was answered: the owner acted.
+  if (ownerReminded || attempt.reason !== WAITS) draft.beginAnew();
   return next;
 }
 

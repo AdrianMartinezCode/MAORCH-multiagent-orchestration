@@ -103,6 +103,7 @@ export class CoreRunStepGateway implements RunStepGateway {
     for (const effect of plan.effects) {
       announcements.push(this.send(view, effect));
     }
+    if (plan.acted) this.remindAnew(view.run);
     if (!plan.create) return;
     const { attempt, ...task } = plan.create;
     const { taskId, announce } = this.nodeTasks.create(task);
@@ -114,6 +115,18 @@ export class CoreRunStepGateway implements RunStepGateway {
       startedAt: new Date(view.now).toISOString(),
     });
     announcements.push(announce);
+  }
+
+  /** The other runs of the owner's task give it one more round too. */
+  private remindAnew({ id, ownerTask }: StoredRun): void {
+    for (const other of this.runs.ofOwnerTask(ownerTask)) {
+      if (other.id === id || other.status !== "open") continue;
+      for (const attempt of this.runs.attempts(other.id)) {
+        if (!attempt.ownerReminded) continue;
+        const { ownerReminded: _, ...rest } = attempt;
+        this.runs.changeAttempt(rest);
+      }
+    }
   }
 
   private send(view: EngineView, effect: Effect): Announce {
