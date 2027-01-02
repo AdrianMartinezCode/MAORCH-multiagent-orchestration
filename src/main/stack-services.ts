@@ -7,13 +7,10 @@ import { defaultWorktreesDir } from "../adapters/out/git/worktrees-dir.ts";
 import { RegistryToolOfferReader } from "../adapters/out/registry/registry-tool-offer.reader.ts";
 import { PrologEngine } from "../adapters/out/swipl/engine.ts";
 import { FindAgentQuery } from "../core/agent/queries/find-agent/find-agent.query.ts";
-import { ListAgentsQuery } from "../core/agent/queries/list-agents/list-agents.query.ts";
 import type { EntityDeps } from "../core/engine/entity-use-cases.ts";
-import type { GateInput } from "../core/gate/domain/model/gate-input.ts";
 import { TraceSettings } from "../core/gate/domain/model/trace-settings.ts";
-import type { ActionPolicy } from "../core/gate/ports/out/action.policy.ts";
+import type { ReachReader } from "../core/gate/ports/out/reach.reader.ts";
 import { workflowBlocks } from "../features/workflows/adapters/in/turn/prompt-block.ts";
-import { WORKFLOW_TOOL } from "../features/workflows/adapters/in/turn/workflow.tool.ts";
 import { offersWorkflowTool } from "../features/workflows/domain/model/tool-audience.ts";
 import { approvalModule } from "./approval.module.ts";
 import { prologDeps } from "./deps.ts";
@@ -36,57 +33,21 @@ export type StackServices = Awaited<ReturnType<typeof stackServices>>;
 
 /**
  * Who is offered the `workflow` tool: those it is for, of those the option
- * names (everybody without it). `barred` are those whose rules refuse it.
+ * names (everybody without it).
  */
 export function workflowAudience(
   named: readonly string[] = ["*"],
-  agents: EntityDeps["agents"],
-  barred: ReadonlySet<string> = new Set(),
+  agents: Pick<EntityDeps["agents"], "find">,
+  reach: Pick<ReachReader, "handsTasks">,
 ): (tool: string, agent: string) => boolean {
   return (tool, agent) => {
-    if (tool !== "workflow" || barred.has(agent)) return false;
+    if (tool !== "workflow") return false;
     if (!named.includes("*") && !named.includes(agent)) return false;
     const spec = agents.find.execute(new FindAgentQuery(agent));
-    const others = agents.list.execute(new ListAgentsQuery(agent));
-    return spec !== null && offersWorkflowTool(spec, others);
+    return (
+      spec !== null && offersWorkflowTool(spec, () => reach.handsTasks(agent))
+    );
   };
-}
-
-/**
- * The agents whose rules leave them no use for the tool: the gate refuses even
- * a `list` (`uses(no_workflows)`), or no shape is recommended to them and they
- * may hand a task to nobody (`uses(no_delegation)`). Asked once at start, since
- * the offer is answered in place: an agent added or changed later is offered as
- * before until the next start, and the gate still decides each call.
- */
-export async function barredFromWorkflows(
-  gate: Pick<ActionPolicy, "decide">,
-  agents: EntityDeps["agents"],
-): Promise<ReadonlySet<string>> {
-  const probe = WORKFLOW_TOOL.toAction({
-    id: "probe",
-    name: "workflow",
-    args: { action: "list" },
-  });
-  if ("error" in probe) throw new Error(probe.error);
-  const barred = new Set<string>();
-  for (const { id } of agents.list.execute(new ListAgentsQuery("human"))) {
-    const spec = agents.find.execute(new FindAgentQuery(id));
-    if (!spec) continue;
-    const allows = async (action: GateInput["action"]) =>
-      (await gate.decide({ agent: id, spec, action })).decision !== "deny";
-    const handsOn = async () => {
-      for (const to of agents.list.execute(new ListAgentsQuery(id))) {
-        if (to.id === id || !to.acceptsTasks) continue;
-        const task = { kind: "create_task", agent: to.id, input: "x" } as const;
-        if (await allows(task)) return true;
-      }
-      return false;
-    };
-    const useful = spec.workflows?.length ? true : await handsOn();
-    if (!useful || !(await allows(probe.action))) barred.add(id);
-  }
-  return barred;
 }
 
 export async function stackServices(core: StackCore, opts: StackOptions) {
@@ -178,7 +139,7 @@ export async function stackServices(core: StackCore, opts: StackOptions) {
   const audience = workflowAudience(
     opts.workflowTool,
     entities.agents,
-    await barredFromWorkflows(gate, entities.agents),
+    reachReader,
   );
   const features = featureUseCases({
     offersWorkflowTool: (agent) => audience("workflow", agent),

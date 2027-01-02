@@ -8,6 +8,7 @@ effort: medium
 workspace: .
 workspaces: ["~"]
 kind: instantiated
+workflows: [quick-change, dev-change, verify-change]
 skills: [plan-sizing, shared:defining-workflow-shapes, shared:architecture-fit, shared:reporting-behaviour]
 accepts_tasks_from: [lead]
 max_budget_usd: 1

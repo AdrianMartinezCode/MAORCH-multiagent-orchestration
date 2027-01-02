@@ -2,16 +2,16 @@
 import { expect, it } from "vitest";
 import { offersWorkflowTool } from "../../../src/features/workflows/domain/model/tool-audience.ts";
 
-const spec = (workflows: string[] = []) => ({
-  id: "lead",
-  workflows: workflows.map((name) => ({ name }) as never),
+const spec = (inPrompt?: boolean) => ({
+  workflows: inPrompt === undefined ? [] : [{ name: "x", inPrompt } as never],
 });
-const other = (id: string, acceptsTasks: boolean) => ({ id, acceptsTasks });
 
-it("offers the tool to an agent with workflows or with another that accepts tasks", () => {
-  expect(offersWorkflowTool(spec(["x"]), [])).toBe(true);
-  expect(offersWorkflowTool(spec(), [other("builder", true)])).toBe(true);
-  expect(
-    offersWorkflowTool(spec(), [other("lead", true), other("scribe", false)]),
-  ).toBe(false);
+it("offers the tool to an agent with a recommended workflow or with somebody to hand a task to", () => {
+  expect(offersWorkflowTool(spec(true), () => false)).toBe(true);
+  expect(offersWorkflowTool(spec(), () => true)).toBe(true);
+  expect(offersWorkflowTool(spec(), () => false)).toBe(false);
+});
+
+it("does not take the workflow of a member's team for a recommendation", () => {
+  expect(offersWorkflowTool(spec(false), () => false)).toBe(false);
 });

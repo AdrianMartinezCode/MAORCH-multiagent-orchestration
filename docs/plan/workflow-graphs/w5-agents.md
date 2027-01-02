@@ -4,7 +4,7 @@ With W4 a run can be started and driven by use cases. This epic gives agents the
 
 ## The tool `workflow`
 
-One tool, with an `action`. Offered to an agent when one of its turns is in a task and it may hand tasks to somebody, or has a workflow recommended to it. An agent that works on a node has it too when it fits that rule: a lead may run a workflow of its own inside a node, and the limits on depth, budget and open tasks hold as for any task. Agents without tools get neither tool.
+One tool, with an `action`. Offered to an agent that has a workflow recommended to it, by its own file or as the lead of a team, or that the rules let hand a task to somebody. An agent that works on a node has it too when it fits that rule: a lead may run a workflow of its own inside a node, and the limits on depth, budget and open tasks hold as for any task. Agents without tools get neither tool.
 
 | Action | Takes | Answers |
 |---|---|---|

@@ -6,4 +6,6 @@ export interface ReachReader {
   messages(): Record<AgentId, AgentId[]>;
   /** By tasks it may hand them; empty while the rules do not load. */
   tasks(): Record<AgentId, AgentId[]>;
+  /** Whether it may hand a task to anyone; false while the rules do not load. */
+  handsTasks(agent: AgentId): boolean;
 }

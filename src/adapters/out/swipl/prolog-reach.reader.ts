@@ -31,6 +31,20 @@ export class PrologReachReader implements ReachReader {
     return this.pairs("hands_task(F, T)");
   }
 
+  /** The first agent found settles it, so this is cheaper than `tasks`. */
+  handsTasks(agent: AgentId): boolean {
+    const { rules, agents } = this.opts;
+    try {
+      rules.load();
+      rules.engine.assertFacts(agentFacts(agents()));
+      const goal = "atom_string(F, Id), hands_task(F, _)";
+      return rules.engine.once(goal, { Id: agent }) !== null;
+    } catch (err) {
+      reportRulesError(err);
+      return false;
+    }
+  }
+
   /** Empty while the rules do not load or the query fails. */
   private pairs(goal: string): Record<AgentId, AgentId[]> {
     const { rules, agents } = this.opts;

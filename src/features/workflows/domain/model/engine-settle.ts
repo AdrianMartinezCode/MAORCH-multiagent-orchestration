@@ -14,12 +14,7 @@ import {
   mayBeAsked,
 } from "./engine-human-step.ts";
 import { beginItems, fillPlaces, isForEachStep } from "./engine-items.ts";
-import {
-  KEPT_TURNS,
-  THREAD_TURNS,
-  USED,
-  type UsedUpLimit,
-} from "./engine-limits.ts";
+import { KEPT_TURNS, THREAD_TURNS, USED } from "./engine-limits.ts";
 import { money, PROMISED, shareOf, timeLimit, usedUp } from "./engine-money.ts";
 import {
   collectNested,
