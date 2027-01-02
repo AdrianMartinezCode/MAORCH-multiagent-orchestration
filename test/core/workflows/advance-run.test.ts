@@ -7,12 +7,19 @@ import {
   edge,
   endStep,
   run,
-  started,
+  started as startedRun,
   step,
   taskOf,
   toOwner,
   type World,
 } from "./support/engine-run.ts";
+
+/** A run whose owner is at work, so that nothing reminds it. */
+async function started(graph: Record<string, unknown> = {}) {
+  const w = await startedRun(graph);
+  w.ownerThreads.states.set("th1", { quiet: false, openSubtasks: false });
+  return w;
+}
 
 const one = (extra: Record<string, unknown> = {}) => ({
   nodes: [step("a", extra), endStep("done")],
@@ -269,13 +276,13 @@ describe("advance-run: gate, taint and other nodes", () => {
     },
   );
 
-  it.each([
-    ["$owner", step("a", { agent: "$owner" })],
-    [
-      "human",
-      { id: "a", kind: "human", instructions: "Ok?", outcomes: ["done"] },
-    ],
-  ])("holds a %s node as not built yet", async (_, node) => {
+  it("holds a human node as not built yet", async () => {
+    const node = {
+      id: "a",
+      kind: "human",
+      instructions: "Ok?",
+      outcomes: ["done"],
+    };
     const w = await going({ ...one(), nodes: [node, endStep("done")] });
     expect(attempts(w)).toMatchObject([{ state: "held" }]);
     expect(attempts(w)[0]?.reason).toContain("not built yet");

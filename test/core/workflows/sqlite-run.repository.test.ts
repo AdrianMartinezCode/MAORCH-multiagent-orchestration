@@ -39,6 +39,14 @@ const open = (id: string) => repo.open(storedRun({ id }), graphRevision(id, 0));
 const rows = (table: string) => db.prepare(`SELECT * FROM ${table}`).all();
 const run = (sql: string) => () => db.prepare(sql).run();
 
+it("keeps what an attempt says of approvals and reminders", () => {
+  open("r1");
+  const yes = true as const;
+  const extra = { askedRule: "r", approved: yes, ownerReminded: yes };
+  repo.addAttempt(attempt({ state: "running", ...extra }));
+  expect(repo.attempts("r1")).toMatchObject([extra]);
+});
+
 describe("the tables of runs", () => {
   beforeEach(() => {
     open("r1");

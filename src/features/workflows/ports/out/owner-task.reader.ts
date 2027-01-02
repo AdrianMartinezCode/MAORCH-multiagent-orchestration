@@ -18,6 +18,8 @@ export type OwnerTask = {
   readonly humanBudget: boolean;
   /** Its thread is tainted. */
   readonly tainted: boolean;
+  /** Committed turns of its thread, which `turn_limit/1` counts. */
+  readonly turns: number;
 };
 
 export interface OwnerTaskReader {

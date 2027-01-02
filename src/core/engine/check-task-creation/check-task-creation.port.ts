@@ -11,7 +11,15 @@ export type TaskCreationCheck =
       task: CreateFields;
     }
   | {
-      decision: "ask" | "deny";
+      decision: "ask";
+      rule: string;
+      reason: string;
+      passes: boolean;
+      /** What to create once the approval is there. */
+      task: CreateFields;
+    }
+  | {
+      decision: "deny";
       rule: string;
       reason: string;
       /** A limit that passes by itself: ask again later. Else it stays. */

@@ -47,6 +47,7 @@ export class CoreOwnerTaskReader implements OwnerTaskReader {
       ...(leftUsd !== undefined && { leftUsd }),
       humanBudget: task.requestedBudgetUsd !== undefined && decides,
       tainted: task.tainted === true || context.tainted === true,
+      turns: context.turns ?? 0,
     };
   }
 }

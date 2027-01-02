@@ -13,6 +13,7 @@ import type { Announce } from "../../../ports/out/node-task.gateway.ts";
 import type {
   OwnerThreadGateway,
   OwnerThreadState,
+  Posted,
 } from "../../../ports/out/owner-thread.gateway.ts";
 
 export class CoreOwnerThreadGateway implements OwnerThreadGateway {
@@ -25,8 +26,12 @@ export class CoreOwnerThreadGateway implements OwnerThreadGateway {
   ) {}
 
   send(thread: string, to: string, body: string): Announce {
+    return this.post(thread, to, body).announce;
+  }
+
+  post(thread: string, to: string, body: string): Posted {
     if (this.checkThreadEnded.execute(new CheckThreadEndedQuery(thread))) {
-      return () => {};
+      return { announce: () => {} };
     }
     // It adds no hop, as `post-server-message` does.
     const message = this.sendMessage.execute(
@@ -39,11 +44,19 @@ export class CoreOwnerThreadGateway implements OwnerThreadGateway {
         hops: this.threads.threadMessages(thread).at(-1)?.hops ?? 0,
       }),
     );
-    return () => this.events?.publish({ type: "message_queued", message });
+    return {
+      messageId: message.id,
+      announce: () => this.events?.publish({ type: "message_queued", message }),
+    };
   }
 
-  quiet(thread: string): OwnerThreadState {
-    return this.checkThreadQuiet.execute(new CheckThreadQuietQuery(thread));
+  quiet(
+    thread: string,
+    ignoreSubtasks: readonly string[] = [],
+  ): OwnerThreadState {
+    return this.checkThreadQuiet.execute(
+      new CheckThreadQuietQuery(thread, ignoreSubtasks),
+    );
   }
 
   lastWords(thread: string, agent: string): string {

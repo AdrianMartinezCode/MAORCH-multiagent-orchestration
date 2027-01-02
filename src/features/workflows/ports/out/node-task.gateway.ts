@@ -30,6 +30,8 @@ export type NodeTaskCheck =
       readonly reason: string;
       /** The gate's rule, for the owner. */
       readonly rule?: string;
+      /** With `ask`: what `create` needs once the approval is there. */
+      readonly draft?: unknown;
     };
 
 /** What the engine adds to an allowed task. */

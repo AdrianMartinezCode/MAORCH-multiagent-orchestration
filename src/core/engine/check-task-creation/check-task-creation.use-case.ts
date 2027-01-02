@@ -101,15 +101,18 @@ export class CheckTaskCreationUseCase implements CheckTaskCreationPort {
     });
     this.auditLog.audit(auditEntry(agent, actionLabel(action), result));
     const answer = { rule: result.rule, reason: describeDecision(result) };
-    if (result.decision !== "allow") {
-      const passes = PASSING_RULES.includes(result.rule);
-      return { decision: result.decision, ...answer, passes };
+    const passes = PASSING_RULES.includes(result.rule);
+    if (result.decision === "deny") {
+      return { decision: "deny", ...answer, passes };
     }
     const task = createFields(
       action as unknown as { agent: string; input: string; workspace?: string },
       { agent, thread, cause: latest?.id, team, facts: facts ?? {} },
       this.agents.find,
     );
+    if (result.decision === "ask") {
+      return { decision: "ask", ...answer, passes, task };
+    }
     return { decision: "allow", ...answer, task };
   }
 }
