@@ -5,6 +5,12 @@
     "strengths": ["default", "firm", "invariant"],
     "means": "The agent creates no task for anyone."
   },
+  "no_workflows": {
+    "params": [],
+    "decisions": ["deny"],
+    "strengths": ["default", "firm", "invariant"],
+    "means": "The agent has no use of the workflow tool."
+  },
   "delegate_only": {
     "params": [
       { "name": "name", "type": "name" },
