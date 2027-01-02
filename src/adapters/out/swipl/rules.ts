@@ -4,7 +4,7 @@
 
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { RulesLoadError } from "../../../core/gate/domain/errors/rules-load.error.ts";
 import type {
   ClauseRef,
@@ -251,6 +251,12 @@ export class PrologRules {
       let files: { name: string; text: string }[] = [];
       try {
         files = readRules(this.dir);
+        // A file removed alone is a removed rule; its whole folder gone is not
+        // (a self-update moves folders while the server runs).
+        const lost = this.#files
+          .map((n) => dirname(n))
+          .find((d) => absent(join(this.dir, d)));
+        if (lost) throw new Error(`the folder rules/${lost} is gone`);
         const names = new Set(files.map((f) => f.name));
         const gone = this.#files.filter((n) => !names.has(n));
         this.engine.consult([
@@ -328,7 +334,8 @@ export class PrologRules {
 
   /**
    * Reconsult each agent (or team) in `root`, or with assigned rules, whose
-   * rules changed; a removed file is consulted empty.
+   * rules changed; a removed file is consulted empty. One whose `agent.md` (or
+   * `team.md`) went with its rules fails closed instead.
    */
   #loadFolders(
     kind: Kind,
@@ -352,9 +359,29 @@ export class PrologRules {
         extra.get(id),
       );
     }
-    for (const id of [...loaded.keys()]) {
-      if (!seen.has(id)) this.#loadFolder(kind, id, null);
+    for (const [id, before] of [...loaded]) {
+      if (seen.has(id)) continue;
+      // A plugin's agents and teams have no folder under `root`.
+      const gone =
+        root !== undefined &&
+        pluginOf(id) === undefined &&
+        absent(join(root, id, `${kind}.md`));
+      if (gone) this.#failGone(kind, id, before);
+      else this.#loadFolder(kind, id, null);
     }
+  }
+
+  /**
+   * The definition of an agent or team with loaded rules is gone, while a turn
+   * may still hold its spec: its decisions are rules_error until it is back.
+   * Its files stay listed, so a later load can still empty them.
+   */
+  #failGone(kind: Kind, id: string, before: Loaded): void {
+    if (before.signature === GONE) return;
+    const error = new RulesLoadError(`${kind}s/${id}/${kind}.md is gone`);
+    process.stderr.write(`rules: rules_error: ${error.message}\n`);
+    const loaded = kind === "agent" ? this.#agents : this.#teams;
+    loaded.set(id, { ...before, signature: GONE, error });
   }
 
   /**
@@ -518,6 +545,9 @@ export class PrologRules {
 }
 
 type Kind = "agent" | "team";
+
+/** The signature of a loaded entry whose definition is gone; no folder has it. */
+const GONE = "gone";
 
 /** The `rules:` of plugins, teams and agents, and the load errors by plugin id (`core` for core's own). */
 export type Assignments = {
