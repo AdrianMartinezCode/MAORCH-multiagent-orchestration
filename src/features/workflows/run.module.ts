@@ -40,6 +40,7 @@ import { AdvanceRunUseCase } from "./commands/advance-run/advance-run.use-case.t
 import { CancelRunUseCase } from "./commands/cancel-run/cancel-run.use-case.ts";
 import { DecideNodeUseCase } from "./commands/decide-node/decide-node.use-case.ts";
 import { DefineShapeUseCase } from "./commands/define-shape/define-shape.use-case.ts";
+import { ExpireShapesUseCase } from "./commands/expire-shapes/expire-shapes.use-case.ts";
 import { FinishNodeUseCase } from "./commands/finish-node/finish-node.use-case.ts";
 import { StartRunUseCase } from "./commands/start-run/start-run.use-case.ts";
 import type { AdvanceOpenRunsPort } from "./ports/in/advance-open-runs.port.ts";
@@ -166,8 +167,11 @@ export function runModule(deps: RunModuleDeps): RunUseCases {
     finishNode: new FinishNodeUseCase(steps, runs, nodeTasks),
     decideNode: new DecideNodeUseCase(steps, runs),
     advance,
-    advanceOpen: new AdvanceOpenRunsUseCase(runs, advance, (line) =>
-      console.error(line),
+    advanceOpen: new AdvanceOpenRunsUseCase(
+      runs,
+      advance,
+      (line) => console.error(line),
+      new ExpireShapesUseCase(shapes, unitOfWork, ownerTasks, runs),
     ),
     start: new StartRunUseCase(
       runs,

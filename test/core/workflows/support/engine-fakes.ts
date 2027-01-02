@@ -9,6 +9,7 @@ import { CancelRunUseCase } from "../../../../src/features/workflows/commands/ca
 import { DecideNodeUseCase } from "../../../../src/features/workflows/commands/decide-node/decide-node.use-case.ts";
 import { DefineShapeCommand } from "../../../../src/features/workflows/commands/define-shape/define-shape.command.ts";
 import { DefineShapeUseCase } from "../../../../src/features/workflows/commands/define-shape/define-shape.use-case.ts";
+import { ExpireShapesUseCase } from "../../../../src/features/workflows/commands/expire-shapes/expire-shapes.use-case.ts";
 import { FinishNodeUseCase } from "../../../../src/features/workflows/commands/finish-node/finish-node.use-case.ts";
 import { StartRunUseCase } from "../../../../src/features/workflows/commands/start-run/start-run.use-case.ts";
 import type { AgentPowerReader } from "../../../../src/features/workflows/ports/out/agent-power.reader.ts";
@@ -221,6 +222,7 @@ export function runWorld() {
     ids,
   );
   const advance = new AdvanceRunUseCase(steps, runs, nodeTasks);
+  const expire = new ExpireShapesUseCase(shapes, unitOfWork, ownerTasks, runs);
   const context = new CoreRunContextReader(shapes, nodeTasks, questions);
   /** The lines the timer logged. */
   const logged: string[] = [];
@@ -273,8 +275,14 @@ export function runWorld() {
     finishNode: new FinishNodeUseCase(steps, runs, nodeTasks),
     decide: new DecideNodeUseCase(steps, runs),
     advance,
-    advanceOpen: new AdvanceOpenRunsUseCase(runs, advance, (line) => {
-      logged.push(line);
-    }),
+    expire,
+    advanceOpen: new AdvanceOpenRunsUseCase(
+      runs,
+      advance,
+      (line) => {
+        logged.push(line);
+      },
+      expire,
+    ),
   };
 }

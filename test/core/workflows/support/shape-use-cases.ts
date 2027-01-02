@@ -10,6 +10,7 @@ import { PersistShapeUseCase } from "../../../../src/features/workflows/commands
 import { ShapeRefusedError } from "../../../../src/features/workflows/domain/errors/shape-refused.error.ts";
 import type { ShapeActor } from "../../../../src/features/workflows/domain/model/shape-access.ts";
 import type { ShapeRequester } from "../../../../src/features/workflows/domain/model/shape-request.ts";
+import type { OwnerTask } from "../../../../src/features/workflows/ports/out/owner-task.reader.ts";
 import type { ShapeRepository } from "../../../../src/features/workflows/ports/out/shape.repository.ts";
 import type { ShapePartsReader } from "../../../../src/features/workflows/ports/out/shape-parts.reader.ts";
 import { CheckShapeUseCase } from "../../../../src/features/workflows/queries/check-shape/check-shape.use-case.ts";
@@ -55,7 +56,16 @@ export function world(
     change: new ChangeShapeUseCase(shapes, json, check, unitOfWork, clock),
     persist: new PersistShapeUseCase(shapes, check, unitOfWork, ids, clock),
     archive: new ArchiveShapeUseCase(shapes, check, unitOfWork),
-    expire: new ExpireShapesUseCase(shapes, unitOfWork),
+    // The tree of `t1` has ended and no run is open.
+    expire: new ExpireShapesUseCase(
+      shapes,
+      unitOfWork,
+      {
+        find: (id) =>
+          id === "t1" ? ({ state: "completed" } as OwnerTask) : null,
+      },
+      { openRuns: () => [], graphs: () => [] },
+    ),
     list: new ListShapesUseCase(shapes),
     get: new GetShapeUseCase(shapes, json),
   };

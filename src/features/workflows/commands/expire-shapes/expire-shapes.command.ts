@@ -1,6 +1,2 @@
-export class ExpireShapesCommand {
-  constructor(
-    /** The top task that ended. */
-    readonly topTask: string,
-  ) {}
-}
+/** Expires what is due by now. */
+export class ExpireShapesCommand {}

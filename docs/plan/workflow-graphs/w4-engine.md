@@ -107,7 +107,9 @@ A thread is tainted today only by a message from a source, and a task does not p
 - The run needs a limit in money: its own budget, `limits.budget_usd`, or the rest of the owner's task. Without any of them the start is refused and asks for one.
 - The smaller of them, with what the open runs of the same task may still spend, is compared with the approval limit ($10). Above it, and for the shapes that semantics.md names, `start-run` answers that it needs an approval and why, and starts only when told that there is one. A budget that the human gave the owner's task is that approval, and so is one from an outside session that may decide approvals.
 
-Ephemeral shapes expire when the timer sees that their top task ended.
+Ephemeral shapes expire when the timer sees that their top task ended. One that an open run has, or may still nest, waits for that run: a subtask can outlive the top task. Nothing is deleted. An expired shape is neither started nor listed for agents; the human reads it by id, and `get-run` gives every graph that a run had.
+
+**Looking up runs.** `list-runs` and `get-run` show a run to the owner's agent in its task, to the agents and sessions that the task and those above it came from, and to the human; for anybody else it does not exist, and is not counted. Items count from 1, as in `decide-node`.
 
 `same_as` on a node of another agent than the owner starts a new conversation, and the brief says which branch to go on with. W8 decides whether more is needed.
 
