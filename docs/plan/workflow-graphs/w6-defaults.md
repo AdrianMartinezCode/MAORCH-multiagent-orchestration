@@ -36,15 +36,15 @@ A default's JSON may hold `{ "$file": "<path>" }` in place of any text. The read
 
 1. `scope` (owner): settles scope, size, budget and fixing, asks the human only for what is missing.
 2. `map` (scout) and `rig_check` (verifier) at the same time → `plan_crawl` (owner): writes `map.md`, returns the areas and the pages.
-3. `crawl` (bug-crawler, each area, at most 8, 2 at once) and `crawl_pages` (ux-evaluator, each page task) → `second_round` (owner): returns what is left to try, or `enough` → `crawl_again` (at most 3).
+3. `crawl` (bug-crawler, each area, at most 8, 2 at once) and `crawl_pages` (ux-evaluator, each page task) → `second_round` (owner): returns what is left to try, or `enough` → `crawl_again` (bug-crawler, at most 3) and `pages_again` (ux-evaluator, at most 1).
 4. `sort` (owner): merges duplicates, returns the tasks to prove and to judge → `prove` (debugger), `judge` (verifier) and `judge_pages` (ux-evaluator).
 5. `rank` (owner): writes `bugs.md`, asks for the pick when the task does not give it. Outcomes `fix`, `find_only`, `nothing_found`.
-6. `packages` (`bug-hunt-package`, each package that can start now, 2 at once) → `merge` (owner): merges what passed, returns the next packages; at most 4 rounds.
+6. `merge` (owner): merges what passed, returns the next packages (none to merge the first time) → `packages` (`bug-hunt-package`, at most 2 a round, both at once) → `merge`; at most 4 rounds. A `for_each` reads one list, so `merge` also makes the first packages.
 7. `final_check` (verifier), once `final_repair` (builder) and `merge_repair` (owner) → `look_at_fixes` (ux-evaluator, only with fixes of the UI) → `report` (owner).
 
 `bug-hunt-package`: `fix` (builder) → `review` (reviewer); `repair` once → `repair_check` (verifier); ends `passed`, `parked`, `returned`.
 
-The limits on subtasks and money become limits of the run. A hunt that is continued from an earlier folder starts in `scope`, which can lead to `crawl`, `sort`, `rank` or `packages`.
+The money is the run's `budget_usd` of 45. The run counts executions, which hold the owner's steps too, so the limit of 20 subtasks is kept by the owner's nodes (`bug-hunt/limits.md`). A hunt that is continued from an earlier folder starts in `scope`, which can lead to `crawl`, `sort`, `rank` or `packages`.
 
 ## How we know a default is right
 
@@ -94,3 +94,15 @@ A file "kept word for word" is the body of the old file without its front matter
 | `agents/ops/workflows/server-health/protocols/report.md` | `server-health/report.md`, kept word for word |
 | `agents/ops/workflows/server-health/protocols/confirm-before-acting.md` | `server-health/confirm-before-acting.md` and the node `confirm`, which takes the place of asking by hand |
 | `agents/ops/workflows/server-health/protocols/hand-off.md` | `server-health/hand-off.md`, kept word for word |
+| `workflows/bug-hunt/WORKFLOW.md` | `bug-hunt`: title, `when_to_use`, the graph, `budget_usd` 45; its table of limits is `bug-hunt/limits.md` and the `max` and `at_once` of each `for_each`; its table of sizes is `bug-hunt/sizes.md`. Not kept: rewriting `run.md` before each task and `list_tasks` after a restart, since the server keeps the run |
+| `workflows/bug-hunt/scope.md` | node `scope`; `Continue` is its outcomes `crawl`, `sort`, `rank` and `packages` |
+| `workflows/bug-hunt/map.md` | nodes `map`, `rig_check` and `plan_crawl` |
+| `workflows/bug-hunt/crawl.md` | nodes `crawl`, `crawl_pages`, `second_round`, `crawl_again`, `pages_again` |
+| `workflows/bug-hunt/validate.md` | nodes `sort`, `prove`, `judge`, `judge_pages` |
+| `workflows/bug-hunt/rank.md` | node `rank` |
+| `workflows/bug-hunt/fix.md` | node `merge` (the packages) and node `fix` of `bug-hunt-package` |
+| `workflows/bug-hunt/review.md` | nodes `review`, `repair` and `repair_check` of `bug-hunt-package`; merging is node `merge` |
+| `workflows/bug-hunt/finish.md` | nodes `final_check`, `final_repair`, `merge_repair`, `look_at_fixes` and `report` |
+| `workflows/bug-hunt/protocols/trouble.md` | `retry: 1`, the error edges, `allow_failed_items`, node `merge` (parked, returned, a hook that refuses) and node `report` (the follow-up task) |
+| `workflows/bug-hunt/templates/task-input.md` | the instructions of each node, and `bug-hunt/map-file.md` (commands per agent), `bug-hunt/safety.md`, `bug-hunt-package/fix-rules.md` and `bug-hunt-package/refusal-check.md`. Not kept: the `Workflow:` and `Target:` header lines, since the server writes the brief and passes the workspace |
+| `workflows/bug-hunt/templates/run-files.md` | the documents `finding`, `verdict`, `severity`, `map-file` and `bugs-file`, and `report.md` in node `report`. Not kept: the `Phase:` line and the row per subtask of `run.md`, which the server keeps |

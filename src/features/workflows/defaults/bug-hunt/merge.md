@@ -2,7 +2,7 @@ Merge the fixed packages that passed, and return the packages that can start now
 
 **Merge** (nothing to do in the first round). For each item of the input `packages.results`:
 - `passed`: `git merge --no-edit <branch>`, where `<branch>` is its `repair_branch` when it has one, else its `branch`. On a conflict run `git merge --abort` and send the package again from your own branch. If a hook refuses the merge, run `git merge --abort`, leave it unmerged and note its branch and the hook for the report.
-- `parked`: it is not merged, its bugs stay open, and the report names its branch and a different approach. No third attempt.
+- `parked`: it is not merged, its bugs stay open, and you note its branch, what `check` says and a different approach for the report. No third attempt.
 - `returned`, or a package in `packages.failed_items`: read its commits (`git log <start>..<branch>`). Complete: send it again as it is only if the limits allow. Partial: send only the missing bugs, once. Nothing: one try with half of it, then leave the bugs open. A bug a builder could not reproduce is `returned`.
 - A hook that refused a commit for a test that already failed: if a picked bug is why it fails, send that one first and alone, on a new branch name. Otherwise no fix can be committed: send no more packages, mark the bugs `returned`, and note the hook, the test and the worktrees with uncommitted changes.
 

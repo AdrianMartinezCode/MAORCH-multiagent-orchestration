@@ -114,8 +114,7 @@
           "at_once": 2,
           "allow_failed_items": true
         },
-        "retry": 1,
-        "budget_usd": 4
+        "retry": 1
       },
       {
         "id": "crawl_pages",
@@ -185,8 +184,7 @@
           "at_once": 2,
           "allow_failed_items": true
         },
-        "retry": 1,
-        "budget_usd": 4
+        "retry": 1
       },
       {
         "id": "pages_again",
@@ -251,7 +249,7 @@
         "for_each": {
           "over": { "node": "sort", "output": "prove" },
           "max": 4,
-          "at_once": 2,
+          "at_once": 1,
           "allow_failed_items": true
         },
         "retry": 1
@@ -357,7 +355,8 @@
           { "name": "bugs", "type": "list" },
           { "name": "review", "type": "list" },
           { "name": "stricter", "type": "text" },
-          { "name": "repair_stricter", "type": "text" }
+          { "name": "repair_stricter", "type": "text" },
+          { "name": "check", "type": "list" }
         ],
         "for_each": {
           "over": { "node": "merge", "output": "packages" },

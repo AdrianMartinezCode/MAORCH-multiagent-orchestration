@@ -136,6 +136,12 @@
             "node": "repair",
             "output": "stricter",
             "optional": true
+          },
+          {
+            "name": "check",
+            "node": "repair_check",
+            "output": "findings",
+            "optional": true
           }
         ]
       },
@@ -214,6 +220,12 @@
             "name": "repair_stricter",
             "node": "repair",
             "output": "stricter",
+            "optional": true
+          },
+          {
+            "name": "check",
+            "node": "repair_check",
+            "output": "findings",
             "optional": true
           }
         ]

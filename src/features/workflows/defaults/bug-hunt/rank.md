@@ -4,6 +4,6 @@ The verdict lines are in your inputs (a continued hunt has them in `run.md`); th
 
 - Nothing confirmed: outcome `nothing_found`.
 - Find only (asked for in the input `scope.settings`, or because the tests cannot run): outcome `find_only`.
-- Else settle the pick. When the task names the bugs to fix, ask nothing. Otherwise ask with `mcp__agentbus__ask_human`, once, offering critical and major plus minors in the same files, then end your turn. Count the tasks and budget left: a package needs at least a fix and a review, and the final check one more. Fix what fits and leave the rest `open`. Mark the picked bugs `picked`: outcome `fix`.
+- Else settle the pick. When the task names the bugs to fix, ask nothing. Otherwise ask with `mcp__agentbus__ask_human`, once, offering critical and major plus minors in the same files, then end your turn. Count the tasks and budget left: a package of fixes takes at least two tasks (fixing and reviewing), and checking the whole takes one more. Fix what fits and leave the rest `open`. Mark the picked bugs `picked`: outcome `fix`.
 
 Your output `bugs` is the absolute path of `bugs.md`, and `summary` its first line and what is left open.
