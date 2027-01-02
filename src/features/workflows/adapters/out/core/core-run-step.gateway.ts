@@ -5,33 +5,35 @@ import type { Clock } from "../../../../../core/shared/clock.ts";
 import type { IdGenerator } from "../../../../../core/shared/id.generator.ts";
 import type { UnitOfWork } from "../../../../../core/shared/unit-of-work.ts";
 import { RunConflictError } from "../../../domain/errors/run-conflict.error.ts";
-import type { Attempt } from "../../../domain/model/attempt.ts";
+import type { Attempt, AttemptKey } from "../../../domain/model/attempt.ts";
 import type {
   Nestable,
   NestedSeen,
 } from "../../../domain/model/engine-nested-step.ts";
-import type { Nesting } from "../../../domain/model/engine-plan.ts";
+import type {
+  Effect,
+  EngineView,
+  Nesting,
+  OwnerWait,
+  QuestionSeen,
+  TaskSeen,
+} from "../../../domain/model/engine-plan.ts";
+import type { HandOut } from "../../../domain/model/engine-settle.ts";
 import { endedFromAbove } from "../../../domain/model/engine-settle.ts";
-import { waitsUnreminded } from "../../../domain/model/engine-wait.ts";
+import {
+  asksOwner,
+  waitsUnreminded,
+  workGoesOn,
+} from "../../../domain/model/engine-wait.ts";
 import type { Graph } from "../../../domain/model/graph.ts";
 import {
   knownShapes,
   type NestedShape,
   nestedVersions,
 } from "../../../domain/model/run-nodes.ts";
-import { treeCostUsd } from "../../../domain/model/run-tree.ts";
+import { runsHold, treeCostUsd } from "../../../domain/model/run-tree.ts";
 import type { ShapeVersionRef } from "../../../domain/model/shape.ts";
 import { nestedRefs } from "../../../domain/model/shape-nesting.ts";
-import type {
-  Effect,
-  EngineView,
-  OwnerWait,
-  QuestionSeen,
-  TaskSeen,
-} from "../../../domain/model/engine-plan.ts";
-import type { HandOut } from "../../../domain/model/engine-settle.ts";
-import { asksOwner, workGoesOn } from "../../../domain/model/engine-wait.ts";
-import { runsHold } from "../../../domain/model/run-tree.ts";
 import type { StoredRun } from "../../../domain/model/stored-run.ts";
 import type {
   Announce,
@@ -201,7 +203,11 @@ export class CoreRunStepGateway implements RunStepGateway {
   private above(run: StoredRun): Nesting["above"] {
     if (!run.parent) return;
     const chain = [run];
-    for (let next = run.parent; next; next = chain.at(-1)?.parent) {
+    for (
+      let next: AttemptKey | undefined = run.parent;
+      next;
+      next = chain.at(-1)?.parent
+    ) {
       const parent = this.runs.get(next.runId);
       if (!parent) break;
       chain.push(parent);
@@ -313,11 +319,7 @@ export class CoreRunStepGateway implements RunStepGateway {
       else if (effect.kind === "end-run") {
         const child = this.read(effect.runId);
         if (child) {
-          this.write(
-            child,
-            endedFromAbove(child, effect.why),
-            announcements,
-          );
+          this.write(child, endedFromAbove(child, effect.why), announcements);
         }
       } else announcements.push(this.send(view, effect));
     }

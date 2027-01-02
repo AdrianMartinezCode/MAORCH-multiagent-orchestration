@@ -73,7 +73,10 @@ function handOut(
     const error = `The nested run of \`${node.shape}\` cannot start: ${why}`;
     failed(draft, attempt, error, undefined, false);
   };
-  if (!nestable) return refuse("its shape cannot be read.");
+  if (!nestable) {
+    refuse("its shape cannot be read.");
+    return;
+  }
   const item = itemSeen(draft.run, node, attempt);
   const given = nestedParameters(draft.run, node, item?.value);
   const { values, problems } = startValues(
@@ -82,7 +85,8 @@ function handOut(
     nestable.known,
   );
   if (problems.length > 0) {
-    return refuse(problems.map((p) => p.problem).join(" "));
+    refuse(problems.map((p) => p.problem).join(" "));
+    return;
   }
   const budgetUsd = smallestLimit(share.usd, nestable.graph.limits?.budgetUsd);
   const { reason: _, ...rest } = attempt;
