@@ -111,6 +111,7 @@ One pass returns every problem, each `{ at, problem, level }`. An `error` refuse
 | Text only: valid UTF-8, no NUL | error |
 | Frontmatter keys other than `name`, `description`, `license`, `compatibility`, `metadata`, `version`, `argument-hint`, `user-invocable` | error. The last three are in `impeccable` today and change nothing that runs. `allowed-tools`, `hooks`, `model`, `context` and `agent` do, so they stay refused |
 | Shell that runs when the skill loads (`` !`command` `` or a ```` ```! ```` block) | error |
+| A carriage return in `SKILL.md` with no line feed after it, which another YAML parser may read as a new line | error |
 | A secret in any file or path | error |
 | Description close to another active skill's (shared words at least 0.6 of all words) | warning |
 
