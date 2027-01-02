@@ -21,6 +21,7 @@ import type { ReadChannelPort } from "./ports/in/read-channel.port.ts";
 import type { TakeStepPort } from "./ports/in/take-step.port.ts";
 import type { ChannelRepository } from "./ports/out/channel.repository.ts";
 import type { ChannelSettingReader } from "./ports/out/channel-setting.reader.ts";
+import type { RunningTurnsReader } from "./ports/out/running-turns.reader.ts";
 import { FindChannelsUseCase } from "./queries/find-channels/find-channels.use-case.ts";
 import { ListMessagesUseCase } from "./queries/list-messages/list-messages.use-case.ts";
 
@@ -45,6 +46,7 @@ declare module "../types.ts" {
 export function channelModule({
   store,
   settings,
+  turns,
   findTaskChain,
   listSubtasks,
   listTeams,
@@ -55,6 +57,7 @@ export function channelModule({
 }: {
   store: Pick<FeatureRepositories, "channels">;
   settings: ChannelSettingReader;
+  turns: RunningTurnsReader;
   findTaskChain: FindTaskChainPort;
   listSubtasks: ListSubtasksPort;
   listTeams: ListTeamsPort;
@@ -77,6 +80,7 @@ export function channelModule({
       channels,
       checkAgentExists,
       settings,
+      turns,
       ids,
       clock,
       events,

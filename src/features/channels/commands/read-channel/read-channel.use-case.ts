@@ -46,8 +46,9 @@ export class ReadChannelUseCase implements ReadChannelPort {
     const channelId = joined.channel.id;
     const reader = readerOf(taskId, joined);
     for (let attempt = 1; ; attempt += 1) {
-      const messages = await this.channels.messages(channelId);
+      // The state first: a step stored in between then fails the compare-and-set.
       const stored = await this.channels.readState(channelId, taskId);
+      const messages = await this.channels.messages(channelId);
       let seen: readonly Message[];
       if (what.thread !== undefined) seen = threadOf(messages, what.thread);
       else if (what.all) seen = messages;

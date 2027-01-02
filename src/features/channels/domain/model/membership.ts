@@ -2,7 +2,7 @@
 // is in"): the nearest one above its task and every one its task owns.
 
 import type { Task } from "../../../../core/task/domain/model/task.ts";
-import { Channel } from "./channel.ts";
+import type { Channel } from "./channel.ts";
 
 export type JoinedChannel = {
   readonly channel: Channel;

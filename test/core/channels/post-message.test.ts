@@ -23,6 +23,7 @@ function setup() {
     world.repo,
     world.checkAgentExists,
     world.settings,
+    world.turns,
     { uuid: next, shortId: next, taskId: next, approvalId: next } as never,
     new FakeClock(),
     events,
@@ -100,6 +101,7 @@ describe("PostMessageUseCase", () => {
 
   it("says whom each mention reaches, never the author", async () => {
     const { world, post } = setup();
+    world.running.add("lead");
     world.set("b", { state: "input-required" });
     world.set("sub", { state: "completed" });
     world.add("c", "writer", "lead");
@@ -107,9 +109,7 @@ describe("PostMessageUseCase", () => {
     world.out.add("head");
     const { reach } = await post(
       "a",
-      "@lead @b @sub @c @n @spare @head @nobody @a",
-      {},
-      [{ taskId: "n", agent: "worker" }],
+      "@lead @b @sub @c @spare @head @nobody @a",
     );
     const states = Object.fromEntries(
       reach.map((r) => [r.mention, r.reached.map((x) => x.state)]),
@@ -119,7 +119,6 @@ describe("PostMessageUseCase", () => {
       b: ["idle"],
       sub: ["takes no part"],
       c: ["not started"],
-      n: ["not started"],
       spare: ["not started"],
       head: ["takes no part"],
     });
@@ -133,5 +132,63 @@ describe("PostMessageUseCase", () => {
     world.set("b", { state: "failed" });
     const { reach } = await post("a", "@b");
     expect(reach[0]?.reached[0]?.state).toBe("ended");
+  });
+
+  it("says a working task is idle without a turn running and running with one", async () => {
+    const { world, post } = setup();
+    const idle = await post("a", "@b one");
+    expect(idle.reach[0]?.reached[0]?.state).toBe("idle");
+    world.running.add("b");
+    const running = await post("a", "@b two");
+    expect(running.reach[0]?.reached[0]?.state).toBe("running");
+  });
+
+  it("says an input-required task with a turn running is running", async () => {
+    const { world, post } = setup();
+    world.set("b", { state: "input-required" });
+    world.running.add("b");
+    const { reach } = await post("a", "@b");
+    expect(reach[0]?.reached[0]?.state).toBe("running");
+  });
+
+  it("posts a task without a channel to its own, and to the one named", async () => {
+    const { post } = setup();
+    const own = await post("sub", "hello");
+    expect(own.message.channelId).toBe("task:sub");
+    const named = await post("sub", "hi", { channel: CHANNEL });
+    expect(named.message.channelId).toBe(CHANNEL);
+  });
+
+  it("does not reach a created task from a channel its author does not own", async () => {
+    const { post } = setup();
+    const { reach } = await post("sub", "@n hi", { channel: CHANNEL }, [
+      { taskId: "n", agent: "worker" },
+    ]);
+    const reached = reach.find((r) => r.mention === "n")?.reached ?? [];
+    expect(reached.map((r) => r.taskId)).not.toContain("n");
+  });
+
+  it("reaches a created task in the channel its author owns", async () => {
+    const { post } = setup();
+    const { reach } = await post("sub", "@n hi", { channel: "task:sub" }, [
+      { taskId: "n", agent: "worker" },
+    ]);
+    const reached = reach.find((r) => r.mention === "n")?.reached ?? [];
+    expect(reached.map((r) => r.taskId)).toContain("n");
+  });
+
+  it("refuses a reply when its owner ends while the reply is numbered", async () => {
+    const { world, post } = setup();
+    await post("a", "question");
+    const messages = world.repo.messages.bind(world.repo);
+    world.repo.messages = async (...args) => {
+      const page = await messages(...args);
+      world.set("lead", { state: "completed" });
+      return page;
+    };
+    await expect(post("b", "answer", { replyTo: 1 })).rejects.toThrow(
+      ChannelRefusedError,
+    );
+    expect(await messages(CHANNEL)).toHaveLength(1);
   });
 });

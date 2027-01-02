@@ -68,9 +68,10 @@ export class TakeStepUseCase implements TakeStepPort {
     { at }: TakeStepCommand,
   ): Promise<Candidate | null> {
     const channelId = joined.channel.id;
+    // The state first: a step stored in between then fails the compare-and-set.
+    const stored = await this.channels.readState(channelId, taskId);
     const messages = await this.channels.messages(channelId);
     if (messages.length === 0) return null;
-    const stored = await this.channels.readState(channelId, taskId);
     const step = nextStep(readerOf(taskId, joined), at, stored, messages);
     return step ? { channelId, stored, step } : null;
   }
