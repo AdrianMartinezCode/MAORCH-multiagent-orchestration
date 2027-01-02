@@ -29,6 +29,7 @@ import type { TaskCounts } from "../../src/features/evals/domain/model/scorecard
 import type { EvalVersionGateway } from "../../src/features/evals/ports/out/eval-version.gateway.ts";
 import type { JudgedItemReader } from "../../src/features/evals/ports/out/judged-item.reader.ts";
 import type { TrialWorkspaceGateway } from "../../src/features/evals/ports/out/trial-workspace.gateway.ts";
+import { ListSamplePicksUseCase } from "../../src/features/evals/queries/list-sample-picks/list-sample-picks.use-case.ts";
 import { aTask } from "../core/fakes/a-task.ts";
 import { ImmediateUnitOfWork } from "../core/fakes/immediate-unit-of-work.ts";
 
@@ -197,6 +198,8 @@ function judging(
     },
     createTask,
     awaitEvalTask,
+    // These fakes keep no open judge task to wait on.
+    { openTask: () => null },
   );
   return {
     clock,
@@ -253,15 +256,17 @@ export function judgeSample(
       }) as unknown as AgentSpec,
   );
   return new JudgeSampleUseCase(
-    {
-      candidates: (since, target) => deps.store.sampleTasks(since, target),
-      realRows: () => deps.store.realJudgeRows(),
-    },
+    new ListSamplePicksUseCase(
+      {
+        candidates: (since, target) => deps.store.sampleTasks(since, target),
+        realRows: () => deps.store.realJudgeRows(),
+      },
+      parts.rubrics,
+      { all: () => deps.profiles },
+      parts.findAgent,
+    ),
     { addResult: (r) => deps.store.addResult(r) },
     parts.judgeItem,
-    parts.rubrics,
-    { all: () => deps.profiles },
-    parts.findAgent,
     deps.clock,
     deps.ids,
     deps.parallel ?? 1,

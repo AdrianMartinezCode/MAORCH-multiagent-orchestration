@@ -44,6 +44,7 @@ import type { RecoverEvalRunsPort } from "./ports/in/recover-eval-runs.port.ts";
 import type { StartEvalRunPort } from "./ports/in/start-eval-run.port.ts";
 import type { EvalRunRepository } from "./ports/out/eval-run.repository.ts";
 import type { EvalTaskReader } from "./ports/out/eval-task.reader.ts";
+import type { JudgeTaskReader } from "./ports/out/judge-task.reader.ts";
 import type { JudgedItemReader } from "./ports/out/judged-item.reader.ts";
 import type { LabelRepository } from "./ports/out/label.repository.ts";
 import { CountLiveRunsUseCase } from "./queries/count-live-runs/count-live-runs.use-case.ts";
@@ -52,6 +53,7 @@ import { GetEvalRunUseCase } from "./queries/get-eval-run/get-eval-run.use-case.
 import { GetTaskTraceUseCase } from "./queries/get-task-trace/get-task-trace.use-case.ts";
 import { IsHeldOutUseCase } from "./queries/is-held-out/is-held-out.use-case.ts";
 import { ListEvalRunsUseCase } from "./queries/list-eval-runs/list-eval-runs.use-case.ts";
+import { ListSamplePicksUseCase } from "./queries/list-sample-picks/list-sample-picks.use-case.ts";
 
 /** Suite runs: what their entry points and the server's start ask. */
 export type EvalRunsUseCases = {
@@ -76,6 +78,7 @@ export type EvalRunsModuleDeps = {
   evalTasks: EvalTaskReader;
   evalLabels: LabelRepository;
   judgedItems: JudgedItemReader;
+  judgeTasks: JudgeTaskReader;
   findAgent: FindAgentPort;
   listPlugins: ListPluginsPort;
   findTaskChain: FindTaskChainPort;
@@ -128,6 +131,7 @@ export function evalRunsModule(deps: EvalRunsModuleDeps): {
     getEvalItem,
     createTask,
     awaitEvalTask,
+    deps.judgeTasks,
   );
   const runTrial = new RunTrialUseCase(
     evalRuns,
@@ -191,12 +195,14 @@ export function evalRunsModule(deps: EvalRunsModuleDeps): {
       getEvalItem,
       isHeldOut,
       judgeSample: new JudgeSampleUseCase(
-        judgedItems,
+        new ListSamplePicksUseCase(
+          judgedItems,
+          rubrics,
+          new FsProfileRepository(deps.agentsDir),
+          findAgent,
+        ),
         evalRuns,
         judgeItem,
-        rubrics,
-        new FsProfileRepository(deps.agentsDir),
-        findAgent,
         clock,
         ids,
         judgeParallel(parallel),

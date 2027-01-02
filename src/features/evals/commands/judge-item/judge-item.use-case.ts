@@ -11,6 +11,7 @@ import { EvalItemRefusedError } from "../../domain/errors/eval-item-refused.erro
 import {
   DEFAULT_JUDGE_TIMEOUT_MS,
   type EvalItem,
+  JUDGE_NO_BUDGET,
   JUDGE_TARGET,
   JUDGE_TASK_FAILED,
   type JudgeGrade,
@@ -24,6 +25,7 @@ import {
 import type { AwaitEvalTaskPort } from "../../ports/in/await-eval-task.port.ts";
 import type { GetEvalItemPort } from "../../ports/in/get-eval-item.port.ts";
 import type { JudgeItemPort } from "../../ports/in/judge-item.port.ts";
+import type { JudgeTaskReader } from "../../ports/out/judge-task.reader.ts";
 import type { JudgedItemReader } from "../../ports/out/judged-item.reader.ts";
 import type { RubricRepository } from "../../ports/out/rubric.repository.ts";
 import { GetEvalItemQuery } from "../../queries/get-eval-item/get-eval-item.query.ts";
@@ -38,6 +40,7 @@ export class JudgeItemUseCase implements JudgeItemPort {
     private readonly getEvalItem: GetEvalItemPort,
     private readonly createTask: CreateTaskPort,
     private readonly awaitEvalTask: AwaitEvalTaskPort,
+    private readonly judgeTasks: Pick<JudgeTaskReader, "openTask">,
   ) {}
 
   async execute(command: JudgeItemCommand): Promise<JudgeGrade> {
@@ -70,7 +73,7 @@ export class JudgeItemUseCase implements JudgeItemPort {
     if (reused) return { ...keys, cached: true, ...reused };
 
     const budgetUsd = judgeBudget(command.leftUsd);
-    if (budgetUsd <= 0) return unknown("run budget spent");
+    if (budgetUsd <= 0) return unknown(JUDGE_NO_BUDGET);
     // The judge gets the whole item in its input and answers in text (it has no tools).
     let item: EvalItem;
     try {
@@ -81,38 +84,51 @@ export class JudgeItemUseCase implements JudgeItemPort {
       if (!(err instanceof EvalItemRefusedError)) throw err;
       return unknown(`item: ${err.message}`);
     }
-    let made: { id: string };
-    try {
-      made = await this.createTask.execute(
-        new CreateTaskCommand(
-          requestedBy,
-          JUDGE_TARGET,
-          judgeInput(item),
-          undefined,
-          budgetUsd,
-        ),
-      );
-    } catch (err) {
-      if (!(err instanceof DomainError)) throw err;
-      return unknown(`${JUDGE_TASK_FAILED}: ${err.message}`);
+    const input = judgeInput(item);
+    // A task already open on this very input is waited on, not made again.
+    const open = this.judgeTasks.openTask(JUDGE_TARGET, input);
+    let task = open;
+    if (!task) {
+      if (command.startNone) return unknown(JUDGE_NO_BUDGET);
+      try {
+        const { id } = await this.createTask.execute(
+          new CreateTaskCommand(
+            requestedBy,
+            JUDGE_TARGET,
+            input,
+            undefined,
+            budgetUsd,
+          ),
+        );
+        task = { id, requestedBy };
+      } catch (err) {
+        if (!(err instanceof DomainError)) throw err;
+        return unknown(`${JUDGE_TASK_FAILED}: ${err.message}`);
+      }
     }
     const snap = await this.awaitEvalTask.execute(
-      new AwaitEvalTaskCommand(made.id, requestedBy, DEFAULT_JUDGE_TIMEOUT_MS),
+      new AwaitEvalTaskCommand(
+        task.id,
+        task.requestedBy,
+        DEFAULT_JUDGE_TIMEOUT_MS,
+      ),
     );
-    if (snap.state !== "completed") {
+    const completed = snap.state === "completed";
+    // A run that ends on its budget or an error records no cost, so it is
+    // charged its whole budget: the caps must not be passed unseen.
+    const spent = completed ? snap.costUsd : Math.max(snap.costUsd, budgetUsd);
+    // The cost of a task that was already open is not this call's.
+    const cost = { created: !open, costUsd: open ? 0 : spent };
+    if (!completed) {
       return {
-        ...unknown(`${JUDGE_TASK_FAILED} ${made.id} ${snap.state}`),
-        created: true,
-        // A run that ends on its budget or an error records no cost, so it is
-        // charged its whole budget: the caps must not be passed unseen.
-        costUsd: Math.max(snap.costUsd, budgetUsd),
+        ...unknown(`${JUDGE_TASK_FAILED} ${task.id} ${snap.state}`),
+        ...cost,
       };
     }
     const parsed = parseVerdict(snap.result ?? "");
     return {
       ...keys,
-      created: true,
-      costUsd: snap.costUsd,
+      ...cost,
       verdict: parsed.verdict,
       reason: parsed.reasoning,
     };

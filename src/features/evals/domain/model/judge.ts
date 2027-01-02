@@ -14,6 +14,8 @@ export const DEFAULT_JUDGE_TIMEOUT_MS = 5 * 60 * 1000;
  * made: the weekly judging tries those again (ADR 0227).
  */
 export const JUDGE_TASK_FAILED = "judge task";
+/** The reason of a grade for which no judge task may be started. */
+export const JUDGE_NO_BUDGET = "run budget spent";
 
 export type JudgeGrade = Grade & {
   cached: boolean;

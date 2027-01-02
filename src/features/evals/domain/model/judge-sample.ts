@@ -5,7 +5,7 @@
 // again (ADR 0183). A call's judge cost and new judge tasks are capped.
 import { isEvalCaller } from "../../../../core/shared/caller.ts";
 import { neverJudged } from "./eval-item.ts";
-import type { RealJudgeRow } from "./eval-result.ts";
+import type { EvalResult, RealJudgeRow } from "./eval-result.ts";
 import { weekOf } from "./iso-week.ts";
 import {
   JUDGE_BUDGET_USD,
@@ -267,6 +267,28 @@ export function capReached(
 /** What a starting judge task may spend; `inflight` counts it too. */
 export const leftForJudge = (report: SampleReport, inflight: number): number =>
   SAMPLE_CAP_USD - reserved(report, inflight) + JUDGE_BUDGET_USD;
+
+/** The row of no run that a grade of a real task is stored as. */
+export const realRow = (
+  g: JudgeGrade,
+  taskId: string,
+  id: string,
+  createdAt: string,
+): EvalResult => ({
+  id,
+  runId: null,
+  caseId: "real",
+  trial: 0,
+  taskId,
+  dimension: g.dim,
+  verdict: g.verdict,
+  value: g.value ?? null,
+  grader: g.grader,
+  reason: g.reason,
+  createdAt,
+  judgeModel: g.judgeModel,
+  resultHash: g.resultHash,
+});
 
 /** The report with one more grade counted. */
 export const withGrade = (

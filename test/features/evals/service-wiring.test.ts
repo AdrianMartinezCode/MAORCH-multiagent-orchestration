@@ -142,6 +142,7 @@ function evalsParts(
     evalTasks: store.evalTasks,
     evalLabels: store.evalLabels,
     judgedItems: store.judgedItems,
+    judgeTasks: store.judgeTasks,
     findAgent: agents.find,
     listPlugins,
     findTaskChain: new FindTaskChainUseCase(store.tasks),

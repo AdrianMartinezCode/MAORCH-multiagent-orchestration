@@ -3,6 +3,7 @@ import { JUDGE_BUDGET_USD } from "../../../domain/model/judge.ts";
 import type {
   JudgeSpend,
   JudgeTaskReader,
+  OpenJudgeTask,
 } from "../../../ports/out/judge-task.reader.ts";
 
 const OPEN = "('submitted', 'working', 'input-required')";
@@ -27,13 +28,14 @@ export class SqliteJudgeTaskReader implements JudgeTaskReader {
       .get({ requester, since, budget: JUDGE_BUDGET_USD }) as JudgeSpend;
   }
 
-  openTask(agent: string, input: string): string | null {
+  openTask(agent: string, input: string): OpenJudgeTask | null {
     const row = this.db
       .prepare(
-        `SELECT id FROM tasks WHERE agent = ? AND input = ? AND state IN ${OPEN}
+        `SELECT id, requested_by AS requestedBy FROM tasks
+         WHERE agent = ? AND input = ? AND state IN ${OPEN}
          ORDER BY created_at DESC, rowid DESC LIMIT 1`,
       )
-      .get(agent, input) as { id: string } | undefined;
-    return row?.id ?? null;
+      .get(agent, input) as OpenJudgeTask | undefined;
+    return row ?? null;
   }
 }

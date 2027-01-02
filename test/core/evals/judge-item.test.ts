@@ -5,6 +5,10 @@ import { JudgeItemCommand } from "../../../src/features/evals/commands/judge-ite
 import { JudgeItemUseCase } from "../../../src/features/evals/commands/judge-item/judge-item.use-case.ts";
 import { EvalItemRefusedError } from "../../../src/features/evals/domain/errors/eval-item-refused.error.ts";
 import type { EvalResult } from "../../../src/features/evals/domain/model/eval-result.ts";
+import {
+  JUDGE_NO_BUDGET,
+  judgeInput,
+} from "../../../src/features/evals/domain/model/judge.ts";
 import type { AwaitEvalTaskPort } from "../../../src/features/evals/ports/in/await-eval-task.port.ts";
 import type { GetEvalItemPort } from "../../../src/features/evals/ports/in/get-eval-item.port.ts";
 import { aTask } from "../fakes/a-task.ts";
@@ -42,6 +46,10 @@ function setup() {
     agent: "eval-judge",
     thread: "task:t_j",
   }));
+  const open: {
+    task: { id: string; requestedBy: string } | null;
+    asked: [string, string][];
+  } = { task: null, asked: [] };
   const useCase = new JudgeItemUseCase(
     new FakeRubrics(),
     findAgent,
@@ -49,12 +57,26 @@ function setup() {
     getItem,
     createTask,
     awaitTask,
+    {
+      openTask: (agent, input) => {
+        open.asked.push([agent, input]);
+        return open.task;
+      },
+    },
   );
-  const run = (rubric = "clarity", leftUsd?: number) =>
+  const run = (rubric = "clarity", leftUsd?: number, startNone?: boolean) =>
     useCase.execute(
-      new JudgeItemCommand("t_1", "done", rubric, "dim", "evals:e_1", leftUsd),
+      new JudgeItemCommand(
+        "t_1",
+        "done",
+        rubric,
+        "dim",
+        "evals:e_1",
+        leftUsd,
+        startNone,
+      ),
     );
-  return { run, cache, getItem, createTask, awaitTask };
+  return { run, cache, getItem, createTask, awaitTask, open };
 }
 
 describe("JudgeItemUseCase", () => {
@@ -116,6 +138,68 @@ describe("JudgeItemUseCase", () => {
       reason: "judge task: denied",
       created: false,
     });
+  });
+
+  it("waits on an open judge task of the same input, under its owner, and makes none", async () => {
+    const s = setup();
+    s.open.task = { id: "t_open", requestedBy: "evals:judge-weekly" };
+    await expect(s.run()).resolves.toMatchObject({
+      verdict: "pass",
+      reason: "clear",
+      created: false,
+      costUsd: 0,
+    });
+    expect(s.open.asked).toEqual([
+      [
+        "eval-judge",
+        judgeInput(
+          s.getItem.answer({} as Parameters<typeof s.getItem.answer>[0]),
+        ),
+      ],
+    ]);
+    expect(s.awaitTask.asked).toMatchObject([
+      { taskId: "t_open", requestedBy: "evals:judge-weekly" },
+    ]);
+    expect(s.createTask.asked).toEqual([]);
+  });
+
+  it("is unknown at no cost when the open judge task it waited on did not complete", async () => {
+    const s = setup();
+    s.open.task = { id: "t_open", requestedBy: "evals:judge" };
+    s.awaitTask.answer = async () => ({
+      state: "failed",
+      result: null,
+      costUsd: 0,
+      agent: "eval-judge",
+      thread: "task:t_open",
+    });
+    await expect(s.run()).resolves.toMatchObject({
+      verdict: "unknown",
+      reason: "judge task t_open failed",
+      created: false,
+      costUsd: 0,
+    });
+  });
+
+  it("is unknown without a task when told to start none and none is open", async () => {
+    const s = setup();
+    await expect(s.run("clarity", 1, true)).resolves.toMatchObject({
+      verdict: "unknown",
+      reason: JUDGE_NO_BUDGET,
+      created: false,
+      costUsd: 0,
+    });
+    expect(JUDGE_NO_BUDGET).toBe("run budget spent");
+    expect(s.createTask.asked).toEqual([]);
+  });
+
+  it("waits on an open judge task also when told to start none", async () => {
+    const s = setup();
+    s.open.task = { id: "t_open", requestedBy: "evals:judge" };
+    await expect(s.run("clarity", 1, true)).resolves.toMatchObject({
+      verdict: "pass",
+    });
+    expect(s.awaitTask.asked).toMatchObject([{ taskId: "t_open" }]);
   });
 
   it("charges the whole budget to a judge task that did not complete", async () => {

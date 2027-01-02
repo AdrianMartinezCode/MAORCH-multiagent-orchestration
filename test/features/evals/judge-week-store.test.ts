@@ -178,14 +178,19 @@ describe("SqliteJudgeTaskReader.openTask", () => {
     task({ id: "t_new", state: "working", createdAt: AT });
     task({ id: "t_old", state: "submitted", createdAt: SINCE });
     task({ id: "t_done", createdAt: "2026-12-30T00:00:00.000Z" });
-    expect(open()).toBe("t_new");
+    expect(open()).toEqual({ id: "t_new", requestedBy: REQUESTER });
+  });
+
+  it("says who made the task, as only they may read it", () => {
+    task({ id: "t_hand", state: "working", requestedBy: "evals:judge" });
+    expect(open()).toEqual({ id: "t_hand", requestedBy: "evals:judge" });
   });
 
   it("finds a task in each state that has not ended", () => {
     for (const state of ["submitted", "working", "input-required"]) {
       db.exec("DELETE FROM tasks");
       task({ id: `t_${state}`, state });
-      expect(open()).toBe(`t_${state}`);
+      expect(open()).toEqual({ id: `t_${state}`, requestedBy: REQUESTER });
     }
   });
 
