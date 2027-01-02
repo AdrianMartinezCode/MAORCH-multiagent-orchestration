@@ -7,6 +7,7 @@ import {
   checkSubagentSkills,
   parseAgentConfig,
 } from "../../../core/agent/domain/model/agent-config.ts";
+import { SERVER_SENDER } from "../../../core/message/domain/model/message.ts";
 import { commonFields } from "../../../core/agent/domain/model/agent-fields.ts";
 import type { AgentId } from "../../../core/agent/domain/model/agent-id.ts";
 import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
@@ -144,6 +145,11 @@ export class FsAgentFolderReader implements AgentFolderReader {
     const file = this.agentFile;
     if (!existsSync(file)) {
       throw new AgentConfigError(file, null, "not found");
+    }
+    // A plugin's agents are `<plugin>.<name>`, so only a bare one can clash.
+    if (!this.scope && basename(this.dir) === SERVER_SENDER) {
+      const why = `'${SERVER_SENDER}' names the server as a sender, not an agent`;
+      throw new AgentConfigError(file, null, why);
     }
     const { data, body } = splitFrontmatter(readFileSync(file, "utf8"), file);
     const config = parseAgentConfig(
