@@ -8,8 +8,7 @@ import { places, refusal, world } from "./support/skill-use-cases.ts";
 
 function tagger(skills: SkillRepository) {
   const useCase = new TagSkillUseCase(skills);
-  return (tags: string[]) =>
-    useCase.execute(new TagSkillCommand("demo", tags));
+  return (tags: string[]) => useCase.execute(new TagSkillCommand("demo", tags));
 }
 
 /** A world with the global skill `demo`, tagged `ui`. */

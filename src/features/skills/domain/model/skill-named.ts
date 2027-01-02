@@ -12,9 +12,7 @@ export function skillNamed(
   name: string,
   scope: string | undefined,
 ): Skill {
-  const named = skills.filter(
-    (s) => scope === undefined || s.scope === scope,
-  );
+  const named = skills.filter((s) => scope === undefined || s.scope === scope);
   const [found, ...others] = named;
   if (!found) {
     const where = scope === undefined ? "" : ` in the scope \`${scope}\``;
