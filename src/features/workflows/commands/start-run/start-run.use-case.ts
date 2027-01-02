@@ -381,6 +381,8 @@ export class StartRunUseCase implements StartRunPort {
       budgetUsd: run.budgetUsd,
       spentUsd: [run, ...runsBelow(all, run.id)]
         .flatMap(({ id }) => this.runs.attempts(id))
+        // The cost of a nested run is on the attempts below too.
+        .filter((attempt) => attempt.by?.kind !== "run")
         .reduce((sum, attempt) => sum + attempt.costUsd, 0),
     }));
     const total = togetherUsd(usd, open, owner.leftUsd);

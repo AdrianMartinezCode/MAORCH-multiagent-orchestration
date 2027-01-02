@@ -2,8 +2,26 @@
 // transaction, with everything announced after the commit.
 import { isEvalCaller } from "../../../../../core/shared/caller.ts";
 import type { Clock } from "../../../../../core/shared/clock.ts";
+import type { IdGenerator } from "../../../../../core/shared/id.generator.ts";
 import type { UnitOfWork } from "../../../../../core/shared/unit-of-work.ts";
 import { RunConflictError } from "../../../domain/errors/run-conflict.error.ts";
+import type { Attempt } from "../../../domain/model/attempt.ts";
+import type {
+  Nestable,
+  NestedSeen,
+} from "../../../domain/model/engine-nested-step.ts";
+import type { Nesting } from "../../../domain/model/engine-plan.ts";
+import { endedFromAbove } from "../../../domain/model/engine-settle.ts";
+import { waitsUnreminded } from "../../../domain/model/engine-wait.ts";
+import type { Graph } from "../../../domain/model/graph.ts";
+import {
+  knownShapes,
+  type NestedShape,
+  nestedVersions,
+} from "../../../domain/model/run-nodes.ts";
+import { treeCostUsd } from "../../../domain/model/run-tree.ts";
+import type { ShapeVersionRef } from "../../../domain/model/shape.ts";
+import { nestedRefs } from "../../../domain/model/shape-nesting.ts";
 import type {
   Effect,
   EngineView,
@@ -42,6 +60,9 @@ type Runs = Pick<
   | "changeAttempt"
   | "ofOwnerTask"
   | "attemptOfTask"
+  | "attemptOfRun"
+  | "open"
+  | "graphs"
 >;
 
 export class CoreRunStepGateway implements RunStepGateway {
@@ -54,6 +75,7 @@ export class CoreRunStepGateway implements RunStepGateway {
     private readonly unitOfWork: UnitOfWork,
     private readonly clock: Pick<Clock, "now">,
     private readonly questions: StepQuestionGateway,
+    private readonly ids: Pick<IdGenerator, "uuid">,
   ) {}
 
   /** Runs `work` in one transaction, and announces what it wrote after it. */
@@ -80,18 +102,204 @@ export class CoreRunStepGateway implements RunStepGateway {
       const seen = this.seen(by.id);
       if (seen) tasks.set(by.id, seen);
     }
-    const shape = this.shapes.get(run.shape.id, run.shape.version);
     const owner = this.ownerTasks.find(run.ownerTask);
+    const wait = this.ownerWait(run, owner);
     return {
       run,
-      workflow: shape?.name ?? run.shape.id,
+      workflow: this.nameOf(run),
       attempts,
       owner,
       tasks,
-      wait: this.ownerWait(run, owner),
+      wait,
       questions,
+      nesting: this.nesting(run, attempts, wait.asked),
       now: this.clock.now(),
     };
+  }
+
+  private nameOf({ shape }: StoredRun): string {
+    return this.shapes.get(shape.id, shape.version)?.name ?? shape.id;
+  }
+
+  private nesting(
+    run: StoredRun,
+    attempts: readonly Attempt[],
+    asked: boolean,
+  ): Nesting {
+    const below = new Map<string, NestedSeen>();
+    for (const { by, state } of attempts) {
+      if (state === "ended" || by?.kind !== "run") continue;
+      const child = this.runs.get(by.id);
+      if (child) below.set(by.id, this.nestedSeen(child, asked));
+    }
+    const above = this.above(run);
+    return { ...(above && { above }), shapes: this.nestables(run), below };
+  }
+
+  private nestedSeen(run: StoredRun, asked: boolean): NestedSeen {
+    const { status, state, budgetUsd } = run;
+    return {
+      status,
+      state,
+      costUsd: treeCostUsd(
+        run.id,
+        (id) => this.runs.attempts(id),
+        (id) => this.nodeTasks.state(id)?.costUsd,
+      ),
+      ...(budgetUsd !== undefined && { budgetUsd }),
+      goesOn: this.goesOn(run.id, asked),
+      unreminded: this.unreminded(run.id),
+    };
+  }
+
+  /** A run that ended, or has no step yet, still goes on for the one above. */
+  private goesOn(runId: string, asked: boolean): boolean {
+    const run = this.runs.get(runId);
+    const attempts = this.runs.attempts(runId);
+    if (run?.status !== "open" || attempts.length === 0) return true;
+    return workGoesOn(
+      attempts,
+      this.stepStates(attempts),
+      run.state.graph.nodes,
+      asked,
+      (id) => this.goesOn(id, asked),
+    );
+  }
+
+  private unreminded(runId: string): boolean {
+    const run = this.runs.get(runId);
+    if (run?.status !== "open") return false;
+    const attempts = this.runs.attempts(runId);
+    return (
+      waitsUnreminded(
+        attempts,
+        this.stepStates(attempts),
+        run.state.graph.nodes,
+      ) ||
+      attempts.some(
+        (a) =>
+          a.state === "running" &&
+          a.by?.kind === "run" &&
+          this.unreminded(a.by.id),
+      )
+    );
+  }
+
+  private stepStates(
+    attempts: readonly Attempt[],
+  ): ReadonlyMap<string, NodeTaskState> {
+    const tasks = new Map<string, NodeTaskState>();
+    for (const { by, state } of attempts) {
+      if (state !== "running" || by?.kind !== "task") continue;
+      const task = this.nodeTasks.state(by.id);
+      if (task) tasks.set(by.id, task);
+    }
+    return tasks;
+  }
+
+  /** What the runs above a nested one say about it. */
+  private above(run: StoredRun): Nesting["above"] {
+    if (!run.parent) return;
+    const chain = [run];
+    for (let next = run.parent; next; next = chain.at(-1)?.parent) {
+      const parent = this.runs.get(next.runId);
+      if (!parent) break;
+      chain.push(parent);
+    }
+    const parent = chain[1];
+    const top = chain.at(-1);
+    const mine = this.runs.attemptOfRun(run.id);
+    const step = this.runs.attemptOfRun(chain.at(-2)?.id ?? run.id);
+    return {
+      over: parent?.status !== "open" || !mine || mine.state === "ended",
+      outer: {
+        workflow: top ? this.nameOf(top) : "",
+        run: top?.id ?? "",
+        step: step?.node ?? "",
+        ...(step?.item !== undefined && { item: step.item }),
+      },
+    };
+  }
+
+  /** The shapes the nodes of the run nest, in the versions fixed for it. */
+  private nestables(run: StoredRun): ReadonlyMap<string, Nestable> {
+    const { graph } = run.state;
+    if (nestedRefs(graph).length === 0) return new Map();
+    const versions = this.runs.graphs(run.id).at(-1)?.shapes ?? {};
+    return new Map(
+      this.fixed(graph, versions, "").map(({ key, shape, nested }) => [
+        key,
+        {
+          shape: { id: shape.id, version: shape.version },
+          graph: shape.graph,
+          known: knownShapes(nested),
+          versions: Object.fromEntries(
+            Object.entries(nestedVersions(nested)).map(([name, ref]) => [
+              name.slice(key.length + 1),
+              ref,
+            ]),
+          ),
+        },
+      ]),
+    );
+  }
+
+  private fixed(
+    graph: Graph,
+    versions: Readonly<Record<string, ShapeVersionRef>>,
+    prefix: string,
+  ): readonly NestedShape[] {
+    return nestedRefs(graph).flatMap((ref) => {
+      const key = `${prefix}${ref}`;
+      const found = versions[key];
+      const shape = found && this.shapes.get(found.id, found.version);
+      if (!shape) return [];
+      const nested = this.fixed(shape.graph, versions, `${key}/`);
+      return [{ key, ref, shape, nested }];
+    });
+  }
+
+  private nest(
+    { run }: EngineView,
+    effect: Extract<Effect, { kind: "nest" }>,
+  ): void {
+    const { attempt, nestable, state, budgetUsd } = effect;
+    const { runId, node, execution, item, try: tried } = attempt;
+    const id = this.ids.uuid();
+    const at = new Date(this.clock.now()).toISOString();
+    const parent = {
+      runId,
+      node,
+      execution,
+      ...(item !== undefined && { item }),
+      try: tried,
+    };
+    this.runs.open(
+      {
+        id,
+        ownerAgent: run.ownerAgent,
+        ownerTask: run.ownerTask,
+        shape: nestable.shape,
+        made: "used",
+        parent,
+        status: "open",
+        ...(budgetUsd !== undefined && { budgetUsd }),
+        counter: 0,
+        startedAt: at,
+        state,
+      },
+      {
+        runId: id,
+        revision: 0,
+        graph: state.graph,
+        parameters: state.parameters,
+        shapes: nestable.versions,
+        by: run.ownerAgent,
+        why: "start",
+        at,
+      },
+    );
+    this.runs.changeAttempt({ ...attempt, by: { kind: "run", id } });
   }
 
   write(view: EngineView, plan: HandOut, announcements: Announce[]): void {
@@ -101,7 +309,17 @@ export class CoreRunStepGateway implements RunStepGateway {
       throw new RunConflictError(`The run \`${view.run.id}\` changed.`);
     }
     for (const effect of plan.effects) {
-      announcements.push(this.send(view, effect));
+      if (effect.kind === "nest") this.nest(view, effect);
+      else if (effect.kind === "end-run") {
+        const child = this.read(effect.runId);
+        if (child) {
+          this.write(
+            child,
+            endedFromAbove(child, effect.why),
+            announcements,
+          );
+        }
+      } else announcements.push(this.send(view, effect));
     }
     if (plan.acted) this.remindAnew(view.run);
     if (!plan.create) return;
@@ -129,7 +347,10 @@ export class CoreRunStepGateway implements RunStepGateway {
     }
   }
 
-  private send(view: EngineView, effect: Effect): Announce {
+  private send(
+    view: EngineView,
+    effect: Exclude<Effect, { kind: "nest" | "end-run" }>,
+  ): Announce {
     const { owner } = view;
     switch (effect.kind) {
       case "tell":
@@ -199,7 +420,9 @@ export class CoreRunStepGateway implements RunStepGateway {
     const othersWork = open.some(({ id, attempts }) => {
       if (id === run.id) return false;
       const nodes = this.runs.get(id)?.state.graph.nodes ?? [];
-      return workGoesOn(attempts, tasks, nodes, asked);
+      return workGoesOn(attempts, tasks, nodes, asked, (below) =>
+        this.goesOn(below, asked),
+      );
     });
     const thread = this.ownerThreads.quiet(owner.thread, stepTasks);
     const asking = open.flatMap(({ id, attempts }) =>

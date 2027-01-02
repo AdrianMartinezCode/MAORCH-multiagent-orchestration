@@ -6,7 +6,6 @@
 import type { Effort } from "../../../../core/agent/domain/model/agent-spec.ts";
 import { Task } from "../../../../core/task/domain/model/task.ts";
 import type { Attempt, AttemptKey } from "./attempt.ts";
-import { type BudgetState, budgetShares } from "./budget-shares.ts";
 import { collectTask, effortOf, isAgentStep } from "./engine-agent-step.ts";
 import {
   collectQuestion,
@@ -21,6 +20,12 @@ import {
   USED,
   type UsedUpLimit,
 } from "./engine-limits.ts";
+import { money, PROMISED, shareOf, usedUp } from "./engine-money.ts";
+import {
+  collectNested,
+  handOutNestedRuns,
+  isNestedStep,
+} from "./engine-nested-step.ts";
 import { handOutOwnerSteps, isOwnerStep } from "./engine-owner-step.ts";
 import {
   type BeginStep,
@@ -41,8 +46,9 @@ export const begin: BeginStep = (draft, node, key) => {
   if (isAgentStep(node) || isOwnerStep(node)) {
     if (isForEachStep(node)) beginItems(draft, node, key);
     else draft.put(fresh(key));
-  } else if (isHumanStep(node)) draft.put(fresh(key));
-  else beginUnbuilt(draft, node, key);
+  } else if (isNestedStep(node) && isForEachStep(node)) {
+    beginUnbuilt(draft, node, key);
+  } else if (isNestedStep(node) || isHumanStep(node)) draft.put(fresh(key));
 };
 
 /** Starts what is due and reads how each running attempt stands. */
@@ -54,57 +60,11 @@ export function collect(draft: EngineDraft): void {
       collectTask(draft, attempt, attempt.by.id);
     }
     if (attempt.by?.kind === "question") collectQuestion(draft, attempt);
+    if (attempt.by?.kind === "run") {
+      collectNested(draft, attempt, attempt.by.id);
+    }
   }
   fillPlaces(draft);
-}
-
-/** What the run has spent, promised and still has to hand out. */
-function money(draft: EngineDraft): BudgetState {
-  const { run, owner, tasks } = draft.view;
-  let spentUsd = 0;
-  let promisedUsd = 0;
-  const waiting: BudgetState["waiting"][number][] = [];
-  for (const attempt of draft.all()) {
-    const task =
-      attempt.state === "ended" || attempt.by?.kind !== "task"
-        ? undefined
-        : tasks.get(attempt.by.id);
-    const cost = task?.costUsd ?? attempt.costUsd;
-    spentUsd += cost;
-    if (task && !Task.isFinal(task.state)) {
-      promisedUsd += Math.max(0, (task.budgetUsd ?? 0) - cost);
-    }
-    // A step of the owner takes no share: its turns are paid by its task.
-    const node = draft.node(attempt.node);
-    if (attempt.state !== "waiting" || !isAgentStep(node)) continue;
-    if (draft.standing(attempt)?.state === "waiting") continue;
-    // The node's amount is for the whole list.
-    const items = draft.executionOf(attempt)?.items?.length ?? 1;
-    const budgetUsd =
-      node.budgetUsd === undefined || attempt.item === undefined
-        ? node.budgetUsd
-        : Math.floor((node.budgetUsd * 100) / items + 1e-6) / 100;
-    waiting.push({
-      id: keyOf(attempt),
-      ...(budgetUsd !== undefined && { budgetUsd }),
-    });
-  }
-  return {
-    ...(run.budgetUsd !== undefined && { budgetUsd: run.budgetUsd }),
-    ...(owner?.leftUsd !== undefined && { taskRestUsd: owner.leftUsd }),
-    spentUsd,
-    promisedUsd,
-    waiting,
-  };
-}
-
-function usedUp(draft: EngineDraft): UsedUpLimit | undefined {
-  const { run, now } = draft.view;
-  const hours = draft.run.graph.limits?.hours;
-  if (hours !== undefined && now - Date.parse(run.startedAt) > hours * 3.6e6) {
-    return "hours";
-  }
-  return budgetShares(money(draft)).ranOut ? "budget" : undefined;
 }
 
 function report(
@@ -167,16 +127,40 @@ export function endAttempts(draft: EngineDraft, why: string): void {
     if (attempt.state === "running" && attempt.by?.kind === "question") {
       draft.send({ kind: "withdraw", id: attempt.by.id });
     }
+    const nested = attempt.by?.kind === "run" ? attempt.by.id : undefined;
+    const below =
+      nested === undefined ? undefined : draft.view.nesting.below.get(nested);
+    if (nested !== undefined) {
+      draft.send({ kind: "end-run", runId: nested, why });
+    }
     tainted ||= task?.tainted === true;
     draft.put({
       ...attempt,
       state: "ended",
       error: why,
-      costUsd: task?.costUsd ?? attempt.costUsd,
+      costUsd: task?.costUsd ?? below?.costUsd ?? attempt.costUsd,
       endedAt: new Date(now).toISOString(),
     });
   }
   if (tainted && !owner?.tainted) draft.send({ kind: "taint-owner" });
+}
+
+/** The plan that ends a nested run with the run above it. */
+export function endedFromAbove(view: EngineView, why: string): Plan {
+  const draft = new EngineDraft(view, begin);
+  endAttempts(draft, why);
+  draft.close("canceled");
+  return draft.plan();
+}
+
+/** The report of a nested run goes to its step; the owner gets one. */
+function tellReport(
+  draft: EngineDraft,
+  result: Report["result"],
+  cutShort: Report["cutShort"],
+): void {
+  if (draft.view.nesting.above) return;
+  draft.tell(report(draft, result, cutShort));
 }
 
 const STOPS = {
@@ -189,7 +173,7 @@ const STOPS = {
 function stop(draft: EngineDraft, why: keyof typeof STOPS): void {
   endAttempts(draft, STOPS[why]);
   draft.close("ended", "stopped");
-  draft.tell(report(draft, "stopped", why));
+  tellReport(draft, "stopped", why);
 }
 
 /** Nothing new starts: told once, and the run ends when nothing goes on. */
@@ -249,7 +233,8 @@ export function settle(view: EngineView, giveUp = false): Plan {
     stop(draft, "errors");
     return draft.plan();
   }
-  if (!view.owner || Task.isFinal(view.owner.state)) {
+  const { above } = view.nesting;
+  if (!view.owner || Task.isFinal(view.owner.state) || above?.over) {
     endAttempts(draft, "the run was canceled");
     draft.close("canceled");
     return draft.plan();
@@ -268,12 +253,15 @@ export function settle(view: EngineView, giveUp = false): Plan {
   }
   limits(draft);
   if (!draft.isClosed) handOutHumanSteps(draft, usedUp(draft));
-  if (!draft.isClosed && !usedUp(draft)) handOutOwnerSteps(draft);
+  if (!draft.isClosed && !usedUp(draft)) {
+    handOutNestedRuns(draft);
+    handOutOwnerSteps(draft);
+  }
   const result = runResult(draft.run);
   if (isOver(draft.run) && result) {
     draft.close("ended", result);
     const cap = draft.run.arrivals.length > 0 ? "cap" : undefined;
-    draft.tell(report(draft, result, draft.run.stopped ?? cap));
+    tellReport(draft, result, draft.run.stopped ?? cap);
   } else if (!draft.isClosed && remind(draft) === "give-up") {
     stop(draft, "unanswered");
   }
@@ -311,6 +299,7 @@ export function toHandOut(
 ): Attempt | undefined {
   const { run, owner, attempts } = view;
   if (run.status !== "open" || !owner || Task.isFinal(owner.state)) return;
+  if (view.nesting.above?.over) return;
   const found = attempts.find((a) => keyOf(a) === keyOf(key));
   if (found?.state !== "waiting") return;
   const draft = new EngineDraft(view, begin);
@@ -346,11 +335,8 @@ export function handOut(
     });
     return draft.plan();
   }
-  const { shares } = budgetShares(money(draft));
-  const share = shares.find((s) => s.id === keyOf(attempt));
-  if (!share || share.waits) {
-    return waits("the money left is promised to steps that run");
-  }
+  const share = shareOf(draft, attempt);
+  if (!share) return waits(PROMISED);
   const node = draft.node(attempt.node);
   const effort = isAgentStep(node) ? effortOf(view, node) : undefined;
   return {

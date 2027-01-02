@@ -13,6 +13,26 @@ export function runsBelow(
     .flatMap((run) => [run, ...runsBelow(all, run.id)]);
 }
 
+/**
+ * What was spent in a run and below it, by now: a step that goes on costs what
+ * its task or its nested run costs at this moment.
+ */
+export function treeCostUsd(
+  runId: string,
+  attemptsOf: (runId: string) => readonly Attempt[],
+  taskCostUsd: (taskId: string) => number | undefined,
+): number {
+  return attemptsOf(runId).reduce((sum, { state, by, costUsd }) => {
+    if (state !== "ended" && by?.kind === "task") {
+      return sum + (taskCostUsd(by.id) ?? costUsd);
+    }
+    if (state !== "ended" && by?.kind === "run") {
+      return sum + treeCostUsd(by.id, attemptsOf, taskCostUsd);
+    }
+    return sum + costUsd;
+  }, 0);
+}
+
 /** The open runs that are not nested in another. */
 export function openTopRuns(all: readonly RunSummary[]): readonly RunSummary[] {
   return all.filter((run) => run.status === "open" && !run.parent);

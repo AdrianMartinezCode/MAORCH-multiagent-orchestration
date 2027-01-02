@@ -3,12 +3,14 @@
 
 import type { TaskState } from "../../../../core/task/domain/model/task-state.ts";
 import type { Attempt, AttemptKey } from "./attempt.ts";
+import type { Nestable, NestedSeen } from "./engine-nested-step.ts";
 import { GraphNode, OWNER } from "./graph.ts";
 import type { HumanQuestion } from "./human-question.ts";
 import {
   droppedMessage,
   type HeldReason,
   heldMessage,
+  type RunRef,
 } from "./owner-messages.ts";
 import type { HoldReason, RunResult, WorkflowRun } from "./run.ts";
 import { holdNode, releaseNode } from "./run-hold.ts";
@@ -84,7 +86,30 @@ export type EngineView = {
   readonly wait: OwnerWait;
   /** By the id of the question, of the attempts that run with one. */
   readonly questions: ReadonlyMap<string, QuestionSeen>;
+  readonly nesting: Nesting;
   readonly now: number;
+};
+
+/** What the engine reads of the runs around this one. */
+export type Nesting = {
+  /** Set for a nested run. */
+  readonly above?: {
+    /** The run or the step that it carries out is over. */
+    readonly over: boolean;
+    /** The outermost run, and its step that this run is in. */
+    readonly outer: {
+      readonly workflow: string;
+      readonly run: string;
+      readonly step: string;
+      readonly item?: number;
+    };
+    /** When the first of the hours of the runs above is over. */
+    readonly deadline?: number;
+  };
+  /** By the `shape` a `workflow` node of this run names. */
+  readonly shapes: ReadonlyMap<string, Nestable>;
+  /** By run id, of the nested runs of attempts that have not ended. */
+  readonly below: ReadonlyMap<string, NestedSeen>;
 };
 
 export type Effect =
@@ -114,7 +139,17 @@ export type Effect =
       readonly to: "human" | "caller";
       readonly question: HumanQuestion;
     }
-  | { readonly kind: "withdraw"; readonly id: string };
+  | { readonly kind: "withdraw"; readonly id: string }
+  /** Opens the nested run that carries out `attempt`. */
+  | {
+      readonly kind: "nest";
+      readonly attempt: Attempt;
+      readonly nestable: Nestable;
+      readonly state: WorkflowRun;
+      readonly budgetUsd?: number;
+    }
+  /** Ends a nested run and all below it, in the same transaction. */
+  | { readonly kind: "end-run"; readonly runId: string; readonly why: string };
 
 export type Plan = {
   /** Absent when the run itself does not change. */
@@ -147,6 +182,8 @@ export class EngineDraft {
   private readonly effects: Effect[] = [];
   private acted = false;
   turnsLow = false;
+  /** The budgets of the nested runs that this step hands out, by attempt. */
+  readonly promised = new Map<string, number>();
 
   constructor(
     readonly view: EngineView,
@@ -240,8 +277,21 @@ export class EngineDraft {
         : releaseItem(this.state, node, item);
   }
 
-  ref() {
-    return { workflow: this.view.workflow, run: this.view.run.id };
+  ref(item?: number): RunRef {
+    const own = { workflow: this.view.workflow, run: this.view.run.id };
+    const outer = this.view.nesting.above?.outer;
+    if (!outer) return own;
+    const { workflow, run, step } = outer;
+    const inItem = outer.item ?? item;
+    return {
+      workflow,
+      run,
+      nested: {
+        ...own,
+        step,
+        ...(inItem !== undefined && { item: inItem + 1 }),
+      },
+    };
   }
 
   /** Starts what is due and takes each new execution on. */
@@ -297,7 +347,7 @@ export class EngineDraft {
     });
     this.tell(
       heldMessage({
-        ...this.ref(),
+        ...this.ref(item),
         step: node.id,
         ...(item !== undefined && { item: { number: item + 1, of } }),
         ...(task !== undefined && { task }),
@@ -351,7 +401,9 @@ function why(reason: HeldReason): string {
     case "missing-input":
       return `no value for ${reason.inputs.join(", ")}`;
     case "canceled":
-      return "its task was canceled";
+      return reason.nested
+        ? "its nested run was canceled"
+        : "its task was canceled";
     case "dismissed":
       return "its question was closed without an answer";
     case "not-built":

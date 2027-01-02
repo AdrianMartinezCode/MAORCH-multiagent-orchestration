@@ -149,15 +149,16 @@ function failuresBefore(draft: EngineDraft, attempt: Attempt): number {
   return ran === -1 ? earlier.length : ran;
 }
 
-function failed(
+export function failed(
   draft: EngineDraft,
   attempt: Attempt,
   error: string,
-  task: string,
+  task: string | undefined,
   mayRetry: boolean,
 ): void {
   const node = draft.node(attempt.node);
-  const retries = isAgentStep(node) ? (node.retry ?? 1) : 0;
+  const retries =
+    isAgentStep(node) || node.kind === "workflow" ? (node.retry ?? 1) : 0;
   answered(draft, attempt);
   const again = failuresBefore(draft, attempt) < retries;
   if (mayRetry && again && !atCap(draft.run)) {

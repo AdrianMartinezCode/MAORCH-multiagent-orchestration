@@ -2,10 +2,9 @@
 // end and their tasks are canceled, all in one transaction.
 import type { Clock } from "../../../../core/shared/clock.ts";
 import type { UnitOfWork } from "../../../../core/shared/unit-of-work.ts";
-import { InvalidRunStepError } from "../../domain/errors/invalid-run-step.error.ts";
 import { RunConflictError } from "../../domain/errors/run-conflict.error.ts";
 import { RunNotFoundError } from "../../domain/errors/run-not-found.error.ts";
-import { runsBelow } from "../../domain/model/run-tree.ts";
+import { runsBelow, treeCostUsd } from "../../domain/model/run-tree.ts";
 import type { CancelRunPort } from "../../ports/in/cancel-run.port.ts";
 import type {
   Announce,
@@ -51,11 +50,7 @@ export class CancelRunUseCase implements CancelRunPort {
     if (!itself && by !== "human" && !owner?.requesters.includes(by)) {
       throw new RunNotFoundError(runId);
     }
-    if (run.parent) {
-      throw new InvalidRunStepError(
-        `\`${runId}\` is nested in \`${run.parent.runId}\`; cancel the outer run.`,
-      );
-    }
+    // A nested run may be canceled alone: its outer step is then held.
     if (run.status !== "open") return false;
 
     const at = new Date(this.clock.now()).toISOString();
@@ -99,6 +94,14 @@ export class CancelRunUseCase implements CancelRunPort {
           this.nodeTasks.cancel(id, by, `the run ${runId} was canceled`),
         );
         costUsd = this.nodeTasks.state(id)?.costUsd ?? costUsd;
+      }
+      // The nested runs end after this one, so their steps are still counted.
+      if (attempt.by?.kind === "run") {
+        costUsd = treeCostUsd(
+          attempt.by.id,
+          (id) => this.runs.attempts(id),
+          (id) => this.nodeTasks.state(id)?.costUsd,
+        );
       }
       this.runs.changeAttempt({
         ...attempt,
