@@ -100,6 +100,10 @@ describe("revise-run beside another revision", () => {
 
     expect(answer).toMatchObject({ kind: "refused" });
     expect(JSON.stringify(answer)).toContain("changed meanwhile");
+    // The call that shows a run, as the other messages name it.
+    expect(JSON.stringify(answer)).toContain(
+      `with \`workflow\` (\`action: \\"status\\"\`, \`run: \\"${run(w).id}\\"\`)`,
+    );
     expect(asked).toHaveLength(3);
     expect(run(w).state.revision).toBe(3);
     expect(nodesOf(w)).not.toContain("b");
