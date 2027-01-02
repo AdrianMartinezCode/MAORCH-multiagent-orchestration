@@ -219,6 +219,7 @@ One file per design decision, numbered in order: `NNNN-short-title.md`. Never re
 | [0220](0220-unreadable-definitions-hold-their-agents.md) | A `teams/` or `rules/` folder or an `agent.md` that cannot be read holds its agents instead of dropping their rules; only `ENOENT` says nothing is there; extends 0195 |
 | [0221](0221-workflow-graphs.md) | Workflows are graphs in the database, run by the server |
 | [0222](0222-quiet-questions.md) | A quiet question, to the human or to a task's caller, is answered with no message to the agent that asked; extends 0055 and 0065 |
+| [0223](0223-one-core-two-stacks.md) | Proposed: one core runs on two stacks, an open one and an AWS one; will supersede parts of 0002, 0005, 0014, 0036 and 0099 as its epics land |
 
 ## Template
 
