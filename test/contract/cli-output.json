@@ -2768,7 +2768,19 @@
   "shapes defaults": {
     "code": 0,
     "err": [],
-    "out": ["no defaults"]
+    "out": [
+      "dev-change     not in the store  -",
+      "quick-change   not in the store  -",
+      "server-health  not in the store  -",
+      "step-build     not in the store  -",
+      "step-debug     not in the store  -",
+      "step-research  not in the store  -",
+      "step-review    not in the store  -",
+      "step-scout     not in the store  -",
+      "step-spec      not in the store  -",
+      "step-ui-check  not in the store  -",
+      "verify-change  not in the store  -"
+    ]
   },
   "shapes list": {
     "code": 0,
