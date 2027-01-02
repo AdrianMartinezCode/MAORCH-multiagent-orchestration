@@ -1,0 +1,45 @@
+# Docker (BuildKit) reads this file for server.Dockerfile. Only what is listed
+# enters the image, so the host's data/, node_modules, .env, .git and .claude
+# never do. A new top-level folder the server needs has to be added here.
+*
+
+!.gitignore
+!CLAUDE.md
+!LICENSE
+!README.md
+!biome.json
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!tsconfig.json
+!vitest.config.ts
+!agents
+!config
+!docs
+!evals
+!plugin
+!rules
+!scripts
+!shared
+!src
+!teams
+!templates
+!test
+!user
+!web
+!workflows
+
+# Private or built files inside the folders above.
+**/node_modules
+**/dist
+**/coverage
+**/data
+**/.claude
+**/.env
+**/.env.*
+**/*.db
+**/*.db-wal
+**/*.db-shm
+user/USER.md
+agents/*/memory
+agents/*/knowledge/papers/pdf
