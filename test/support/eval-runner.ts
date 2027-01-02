@@ -185,7 +185,11 @@ function judging(
   const judgeItem = new JudgeItemUseCase(
     rubrics,
     findAgent,
-    { cachedVerdict: (...key) => deps.store.cachedVerdict(...key) },
+    {
+      cachedVerdict: (...key) => deps.store.cachedVerdict(...key),
+      // Read only for an ended judge task, which these fakes keep none of.
+      realRows: () => [],
+    },
     {
       execute: ({ ref }) => {
         const at = ref.lastIndexOf(":");
@@ -199,7 +203,7 @@ function judging(
     createTask,
     awaitEvalTask,
     // These fakes keep no open judge task to wait on.
-    { openTask: () => null },
+    { openTask: () => null, endedTask: () => null },
   );
   return {
     clock,
@@ -266,6 +270,7 @@ export function judgeSample(
       parts.findAgent,
     ),
     { addResult: (r) => deps.store.addResult(r) },
+    { realRows: () => deps.store.realJudgeRows() },
     parts.judgeItem,
     deps.clock,
     deps.ids,

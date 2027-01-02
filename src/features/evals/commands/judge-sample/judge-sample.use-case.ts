@@ -16,10 +16,12 @@ import {
   sampleSince,
   withGrade,
 } from "../../domain/model/judge-sample.ts";
+import { holdsGrade, WEEKLY_REQUESTER } from "../../domain/model/judge-week.ts";
 import type { JudgeItemPort } from "../../ports/in/judge-item.port.ts";
 import type { JudgeSamplePort } from "../../ports/in/judge-sample.port.ts";
 import type { ListSamplePicksPort } from "../../ports/in/list-sample-picks.port.ts";
 import type { EvalRunRepository } from "../../ports/out/eval-run.repository.ts";
+import type { JudgedItemReader } from "../../ports/out/judged-item.reader.ts";
 import { ListSamplePicksQuery } from "../../queries/list-sample-picks/list-sample-picks.query.ts";
 import { JudgeItemCommand } from "../judge-item/judge-item.command.ts";
 import type { JudgeSampleCommand } from "./judge-sample.command.ts";
@@ -28,6 +30,7 @@ export class JudgeSampleUseCase implements JudgeSamplePort {
   constructor(
     private readonly listSamplePicks: ListSamplePicksPort,
     private readonly evalRuns: Pick<EvalRunRepository, "addResult">,
+    private readonly judgedItems: Pick<JudgedItemReader, "realRows">,
     private readonly judgeItem: JudgeItemPort,
     private readonly clock: Pick<Clock, "now">,
     private readonly ids: Pick<IdGenerator, "shortId">,
@@ -109,14 +112,20 @@ export class JudgeSampleUseCase implements JudgeSamplePort {
         leftUsd,
       ),
     );
-    this.evalRuns.addResult(
-      realRow(
-        g,
-        task.id,
-        `er_${this.ids.shortId()}`,
-        new Date(this.clock.now()).toISOString(),
-      ),
-    );
+    // A task of the weekly judging (ADR 0227) may have its row from it already.
+    const written =
+      g.heldBy?.requestedBy === WEEKLY_REQUESTER &&
+      holdsGrade(this.judgedItems.realRows(), task.id, g);
+    if (!written) {
+      this.evalRuns.addResult(
+        realRow(
+          g,
+          task.id,
+          `er_${this.ids.shortId()}`,
+          new Date(this.clock.now()).toISOString(),
+        ),
+      );
+    }
     return g;
   }
 }

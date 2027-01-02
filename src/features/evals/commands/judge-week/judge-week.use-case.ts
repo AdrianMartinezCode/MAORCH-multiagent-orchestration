@@ -12,7 +12,9 @@ import {
 import { realRow } from "../../domain/model/judge-sample.ts";
 import {
   countWeek,
+  holdsGrade,
   lastFullWeek,
+  leftToItsMaker,
   nextWeekItem,
   WEEKLY_CAP_USD,
   WEEKLY_REQUESTER,
@@ -69,23 +71,25 @@ export class JudgeWeekUseCase implements JudgeWeekPort {
       until,
     );
     const next = nextWeekItem(items);
-    if (!next || weekCapReached(spentUsd)) {
-      this.judgeWeeks.add({
-        week,
-        finishedAt: this.now(),
-        ...countWeek(items),
-      });
-      return;
+    if (next) {
+      const full = weekCapReached(spentUsd + openUsd);
+      const refused = await this.judge(next, until, spentUsd, full);
+      // At the cap the week ends once the next item has no verdict to take.
+      if (!refused || !weekCapReached(spentUsd)) return;
     }
-    await this.judge(next, spentUsd, weekCapReached(spentUsd + openUsd));
+    this.judgeWeeks.add({ week, finishedAt: this.now(), ...countWeek(items) });
   }
 
-  /** With `full`, the open tasks take the rest of the cap: none is started. */
+  /**
+   * With `full`, the cap is taken: no task is started. Answers true when that
+   * left the item without a grade.
+   */
   private async judge(
     { task, rubric, dim }: WeekItem,
+    until: string,
     spentUsd: number,
     full: boolean,
-  ): Promise<void> {
+  ): Promise<boolean> {
     const grade = await this.judgeItem.execute(
       new JudgeItemCommand(
         task.id,
@@ -95,27 +99,33 @@ export class JudgeWeekUseCase implements JudgeWeekPort {
         WEEKLY_REQUESTER,
         WEEKLY_CAP_USD - spentUsd,
         full,
+        until,
       ),
     );
-    if (full && grade.reason === JUDGE_NO_BUDGET) return;
-    if (this.written(task.id, grade)) return;
+    if (full && grade.reason === JUDGE_NO_BUDGET) return true;
+    if (leftToItsMaker(grade, this.clock.now())) return false;
+    if (this.written(task.id, grade, until)) return false;
     this.evalRuns.addResult(
       realRow(grade, task.id, `er_${this.ids.shortId()}`, this.now()),
     );
+    return false;
   }
 
   /** A hand-made sample waiting on the same judge task may have written it. */
-  private written(taskId: string, grade: JudgeGrade): boolean {
-    const failedTask = grade.reason.startsWith(`${JUDGE_TASK_FAILED} `);
-    return this.judgedItems
-      .realRows()
-      .some(
-        (r) =>
-          r.taskId === taskId &&
-          r.grader === grade.grader &&
-          (r.verdict !== "unknown" ||
-            (failedTask && r.reason === grade.reason)),
-      );
+  private written(taskId: string, grade: JudgeGrade, until: string): boolean {
+    const rows = this.judgedItems.realRows();
+    const verdict = rows.some(
+      (r) =>
+        r.taskId === taskId &&
+        r.grader === grade.grader &&
+        r.verdict !== "unknown",
+    );
+    // A task never made has no name: its reason is the same at each try.
+    if (verdict || grade.reason.startsWith(`${JUDGE_TASK_FAILED}:`)) {
+      return verdict;
+    }
+    const later = rows.filter((r) => r.createdAt >= until);
+    return holdsGrade(later, taskId, grade);
   }
 
   private now(): string {

@@ -3,7 +3,11 @@
 // stored judge rows, so only a finished week is stored. Pure.
 import type { RealJudgeRow } from "./eval-result.ts";
 import { weekOf } from "./iso-week.ts";
-import { JUDGE_TASK_FAILED, judgeGraderParts } from "./judge.ts";
+import {
+  JUDGE_TASK_FAILED,
+  type JudgeGrade,
+  judgeGraderParts,
+} from "./judge.ts";
 import type { ItemPick } from "./judge-sample.ts";
 
 /** The requester of the weekly judge tasks: their cost is the week's cap. */
@@ -12,6 +16,35 @@ export const WEEKLY_REQUESTER = "evals:judge-weekly";
 export const WEEKLY_CAP_USD = 5;
 /** Judge tasks an item gets when they fail, before it stays `unknown`. */
 export const WEEKLY_TRIES = 3;
+
+/** How long the call that made a judge task has, after its end, to write its row. */
+export const OWN_ROW_MS = 60_000;
+
+/**
+ * Whether the row of this grade is still the business of the other call that
+ * made its judge task. Past `OWN_ROW_MS` that call is taken to be gone.
+ */
+export const leftToItsMaker = (
+  { heldBy }: Pick<JudgeGrade, "heldBy">,
+  now: number,
+): boolean =>
+  heldBy !== undefined &&
+  heldBy.requestedBy !== WEEKLY_REQUESTER &&
+  (heldBy.endedAt === null || now - Date.parse(heldBy.endedAt) < OWN_ROW_MS);
+
+/** Whether `rows` already hold this very answer on the task. */
+export const holdsGrade = (
+  rows: readonly RealJudgeRow[],
+  taskId: string,
+  grade: Pick<JudgeGrade, "grader" | "verdict" | "reason">,
+): boolean =>
+  rows.some(
+    (r) =>
+      r.taskId === taskId &&
+      r.grader === grade.grader &&
+      r.verdict === grade.verdict &&
+      r.reason === grade.reason,
+  );
 
 /** An ISO week named by its Monday, its bounds and when the next judging starts. */
 export type Week = {

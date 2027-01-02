@@ -25,6 +25,11 @@ export type JudgeGrade = Grade & {
   /** The keys of the cache, null when no judge answered or could be asked. */
   judgeModel: string | null;
   resultHash: string | null;
+  /**
+   * Set when the judge task was another call's: who made it, and when it ended
+   * if it had ended before this call (null when it was still open).
+   */
+  heldBy?: { requestedBy: string; endedAt: string | null };
 };
 
 /** The grade of a rubric no file has. */

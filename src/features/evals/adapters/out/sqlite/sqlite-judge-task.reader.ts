@@ -1,6 +1,7 @@
 import type Database from "better-sqlite3";
 import { JUDGE_BUDGET_USD } from "../../../domain/model/judge.ts";
 import type {
+  EndedJudgeTask,
   JudgeSpend,
   JudgeTaskReader,
   OpenJudgeTask,
@@ -36,6 +37,21 @@ export class SqliteJudgeTaskReader implements JudgeTaskReader {
          ORDER BY created_at DESC, rowid DESC LIMIT 1`,
       )
       .get(agent, input) as OpenJudgeTask | undefined;
+    return row ?? null;
+  }
+
+  endedTask(
+    agent: string,
+    input: string,
+    since: string,
+  ): EndedJudgeTask | null {
+    const row = this.db
+      .prepare(
+        `SELECT id, requested_by AS requestedBy, updated_at AS endedAt FROM tasks
+         WHERE agent = ? AND input = ? AND created_at >= ? AND state NOT IN ${OPEN}
+         ORDER BY created_at DESC, rowid DESC LIMIT 1`,
+      )
+      .get(agent, input, since) as EndedJudgeTask | undefined;
     return row ?? null;
   }
 }

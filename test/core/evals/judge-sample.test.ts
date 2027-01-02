@@ -69,6 +69,7 @@ function setup(candidates: SampleCandidate[], rows: RealJudgeRow[] = []) {
   const useCase = new JudgeSampleUseCase(
     picks,
     evalRuns,
+    { realRows: () => [] },
     judge,
     clock,
     new ShortIds(),

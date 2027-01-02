@@ -220,6 +220,7 @@ export function evalRunsModule(deps: EvalRunsModuleDeps): {
       judgeSample: new JudgeSampleUseCase(
         listSamplePicks,
         evalRuns,
+        judgedItems,
         judgeItem,
         clock,
         ids,

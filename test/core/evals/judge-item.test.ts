@@ -53,7 +53,7 @@ function setup() {
   const useCase = new JudgeItemUseCase(
     new FakeRubrics(),
     findAgent,
-    { cachedVerdict: () => cache.hit },
+    { cachedVerdict: () => cache.hit, realRows: () => [] },
     getItem,
     createTask,
     awaitTask,
@@ -62,6 +62,7 @@ function setup() {
         open.asked.push([agent, input]);
         return open.task;
       },
+      endedTask: () => null,
     },
   );
   const run = (rubric = "clarity", leftUsd?: number, startNone?: boolean) =>

@@ -265,6 +265,7 @@ function server(by = "week", rubricsUsed = rubrics) {
   const sample = new JudgeSampleUseCase(
     picks,
     repos.evalRuns,
+    repos.judgedItems,
     judgeItem,
     clock,
     ids,
@@ -587,5 +588,123 @@ describe("JudgeWeekUseCase", () => {
     await ticks(46);
     expect(made).toHaveLength(45);
     expect(week()).toMatchObject({ items: 45, done: 45 });
+  });
+});
+
+/** Starts a call that waits on its judge task and is not released by this. */
+async function startHeld<T>(
+  call: () => Promise<T>,
+): Promise<{ done: Promise<T> }> {
+  hold = true;
+  const done = call();
+  await flush();
+  return { done };
+}
+
+/** The first judge task ends with no one to write its row. */
+function endJudgeTask(state: "completed" | "failed" = "completed"): string {
+  hold = false;
+  const { id } = db
+    .prepare("SELECT id FROM tasks WHERE id LIKE 't_judge_%' ORDER BY rowid")
+    .get() as { id: string };
+  db.prepare(
+    "UPDATE tasks SET state = ?, cost_usd = ?, result = ?, updated_at = ? WHERE id = ?",
+  ).run(
+    state,
+    state === "completed" ? costUsd : 0,
+    state === "completed"
+      ? JSON.stringify({ reasoning: "ok", verdict: "pass" })
+      : null,
+    now(),
+    id,
+  );
+  return id;
+}
+
+describe("a judge task that ended with no row", () => {
+  it("has its verdict written by the next weekly call, and is not made again", async () => {
+    seed("a");
+    await startHeld(server().tick); // the server stops while this one waits
+    endJudgeTask();
+    await server().tick();
+    expect(made).toEqual(["a"]);
+    expect(rows()).toMatchObject([{ task_id: "a", verdict: "pass" }]);
+  });
+
+  it("gets an unknown row when it failed, and is tried again the call after", async () => {
+    seed("a");
+    await startHeld(server().tick);
+    const id = endJudgeTask("failed");
+    const on = server();
+    await on.tick();
+    expect(made).toEqual(["a"]);
+    expect(rows()).toMatchObject([
+      { verdict: "unknown", reason: `judge task ${id} failed` },
+    ]);
+    await on.tick();
+    expect(made).toEqual(["a", "a"]);
+  });
+
+  it("has its verdict written at the week's cap, where no task is started", async () => {
+    seed("a");
+    seed("b");
+    await startHeld(server().tick);
+    endJudgeTask();
+    spent(4.99);
+    const on = server();
+    await on.tick();
+    expect(rows()).toMatchObject([{ task_id: "a", verdict: "pass" }]);
+    await on.tick();
+    expect(made).toEqual(["a"]);
+    expect(week()).toMatchObject({ items: 2, done: 1, failed: 0 });
+  });
+
+  it("gets one row, the weekly one, when the weekly wait ends before a hand sample's", async () => {
+    seed("a");
+    const tick = await startHeld(server().tick);
+    const hand = await startHeld(server("hand").hand);
+    hold = false;
+    held[0]?.();
+    await tick.done;
+    held[1]?.();
+    await expect(hand.done).resolves.toMatchObject({ judged: 1 });
+    expect(made).toEqual(["a"]);
+    expect(rows().map((r) => r.id)).toEqual([
+      expect.stringMatching(/^er_week_/),
+    ]);
+  });
+
+  it("is left to the hand sample that made it when the weekly wait ends first", async () => {
+    seed("a");
+    const hand = await startHeld(server("hand").hand);
+    const tick = await startHeld(server().tick);
+    hold = false;
+    held[1]?.();
+    await tick.done;
+    expect(rows()).toEqual([]);
+    held[0]?.();
+    await hand.done;
+    expect(made).toEqual(["a"]);
+    expect(rows().map((r) => r.id)).toEqual([
+      expect.stringMatching(/^er_hand_/),
+    ]);
+  });
+
+  it("is taken over from a hand sample that never wrote, 60 s after its end", async () => {
+    seed("a");
+    await startHeld(server("hand").hand);
+    endJudgeTask();
+    const on = server();
+    clock.time += 59_000;
+    await on.tick();
+    expect(rows()).toEqual([]);
+    expect(made).toEqual(["a"]);
+
+    clock.time += 60_000;
+    await on.tick();
+    expect(rows()).toMatchObject([
+      { id: expect.stringMatching(/^er_week_/), verdict: "pass" },
+    ]);
+    expect(made).toEqual(["a"]);
   });
 });

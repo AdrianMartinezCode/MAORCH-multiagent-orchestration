@@ -25,7 +25,10 @@ import {
 import type { AwaitEvalTaskPort } from "../../ports/in/await-eval-task.port.ts";
 import type { GetEvalItemPort } from "../../ports/in/get-eval-item.port.ts";
 import type { JudgeItemPort } from "../../ports/in/judge-item.port.ts";
-import type { JudgeTaskReader } from "../../ports/out/judge-task.reader.ts";
+import type {
+  JudgeTaskReader,
+  OpenJudgeTask,
+} from "../../ports/out/judge-task.reader.ts";
 import type { JudgedItemReader } from "../../ports/out/judged-item.reader.ts";
 import type { RubricRepository } from "../../ports/out/rubric.repository.ts";
 import { GetEvalItemQuery } from "../../queries/get-eval-item/get-eval-item.query.ts";
@@ -36,15 +39,21 @@ export class JudgeItemUseCase implements JudgeItemPort {
   constructor(
     private readonly rubrics: RubricRepository,
     private readonly findAgent: FindAgentPort,
-    private readonly judgedItems: Pick<JudgedItemReader, "cachedVerdict">,
+    private readonly judgedItems: Pick<
+      JudgedItemReader,
+      "cachedVerdict" | "realRows"
+    >,
     private readonly getEvalItem: GetEvalItemPort,
     private readonly createTask: CreateTaskPort,
     private readonly awaitEvalTask: AwaitEvalTaskPort,
-    private readonly judgeTasks: Pick<JudgeTaskReader, "openTask">,
+    private readonly judgeTasks: Pick<
+      JudgeTaskReader,
+      "openTask" | "endedTask"
+    >,
   ) {}
 
   async execute(command: JudgeItemCommand): Promise<JudgeGrade> {
-    const { taskId, dim, requestedBy } = command;
+    const { taskId, dim, requestedBy, endedSince } = command;
     const rubric = this.rubrics.find(command.rubric);
     if (!rubric) return noRubric(command.rubric, dim);
     const grader = `judge:${rubric.name}@${rubric.sha}`;
@@ -73,7 +82,10 @@ export class JudgeItemUseCase implements JudgeItemPort {
     if (reused) return { ...keys, cached: true, ...reused };
 
     const budgetUsd = judgeBudget(command.leftUsd);
-    if (budgetUsd <= 0) return unknown(JUDGE_NO_BUDGET);
+    // A task that has ended is read without budget: it costs nothing more.
+    if (budgetUsd <= 0 && endedSince === undefined) {
+      return unknown(JUDGE_NO_BUDGET);
+    }
     // The judge gets the whole item in its input and answers in text (it has no tools).
     let item: EvalItem;
     try {
@@ -85,11 +97,14 @@ export class JudgeItemUseCase implements JudgeItemPort {
       return unknown(`item: ${err.message}`);
     }
     const input = judgeInput(item);
-    // A task already open on this very input is waited on, not made again.
+    // A task already open on this very input is waited on, not made again, and
+    // so is one that ended with no one left to write its row.
     const open = this.judgeTasks.openTask(JUDGE_TARGET, input);
-    let task = open;
+    const ended = open ? null : this.unrecorded(input, endedSince);
+    const held = open ?? ended;
+    let task: OpenJudgeTask | null = held;
     if (!task) {
-      if (command.startNone) return unknown(JUDGE_NO_BUDGET);
+      if (command.startNone || budgetUsd <= 0) return unknown(JUDGE_NO_BUDGET);
       try {
         const { id } = await this.createTask.execute(
           new CreateTaskCommand(
@@ -117,8 +132,17 @@ export class JudgeItemUseCase implements JudgeItemPort {
     // A run that ends on its budget or an error records no cost, so it is
     // charged its whole budget: the caps must not be passed unseen.
     const spent = completed ? snap.costUsd : Math.max(snap.costUsd, budgetUsd);
-    // The cost of a task that was already open is not this call's.
-    const cost = { created: !open, costUsd: open ? 0 : spent };
+    // The cost of a task another call made is not this call's.
+    const cost = {
+      created: !held,
+      costUsd: held ? 0 : spent,
+      ...(held && {
+        heldBy: {
+          requestedBy: held.requestedBy,
+          endedAt: ended?.endedAt ?? null,
+        },
+      }),
+    };
     if (!completed) {
       return {
         ...unknown(`${JUDGE_TASK_FAILED} ${task.id} ${snap.state}`),
@@ -132,5 +156,17 @@ export class JudgeItemUseCase implements JudgeItemPort {
       verdict: parsed.verdict,
       reason: parsed.reasoning,
     };
+  }
+
+  /** The ended task on this input, unless a row already counts its failure. */
+  private unrecorded(input: string, since: string | undefined) {
+    if (since === undefined) return null;
+    const ended = this.judgeTasks.endedTask(JUDGE_TARGET, input, since);
+    if (!ended) return null;
+    const failure = `${JUDGE_TASK_FAILED} ${ended.id} `;
+    const counted = this.judgedItems
+      .realRows()
+      .some((r) => r.reason?.startsWith(failure));
+    return counted ? null : ended;
   }
 }
