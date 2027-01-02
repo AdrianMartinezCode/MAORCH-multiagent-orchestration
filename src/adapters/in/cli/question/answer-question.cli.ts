@@ -16,7 +16,9 @@ export const answerQuestionCli: CliCommand = {
       new AnswerQuestionCommand(id, text),
     );
     ctx.out(
-      `answered ${question.id}: ${question.agent} gets "${question.answer}"`,
+      question.quiet
+        ? `answered ${question.id}: "${question.answer}" (no message to ${question.agent})`
+        : `answered ${question.id}: ${question.agent} gets "${question.answer}"`,
     );
   },
 };

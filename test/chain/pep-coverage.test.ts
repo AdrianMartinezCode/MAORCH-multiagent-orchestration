@@ -312,6 +312,10 @@ const EFFECT_WRITERS: Record<string, string> = {
     "the server's labelling dispatcher and the operator's command create eval-labeller's tasks; no agent asks for one, and the labeller accepts no caller's create_task (L2)",
   "src/features/evals/commands/dispatch-labelling/dispatch-labelling.use-case.ts":
     "the server's labelling dispatcher cancels a labelling task that asked a question, which nobody can answer (L2)",
+  "src/features/workflows/adapters/out/core/core-node-task.gateway.ts":
+    "the engine of workflow runs creates a node's task only after the gate allowed it as the owner's create_task, or the human approved that one; it cancels and taints only tasks of its own runs and their owner (ADR 0221)",
+  "src/features/workflows/domain/model/engine-plan.ts":
+    "pure: it lists what the engine is to send, and writes nothing (ADR 0221)",
 };
 const EFFECT_WRITE =
   /outgoing\.push\(|taskOps\.push\(|effects\.push\(|(?:applyTaskChanges|changeTasks)\s*\.execute\(|session\.call\(|tool\.run\(/;

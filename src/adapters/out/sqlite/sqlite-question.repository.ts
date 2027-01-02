@@ -25,7 +25,10 @@ const toQuestion = (r: Row): Question => ({
   id: r.id,
   agent: r.agent,
   thread: r.thread,
-  messageId: r.message_id,
+  // An empty message_id is a question with no message: a quiet one.
+  ...(r.message_id === ""
+    ? { quiet: true as const }
+    : { messageId: r.message_id }),
   question: r.question,
   options: JSON.parse(r.options_json),
   multiple: r.multiple === 1,
@@ -61,7 +64,7 @@ const toRow = (q: Question): Row => ({
   id: q.id,
   agent: q.agent,
   thread: q.thread,
-  message_id: q.messageId,
+  message_id: q.messageId ?? "",
   question: q.question,
   options_json: JSON.stringify(q.options),
   multiple: q.multiple ? 1 : 0,

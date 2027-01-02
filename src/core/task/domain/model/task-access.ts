@@ -8,8 +8,10 @@ import type { DomainError } from "../../../shared/domain.error.ts";
 import { NotTaskAgentError } from "../errors/not-task-agent.error.ts";
 import { SelfTaskError } from "../errors/self-task.error.ts";
 import { TaskStateError } from "../errors/task-state.error.ts";
+import { TaskWaitsOnAnswerError } from "../errors/task-waits-on-answer.error.ts";
 import { TaskWaitsOnHumanError } from "../errors/task-waits-on-human.error.ts";
 import { Task } from "./task.ts";
+import { openQuietQuestion, type TaskEvent } from "./task-event.ts";
 
 export function createRefusal(
   agent: AgentId,
@@ -26,6 +28,20 @@ export function updateRefusal(
   if (!task || task.agent !== actor) return new NotTaskAgentError();
   return Task.isFinal(task.state)
     ? new TaskStateError(task.id, task.state)
+    : null;
+}
+
+/**
+ * A task waiting on a quiet question is neither asked about again nor completed
+ * by its agent, which may still fail it. `events` holds its `task.state` events.
+ */
+export function quietRefusal(
+  taskId: string,
+  state: "input-required" | "completed" | "failed",
+  events: readonly TaskEvent[],
+): DomainError | null {
+  return state !== "failed" && openQuietQuestion(events) !== undefined
+    ? new TaskWaitsOnAnswerError(taskId)
     : null;
 }
 
