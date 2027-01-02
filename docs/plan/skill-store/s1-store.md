@@ -142,6 +142,7 @@ The roots are found from the project's definitions folder, not the working direc
 - Setting `seedHash` with the draft stops the next start from making the same draft again.
 - A seed that is gone changes nothing.
 - A broken seed is reported and skipped.
+- `sync-seed-skills` writes by itself with `checkedWrite`, since the commands carry no `seedHash`.
 - The sync runs in `onStart`, never stops the start, and logs only changes and problems, as `sync-defaults.ts` does.
 
 ### CLI
@@ -151,7 +152,7 @@ skills list [--scope <s>] [--tag <t>] [--agent <id>] [--drafts] [--all] [--json]
 skills show <ref> [--file <path>] [--json]
 skills versions <ref> [--json]
 skills add <folder> [--scope <s>] [--tags a,b] [--draft]
-skills change <name> <folder> --why <text> [--base <n>] [--draft]
+skills change <name> <folder> --why <text> [--base <n>] [--scope <s>] [--draft]
 skills publish|reject <name>@<n>      publish an older one to roll back
 skills archive|restore <name>
 skills tag <name> <tags>
@@ -159,6 +160,7 @@ skills export [<name>] --to <dir>
 skills sync
 ```
 
+- `add` takes the name from `SKILL.md`. `--base` is the latest version when left out.
 - `export` writes only published `global` skills. It refuses to overwrite a folder whose text differs unless `--force` is given.
 - `--to` is required until S3, because a folder in `skills/` would hide the real seed in `agents/`.
 
