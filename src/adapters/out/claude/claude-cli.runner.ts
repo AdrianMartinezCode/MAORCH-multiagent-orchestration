@@ -20,6 +20,7 @@ import type { TaskRepository } from "../../../core/task/ports/out/task.repositor
 import type { TurnResult } from "../../../core/turn/domain/model/turn.ts";
 import type { TurnMetrics } from "../../../core/turn/domain/model/turn-metrics.ts";
 import type { SessionRepository } from "../../../core/turn/ports/out/session.repository.ts";
+import type { TurnBlocks } from "../../../features/types.ts";
 import { DEFAULT_TIMEOUT_MS } from "../headless/default-timeout.ts";
 import { errorMessage } from "../headless/error-message.ts";
 import { type Prepared, prepareTurn } from "../headless/prepare-turn.ts";
@@ -49,6 +50,8 @@ export type ClaudeCliSettings = {
   port: number;
   /** Where agent worktrees live, e.g. `data/worktrees`. */
   worktreesDir: string;
+  /** What a turn's prompt takes from stored state. */
+  turnBlocks?: TurnBlocks;
   /** Path of the `claude` binary; tests pass a fake. */
   bin?: string;
   timeoutMs?: number;
@@ -108,6 +111,7 @@ export class ClaudeCliRunner implements AgentRunner {
         this.tasks,
         this.settings.worktreesDir,
         taskEffort,
+        this.settings.turnBlocks,
       );
       const { spec, workdir } = prepared;
       turn = this.turns.open({ agent, message, workdir });

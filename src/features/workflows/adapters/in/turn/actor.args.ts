@@ -20,7 +20,17 @@ import { graphLines, type JsonGraph } from "../cli/format.cli.ts";
 /** The top task of a thread that is no task: no ephemeral shape is of it. */
 const NO_TASK = "-";
 
-export function requesterOf(ctx: ChainContext) {
+/** What it takes to know who looks; a turn's prompt has no chain context. */
+export type Looking = {
+  tasks: Pick<ChainContext["tasks"], "findThreadTask" | "findTaskChain">;
+  features: Pick<ChainContext["features"], "memory">;
+  trigger: { thread: string };
+  spec: ChainContext["spec"];
+  agent: { memoryRoot: string };
+  thread: { tainted?: boolean };
+};
+
+export function requesterOf(ctx: Looking) {
   const task = ctx.tasks.findThreadTask.execute(
     new FindThreadTaskQuery(ctx.trigger.thread),
   );

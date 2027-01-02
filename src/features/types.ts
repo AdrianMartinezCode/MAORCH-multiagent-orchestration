@@ -176,6 +176,17 @@ export type TurnContext = {
   pluginAgentsOf: (workspace: string) => PluginAgentInfo[] | null;
 };
 
+/**
+ * What a turn's prompt takes from stored state: `standing` goes with the
+ * features' context, and `now`, which changes, with the turn's own context, so
+ * that the prompt cache holds.
+ */
+export type TurnBlocks = (turn: {
+  spec: AgentSpec;
+  thread: string;
+  memoryRoot: string;
+}) => { standing: string; now: string };
+
 /** A plugin agent as another agent's context lists it. */
 export type PluginAgentInfo = { id: string; description: string };
 
