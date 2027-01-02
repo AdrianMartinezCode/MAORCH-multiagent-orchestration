@@ -30,6 +30,7 @@ import type { RecordTaskEventPort } from "../core/task/ports/in/record-task-even
 import type { WaitForTaskPort } from "../core/task/ports/in/wait-for-task.port.ts";
 import type { WorkflowRepository } from "../core/workflow/ports/out/workflow.repository.ts";
 import { installFeatures } from "../features/adapter-registry.ts";
+import { WorkflowsInvestigationRunGateway } from "../features/evals/adapters/out/workflows/workflows-investigation-run.gateway.ts";
 import { evalsModule } from "../features/evals/index.ts";
 import { feedbackModule } from "../features/feedback/index.ts";
 import type { NoteReviewerGateway } from "../features/feedback/ports/out/note-reviewer.gateway.ts";
@@ -221,10 +222,14 @@ export function featureUseCases(deps: FeatureUseCasesDeps): FeatureUseCases {
     }),
     evals: evalsModule({
       ...deps,
-      investigationRun: deps.offersWorkflowTool && {
-        start: runs.start,
-        offers: deps.offersWorkflowTool,
-      },
+      investigationRun:
+        deps.offersWorkflowTool &&
+        new WorkflowsInvestigationRunGateway(
+          runs.start,
+          unitOfWork,
+          deps.offersWorkflowTool,
+          (line) => console.error(line),
+        ),
       evalRuns: store.evalRuns,
       evalTasks: store.evalTasks,
       evalLabels: store.evalLabels,

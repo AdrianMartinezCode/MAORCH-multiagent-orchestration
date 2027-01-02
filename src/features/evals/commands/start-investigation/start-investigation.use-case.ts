@@ -20,7 +20,6 @@ import {
   investigationParameters,
   investigationRunInput,
 } from "../../domain/model/investigation.ts";
-import type { Report } from "../../domain/model/report.ts";
 import type {
   StartedInvestigation,
   StartInvestigationPort,

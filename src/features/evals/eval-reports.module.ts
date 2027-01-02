@@ -15,8 +15,6 @@ import { ConcludeEvalRunUseCase } from "./commands/conclude-eval-run/conclude-ev
 import { OpenReportUseCase } from "./commands/open-report/open-report.use-case.ts";
 import { ProposeChangesUseCase } from "./commands/propose-changes/propose-changes.use-case.ts";
 import { RecordFindingUseCase } from "./commands/record-finding/record-finding.use-case.ts";
-import type { StartServerRunPort } from "../workflows/ports/in/start-server-run.port.ts";
-import { WorkflowsInvestigationRunGateway } from "./adapters/out/workflows/workflows-investigation-run.gateway.ts";
 import { StartInvestigationUseCase } from "./commands/start-investigation/start-investigation.use-case.ts";
 import type { CloseReportPort } from "./ports/in/close-report.port.ts";
 import type { ConcludeEvalRunPort } from "./ports/in/conclude-eval-run.port.ts";
@@ -31,6 +29,7 @@ import type { RecordFindingPort } from "./ports/in/record-finding.port.ts";
 import type { EvalRunRepository } from "./ports/out/eval-run.repository.ts";
 import type { EvalTaskReader } from "./ports/out/eval-task.reader.ts";
 import type { FindingRepository } from "./ports/out/finding.repository.ts";
+import type { InvestigationRunGateway } from "./ports/out/investigation-run.gateway.ts";
 import type { ProposalRepository } from "./ports/out/proposal.repository.ts";
 import type { ReportRepository } from "./ports/out/report.repository.ts";
 import { FindTargetUseCase } from "./queries/find-target/find-target.use-case.ts";
@@ -74,13 +73,8 @@ export type EvalReportsModuleDeps = {
   ids: IdGenerator;
   clock: Pick<Clock, "now">;
   events?: EventPublisher | undefined;
-  /** The workflows' start, and who is offered the `workflow` tool. */
-  investigationRun?:
-    | {
-        readonly start: StartServerRunPort;
-        readonly offers: (agent: string) => boolean;
-      }
-    | undefined;
+  /** Makes an investigation a workflow run; without it, a plain task. */
+  investigationRun?: InvestigationRunGateway | undefined;
 };
 
 /** The use cases of reports, findings and proposals. */
@@ -103,13 +97,7 @@ export function evalReportsModule(deps: EvalReportsModuleDeps): {
         findAgent,
         applyTaskChanges,
         ids,
-        deps.investigationRun &&
-          new WorkflowsInvestigationRunGateway(
-            deps.investigationRun.start,
-            unitOfWork,
-            deps.investigationRun.offers,
-            (line) => console.error(line),
-          ),
+        deps.investigationRun,
       ),
       ids,
       clock,

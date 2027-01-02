@@ -5,8 +5,8 @@ import {
   ServerStartRunCommand,
   StartRunCommand,
 } from "../../../src/features/workflows/commands/start-run/start-run.command.ts";
-import type { Shape } from "../../../src/features/workflows/domain/model/shape.ts";
 import { statusLines } from "../../../src/features/workflows/domain/model/run-status.ts";
+import type { Shape } from "../../../src/features/workflows/domain/model/shape.ts";
 import { GetRunQuery } from "../../../src/features/workflows/queries/get-run/get-run.query.ts";
 import { runWorld } from "./support/engine-fakes.ts";
 import { edge, endStep, step, type World } from "./support/engine-run.ts";
@@ -38,9 +38,7 @@ function system(
 }
 
 const start = (w: World, task = "t1", agent = "builder") =>
-  w.start.execute(
-    new ServerStartRunCommand({ agent, task }, "sys-flow", {}),
-  );
+  w.start.execute(new ServerStartRunCommand({ agent, task }, "sys-flow", {}));
 
 const said = (answer: ReturnType<typeof start>) => JSON.stringify(answer);
 
@@ -58,9 +56,9 @@ describe("a run that the server starts", () => {
     expect(w.runs.graphs(run.id)[0]).toMatchObject({ by: "server" });
     const record = w.getRun.execute(new GetRunQuery(run.id, "human"));
     expect(record.startedBy).toBe("server");
-    expect(
-      statusLines(record, [], { agent: "builder", task: "t1" }),
-    ).toContain("Started by the server.");
+    expect(statusLines(record, [], { agent: "builder", task: "t1" })).toContain(
+      "Started by the server.",
+    );
   });
 
   it("needs no approval above the limit", () => {
