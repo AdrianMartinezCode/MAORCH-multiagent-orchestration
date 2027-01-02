@@ -42,7 +42,7 @@ Hashing and YAML are not domain work. They go behind `SkillContentGateway.read(f
 
 ### Tables
 
-One feature migration, **34**, in `src/features/skills/adapters/out/sqlite/migration.ts`.
+One feature migration, **35**, in `src/features/skills/adapters/out/sqlite/migration.ts`.
 
 | Table | Columns |
 |---|---|
