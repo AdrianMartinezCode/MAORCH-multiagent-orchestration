@@ -8,13 +8,14 @@ import { desktopEntry } from "../src/adapters/in/cli/external-caller/add-externa
 import { APPROVALS_EXTERNAL } from "../src/adapters/in/mcp/approval/approval.tools.ts";
 import { externalTools } from "../src/adapters/in/mcp/external.ts";
 import { runStdioBridge } from "../src/adapters/in/mcp/stdio-bridge.ts";
+import { noticeInstructions } from "../src/adapters/in/mcp/subscription/notice-instructions.ts";
 import { NOTICE_TOOLS } from "../src/adapters/in/mcp/subscription/subscription.tools.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import { systemClock } from "./clock.ts";
 import { Harness, text } from "./harness.ts";
 import { prolog } from "./prolog.ts";
 import { createApp } from "./support/app.ts";
-import { addExternal } from "./support/externals.ts";
+import { addExternal, trustExternal } from "./support/externals.ts";
 
 const BASE = "http://127.0.0.1:7777";
 let h: Harness;
@@ -152,6 +153,24 @@ describe("stdio bridge (ADR 0072)", () => {
     expect(h.store.subscriptions.list(who).map((s) => s.target)).toEqual([
       `task:${created.task_id}`,
     ]);
+  });
+
+  it("tells a trusted caller its relays reach the agent at once (ADR 0223)", async () => {
+    const { token } = addExternal(h.store.externals, "desk");
+    trustExternal(h.store, "desk", true);
+    const text = (await bridged(token)).getInstructions();
+    expect(text).toContain("reaches the agent at once");
+    expect(text).not.toContain("they confirm it on the page");
+  });
+
+  it("starts with the untrusted text when the server cannot be reached (ADR 0223)", async () => {
+    const { token } = addExternal(h.store.externals, "desk");
+    trustExternal(h.store, "desk", true);
+    const down = async () => {
+      throw new TypeError("fetch failed");
+    };
+    const client = await bridged(token, down, "sess-1");
+    expect(client.getInstructions()).toBe(noticeInstructions("sess-1"));
   });
 
   it("says when the token is refused or the server is down", async () => {

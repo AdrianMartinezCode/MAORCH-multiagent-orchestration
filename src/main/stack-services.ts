@@ -133,6 +133,7 @@ export async function stackServices(core: StackCore, opts: StackOptions) {
     listTasks: tasks.listTasks,
     listPendingApprovals: approvals.listPending,
     listPendingQuestions: tasks.listPendingQuestions,
+    checkAnswerTrust: tasks.checkAnswerTrust,
   });
   const worktreesDir =
     opts.claude?.worktreesDir ?? defaultWorktreesDir(agentsDir);

@@ -105,19 +105,21 @@ Find plus fix in one task is at most $45: a medium hunt fixes what fits below th
 | `shapes archive <ref>`, `shapes restore <ref>` | Takes a shape out of use, or back in |
 | `shapes defaults [on\|off [<name>]]` | The default shapes and their switches |
 | `shapes runs [--shape <id>] [--task <id>] [--all]` | The 20 newest runs, `*` on the open ones |
+| `shapes use` | How many runs each agent owned: of a stored shape, adapted, drawn; and the persistent shapes it kept |
 | `shapes run <id>` | One whole run: every revision, attempt, output and error, nothing cut |
 | `shapes decide <run> <step> take\|again\|skip\|end\|fail [<outcome>] [--item <n>] [--outputs <json>]` | Decides on a step that waits. `<outcome>` goes with `take`. Your decision is also the approval that the step may need |
 | `shapes revise <run> [--file <graph.json>] [--budget <usd>] [--reason <text>]` | Changes an open run: its whole graph, its budget, or both |
 | `shapes cancel-run <id> [--reason <text>]` | Cancels a run and its tasks |
 
-`list`, `show`, `defaults`, `runs` and `run` take `--json`.
+`list`, `show`, `defaults`, `runs`, `use` and `run` take `--json`.
 
 `pnpm cli workflows [--json]` lists workflows by name: how many steps each has, who recommends it, and the recommended names that no shape has.
 
 ## Routes
 
-- **Shapes:** `GET /api/workflow-shapes?status=` (`active` by default, `all`), `GET /api/workflow-shapes/:ref?version=`, `POST /api/workflow-shapes` (`shape`, `scope?`), `PUT /api/workflow-shapes/:ref` (`version`, `shape`), `POST /api/workflow-shapes/:ref/archive` and `/restore`, `GET` and `POST /api/workflow-shapes/defaults` (`on`, `name?`). A refusal is a 400 with `problems: [{at, problem}]`, a stale version a 409.
-- **Runs:** `GET /api/workflow-runs?task=&limit=` (20 by default), `GET /api/workflow-runs/:id`, `POST /api/workflow-runs/:id/cancel` (`reason?`), `POST /api/workflow-runs/:id/decide` (`node`, `item?`, `decision`, `on` and `outputs?` with `take`), `POST /api/workflow-runs/:id/revise` (`graph?`, `parameters?`, `budget_usd?`, `reason?`; one of the first three). The types are in `src/contract/runs.ts`. An unknown run is a 404, a refused decision or revision a 400.
+- **Shapes:** `GET /api/workflow-shapes?status=` (`active` by default, `all`), `GET /api/workflow-shapes/:ref?version=`, `GET /api/workflow-shapes/:ref/versions`, `POST /api/workflow-shapes` (`shape`, `scope?`), `PUT /api/workflow-shapes/:ref` (`version`, `shape`), `POST /api/workflow-shapes/:ref/archive` and `/restore`, `GET` and `POST /api/workflow-shapes/defaults` (`on`, `name?`). A refusal is a 400 with `problems: [{at, problem}]`, a stale version a 409.
+- **Runs:** `GET /api/workflow-runs?task=&shape=&before=&limit=` (20 by default; `before` is the last run already shown), `GET /api/workflow-runs/:id`, `POST /api/workflow-runs/:id/cancel` (`reason?`), `POST /api/workflow-runs/:id/decide` (`node`, `item?`, `decision`, `on` and `outputs?` with `take`), `POST /api/workflow-runs/:id/revise` (`graph?`, `parameters?`, `budget_usd?`, `reason?`; one of the first three). The types are in `src/contract/runs.ts`. An unknown run is a 404, a refused decision or revision a 400.
+- **Live:** `GET /api/events` sends `workflow_run_changed` when a run or one of its steps changed ([fields](../plan/workflow-graphs/w8-proof.md#reads-for-the-new-page)).
 - **The page:** the Workflows view reads `GET /api/workflows` and `GET /api/workflows/:name`, which are filled from shapes and runs ([Web page](web-page.md)).
 
 ## Old workflows and plans

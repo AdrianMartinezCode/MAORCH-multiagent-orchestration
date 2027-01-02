@@ -3,6 +3,7 @@ import { ProposeAnswerCommand } from "../../../src/core/question/commands/propos
 import { ProposeAnswerUseCase } from "../../../src/core/question/commands/propose-answer/propose-answer.use-case.ts";
 import { InvalidAnswerError } from "../../../src/core/question/domain/errors/invalid-answer.error.ts";
 import { PendingQuestionNotFoundError } from "../../../src/core/question/domain/errors/pending-question-not-found.error.ts";
+import { QuestionAlreadyAnsweredError } from "../../../src/core/question/domain/errors/question-already-answered.error.ts";
 import type {
   Question,
   QuestionAnswer,
@@ -128,7 +129,18 @@ const refused = [
 ] as const;
 
 it.each([
-  ["an answered question", setup.bind(null, { status: "answered" })],
+  [
+    "a question dismissed with its thread",
+    setup.bind(null, { status: "answered", answeredBy: "cancel" }),
+  ],
+  [
+    "an answered question outside the caller's trees",
+    setup.bind(
+      null,
+      { status: "answered", answeredBy: "human", answeredAt: AT },
+      { getTaskError: new TaskNotFoundError("t_1") },
+    ),
+  ],
   ["a thread of no task", setup.bind(null, { thread: "chat" })],
   ["an ended thread", setup.bind(null, {}, { ended: "cancelled" })],
   [
@@ -138,6 +150,16 @@ it.each([
 ])("refuses %s as not the caller's", (_name, make) => {
   const s = make();
   expect(refusal(() => s.propose())).toEqual(refused);
+  expect(s.repo.get("q1")?.proposal).toBeUndefined();
+  expect(s.events.emitted).toEqual([]);
+});
+
+it("says by whom and when an answered question of the caller's was answered", () => {
+  const s = setup({ status: "answered", answeredBy: "human", answeredAt: AT });
+  expect(refusal(() => s.propose())).toEqual([
+    QuestionAlreadyAnsweredError,
+    `question q1 was already answered by the human at ${AT}`,
+  ]);
   expect(s.repo.get("q1")?.proposal).toBeUndefined();
   expect(s.events.emitted).toEqual([]);
 });

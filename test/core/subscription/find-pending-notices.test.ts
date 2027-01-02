@@ -47,6 +47,18 @@ describe("FindPendingNotices", () => {
     });
   });
 
+  it("tells a trusted session to ask the human here", () => {
+    const w = world({ trusted: true });
+    w.task("t_1");
+    w.follow("task:t_1");
+    w.questions.add(aQuestion({ thread: "task:t_1" }));
+    expect(lines(w)).toEqual([
+      expect.stringMatching(
+        /\(the human trusts this session: ask them here and relay their answer with answer_question q1, which reaches the agent at once; they can also answer on the page at \/tasks\/t_1 or with pnpm cli answer q1\)$/,
+      ),
+    ]);
+  });
+
   it("tells only of the caller's own task trees", () => {
     const w = world();
     w.task("t_1");
