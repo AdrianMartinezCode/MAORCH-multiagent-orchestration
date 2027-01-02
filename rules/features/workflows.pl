@@ -3,6 +3,13 @@
 % allowed, and the tool says whether it exists (ADR 0110).
 :- discontiguous feature_rule/5.
 
+% workflow(Op, [Reach, Content]): the tool on workflow shapes. Reach is worked
+% out in code: read, ephemeral, project (the agent's own) or wide (global or a
+% plugin). Only a wide write asks the human; the content is in the action, so a
+% grant covers that one shape.
+feature_rule(workflows, _, workflow(_, [Reach, _]), ask, 'workflow_wide_scope/2') :-
+    atom_string(wide, Reach), !.
+feature_rule(workflows, _, workflow(_, _), allow, 'workflow/2') :- !.
 feature_rule(workflows, Agent, read_workflow(W), D, 'own_workflow/2') :- !,
     ( workflow_root(W, Root), own_workflow(Agent, Root) -> D = allow ; D = deny ).
 

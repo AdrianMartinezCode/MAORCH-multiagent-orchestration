@@ -33,8 +33,9 @@ export class PersistShapeUseCase implements PersistShapePort {
     return this.unitOfWork.run(() => this.persist(command));
   }
 
-  private persist({ by, ref, name, scope }: PersistShapeCommand): Shape {
-    const { actor, tainted } = by;
+  private persist(command: PersistShapeCommand): Shape {
+    const { by, ref, name, scope, dryRun } = command;
+    const { actor, tainted, approved } = by;
     const summaries = this.shapes.list();
     const visible = summaries.filter((s) => !seeProblem(s, actor));
     const project = actor.kind === "agent" ? actor.project : null;
@@ -50,6 +51,7 @@ export class PersistShapeUseCase implements PersistShapePort {
     ) =>
       persistProblem(original, {
         actor,
+        approved,
         tainted,
         ...as,
         nested,
@@ -86,7 +88,7 @@ export class PersistShapeUseCase implements PersistShapePort {
     if (refused) problems.push({ at: "shape", problem: refused });
 
     if (problems.length > 0) throw new ShapeRefusedError(problems);
-    this.shapes.add(candidate);
+    if (!dryRun) this.shapes.add(candidate);
     return candidate;
   }
 }

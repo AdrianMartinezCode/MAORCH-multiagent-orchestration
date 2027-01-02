@@ -34,8 +34,8 @@
       "  memory --projects [--json]              every agent's notes by project, with the human's Claude",
       "                                          notes next to them (--json: GET /api/memory)",
       {
-        "<more>": 91,
-        "<digest>": "e9698a5c0535ae26"
+        "<more>": 93,
+        "<digest>": "b6be22843ceb0970"
       }
     ]
   },
@@ -2706,8 +2706,8 @@
       "    Which folders to load. Every folder found when absent.",
       "  rules: list of { <rule>: { strength?, ...parameters } }",
       {
-        "<more>": 51,
-        "<digest>": "6ad514ac6d1bf587"
+        "<more>": 53,
+        "<digest>": "3cd00ce2c2cf654c"
       }
     ]
   },

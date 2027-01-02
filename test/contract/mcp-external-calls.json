@@ -693,6 +693,12 @@
           "params": [],
           "strengths": ["default", "firm", "invariant"]
         },
+        "no_workflows": {
+          "decisions": ["deny"],
+          "means": "The agent has no use of the workflow tool.",
+          "params": [],
+          "strengths": ["default", "firm", "invariant"]
+        },
         "search_scope": {
           "decisions": ["deny"],
           "means": "A Grep or Glob stays inside the worktree or the ML store, so it cannot reach the held-out folder.",
@@ -896,6 +902,12 @@
         "no_verify_skip": {
           "decisions": ["deny"],
           "means": "A git commit or merge runs the repo's hooks: no --no-verify, nor -n on a commit, in any spelling.",
+          "params": [],
+          "strengths": ["default", "firm", "invariant"]
+        },
+        "no_workflows": {
+          "decisions": ["deny"],
+          "means": "The agent has no use of the workflow tool.",
           "params": [],
           "strengths": ["default", "firm", "invariant"]
         },

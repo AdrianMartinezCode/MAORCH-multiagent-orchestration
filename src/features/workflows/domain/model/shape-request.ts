@@ -1,4 +1,5 @@
-// What the use cases of shapes are given and answer
+// What the use cases of shapes are given and answer.
+// An `approved` request is one whose scope the gate has seen, or will see.
 // (docs/plan/workflow-graphs/w2-store.md, "Use cases").
 
 import type { Graph } from "./graph.ts";
@@ -11,6 +12,8 @@ export type ShapeRequester = {
   readonly actor: ShapeActor;
   /** The thread that asks is tainted. */
   readonly tainted: boolean;
+  /** An agent may then choose a scope wider than its own project. */
+  readonly approved?: boolean | undefined;
   /** The task it asks in. */
   readonly task?: string | undefined;
   /** The folder it works in: a plugin's agents count only inside its repo. */

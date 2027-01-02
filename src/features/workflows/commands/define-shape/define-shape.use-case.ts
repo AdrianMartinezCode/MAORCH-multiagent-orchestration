@@ -38,7 +38,8 @@ export class DefineShapeUseCase implements DefineShapePort {
     return this.unitOfWork.run(() => this.define(command));
   }
 
-  private define({ by, content, lifetime, scope }: DefineShapeCommand): Shape {
+  private define(command: DefineShapeCommand): Shape {
+    const { by, content, lifetime, scope, dryRun } = command;
     const read = this.json.read(content);
     const draft = "draft" in read ? read.draft : undefined;
     const texts = "draft" in read ? read.draft : read.texts;
@@ -97,6 +98,7 @@ export class DefineShapeUseCase implements DefineShapePort {
         },
         {
           actor,
+          approved: by.approved,
           tainted: by.tainted,
           name,
           scope: candidate.scope,
@@ -112,7 +114,7 @@ export class DefineShapeUseCase implements DefineShapePort {
     if (!candidate || problems.length > 0) {
       throw new ShapeRefusedError(problems);
     }
-    this.shapes.add(candidate);
+    if (!dryRun) this.shapes.add(candidate);
     return candidate;
   }
 

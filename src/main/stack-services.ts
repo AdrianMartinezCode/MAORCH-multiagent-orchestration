@@ -6,7 +6,11 @@ import { GitWorkspaceGateway } from "../adapters/out/git/git-workspace.gateway.t
 import { defaultWorktreesDir } from "../adapters/out/git/worktrees-dir.ts";
 import { RegistryToolOfferReader } from "../adapters/out/registry/registry-tool-offer.reader.ts";
 import { PrologEngine } from "../adapters/out/swipl/engine.ts";
+import { FindAgentQuery } from "../core/agent/queries/find-agent/find-agent.query.ts";
+import { ListAgentsQuery } from "../core/agent/queries/list-agents/list-agents.query.ts";
+import type { EntityDeps } from "../core/engine/entity-use-cases.ts";
 import { TraceSettings } from "../core/gate/domain/model/trace-settings.ts";
+import { offersWorkflowTool } from "../features/workflows/domain/model/tool-audience.ts";
 import { approvalModule } from "./approval.module.ts";
 import { prologDeps } from "./deps.ts";
 import { cancellingModule } from "./engine.module.ts";
@@ -25,6 +29,21 @@ import { workflowModule } from "./workflow.module.ts";
 import { keptAfterTimeoutModule } from "./worktree.module.ts";
 
 export type StackServices = Awaited<ReturnType<typeof stackServices>>;
+
+/** Who may try the `workflow` tool: those the option names, if it is for them. */
+function workflowAudience(
+  named: readonly string[] | undefined,
+  agents: EntityDeps["agents"],
+): ((tool: string, agent: string) => boolean) | undefined {
+  if (!named) return undefined;
+  return (tool, agent) => {
+    if (tool !== "workflow") return false;
+    if (!named.includes("*") && !named.includes(agent)) return false;
+    const spec = agents.find.execute(new FindAgentQuery(agent));
+    const others = agents.list.execute(new ListAgentsQuery(agent));
+    return spec !== null && offersWorkflowTool(spec, others);
+  };
+}
 
 export async function stackServices(core: StackCore, opts: StackOptions) {
   const { store, agentsDir } = opts;
@@ -166,7 +185,10 @@ export async function stackServices(core: StackCore, opts: StackOptions) {
     ids,
     clock,
     events,
-    toolOffers: new RegistryToolOfferReader(store),
+    toolOffers: new RegistryToolOfferReader(
+      store,
+      workflowAudience(opts.workflowTool, entities.agents),
+    ),
   });
   const workflowViews = workflowModule({
     listSubtasks: tasks.listSubtasks,

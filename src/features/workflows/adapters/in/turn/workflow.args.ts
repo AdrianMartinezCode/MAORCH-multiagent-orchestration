@@ -1,0 +1,98 @@
+// The reader of the `workflow` tool's arguments: every problem at once, so a
+// model that guesses learns from one answer.
+
+import { CHECK } from "./check.args.ts";
+import { DEFINE } from "./define.args.ts";
+import { GET } from "./get.args.ts";
+import { LIST } from "./list.args.ts";
+import { PERSIST } from "./persist.args.ts";
+import type { FieldType, Values, Verb } from "./verb.args.ts";
+
+export const VERBS: readonly Verb[] = [LIST, GET, CHECK, DEFINE, PERSIST];
+
+export type WorkflowCall = Values & { readonly action: string };
+
+const isObject = (v: unknown): v is Record<string, unknown> =>
+  typeof v === "object" && v !== null && !Array.isArray(v);
+
+function parsed(text: unknown): unknown {
+  if (typeof text !== "string") return text;
+  try {
+    return JSON.parse(text);
+  } catch {
+    return text;
+  }
+}
+
+const TYPES: Record<
+  FieldType,
+  { expected: string; read: (v: unknown) => unknown }
+> = {
+  text: {
+    expected: "a non-empty string",
+    read: (v) => (typeof v === "string" && v.trim() ? v.trim() : undefined),
+  },
+  count: {
+    expected: "a whole number, 1 or more",
+    read: (v) => (Number.isInteger(v) && (v as number) > 0 ? v : undefined),
+  },
+  flag: {
+    expected: "a boolean, true or false",
+    read: (v) => (typeof v === "boolean" ? v : undefined),
+  },
+  graph: {
+    expected: "an object",
+    read: (v) => {
+      const graph = parsed(v);
+      return isObject(graph) ? graph : undefined;
+    },
+  },
+};
+
+export const verbOf = (action: unknown): Verb | undefined =>
+  VERBS.find((v) => v.name === action);
+
+export function readWorkflowCall({
+  action,
+  ...args
+}: Record<string, unknown>): { call: WorkflowCall } | { error: string } {
+  const verb = verbOf(action);
+  if (!verb) {
+    const names = VERBS.map((v) => v.name).join(", ");
+    return { error: `\`action\` must be one of: ${names}.` };
+  }
+  const takes = Object.keys(verb.fields)
+    .map((f) => `\`${f}\``)
+    .join(", ");
+  const problems: string[] = [];
+  const values: Record<string, unknown> = {};
+  // A `null` is how some models leave a field out.
+  const given = Object.entries(args).filter(([, v]) => v !== null);
+  for (const [name, value] of given) {
+    const field = Object.hasOwn(verb.fields, name)
+      ? verb.fields[name]
+      : undefined;
+    if (!field) {
+      problems.push(`\`${name}\`: \`${verb.name}\` does not take it.`);
+      continue;
+    }
+    const { expected, read } = TYPES[field.type];
+    const made = read(value);
+    if (made === undefined) problems.push(`\`${name}\` must be ${expected}.`);
+    else values[name] = made;
+  }
+  for (const [name, { required }] of Object.entries(verb.fields)) {
+    if (required && !given.some(([n]) => n === name)) {
+      problems.push(`\`${verb.name}\` needs \`${name}\`.`);
+    }
+  }
+  if (problems.length === 0) {
+    problems.push(...(verb.problems?.(values as Values) ?? []));
+  }
+  if (problems.length === 0) {
+    return { call: { action: verb.name, ...(values as Values) } };
+  }
+  return {
+    error: `${problems.join("\n")}\n\`${verb.name}\` takes: ${takes}.`,
+  };
+}

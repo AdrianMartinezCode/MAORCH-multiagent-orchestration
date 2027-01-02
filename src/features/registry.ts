@@ -4,11 +4,11 @@ import type {
 } from "../core/engine/tool-call/interceptor.ts";
 import type { Action } from "../core/gate/domain/model/action.ts";
 import type {
+  AnyFeatureTool,
   ExternalPart,
   ExternalTool,
   Feature,
   FeatureAction,
-  FeatureTool,
   FieldSpec,
 } from "./types.ts";
 
@@ -21,9 +21,9 @@ export class RegistryError extends Error {
 export type Registry = {
   features: Feature[];
   /** Feature tools by call name. */
-  tools: Map<string, FeatureTool & { feature: string }>;
+  tools: Map<string, AnyFeatureTool & { feature: string }>;
   /** Feature tools by the action kind they make. */
-  terms: Map<string, FeatureTool & { feature: string }>;
+  terms: Map<string, AnyFeatureTool & { feature: string }>;
   fields: Map<string, FieldSpec & { feature: string }>;
   /** The keys features add to `team.md`. */
   teamFields: Map<string, FieldSpec & { feature: string }>;

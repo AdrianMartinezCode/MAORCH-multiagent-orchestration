@@ -136,6 +136,7 @@ resolve_levels(_, _, D, R, D, R).
 core_strength(R, D, S) :-
     (   rule_strength(R, D, S0) -> S = S0 ; S = default ).
 
+rule_strength('workflow_wide_scope/2', ask, firm).
 rule_strength('human_any/0', allow, invariant).
 rule_strength('secret_path/1', deny, invariant).
 rule_strength('path_unresolved/1', deny, invariant).

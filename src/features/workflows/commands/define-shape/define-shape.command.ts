@@ -10,5 +10,7 @@ export class DefineShapeCommand {
     readonly lifetime: ShapeLifetime = "ephemeral",
     /** Of a persistent one; an agent's project and the human's `global` when left out. */
     readonly scope?: ShapeScope,
+    /** Checks everything and stores nothing. */
+    readonly dryRun = false,
   ) {}
 }

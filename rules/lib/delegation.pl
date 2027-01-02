@@ -4,6 +4,9 @@
 % uses(no_delegation): the agent creates no task for anyone.
 lib_restrict(no_delegation, _, create_task(_, _), deny, no_delegation).
 
+% uses(no_workflows): the agent has no use of the workflow tool.
+lib_restrict(no_workflows, _, workflow(_, _), deny, no_workflows).
+
 % uses(delegate_team_or(Name, Cross)): a team's lead creates tasks only for the
 % other members of its team, for the agents in Cross (across teams), and for a
 % plugin's agent its task can reach (workspace_reach/2, ADR 0086, 0147, 0164).

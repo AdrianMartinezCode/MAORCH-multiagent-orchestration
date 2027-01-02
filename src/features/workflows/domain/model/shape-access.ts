@@ -173,6 +173,8 @@ export function archiveProblem(
 
 export type PersistRequest = {
   readonly actor: ShapeActor;
+  /** A scope beyond the agent's own project has the human's approval. */
+  readonly approved?: boolean | undefined;
   /** The thread that asks is tainted. */
   readonly tainted: boolean;
   /** The name and scope it would have as a persistent shape. */
@@ -186,7 +188,7 @@ export type PersistRequest = {
 
 export function persistProblem(
   shape: ShapeSummary,
-  { actor, tainted, name, scope, nested, shapes }: PersistRequest,
+  { actor, approved, tainted, name, scope, nested, shapes }: PersistRequest,
 ): string | undefined {
   const hidden = seeProblem(shape, actor);
   if (hidden) return hidden;
@@ -200,7 +202,10 @@ export function persistProblem(
     return "A tainted thread cannot make a shape persistent; ask the human to.";
   }
   if (!isOwnProject(scope, actor.project)) {
-    return "An agent makes a shape persistent only in its own project; ask the human for another scope.";
+    // Another project is never an agent's to write, approved or not.
+    return approved && !scope.startsWith("project:")
+      ? undefined
+      : "An agent makes a shape persistent only in its own project; ask the human for another scope.";
   }
   // The scope is a project's, so plugin and global are the wider ones.
   const wider = shapes.find(

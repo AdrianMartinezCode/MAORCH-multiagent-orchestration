@@ -15,7 +15,7 @@ import { EventBus } from "../../src/adapters/out/memory/event-bus.ts";
 import { RegistryToolOfferReader } from "../../src/adapters/out/registry/registry-tool-offer.reader.ts";
 import { systemIds } from "../../src/adapters/out/system/ids.ts";
 import { OpenTurnRegistry } from "../../src/core/engine/open-turn.registry.ts";
-import { agentToolSpecs } from "../../src/core/engine/tool-call/bus-tools.ts";
+import { possibleToolSpecs } from "../../src/core/engine/tool-call/bus-tools.ts";
 import { runTool } from "../../src/core/engine/tool-call/run-tool.ts";
 import { newEffectSink } from "../../src/core/engine/tool-call/tool-call-chain.ts";
 import type { GateInput } from "../../src/core/gate/domain/model/gate-input.ts";
@@ -52,6 +52,7 @@ const CALLS: Record<string, [Record<string, unknown>, string]> = {
   get_task: [{ task_id: T.child }, lead],
   list_tasks: [{}, lead],
   read_workflow: [{ workflow: "x" }, lead],
+  workflow: [{ action: "list" }, lead],
   get_plan: [{ workflow: "x" }, lead],
   set_plan: [{ workflow: "x", steps: [{ step: "build" }] }, lead],
   update_plan: [{ workflow: "x", step: "build", status: "done" }, lead],
@@ -89,7 +90,7 @@ const stored = () => ({
 });
 const lead_spec = world.context(ALLOW).ctx.spec;
 const curator: FeedbackSpec = { ...lead_spec, handlesFeedback: true };
-const names = agentToolSpecs(curator).map((t) => t.name);
+const names = possibleToolSpecs(curator).map((t) => t.name);
 
 it.each(names)("native %s: a denying gate leaves no effect", async (name) => {
   const [args, thread] = CALLS[name] ?? [{}, "t1"];
@@ -151,7 +152,7 @@ async function viaAgentbus(
       ...projectDeps(project),
       ids: hostPorts.ids,
       clock: systemClock,
-      toolOffers: new RegistryToolOfferReader(world.store),
+      toolOffers: new RegistryToolOfferReader(world.store, () => true),
     }),
   };
   const transport = new StreamableHTTPClientTransport(
