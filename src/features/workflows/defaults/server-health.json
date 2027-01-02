@@ -1,0 +1,161 @@
+{
+  "shape": {
+    "name": "server-health",
+    "title": "Check a sick or stuck server",
+    "description": "Runs the read-only checks that fit the symptom, reports and proposes actions, and acts only after confirmation, or when the request gave autonomy.",
+    "when_to_use": "A question about the running system: stuck tasks, a page that is down or slow, restarts, denials, disk or worktree clutter, or a health check.",
+    "not_for": "A change of code or of behaviour, or a bug to fix (use dev-change, quick-change or step-debug).",
+    "start": "check",
+    "parameters": [
+      {
+        "name": "symptom",
+        "type": "text",
+        "description": "What is wrong, as reported.",
+        "required": false,
+        "default": "no symptom: a health check"
+      }
+    ],
+    "documents": [
+      {
+        "name": "check-server",
+        "text": { "$file": "server-health/server.md" }
+      },
+      {
+        "name": "check-stuck-tasks",
+        "text": { "$file": "server-health/stuck-tasks.md" }
+      },
+      {
+        "name": "check-pending-human",
+        "text": { "$file": "server-health/pending-human.md" }
+      },
+      {
+        "name": "check-restarts-and-rules",
+        "text": { "$file": "server-health/restarts-and-rules.md" }
+      },
+      {
+        "name": "check-worktrees",
+        "text": { "$file": "server-health/worktrees.md" }
+      },
+      { "name": "report", "text": { "$file": "server-health/report.md" } },
+      {
+        "name": "confirm-before-acting",
+        "text": { "$file": "server-health/confirm-before-acting.md" }
+      },
+      { "name": "hand-off", "text": { "$file": "server-health/hand-off.md" } }
+    ],
+    "nodes": [
+      {
+        "id": "check",
+        "kind": "agent",
+        "agent": "$owner",
+        "instructions": { "$file": "server-health/check.md" },
+        "outcomes": ["healthy", "reported", "act", "hand_off"],
+        "outputs": [
+          { "name": "report", "type": "text" },
+          { "name": "actions", "type": "text" },
+          { "name": "autonomous", "type": "boolean" }
+        ],
+        "documents": [
+          "check-server",
+          "check-stuck-tasks",
+          "check-pending-human",
+          "check-restarts-and-rules",
+          "check-worktrees",
+          "report",
+          "confirm-before-acting",
+          "hand-off"
+        ]
+      },
+      {
+        "id": "confirm",
+        "kind": "human",
+        "instructions": { "$file": "server-health/confirm.md" },
+        "inputs": [
+          { "node": "check", "output": "report" },
+          { "node": "check", "output": "actions" }
+        ],
+        "outcomes": ["confirm", "decline"]
+      },
+      {
+        "id": "act",
+        "kind": "agent",
+        "agent": "$owner",
+        "join": "some",
+        "instructions": { "$file": "server-health/act.md" },
+        "inputs": [
+          { "node": "check", "output": "actions" },
+          { "node": "confirm", "output": "text", "optional": true }
+        ],
+        "outcomes": ["done"],
+        "outputs": [{ "name": "done", "type": "text" }],
+        "documents": ["confirm-before-acting", "hand-off"]
+      },
+      {
+        "id": "healthy",
+        "kind": "end",
+        "name": "healthy",
+        "result": "success",
+        "outputs": [{ "name": "report", "node": "check", "output": "report" }]
+      },
+      {
+        "id": "reported",
+        "kind": "end",
+        "name": "reported",
+        "result": "stopped",
+        "outputs": [
+          { "name": "report", "node": "check", "output": "report" },
+          { "name": "actions", "node": "check", "output": "actions" }
+        ]
+      },
+      {
+        "id": "acted",
+        "kind": "end",
+        "name": "acted",
+        "result": "success",
+        "outputs": [
+          { "name": "report", "node": "check", "output": "report" },
+          { "name": "done", "node": "act", "output": "done" }
+        ]
+      },
+      {
+        "id": "declined",
+        "kind": "end",
+        "name": "declined",
+        "result": "stopped",
+        "outputs": [
+          { "name": "report", "node": "check", "output": "report" },
+          { "name": "actions", "node": "check", "output": "actions" }
+        ]
+      }
+    ],
+    "edges": [
+      { "from": "check", "to": "healthy", "on": "healthy" },
+      { "from": "check", "to": "reported", "on": "reported" },
+      {
+        "from": "check",
+        "to": "act",
+        "on": "act",
+        "when": {
+          "op": "eq",
+          "ref": { "node": "check", "output": "autonomous" },
+          "value": true
+        }
+      },
+      { "from": "check", "to": "confirm", "on": "act", "else": true },
+      {
+        "from": "check",
+        "to": "act",
+        "on": "hand_off",
+        "when": {
+          "op": "eq",
+          "ref": { "node": "check", "output": "autonomous" },
+          "value": true
+        }
+      },
+      { "from": "check", "to": "confirm", "on": "hand_off", "else": true },
+      { "from": "confirm", "to": "act", "on": "confirm" },
+      { "from": "confirm", "to": "declined", "on": "decline" },
+      { "from": "act", "to": "acted", "on": "done" }
+    ]
+  }
+}

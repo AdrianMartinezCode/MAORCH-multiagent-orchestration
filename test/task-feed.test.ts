@@ -1,7 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { milestoneLine } from "../src/core/app/task-feed.ts";
-import { MILESTONES } from "../src/core/app/task-service.ts";
+import {
+  MILESTONES,
+  pluginMarks,
+} from "../src/core/task/domain/model/task-event.ts";
+import { milestoneLine } from "../src/core/task/domain/model/task-milestone.ts";
+import {
+  clampWait,
+  MAX_WAIT_SECONDS,
+} from "../src/core/task/domain/model/task-wait.ts";
 import { Harness } from "./harness.ts";
+import { seedTask } from "./support/seed-task.ts";
 
 let h: Harness;
 beforeEach(() => {
@@ -9,9 +17,32 @@ beforeEach(() => {
 });
 afterEach(() => h.cleanup());
 
+describe("clampWait", () => {
+  it("keeps a wait between 0 and the maximum, with a fallback", () => {
+    expect(MAX_WAIT_SECONDS).toBe(30);
+    expect(clampWait(undefined, 7)).toBe(7);
+    expect(clampWait(99, 7)).toBe(30);
+    expect(clampWait(-1, 7)).toBe(0);
+  });
+});
+
+describe("pluginMarks", () => {
+  type Event = Parameters<typeof pluginMarks>[0][number];
+
+  it("collects landed checkouts and registered plugins", () => {
+    expect(pluginMarks([], [])).toEqual({});
+    expect(
+      pluginMarks(
+        [{ data: { checkout: "/c" } } as unknown as Event],
+        [{ data: { plugin: "p" } } as unknown as Event],
+      ),
+    ).toEqual({ landedCheckouts: ["/c"], registeredPlugins: ["p"] });
+  });
+});
+
 describe("task feed lines for a timed-out run", () => {
   const timeout = (count: number, resumed?: boolean) => {
-    const task = h.store.tasks.create({
+    const task = seedTask(h.store.tasks, {
       id: "t_0000feed",
       agent: "writer",
       requestedBy: "external:term",
@@ -52,7 +83,7 @@ describe("task feed lines for a timed-out run", () => {
 
 describe("task feed lines for a stalled run", () => {
   const stalled = (resumed: boolean) => {
-    const task = h.store.tasks.create({
+    const task = seedTask(h.store.tasks, {
       id: "t_0000feed",
       agent: "writer",
       requestedBy: "external:term",

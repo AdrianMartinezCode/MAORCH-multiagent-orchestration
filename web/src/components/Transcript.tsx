@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import type { ChatItem, Pair } from "../chat.ts";
-import { liveInThread, type Row, type UiState } from "../model.ts";
+import { liveInThread, partial, type Row, type UiState } from "../model.ts";
 import { groupHops, type HopItem, rowView } from "../rows.ts";
 import { targetName } from "../teams.ts";
 import { plainTitle } from "../thread.ts";
@@ -79,11 +79,34 @@ export function Transcript({
       seen.current = total;
     }
   });
+  const track = (el: HTMLElement) => {
+    atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+    setScrolledUp(!atBottom.current);
+  };
+  // The pane also changes size with no render here: the message box grows, the
+  // window is resized. Rows are not watched: opening a group must not move it.
+  const size = useRef<string | null>(null);
+  const sizeOf = (el: HTMLElement) => `${el.clientWidth}x${el.clientHeight}`;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: one observer for the pane's life
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const watch = new ResizeObserver(() => {
+      size.current = sizeOf(el);
+      if (atBottom.current) el.scrollTop = el.scrollHeight;
+      // A growing pane can bring a reader who was a little up to the end.
+      else track(el);
+    });
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, []);
   const onScroll = () => {
     const el = box.current;
     if (!el) return;
-    atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
-    setScrolledUp(!atBottom.current);
+    // The browser scrolls on its own while the pane changes size. That is not
+    // the reader, and the observer runs right after this.
+    if (size.current !== null && size.current !== sizeOf(el)) return;
+    track(el);
   };
   const fresh = scrolledUp ? total - seen.current : 0;
   const jump = () => {
@@ -260,11 +283,11 @@ export function Transcript({
                   Pick one under Threads, or write below to start a new one.
                 </p>
               </>
-            ) : state.loaded ? (
+            ) : state.loaded && !partial(state) ? (
               <p>Nothing here yet.</p>
-            ) : (
+            ) : !state.loaded ? (
               <p>Loading…</p>
-            )}
+            ) : null}
           </div>
         )}
       </div>

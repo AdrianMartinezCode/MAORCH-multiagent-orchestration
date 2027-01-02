@@ -2,15 +2,15 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import type { AgentDetails } from "../src/adapters/http/agent-route.ts";
-import { SqliteStore } from "../src/adapters/sqlite/sqlite-store.ts";
+import type { AgentDetails } from "../src/adapters/in/http/agent/agent-details.response.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import { type Stack, startStack } from "../src/main/stack.ts";
 import { RULES_DIR } from "./prolog.ts";
 
 // `serve --worktrees <dir>` must move the agent details' instances too.
 
 let root: string;
-let store: SqliteStore;
+let store: SqliteDatabase;
 let stack: Stack;
 
 beforeEach(async () => {
@@ -22,14 +22,16 @@ beforeEach(async () => {
   );
   // An instance folder (agent@thread) in a directory that is not data/worktrees.
   mkdirSync(join(root, "elsewhere", "coder@t-abc"), { recursive: true });
-  store = new SqliteStore(join(root, "agents.db"));
+  store = new SqliteDatabase(join(root, "agents.db"));
   stack = await startStack({
     store,
     agentsDir: join(root, "agents"),
     rulesDir: RULES_DIR,
     port: 0,
-    models: () => {
-      throw new Error("no model calls in this test");
+    models: {
+      get: () => {
+        throw new Error("no model calls in this test");
+      },
     },
     claude: { worktreesDir: join(root, "elsewhere") },
   });
@@ -48,5 +50,6 @@ describe("agent details and --worktrees", () => {
     });
     const details = (await res.json()) as AgentDetails;
     expect(details.instances.map((i) => i.folder)).toEqual(["coder@t-abc"]);
+    expect(details.instancesTotal).toBe(1);
   });
 });

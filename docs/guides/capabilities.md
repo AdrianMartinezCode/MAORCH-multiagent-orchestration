@@ -5,7 +5,7 @@ A capability is an extra power an agent opts into, such as a browser. Each one i
 | Capability | What it gives | Server |
 | --- | --- | --- |
 | `browser` | Headless Chromium: open pages, read the accessibility snapshot, click and type, screenshots, JavaScript in the page, console messages, network requests | Playwright MCP (`@playwright/mcp`) |
-| `devserver` | Start a dev server the agent declares in its worktree on a free local port, wait until it answers, return its URL; stopped at turn end | Our own (`src/adapters/capabilities/devserver.ts`) |
+| `devserver` | Start a dev server the agent declares in its worktree on a free local port, wait until it answers, return its URL; stopped at turn end | Our own (`src/adapters/out/capabilities/devserver.ts`) |
 
 ## Giving an agent a capability
 
@@ -68,6 +68,8 @@ capabilities:
 
 Tools (input `{ name }`): `devserver_start` starts it in the turn's working directory (the agent's worktree) on a port the OS picks (never 7777 or 7799) and waits until it answers HTTP, at most 45 s per call; while it is still starting the reply says so and the agent calls again. `devserver_stop` stops it, `devserver_logs` shows its last output. Every server stops when the turn ends. The command sees the worktree as it is, so install dependencies first and restart after switching branch.
 
+A command that runs `npm` is refused where the working directory has no `package.json`: npm would otherwise run the script of a parent folder's project. `ux-evaluator` has `dev` (`npm run dev -- --port {port}`) and `start` (`npm start`) for the page of another repo, beside `ui` for this one.
+
 ## How the gate decides
 
 A call to `mcp__<cap>__<tool>` is the action `tool(Name, capability(Cap, Tool, Target))`, where `Target` is what the call reaches (a URL for `browser_navigate` and `browser_tabs`, the command name for `devserver_*`) or `none`.
@@ -89,7 +91,7 @@ restrict(tool(_, capability(browser, browser_navigate, URL)), deny, local_pages_
 
 ## Adding a capability
 
-1. Write `src/adapters/capabilities/<name>.ts` exporting a `Capability` (`src/ports/capabilities.ts`):
+1. Write `src/adapters/out/capabilities/<name>.ts` exporting a `Capability` (`src/core/agent/domain/model/capability.ts`):
    - `name`: lowercase, also the MCP server name.
    - `description`: one line.
    - `parseOptions(raw, fail)`: read the agent's options (`null` when it gave none); call `fail("…")` on a bad value.
@@ -97,7 +99,7 @@ restrict(tool(_, capability(browser, browser_navigate, URL)), deny, local_pages_
    - `prompt(options)`: what the agent needs to know to use it well.
    - `denied`: tools never allowed. `risky`: tools that send data out or change things outside the machine.
    - `target(tool, input)`: optional, what a call reaches, for agents' own rules.
-2. Add it to `CAPABILITIES` in `src/adapters/capabilities/registry.ts`.
+2. Add it to `CAPABILITIES` in `src/adapters/out/capabilities/registry.ts`.
 3. Add gate cases in `test/gate.cases.ts` (allowed, denied without the capability, its denied and risky tools) and option tests next to `test/capabilities.test.ts`.
 4. Write an ADR for what it allows and why, and add a row to the table at the top of this guide.
 

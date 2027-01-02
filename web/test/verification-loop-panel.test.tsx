@@ -89,6 +89,7 @@ const detail = (kindView: unknown): WorkflowDetail => ({
       task: "t_run1",
       title: "Add a flag",
       state: "working",
+      requestedBy: "human",
       costUsd: 1,
       steps: 4,
       thread: "task:t_run1",

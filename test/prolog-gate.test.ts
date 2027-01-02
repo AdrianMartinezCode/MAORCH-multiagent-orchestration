@@ -8,19 +8,16 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
-import { loadSpecs } from "../src/adapters/definitions/agents.ts";
-import { PrologEngine } from "../src/adapters/swipl/engine.ts";
-import { agentFacts } from "../src/adapters/swipl/facts.ts";
-import { createPrologGate } from "../src/adapters/swipl/gate.ts";
-import {
-  createHandsTasks,
-  createReaches,
-} from "../src/adapters/swipl/reach.ts";
-import { PrologRules, readRules } from "../src/adapters/swipl/rules.ts";
-import type { AgentSpec } from "../src/core/domain/types.ts";
-import type { GateInput } from "../src/ports/gate.ts";
+import { PrologEngine } from "../src/adapters/out/swipl/engine.ts";
+import { agentFacts } from "../src/adapters/out/swipl/facts.ts";
+import { PrologActionPolicy } from "../src/adapters/out/swipl/prolog-action.policy.ts";
+import { PrologReachReader } from "../src/adapters/out/swipl/prolog-reach.reader.ts";
+import { PrologRules, readRules } from "../src/adapters/out/swipl/rules.ts";
+import type { AgentSpec } from "../src/core/agent/domain/model/agent-spec.ts";
+import type { GateInput } from "../src/core/gate/domain/model/gate-input.ts";
 import { GATE_CASES, mem } from "./gate.cases.ts";
 import { engine, RULES_DIR } from "./prolog.ts";
+import { loadSpecs } from "./support/definitions.ts";
 
 const spec = (
   id: string,
@@ -65,7 +62,7 @@ afterEach(() => vi.restoreAllMocks());
 /** A gate on its own engine, so its rules do not replace the shared ones. */
 const gateOn = async (rulesDir: string, agents: AgentSpec[] = []) => {
   const rules = new PrologRules(await PrologEngine.start(), rulesDir);
-  return createPrologGate({ rules, agents: () => agents });
+  return new PrologActionPolicy({ rules, agents: () => agents });
 };
 
 describe("reachable/2", () => {
@@ -108,9 +105,9 @@ describe("reachable/2", () => {
   });
 });
 
-describe("createReaches", () => {
+describe("PrologReachReader.messages", () => {
   it("maps every agent to the others it can reach", () => {
-    const reaches = createReaches({
+    const reaches = new PrologReachReader({
       rules: new PrologRules(engine, RULES_DIR),
       agents: () => [
         spec("planner", ["writer"]),
@@ -118,7 +115,7 @@ describe("createReaches", () => {
         spec("coder", []),
       ],
     });
-    expect(reaches()).toEqual({
+    expect(reaches.messages()).toEqual({
       coder: [],
       planner: ["coder", "writer"],
       writer: ["coder", "planner"],
@@ -126,9 +123,9 @@ describe("createReaches", () => {
   });
 });
 
-describe("createHandsTasks (ADR 0104)", () => {
+describe("PrologReachReader.tasks (ADR 0104)", () => {
   it("follows accepts_tasks_from, and a lead's team route still needs the member to accept", () => {
-    const hands = createHandsTasks({
+    const hands = new PrologReachReader({
       rules: new PrologRules(engine, RULES_DIR),
       agents: () => [
         spec("lead", [], { team: "dev", teamRole: "lead" }),
@@ -145,7 +142,7 @@ describe("createHandsTasks (ADR 0104)", () => {
         spec("ops", [], { acceptsTasksFrom: ["lead", "external:*"] }),
       ],
     });
-    expect(hands()).toEqual({
+    expect(hands.tasks()).toEqual({
       lead: ["coder", "ops"],
       coder: [],
       tester: ["coder"],
@@ -154,10 +151,10 @@ describe("createHandsTasks (ADR 0104)", () => {
   });
 
   it("applies each agent's own rules: the real roster", async () => {
-    const hands = createHandsTasks({
+    const hands = new PrologReachReader({
       rules: new PrologRules(await PrologEngine.start(), RULES_DIR, "agents"),
       agents: () => loadSpecs("agents"),
-    })();
+    }).tasks();
     expect(hands.lead).toEqual([
       "architect",
       "builder",
@@ -188,7 +185,7 @@ describe("createHandsTasks (ADR 0104)", () => {
   });
 });
 
-describe("createPrologGate", () => {
+describe("PrologActionPolicy", () => {
   it("asserts every agent from agents(), not only the actor", async () => {
     const gate = await gateOn(
       rulesFolder(
@@ -200,7 +197,7 @@ describe("createPrologGate", () => {
       [spec("writer", ["planner"])],
     );
     await expect(
-      gate({
+      gate.decide({
         agent: "planner",
         action: { kind: "send_message", to: "writer", body: "x" },
       }),
@@ -211,7 +208,7 @@ describe("createPrologGate", () => {
     const err = stderr();
     const gate = await gateOn(rulesFolder("decide(_, _, allow, x) :- .\n"));
     for (const { input } of GATE_CASES) {
-      await expect(gate(input)).resolves.toEqual(RULES_ERROR);
+      await expect(gate.decide(input)).resolves.toEqual(RULES_ERROR);
     }
     expect(err.printed()).toHaveLength(1);
     expect(err.printed()[0]).toMatch(/rules_error.*Syntax/s);
@@ -220,9 +217,9 @@ describe("createPrologGate", () => {
   it("a missing rules folder gives rules_error/0", async () => {
     stderr();
     const gate = await gateOn(join(rulesFolder(), "nope"));
-    await expect(gate(GATE_CASES[0]?.input as GateInput)).resolves.toEqual(
-      RULES_ERROR,
-    );
+    await expect(
+      gate.decide(GATE_CASES[0]?.input as GateInput),
+    ).resolves.toEqual(RULES_ERROR);
   });
 
   it("a decide query that fails or throws gives rules_error/0", async () => {
@@ -240,12 +237,14 @@ describe("createPrologGate", () => {
       scope: "role",
       topic: "t",
     });
-    await expect(gate({ agent: "human", action: remember })).resolves.toEqual({
+    await expect(
+      gate.decide({ agent: "human", action: remember }),
+    ).resolves.toEqual({
       decision: "allow",
       rule: "human_any/0",
     });
     for (const agent of ["writer", "boom"]) {
-      await expect(gate({ agent, action: remember })).resolves.toEqual(
+      await expect(gate.decide({ agent, action: remember })).resolves.toEqual(
         RULES_ERROR,
       );
     }
@@ -253,7 +252,7 @@ describe("createPrologGate", () => {
 });
 
 describe("reload", () => {
-  it("applies a changed limit in rules/limits.pl on the next turn", async () => {
+  it("applies a changed limit in rules/core/limits.pl on the next turn", async () => {
     const dir = rulesFolder();
     const turn = (turns: number): GateInput => ({
       agent: "planner",
@@ -262,15 +261,15 @@ describe("reload", () => {
       thread: { id: "t1", hops: 0, turns },
     });
     const gate = await gateOn(dir);
-    await expect(gate(turn(5))).resolves.toEqual({
+    await expect(gate.decide(turn(5))).resolves.toEqual({
       decision: "allow",
       rule: "turn_limit/1",
     });
     writeFileSync(
-      join(dir, "limits.pl"),
+      join(dir, "core", "limits.pl"),
       "max_hops(10).\nmax_thread_turns(5).\n",
     );
-    await expect(gate(turn(5))).resolves.toEqual({
+    await expect(gate.decide(turn(5))).resolves.toEqual({
       decision: "deny",
       rule: "turn_limit/1",
     });
@@ -278,11 +277,11 @@ describe("reload", () => {
 
   it("a missing limit fails closed", async () => {
     const dir = rulesFolder();
-    rmSync(join(dir, "limits.pl"));
+    rmSync(join(dir, "core", "limits.pl"));
     stderr();
     const gate = await gateOn(dir);
     await expect(
-      gate({
+      gate.decide({
         agent: "planner",
         action: { kind: "turn" },
         spec: spec("planner", []),
@@ -300,34 +299,34 @@ describe("reload", () => {
 
   it("applies an edit, a broken file and a fix on the next decision", async () => {
     const dir = rulesFolder();
-    const file = join(dir, "gate.pl");
+    const file = join(dir, "features", "tools.pl");
     const original = readFileSync(file, "utf8");
     const gate = await gateOn(dir, [researcher]);
-    await expect(gate(webSearch)).resolves.toEqual({
+    await expect(gate.decide(webSearch)).resolves.toEqual({
       decision: "allow",
       rule: "web_allowed/1",
     });
 
     // Remove the web_allowed/1 clause: WebSearch falls to the default deny.
     const withoutWeb = original.replace(
-      /^decide_rule\(Agent, tool\(Name, _\), D, 'web_allowed\/1'\)[\s\S]*?\.\n/m,
+      /^feature_rule\(tools, Agent, tool\(Name, _\), D, 'web_allowed\/1'\)[\s\S]*?\.\n/m,
       "",
     );
     expect(withoutWeb).not.toBe(original);
     writeFileSync(file, withoutWeb);
-    await expect(gate(webSearch)).resolves.toEqual({
+    await expect(gate.decide(webSearch)).resolves.toEqual({
       decision: "deny",
       rule: "default_deny/0",
     });
 
     const err = stderr();
     writeFileSync(file, `${original}\nbroken( :- .\n`);
-    await expect(gate(webSearch)).resolves.toEqual(RULES_ERROR);
-    await expect(gate(webSearch)).resolves.toEqual(RULES_ERROR);
+    await expect(gate.decide(webSearch)).resolves.toEqual(RULES_ERROR);
+    await expect(gate.decide(webSearch)).resolves.toEqual(RULES_ERROR);
     expect(err.printed()).toHaveLength(1);
 
     writeFileSync(file, original);
-    await expect(gate(webSearch)).resolves.toEqual({
+    await expect(gate.decide(webSearch)).resolves.toEqual({
       decision: "allow",
       rule: "web_allowed/1",
     });

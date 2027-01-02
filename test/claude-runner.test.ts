@@ -9,31 +9,33 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { ClaudeCodeRunner } from "../src/adapters/claude/runner.ts";
-import { loadAgents } from "../src/adapters/definitions/agents.ts";
-import { createApp } from "../src/adapters/http/app.ts";
-import { freePort, listenLocal } from "../src/adapters/http/start.ts";
-import { EventBus } from "../src/adapters/memory/event-bus.ts";
-import { SqliteStore } from "../src/adapters/sqlite/sqlite-store.ts";
-import { systemIds } from "../src/adapters/system/ids.ts";
+import { freePort, listenLocal } from "../src/adapters/in/http/start.ts";
+import { loadAgents } from "../src/adapters/out/definitions/agents.ts";
+import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
+import { systemIds } from "../src/adapters/out/system/ids.ts";
+import { OpenTurnRegistry } from "../src/core/engine/open-turn.registry.ts";
 import {
   CANCELLED,
-  CancelRegistry,
-  cancelThread,
-} from "../src/core/app/cancel.ts";
-import { Dispatcher } from "../src/core/app/dispatcher.ts";
-import { TurnRegistry } from "../src/core/app/turns.ts";
-import type { LiveEvent } from "../src/core/domain/events.ts";
-import type { TurnOutcome } from "../src/ports/runner.ts";
+  RunningTurnRegistry,
+} from "../src/core/engine/running-turn.registry.ts";
+import type { LiveEvent } from "../src/core/shared/live-event.ts";
+import type { TurnOutcome } from "../src/core/turn/domain/model/turn.ts";
+import { dispatcherProcess } from "../src/main/engine.module.ts";
+import { claudeCliRunnerModule } from "../src/main/headless-runners.module.ts";
 import { systemClock } from "./clock.ts";
 import { gitRepo } from "./git.ts";
 import { prolog } from "./prolog.ts";
+import { createApp } from "./support/app.ts";
+import { enqueue } from "./support/messages.ts";
+import { moveTask, seedTask } from "./support/seed-task.ts";
+import { cancelThread, taskPorts } from "./support/tasks.ts";
 
 const FAKE = join(import.meta.dirname, "fixtures", "fake-claude.mjs");
 
 let root: string;
-let store: SqliteStore;
-let turns: TurnRegistry;
+let store: SqliteDatabase;
+let turns: OpenTurnRegistry;
 let bus: EventBus;
 let events: LiveEvent[];
 let server: { close: () => Promise<void> };
@@ -57,8 +59,8 @@ beforeEach(async () => {
       `---\n${md}\n---\nPrompt.\n`,
     );
   }
-  store = new SqliteStore(join(root, "agents.db"));
-  turns = new TurnRegistry(systemIds);
+  store = new SqliteDatabase(join(root, "agents.db"));
+  turns = new OpenTurnRegistry(systemIds);
   bus = new EventBus();
   events = [];
   bus.subscribe((e) => events.push(e));
@@ -92,29 +94,36 @@ function setup(
   opts: {
     timeoutMs?: number;
     sampleMs?: number;
-    cancels?: CancelRegistry;
+    cancels?: RunningTurnRegistry;
     memoryRoot?: string;
   } = {},
 ) {
-  const runner = new ClaudeCodeRunner({
-    store,
-    turns,
-    port,
-    worktreesDir: join(root, "worktrees"),
-    events: bus,
-    bin: FAKE,
-    ...(opts.timeoutMs !== undefined && { timeoutMs: opts.timeoutMs }),
-    ...(opts.sampleMs !== undefined && { sampleMs: opts.sampleMs }),
-    env: {
-      ...process.env,
-      CLAUDECODE: "1",
-      FAKE_CLAUDE: JSON.stringify({ record: recordFile, ...script }),
+  const { "claude-cli": runner } = claudeCliRunnerModule(
+    {
+      store,
+      turns,
+      clock: systemClock,
+      events: bus,
+      tasks: taskPorts(store, bus),
     },
-  });
+    {
+      port,
+      worktreesDir: join(root, "worktrees"),
+      bin: FAKE,
+      ...(opts.timeoutMs !== undefined && { timeoutMs: opts.timeoutMs }),
+      ...(opts.sampleMs !== undefined && { sampleMs: opts.sampleMs }),
+      env: {
+        ...process.env,
+        CLAUDECODE: "1",
+        FAKE_CLAUDE: JSON.stringify({ record: recordFile, ...script }),
+      },
+    },
+  );
   const outcomes: TurnOutcome[] = [];
-  const dispatcher = new Dispatcher({
+  const dispatcher = dispatcherProcess({
     clock: systemClock,
     store,
+    tasks: taskPorts(store, bus),
     agents: (id) =>
       loadAgents(join(root, "agents"), opts.memoryRoot).find(
         (a) => a.id === id,
@@ -129,7 +138,7 @@ function setup(
 }
 
 const task = (body = "fix it", thread = "t1") =>
-  store.enqueue({
+  enqueue(store, {
     thread,
     from: "planner",
     to: "coder",
@@ -152,13 +161,13 @@ const records = (): Record<string, unknown>[] => {
 };
 
 const toPlanner = () =>
-  store
-    .log()
+  store.logReader
+    .read()
     .flatMap((r) =>
       r.type === "message" && r.message.to === "planner" ? [r.message] : [],
     );
 
-describe("ClaudeCodeRunner with a fake claude", () => {
+describe("ClaudeCliRunner with a fake claude", () => {
   it("puts this project's memory index in the system prompt, from an injected memory root", async () => {
     // As serve --memory <dir> passes it: the default data/memory is never read.
     const memoryRoot = join(root, "sandbox-memory");
@@ -183,6 +192,80 @@ describe("ClaudeCodeRunner with a fake claude", () => {
       `### Project \`repo\` (${join(root, "repo")})\n- \`audio\` (1 note, 2026-12-08): The audio pipeline`,
     );
     expect(argv).not.toContain("real-only");
+  });
+
+  /** A working coder task under a parent task, its message queued. */
+  function subtask() {
+    const parent = seedTask(store.tasks, {
+      agent: "planner",
+      requestedBy: "human",
+      input: "work",
+    });
+    const child = seedTask(store.tasks, {
+      agent: "coder",
+      requestedBy: "planner",
+      input: "work",
+      parentTaskId: parent.id,
+    });
+    moveTask(store.tasks, child.id, "working");
+    const message = enqueue(store, {
+      thread: child.thread,
+      from: "planner",
+      to: "coder",
+      kind: "task",
+      body: "work",
+      hops: 0,
+    });
+    const costs = () => ({
+      child: store.tasks.get(child.id)?.costUsd,
+      parent: store.tasks.get(parent.id)?.costUsd,
+    });
+    return { message, costs };
+  }
+
+  it.each([
+    ["the task's effort over the agent's", { effort: "high" as const }, "high"],
+    ["the agent's effort for a task without one", {}, "low"],
+  ])("runs a task's turn with %s", async (_name, extra, expected) => {
+    writeFileSync(
+      join(root, "agents", "coder", "agent.md"),
+      "---\nroute: claude-code\nworkspace: repo\neffort: low\n---\nPrompt.\n",
+    );
+    const child = seedTask(store.tasks, {
+      agent: "coder",
+      requestedBy: "planner",
+      input: "work",
+      ...extra,
+    });
+    moveTask(store.tasks, child.id, "working");
+    task("work", child.thread);
+    const { dispatcher } = setup({ text: "ok" });
+    await dispatcher.runOnce();
+    const argv = (records()[0]?.argv ?? []) as string[];
+    expect(argv[argv.indexOf("--effort") + 1]).toBe(expected);
+  });
+
+  it("adds a failed run's cost to its task and the tasks above", async () => {
+    const line = JSON.stringify({
+      type: "result",
+      subtype: "error_during_execution",
+      is_error: true,
+      errors: ["something broke"],
+      total_cost_usd: 2,
+    });
+    const { dispatcher } = setup({ steps: [{ raw: line }], result: "none" });
+    const { message, costs } = subtask();
+    await dispatcher.runOnce();
+    expect(store.get(message.id)?.lastError).toBe("something broke");
+    expect(costs()).toEqual({ child: 2, parent: 2 });
+  });
+
+  it("leaves the cost unchanged when a run dies without a result line", async () => {
+    const { dispatcher } = setup({ result: "none", exitCode: 1 });
+    const { message, costs } = subtask();
+    await dispatcher.runOnce();
+    expect(store.get(message.id)?.status).toBe("queued");
+    expect(costs()).toEqual({ child: 0, parent: 0 });
   });
 
   it("runs in the worktree, gates tools, commits a send and saves the session", async () => {
@@ -237,7 +320,7 @@ describe("ClaudeCodeRunner with a fake claude", () => {
     });
 
     // The fake prints one assistant reply before each tool call, as Claude does.
-    expect(store.steps.forMessage(msg.id)).toEqual([
+    expect(store.turns.steps(msg.id)).toEqual([
       { kind: "model_call", round: 1 },
       {
         kind: "tool_call",
@@ -269,13 +352,15 @@ describe("ClaudeCodeRunner with a fake claude", () => {
 
     expect(argv).not.toContain("--effort");
 
-    expect(store.getSession("coder", "t1")).toMatchObject({
+    expect(store.sessions.find("coder", "t1")).toMatchObject({
       id: expect.stringMatching(/^[0-9a-f-]{36}$/),
       promptHash: expect.stringMatching(/^[0-9a-f]{64}$/),
     });
-    expect(store.log().find((r) => r.type === "turn")).toMatchObject({
-      turn: { agent: "coder", outputText: "All done." },
-    });
+    expect(store.logReader.read().find((r) => r.type === "turn")).toMatchObject(
+      {
+        turn: { agent: "coder", outputText: "All done." },
+      },
+    );
     expect(turns.size).toBe(0);
   });
 
@@ -321,8 +406,8 @@ describe("ClaudeCodeRunner with a fake claude", () => {
         ["Bash", "deny"],
       ]);
       expect(
-        store
-          .log()
+        store.logReader
+          .read()
           .flatMap((r) =>
             r.type === "audit" ? [[r.entry.action, r.entry.rule]] : [],
           ),
@@ -331,7 +416,7 @@ describe("ClaudeCodeRunner with a fake claude", () => {
         ["tool:Bash", "bash_allowed/2"],
         ["tool:Bash", "bash_allowed/2"],
       ]);
-      const steps = store.steps.forMessage(msg.id);
+      const steps = store.turns.steps(msg.id);
       expect(steps.slice(0, 5)).toEqual([
         { kind: "model_call", round: 1 },
         {
@@ -374,8 +459,8 @@ describe("ClaudeCodeRunner with a fake claude", () => {
       const { dispatcher } = setup(subagent(true));
       const msg = task();
       await dispatcher.runOnce();
-      const bash = store.steps
-        .forMessage(msg.id)
+      const bash = store.turns
+        .steps(msg.id)
         .filter((s) => s.kind === "tool_call" && s.name === "Bash");
       expect(bash.map((s) => s.parent)).toEqual(["toolu_1", "toolu_1"]);
     });
@@ -421,8 +506,8 @@ describe("ClaudeCodeRunner with a fake claude", () => {
       join(root, "worktrees", "coder@t2"),
     ]);
     // In t1's turn, an edit in t2's worktree is outside the workdir.
-    const t1Edits = store
-      .log()
+    const t1Edits = store.logReader
+      .read()
       .flatMap((r) =>
         r.type === "audit" && r.entry.action === "tool:Edit" ? [r.entry] : [],
       )
@@ -448,7 +533,7 @@ describe("ClaudeCodeRunner with a fake claude", () => {
     const live = events.filter((e) => e.type === "turn_metrics");
     expect(live.length).toBeGreaterThan(0);
     expect(live.at(-1)).toMatchObject({ agent: "coder", messageId: msg.id });
-    const [turn] = store.activity("coder").turns;
+    const [turn] = store.turnReader.activity("coder").turns;
     // The fake prints usage per reply and modelUsage on the result, like the real CLI.
     expect(turn?.metrics).toMatchObject({
       contextTokens: 1200,
@@ -498,7 +583,7 @@ describe("ClaudeCodeRunner with a fake claude", () => {
     const { dispatcher } = setup({});
     task("first");
     await dispatcher.runOnce();
-    const session = store.getSession("coder", "t1")?.id;
+    const session = store.sessions.find("coder", "t1")?.id;
     task("second");
     await dispatcher.runOnce();
     const [first, second] = records();
@@ -533,8 +618,8 @@ describe("ClaudeCodeRunner with a fake claude", () => {
     task("a", "t1");
     task("b", "t2");
     await dispatcher.runUntilIdle();
-    expect(store.getSession("coder", "t1")?.id).not.toBe(
-      store.getSession("coder", "t2")?.id,
+    expect(store.sessions.find("coder", "t1")?.id).not.toBe(
+      store.sessions.find("coder", "t2")?.id,
     );
     expect(records()[1]?.argv).not.toContain("--resume");
   });
@@ -601,7 +686,7 @@ describe("ClaudeCodeRunner with a fake claude", () => {
   });
 
   it("stops a running turn when the human cancels its thread; its send never commits (ADR 0058)", async () => {
-    const cancels = new CancelRegistry(systemClock);
+    const cancels = new RunningTurnRegistry(systemClock);
     const { dispatcher, outcomes } = setup(
       {
         steps: [
@@ -618,7 +703,9 @@ describe("ClaudeCodeRunner with a fake claude", () => {
     while (!records().some((r) => r.mcp === "send_message")) {
       await new Promise((r) => setTimeout(r, 20));
     }
-    expect(cancelThread({ store, cancels }, "t1")).toMatchObject({
+    expect(
+      cancelThread({ store, tasks: taskPorts(store), cancels }, "t1"),
+    ).toMatchObject({
       messageIds: [msg.id],
       stopped: 1,
     });
@@ -660,7 +747,7 @@ describe("ClaudeCodeRunner with a fake claude", () => {
     // The released message is queued again; drop it so the next claim is t2's.
     store.fail(slow.id, "dropped");
 
-    const cancels = new CancelRegistry(systemClock);
+    const cancels = new RunningTurnRegistry(systemClock);
     const stopped = setup(
       {
         steps: [
@@ -675,14 +762,14 @@ describe("ClaudeCodeRunner with a fake claude", () => {
     while (!records().some((r) => r.mcp === "send_message")) {
       await new Promise((r) => setTimeout(r, 20));
     }
-    cancelThread({ store, cancels }, "t2");
+    cancelThread({ store, tasks: taskPorts(store), cancels }, "t2");
     await run;
     expect(stopped.outcomes[0]).toMatchObject({ status: "cancelled" });
     expect(stopped.outcomes[0]).not.toHaveProperty("timedOut");
   });
 
   it("forgets a session whose transcript is gone, so the retry starts fresh", async () => {
-    store.saveSession("coder", "t1", {
+    store.sessions.save("coder", "t1", {
       id: "missing-session",
       promptHash: null,
     });
@@ -690,9 +777,32 @@ describe("ClaudeCodeRunner with a fake claude", () => {
     task();
     await dispatcher.runOnce();
     expect(outcomes[0]?.error).toContain("No conversation found");
-    expect(store.getSession("coder", "t1")).toBeNull();
+    expect(store.sessions.find("coder", "t1")).toBeNull();
     await dispatcher.runOnce();
     expect(outcomes[1]?.status).toBe("done");
+  });
+
+  it("fails a refused turn at once, with the reason (ADR 0178)", async () => {
+    const line = (m: object) => ({ raw: JSON.stringify(m) });
+    const { dispatcher, outcomes } = setup({
+      steps: [
+        line({
+          type: "system",
+          subtype: "model_refusal_no_fallback",
+          original_model: "claude-opus-5-6",
+          api_refusal_category: "cyber",
+        }),
+        line({ type: "result", subtype: "success", stop_reason: "refusal" }),
+      ],
+      result: "none",
+    });
+    task();
+    await dispatcher.runUntilIdle();
+    expect(outcomes).toHaveLength(1);
+    expect(outcomes[0]).toMatchObject({
+      status: "failed",
+      error: "claude-opus-5-6 refused the request (cyber)",
+    });
   });
 
   it("releases when the workspace is not a git repo", async () => {
@@ -705,5 +815,77 @@ describe("ClaudeCodeRunner with a fake claude", () => {
     await dispatcher.runOnce();
     expect(outcomes[0]?.status).toBe("released");
     expect(outcomes[0]?.error).toMatch(/not a git repository/);
+  });
+});
+
+describe("ClaudeCliRunner: the turn time limit note", () => {
+  const LIMIT_NOTE =
+    "[runtime] A turn is stopped after 15 minutes, and the task fails on the second stop. Commit each finished piece, and do not start a run that may not finish in time.";
+
+  /** A coder task with one message of `kind` queued in its thread. */
+  function taskMessage(kind: "task" | "reply") {
+    const seeded = seedTask(store.tasks, {
+      agent: "coder",
+      requestedBy: "human",
+      input: "build it",
+    });
+    if (kind === "reply") moveTask(store.tasks, seeded.id, "working");
+    const message = enqueue(store, {
+      thread: seeded.thread,
+      from: "planner",
+      to: "coder",
+      kind,
+      body: "build it",
+      hops: 0,
+    });
+    return { seeded, message };
+  }
+
+  /** The prompt of the one run that the queued message gets. */
+  async function promptSent(opts: { timeoutMs?: number } = {}) {
+    const { dispatcher } = setup({}, opts);
+    await dispatcher.runOnce();
+    const starts = records().filter((r) => r.argv);
+    expect(starts).toHaveLength(1);
+    const prompt = String(starts[0]?.prompt);
+    expect(prompt).toContain("build it");
+    return prompt;
+  }
+
+  it("tells a task's first turn the time limit before the message", async () => {
+    taskMessage("task");
+    const prompt = await promptSent();
+    expect(prompt).toContain(LIMIT_NOTE);
+    expect(prompt.indexOf(LIMIT_NOTE)).toBeLessThan(prompt.indexOf("build it"));
+  });
+
+  it("states the configured time limit in minutes", async () => {
+    taskMessage("task");
+    const prompt = await promptSent({ timeoutMs: 20 * 60_000 });
+    expect(prompt).toContain(LIMIT_NOTE.replace("15 minutes", "20 minutes"));
+    expect(prompt).not.toContain("15 minutes");
+  });
+
+  it("does not repeat the time limit on a later turn of the task", async () => {
+    taskMessage("reply");
+    expect(await promptSent()).not.toContain("A turn is stopped after");
+  });
+
+  it("gives a turn resumed after a timeout the resume note only", async () => {
+    const { seeded, message } = taskMessage("task");
+    store.tasks.append(seeded.id, "run.timeout", {
+      messageId: message.id,
+      agent: "coder",
+      error: "claude timed out after 900000 ms",
+      count: 1,
+    });
+    const prompt = await promptSent();
+    expect(prompt).toContain("Your last turn was stopped after");
+    expect(prompt).not.toContain("A turn is stopped after");
+  });
+
+  it("does not tell a message outside a task about the time limit", async () => {
+    task("build it");
+    expect(await promptSent()).not.toContain("A turn is stopped after");
   });
 });

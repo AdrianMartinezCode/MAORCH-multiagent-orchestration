@@ -71,13 +71,19 @@ const SHOWN_WHEN_ALLOWED = new Set(["remember", "ask_human"]);
 export function onEvent(state: UiState, e: LiveEvent): UiState {
   switch (e.type) {
     case "message_queued": {
-      const next = withRows(state, [
-        {
-          type: "message",
-          at: e.message.createdAt,
-          message: { ...e.message, status: "queued", attempts: 0 },
-        },
-      ]);
+      // A thread read may have brought the message before its event.
+      const read = state.rows.some(
+        (r) => r.type === "message" && r.message.id === e.message.id,
+      );
+      const next = read
+        ? state
+        : withRows(state, [
+            {
+              type: "message",
+              at: e.message.createdAt,
+              message: { ...e.message, status: "queued", attempts: 0 },
+            },
+          ]);
       const adopt = state.selected === null && e.message.from === "human";
       return adopt ? { ...next, selected: e.message.thread } : next;
     }
@@ -109,8 +115,11 @@ export function onEvent(state: UiState, e: LiveEvent): UiState {
           at: e.at,
           entry: {
             agent: e.agent,
-            action: native ? name : `tool:${name}`,
-            args: e.call.args,
+            // As the store will have it, so a thread read pairs the two.
+            ...(e.audit ?? {
+              action: native ? name : `tool:${name}`,
+              args: e.call.args,
+            }),
             decision: d.decision,
             rule: d.rule,
             messageId: trigger.id,
@@ -129,6 +138,11 @@ export function onEvent(state: UiState, e: LiveEvent): UiState {
     case "turn_finished": {
       const { [e.messageId]: _, ...thinking } = state.thinking;
       const { [e.messageId]: last, ...metrics } = state.metrics;
+      // Counted, so a read still out cannot bring this turn's row back.
+      const ended = {
+        ...state.ended,
+        [e.messageId]: (state.ended[e.messageId] ?? 0) + 1,
+      };
       const stillRunning = Object.values(thinking).some(
         (m) => m.to === e.agent,
       );
@@ -137,7 +151,7 @@ export function onEvent(state: UiState, e: LiveEvent): UiState {
         // The store fails the message on the next claim and emits nothing, so
         // the page does it: the state is what a reload would show.
         return withAgentState(
-          { ...failedFor, thinking, metrics },
+          { ...failedFor, thinking, ended, metrics },
           e.agent,
           stillRunning ? "thinking" : "error",
         );
@@ -182,7 +196,7 @@ export function onEvent(state: UiState, e: LiveEvent): UiState {
             )
           : state.rows;
       return withAgentState(
-        withRows({ ...state, rows: settled, thinking, metrics }, added),
+        withRows({ ...state, rows: settled, thinking, ended, metrics }, added),
         e.agent,
         stillRunning
           ? "thinking"

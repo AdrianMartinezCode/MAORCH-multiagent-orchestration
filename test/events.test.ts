@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { EventBus } from "../src/adapters/memory/event-bus.ts";
+import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
+import type { LiveEvent } from "../src/core/shared/live-event.ts";
 import {
   type AgentRun,
-  type LiveEvent,
   runState,
   stateAfter,
-} from "../src/core/domain/events.ts";
+} from "../src/core/turn/domain/model/live-turn.ts";
 import { crashOnNextCommit, Harness, send, text, toolCall } from "./harness.ts";
 
 let h: Harness;
@@ -102,6 +102,29 @@ describe("live events", () => {
     });
   });
 
+  it("reports a tool call with the action and args of its audit row", async () => {
+    const { runner } = h.setup(
+      {
+        planner: [
+          [toolCall("ask_human", { question: "which?" })],
+          [text("asked")],
+        ],
+      },
+      { events: bus },
+    );
+    h.fromHuman("planner", "go");
+    await runner.runOnce();
+
+    const [row] = h.store.logReader
+      .read()
+      .flatMap((r) => (r.type === "audit" ? [r.entry] : []));
+    expect(row?.action).toBe("ask_human");
+    expect(events.find((e) => e.type === "tool_result")).toHaveProperty(
+      "audit",
+      { action: row?.action, args: row?.args },
+    );
+  });
+
   it("reports a malformed tool call without a gate decision", async () => {
     const { runner } = h.setup(
       {
@@ -148,7 +171,7 @@ describe("EventBus", () => {
     const off = b.subscribe((e) => seen.push(e));
     expect(b.size).toBe(1);
     off();
-    b.emit({ type: "model_call", agent: "a", messageId: "m", round: 1 });
+    b.publish({ type: "model_call", agent: "a", messageId: "m", round: 1 });
     expect(seen).toEqual([]);
     expect(b.size).toBe(0);
   });

@@ -7,6 +7,9 @@ export type {
   AuditEntry,
   BudgetRow,
   CatalogView,
+  ClaudeIndexEntry,
+  ClaudeNote,
+  ClaudeNotes,
   DbTable,
   Envelope,
   FailureRow,
@@ -17,6 +20,8 @@ export type {
   LiveEventBody,
   LiveTurn,
   LogRow,
+  MemoryOverview,
+  MemoryTopicView,
   MetricsBucket,
   MetricsBy,
   MetricsCells,
@@ -24,6 +29,8 @@ export type {
   MetricsRow,
   MetricsTurnRow,
   NameKind,
+  PluginListing,
+  PluginView,
   Question,
   SeriesPoint,
   StoredMessage,
@@ -49,8 +56,10 @@ export type {
 /** One entry of `GET /api/agents`. */
 export type AgentCard = {
   id: string;
+  /** The plugin the agent comes from (ADR 0154); absent for core's. */
+  plugin?: string;
   name?: string;
-  route?: "provider" | "claude-code";
+  route?: "provider" | "claude-code" | "antigravity";
   model?: string;
   /** What `model` names, for provider agents (ADR 0062). */
   modelKind?: "model" | "chain" | "router" | "inline";

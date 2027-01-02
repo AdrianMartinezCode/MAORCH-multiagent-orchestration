@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -9,14 +9,14 @@ import {
   devserver,
   freePort,
   RESERVED_PORTS,
-} from "../src/adapters/capabilities/devserver.ts";
+} from "../src/adapters/out/capabilities/devserver.ts";
 import {
   capabilityPrompt,
   capabilityServers,
   parseCapabilities,
-} from "../src/adapters/capabilities/registry.ts";
-import { stdioConnector } from "../src/adapters/capabilities/session.ts";
-import { actionTerm } from "../src/adapters/swipl/facts.ts";
+} from "../src/adapters/out/capabilities/registry.ts";
+import { stdioConnector } from "../src/adapters/out/capabilities/session.ts";
+import { actionTerm } from "../src/adapters/out/swipl/facts.ts";
 
 const fail = (problem: string): never => {
   throw new Error(problem);
@@ -98,7 +98,7 @@ describe("devserver options", () => {
     expect(args[0]).toBe("--import");
     expect(args[1]).toMatch(/tsx/);
     expect(args[2]).toMatch(
-      /src[/\\]adapters[/\\]capabilities[/\\]devserver\.ts$/,
+      /src[/\\]adapters[/\\]out[/\\]capabilities[/\\]devserver\.ts$/,
     );
     expect(JSON.parse(args[3] as string)).toEqual(parsed);
   });
@@ -259,6 +259,56 @@ describe("Devservers", () => {
     );
     expect(s.logs("app")).toBe("'app' is not running.");
   });
+
+  it("reports npm's missing script for dev and start in a project without them", async () => {
+    const project = mkdtempSync(join(tmpdir(), "devserver-noscripts-"));
+    writeFileSync(
+      join(project, "package.json"),
+      JSON.stringify({ name: "x", version: "1.0.0" }),
+    );
+    const s = new Devservers(
+      options({
+        commands: {
+          dev: "npm run dev -- --port {port}",
+          start: "npm start",
+        },
+        timeout: 30,
+      }),
+      project,
+    );
+    try {
+      for (const name of ["dev", "start"]) {
+        const started = s.start(name);
+        await expect(started, name).rejects.toThrow(/before it answered/);
+        await expect(started, name).rejects.toThrow(/Missing script/);
+      }
+    } finally {
+      s.stopAll();
+      rmSync(project, { recursive: true, force: true });
+    }
+  }, 40_000);
+
+  it("does not let npm run a parent folder's script where there is no package.json", async () => {
+    const parent = mkdtempSync(join(tmpdir(), "devserver-nopackage-"));
+    writeFileSync(
+      join(parent, "package.json"),
+      JSON.stringify({ name: "x", scripts: { start: "echo parent ran" } }),
+    );
+    const project = join(parent, "repo");
+    mkdirSync(project);
+    const s = new Devservers(
+      options({ commands: { start: "npm start" }, timeout: 30 }),
+      project,
+    );
+    try {
+      await expect(s.start("start")).rejects.toThrow(
+        `'start' runs npm, and there is no package.json in ${project}`,
+      );
+    } finally {
+      s.stopAll();
+      rmSync(parent, { recursive: true, force: true });
+    }
+  }, 40_000);
 
   it("refuses names it was not given", async () => {
     const s = make({ commands: { app: run("0") } });

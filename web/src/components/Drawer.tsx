@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useRef } from "react";
+import { type ReactNode, useEffect, useLayoutEffect, useRef } from "react";
 
 type Props = {
   title: string;
@@ -7,6 +7,13 @@ type Props = {
   /** Which edge it slides from: the right by default, the left for the rail on phones. */
   side?: "left" | "right";
   onClose: () => void;
+  /** Before the title and after it in the head: an avatar, an origin chip. */
+  before?: ReactNode;
+  after?: ReactNode;
+  /** A tab list for a second row of the head; the body scrolls under it. */
+  tabs?: ReactNode;
+  /** Names what the body shows; each one keeps its own scroll position while the drawer is open. */
+  scrollKey?: string;
   children: ReactNode;
 };
 
@@ -23,9 +30,27 @@ export function Drawer({
   label,
   side = "right",
   onClose,
+  before,
+  after,
+  tabs,
+  scrollKey,
   children,
 }: Props) {
   const box = useRef<HTMLDivElement>(null);
+  const body = useRef<HTMLDivElement>(null);
+  const scrolls = useRef(new Map<string, number>());
+  const shown = useRef(scrollKey);
+  // A change of tab saves where the old one was scrolled and restores the new one's place.
+  useLayoutEffect(() => {
+    const el = body.current;
+    if (!el || scrollKey === shown.current) return;
+    scrolls.current.set(shown.current ?? "", el.scrollTop);
+    shown.current = scrollKey;
+    el.scrollTop = scrolls.current.get(scrollKey ?? "") ?? 0;
+  }, [scrollKey]);
+  // A caller may pass a new function on every render; that must not move focus.
+  const close = useRef(onClose);
+  close.current = onClose;
   useEffect(() => {
     // Tab and Shift+Tab cycle inside the drawer: it is modal (ADR 0107).
     const keepFocusInside = (e: KeyboardEvent) => {
@@ -47,7 +72,7 @@ export function Drawer({
     const before = document.activeElement as HTMLElement | null;
     box.current?.focus();
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") close.current();
       if (e.key === "Tab") keepFocusInside(e);
     };
     window.addEventListener("keydown", onKey);
@@ -55,7 +80,7 @@ export function Drawer({
       window.removeEventListener("keydown", onKey);
       before?.focus?.();
     };
-  }, [onClose]);
+  }, []);
   return (
     <div className={`overlay ${side}`}>
       <button
@@ -73,13 +98,32 @@ export function Drawer({
         ref={box}
         tabIndex={-1}
       >
-        <div className="drawer-head">
-          <h2>{title}</h2>
-          <button type="button" className="btn ghost sm" onClick={onClose}>
-            Close
-          </button>
+        {tabs ? (
+          <div className="drawer-head with-tabs">
+            <div className="drawer-title-row">
+              {before}
+              {/* Focusable: where focus rests when the body has nothing left. */}
+              <h2 tabIndex={-1}>{title}</h2>
+              {after}
+              <button type="button" className="btn ghost sm" onClick={onClose}>
+                Close
+              </button>
+            </div>
+            {tabs}
+          </div>
+        ) : (
+          <div className="drawer-head">
+            {before}
+            <h2 tabIndex={-1}>{title}</h2>
+            {after}
+            <button type="button" className="btn ghost sm" onClick={onClose}>
+              Close
+            </button>
+          </div>
+        )}
+        <div className="drawer-body" ref={body}>
+          {children}
         </div>
-        <div className="drawer-body">{children}</div>
       </div>
     </div>
   );

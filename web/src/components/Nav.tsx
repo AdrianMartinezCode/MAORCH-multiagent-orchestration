@@ -10,7 +10,11 @@ export const SECTIONS: { id: View; label: string }[] = [
   { id: "tasks", label: "Tasks" },
   { id: "workflows", label: "Workflows" },
   { id: "agents", label: "Agents" },
+  { id: "plugins", label: "Plugins" },
+  { id: "memory", label: "Memory" },
+  { id: "gate", label: "Gate" },
   { id: "metrics", label: "Metrics" },
+  { id: "evals", label: "Evals" },
   { id: "database", label: "Database" },
 ];
 
@@ -19,7 +23,13 @@ const ICONS = {
   tasks: Icon.Tasks,
   workflows: Icon.Workflows,
   agents: Icon.Agents,
+  plugins: Icon.Plugin,
+  memory: Icon.Memory,
+  gate: Icon.Gate,
   metrics: Icon.Metrics,
+  evals: Icon.Evals,
+  // A team's drawer opens over Agents; it has no link of its own.
+  teams: Icon.Agents,
   database: Icon.Database,
 } as const;
 
@@ -35,6 +45,14 @@ export type Counts = {
   tasksOpen?: number;
   agentsBusy?: number;
   workflows?: number;
+  /** Registered plugins, and how many are broken, have errors or have code off. */
+  plugins?: { total: number; toFix: number };
+  /** Every note an agent or the human's Claude Code has saved (ADR 0152). */
+  memoryNotes?: number;
+  /** Open asks: approvals that wait for the human. */
+  gateAsks?: number;
+  /** Cases waiting for the human's label (E3); nothing is shown at 0. */
+  toLabel?: number;
 };
 
 /** The words of the needs-you pill: always a sentence, never a bare number. Null: not loaded yet. */
@@ -72,7 +90,31 @@ function countText(id: View, c: Counts): string | null {
     return c.workflows === undefined ? null : String(c.workflows);
   if (id === "agents")
     return c.agentsBusy === undefined ? null : `${c.agentsBusy} busy`;
+  if (id === "plugins") {
+    if (c.plugins === undefined) return null;
+    return c.plugins.toFix > 0
+      ? `${c.plugins.toFix} to fix`
+      : String(c.plugins.total);
+  }
+  if (id === "memory")
+    return c.memoryNotes === undefined
+      ? null
+      : `${c.memoryNotes} ${c.memoryNotes === 1 ? "note" : "notes"}`;
+  if (id === "evals")
+    return c.toLabel === undefined || c.toLabel === 0
+      ? null
+      : `${c.toLabel} to label`;
+  if (id === "gate")
+    return c.gateAsks === undefined
+      ? null
+      : `${c.gateAsks} ${c.gateAsks === 1 ? "ask" : "asks"}`;
   return null;
+}
+
+/** The link's name; Evals says its count there, where "Evals" alone hides it. */
+function linkName(id: View, label: string, c: Counts): string {
+  if (id !== "evals" || !c.toLabel) return label;
+  return `${label}, ${c.toLabel} ${c.toLabel === 1 ? "item" : "items"} to label`;
 }
 
 /**
@@ -103,14 +145,17 @@ export function Nav({
           const Glyph = ICONS[s.id];
           const count = countText(s.id, counts);
           const countId = `nav-count-${s.id}`;
+          const name = linkName(s.id, s.label, counts);
           return (
             <li key={s.id}>
               <a
                 href={formatRoute({ view: s.id, id: null })}
                 className={`nav-link${view === s.id ? " selected" : ""}`}
                 aria-current={view === s.id ? "page" : undefined}
-                aria-label={s.label}
-                aria-describedby={count ? countId : undefined}
+                aria-label={name}
+                aria-describedby={
+                  count && name === s.label ? countId : undefined
+                }
                 title={s.label}
                 onClick={(e) => {
                   if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0)
@@ -123,7 +168,10 @@ export function Nav({
                 <Glyph size={18} />
                 <span className="nav-label">{s.label}</span>
                 {count && (
-                  <span className="nav-count" id={countId}>
+                  <span
+                    className={`nav-count${s.id === "plugins" && counts.plugins && counts.plugins.toFix > 0 ? " warn" : ""}`}
+                    id={countId}
+                  >
                     {count}
                   </span>
                 )}

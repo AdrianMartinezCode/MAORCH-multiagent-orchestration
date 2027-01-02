@@ -1,26 +1,29 @@
 // GET /api/metrics with &bucket= (series, failures, budgets) and
 // GET /api/metrics/turns (redesign step 12; ADR 0115 addendum).
+
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createApp } from "../src/adapters/http/app.ts";
-import { SqliteStore } from "../src/adapters/sqlite/sqlite-store.ts";
-import { systemIds } from "../src/adapters/system/ids.ts";
-import type { TurnMetrics } from "../src/core/domain/metrics.ts";
-import type { Attempt, Envelope } from "../src/core/domain/types.ts";
-import type {
-  MetricsResult,
-  MetricsTurnRow,
-} from "../src/ports/store/metrics.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
+import { systemIds } from "../src/adapters/out/system/ids.ts";
+import type { Message } from "../src/core/message/domain/model/message.ts";
+import type { MetricsResult } from "../src/core/metrics/domain/model/metrics-rollup.ts";
+import type { MetricsTurnRow } from "../src/core/metrics/domain/model/metrics-turn.ts";
+import type { Attempt } from "../src/core/model/domain/model/model-call.ts";
+import type { TurnMetrics } from "../src/core/turn/domain/model/turn-metrics.ts";
 import { systemClock } from "./clock.ts";
 import { prolog } from "./prolog.ts";
+import { createApp } from "./support/app.ts";
+import { enqueue } from "./support/messages.ts";
+import { metricsOf, metricsTurnsOf } from "./support/metrics.ts";
+import { seedTask } from "./support/seed-task.ts";
 
-let store: SqliteStore;
+let store: SqliteDatabase;
 
 beforeEach(() => {
-  store = new SqliteStore(":memory:");
+  store = new SqliteDatabase(":memory:");
   vi.useFakeTimers({ toFake: ["Date"] });
 });
 
@@ -31,8 +34,8 @@ afterEach(() => {
 
 const at = (iso: string) => vi.setSystemTime(new Date(iso));
 
-const tell = (thread: string, to: string): Envelope =>
-  store.enqueue({
+const tell = (thread: string, to: string): Message =>
+  enqueue(store, {
     thread,
     from: "human",
     to,
@@ -42,35 +45,37 @@ const tell = (thread: string, to: string): Envelope =>
   });
 
 const turn = (
-  msg: Envelope,
+  msg: Message,
   metrics: Partial<TurnMetrics> = {},
   attempts?: Attempt[],
 ) => {
   store.claimNext(msg.to);
-  store.saveTurn({
-    messageId: msg.id,
-    agent: msg.to,
-    outputText: "ok",
-    toolCalls: [],
-    metrics: {
-      inputTokens: 0,
-      cachedTokens: 0,
-      outputTokens: 0,
-      durationMs: 1000,
-      ...metrics,
-    },
-  });
-  store.complete(msg.id);
-  store.steps.save(msg.id, [
+  store.turns.save(
     {
-      kind: "model_call",
-      round: 1,
-      ...(attempts !== undefined && { attempts }),
+      messageId: msg.id,
+      agent: msg.to,
+      outputText: "ok",
+      toolCalls: [],
+      metrics: {
+        inputTokens: 0,
+        cachedTokens: 0,
+        outputTokens: 0,
+        durationMs: 1000,
+        ...metrics,
+      },
     },
-  ]);
+    [
+      {
+        kind: "model_call",
+        round: 1,
+        ...(attempts !== undefined && { attempts }),
+      },
+    ],
+  );
+  store.complete(msg.id);
 };
 
-const die = (msg: Envelope, reason = "boom") => {
+const die = (msg: Message, reason = "boom") => {
   store.claimNext(msg.to);
   store.fail(msg.id, reason);
 };
@@ -111,7 +116,7 @@ const rollup = (q: {
   bucket?: "30m" | "1h" | "1d";
   scope?: string;
   since?: string;
-}): MetricsResult => store.metrics({ by: "agent", ...q });
+}): MetricsResult => metricsOf(store, { by: "agent", ...q });
 
 describe("metrics series", () => {
   beforeEach(fixture);
@@ -260,21 +265,21 @@ describe("metrics failures", () => {
 describe("metrics budgets", () => {
   it("lists the tasks in range that have a budget, by cost", () => {
     at("2026-12-09T10:00:00.000Z");
-    const a = store.tasks.create({
+    const a = seedTask(store.tasks, {
       agent: "researcher",
       requestedBy: "human",
       input: "A",
       budgetUsd: 2,
     });
     store.tasks.addCost(a.id, 0.5);
-    const b = store.tasks.create({
+    const b = seedTask(store.tasks, {
       agent: "researcher",
       requestedBy: "human",
       input: "B",
       budgetUsd: 1,
     });
     store.tasks.addCost(b.id, 0.9);
-    store.tasks.create({
+    seedTask(store.tasks, {
       agent: "researcher",
       requestedBy: "human",
       input: "No budget",
@@ -293,8 +298,8 @@ describe("metrics budgets", () => {
 describe("GET /api/metrics/turns", () => {
   beforeEach(fixture);
 
-  const rows = (q: Parameters<SqliteStore["metricsTurns"]>[0] = {}) =>
-    store.metricsTurns(q).rows;
+  const rows = (q: Parameters<typeof metricsTurnsOf>[1] = {}) =>
+    metricsTurnsOf(store, q).rows;
 
   it("answers one row per turn, newest first, with what it used", () => {
     const all = rows();

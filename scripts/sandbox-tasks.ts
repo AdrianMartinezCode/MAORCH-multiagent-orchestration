@@ -15,14 +15,17 @@ import {
 import { join, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
-import { SqliteStore } from "../src/adapters/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
+import { systemIds } from "../src/adapters/out/system/ids.ts";
+import { ExternalCaller } from "../src/core/external-caller/domain/model/external-caller.ts";
+import { wireFeatures } from "../src/main/features.ts";
 import { startStack } from "../src/main/stack.ts";
 import { fakeResearcher } from "./fake-researcher.ts";
 
 export type TasksSandbox = {
   url: string;
   port: number;
-  store: SqliteStore;
+  store: SqliteDatabase;
   /** The bearer token of `external:term`. */
   externalToken: string;
   close: () => Promise<void>;
@@ -61,6 +64,10 @@ export async function startTasksSandbox(opts: {
   cpSync(resolve("config/models.json"), join(root, "config", "models.json"));
   const researcher = join(root, "agents", "researcher");
   cpSync(resolve("agents/researcher"), researcher, { recursive: true });
+  // The researcher lists shared skills; without them its folder does not load.
+  cpSync(resolve("shared/skills"), join(root, "shared", "skills"), {
+    recursive: true,
+  });
   rmSync(join(researcher, "memory"), { recursive: true, force: true });
   const spec = join(researcher, "agent.md");
   writeFileSync(
@@ -71,8 +78,14 @@ export async function startTasksSandbox(opts: {
     ),
   );
   gitWorkspace(join(root, "workspace"));
-  const store = new SqliteStore(join(root, "agents.db"));
-  const { token: externalToken } = store.externals.add("term");
+  // Opening the database reads the features' migrations.
+  wireFeatures();
+  const store = new SqliteDatabase(join(root, "agents.db"));
+  const externalToken = systemIds.token();
+  store.externals.add(
+    ExternalCaller.create({ name: "term", at: new Date().toISOString() }),
+    externalToken,
+  );
   const stack = await startStack({
     store,
     agentsDir: join(root, "agents"),

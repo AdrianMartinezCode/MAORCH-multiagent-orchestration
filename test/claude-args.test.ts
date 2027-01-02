@@ -5,10 +5,13 @@ import {
   claudeDeny,
   claudeEnv,
   claudePrompt,
+  claudeSettings,
   claudeSystemPrompt,
   TOKEN_ENV,
-} from "../src/adapters/claude/args.ts";
-import type { AgentSpec, Envelope } from "../src/core/domain/types.ts";
+} from "../src/adapters/out/claude/args.ts";
+import type { AgentSpec } from "../src/core/agent/domain/model/agent-spec.ts";
+import { promptFileSections } from "../src/core/agent/domain/model/prompt-files.ts";
+import type { Message } from "../src/core/message/domain/model/message.ts";
 
 const spec: AgentSpec = {
   id: "coder",
@@ -73,6 +76,20 @@ describe("claudeArgs", () => {
     expect(args()).not.toContain("--effort");
   });
 
+  it("passes --fallback-model, comma-separated, only when the agent sets it", () => {
+    const args = (fallbackModels?: string[]) =>
+      claudeArgs({
+        spec: { ...spec, ...(fallbackModels && { fallbackModels }) },
+        system: "SYS",
+        port: 7777,
+        session: null,
+      });
+    expect(value(args(["claude-opus-5-5", "sonnet"]), "--fallback-model")).toBe(
+      "claude-opus-5-5,sonnet",
+    );
+    expect(args()).not.toContain("--fallback-model");
+  });
+
   it("resumes only when a session is known, and passes the model when set", () => {
     const first = claudeArgs({ spec, system: "SYS", port: 1, session: null });
     expect(first).not.toContain("--resume");
@@ -127,7 +144,7 @@ describe("claudeArgs", () => {
 });
 
 describe("claudePrompt", () => {
-  const message = { from: "planner", body: "fix it" } as Envelope;
+  const message = { from: "planner", body: "fix it" } as Message;
   it("is the message alone, or the new instructions first when they changed", () => {
     expect(claudePrompt(message)).toBe("[from planner] fix it");
     const updated = claudePrompt(message, "New rules.");
@@ -165,7 +182,45 @@ describe("claudeEnv", () => {
       CLAUDE_CONFIG_DIR: "/cfg",
       [TOKEN_ENV]: "t",
       CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: "1",
+      CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1",
+      TEST_LOCK_WAIT_SECONDS: "60",
     });
+  });
+
+  it("sets TEST_LOCK_WAIT_SECONDS to 60 when the base env leaves it unset (ADR 0214)", () => {
+    const base = { PATH: "/bin" };
+    expect(claudeEnv(base, "t").TEST_LOCK_WAIT_SECONDS).toBe("60");
+    expect(base).toEqual({ PATH: "/bin" });
+  });
+
+  it.each(["900", ""])(
+    "keeps the base env's own TEST_LOCK_WAIT_SECONDS %j",
+    (own) => {
+      expect(
+        claudeEnv({ TEST_LOCK_WAIT_SECONDS: own }, "t").TEST_LOCK_WAIT_SECONDS,
+      ).toBe(own);
+    },
+  );
+
+  it("turns auto memory off whether the base env leaves it unset or sets it to 0 (ADR 0149)", () => {
+    expect(
+      claudeEnv({ PATH: "/bin" }, "t").CLAUDE_CODE_DISABLE_AUTO_MEMORY,
+    ).toBe("1");
+    expect(
+      claudeEnv({ PATH: "/bin", CLAUDE_CODE_DISABLE_AUTO_MEMORY: "0" }, "t")
+        .CLAUDE_CODE_DISABLE_AUTO_MEMORY,
+    ).toBe("1");
+  });
+});
+
+describe("claudeSettings", () => {
+  it("turns auto memory off and keeps the hook and the deny rules (ADR 0149)", () => {
+    const settings = claudeSettings(7788, spec) as Record<string, unknown>;
+    expect(settings.autoMemoryEnabled).toBe(false);
+    expect(settings.permissions).toEqual({ deny: claudeDeny(spec) });
+    expect(JSON.stringify(settings.hooks)).toContain(
+      "http://127.0.0.1:7788/gate",
+    );
   });
 });
 
@@ -177,14 +232,69 @@ describe("prompts", () => {
     expect(text).toContain("- uses pnpm");
     expect(text).toContain("git worktree /wt/coder");
     expect(text).toContain("`ls`, `pnpm test`");
+    expect(text).toContain(
+      "So are an unquoted { and a $ outside single quotes (write \\$ or use single quotes), and git options that write a file or run a program.",
+    );
     expect(text).toContain("WebSearch and WebFetch are denied.");
     expect(claudeSystemPrompt({ ...spec, web: true }, "/wt")).toContain(
       "WebSearch and WebFetch are allowed.",
     );
   });
 
+  it("says the agentbus notes are the only memory and never to read the human's notes (ADR 0149)", () => {
+    expect(claudeSystemPrompt(spec, "/wt")).toContain(
+      "Your only memory is the agentbus notes in the Memory section (mcp__agentbus__remember, recall, forget). Never write memory files, and do not read ~/.claude/projects/*/memory/ (the human's private notes).",
+    );
+  });
+
+  it("gives a toolless agent its prompt, soul and id, and no user file, tools, workspace, team or memory", () => {
+    // `judgesEvals` is a feature field, so it is not on the core AgentSpec.
+    const judge: AgentSpec & { judgesEvals: boolean } = {
+      ...spec,
+      id: "eval-judge",
+      name: "Verdict Giver",
+      kind: "instantiated",
+      judgesEvals: true,
+      systemPrompt: "You judge the answer.",
+      soul: "Be strict and terse.",
+      user: "Prefers short verdicts.",
+      teamContext: "## Team\nYou are in the zebra squad.",
+    };
+    const text = claudeSystemPrompt(judge, "/work/tree");
+    const own = [
+      judge.systemPrompt,
+      ...promptFileSections(judge.soul),
+      "## Runtime\n",
+    ].join("\n\n");
+
+    for (const unsaid of [
+      "## Workspace",
+      "/work/tree",
+      "Bash",
+      "pnpm test",
+      "agentbus",
+      "mcp__",
+      "send_message",
+      "ask_human",
+      "`planner`",
+      "zebra squad",
+      "## Memory",
+      "uses pnpm",
+      // The USER.md section tells the agent to use ask_human.
+      "Prefers short verdicts.",
+    ]) {
+      expect(text).not.toContain(unsaid);
+    }
+    expect(text.startsWith(own)).toBe(true);
+    const runtime = text.slice(own.length);
+    expect(runtime).toContain("`eval-judge`");
+    expect(runtime).toContain("no tools");
+    expect(runtime).toMatch(/plain text reply[^.\n]*result of the task/);
+    expect(runtime).not.toContain("## ");
+  });
+
   it("renders the incoming message like a native turn", () => {
-    const msg = { from: "planner", body: "fix the bug" } as Envelope;
+    const msg = { from: "planner", body: "fix the bug" } as Message;
     expect(claudePrompt(msg)).toBe("[from planner] fix the bug");
   });
 

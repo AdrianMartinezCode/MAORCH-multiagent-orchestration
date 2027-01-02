@@ -3,17 +3,18 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { createApp } from "../src/adapters/http/app.ts";
-import { SqliteStore } from "../src/adapters/sqlite/sqlite-store.ts";
-import { systemIds } from "../src/adapters/system/ids.ts";
-import { threadGraph } from "../src/core/app/queries/graph.ts";
-import type { Envelope } from "../src/core/domain/types.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
+import { systemIds } from "../src/adapters/out/system/ids.ts";
+import type { Message } from "../src/core/message/domain/model/message.ts";
+import { threadGraph } from "../src/core/message/domain/model/thread-graph.ts";
 import { systemClock } from "./clock.ts";
 import { prolog } from "./prolog.ts";
+import { createApp } from "./support/app.ts";
+import { enqueue } from "./support/messages.ts";
 
 let n = 0;
 /** A message in t1; `cause` is the message whose turn sent it. */
-const m = (from: string, to: string, cause?: Envelope): Envelope => {
+const m = (from: string, to: string, cause?: Message): Message => {
   n += 1;
   return {
     id: `m${n}`,
@@ -29,7 +30,7 @@ const m = (from: string, to: string, cause?: Envelope): Envelope => {
 };
 
 /** human → planner → coder → researcher, with replies back down the chain. */
-function chain(): Envelope[] {
+function chain(): Message[] {
   n = 0;
   const h = m("human", "planner");
   const pc = m("planner", "coder", h);
@@ -117,6 +118,16 @@ describe("threadGraph", () => {
     expect(g?.edges.filter((e) => e.subconversation === null)).toHaveLength(2);
   });
 
+  it("roots a thread at the schedule that started it", () => {
+    n = 0;
+    const ev = m("schedule:x", "coder");
+    const cr = m("coder", "researcher", ev);
+    const g = threadGraph("t1", [ev, cr]);
+    expect(g?.root).toBe("schedule:x");
+    expect(g?.nodes[0]).toEqual({ id: "schedule:x", kind: "source" });
+    expect(g?.subconversations[0]?.parent).toBe("schedule:x");
+  });
+
   it("is null for an empty thread", () => {
     expect(threadGraph("t1", [])).toBeNull();
   });
@@ -125,12 +136,12 @@ describe("threadGraph", () => {
 describe("thread API", () => {
   const AUTH = { authorization: "Bearer t" };
   let root: string;
-  let store: SqliteStore;
+  let store: SqliteDatabase;
   let app: Hono;
 
   beforeEach(() => {
     root = mkdtempSync(join(tmpdir(), "graph-test-"));
-    store = new SqliteStore(join(root, "agents.db"));
+    store = new SqliteDatabase(join(root, "agents.db"));
     app = createApp({
       ids: systemIds,
       clock: systemClock,
@@ -141,14 +152,15 @@ describe("thread API", () => {
       ...prolog(root),
     });
     // Enqueued in order, with causes, as turns would commit them.
+
     const ids = new Map<string, string>();
     for (const msg of chain()) {
       const cause = msg.cause ? ids.get(msg.cause) : undefined;
       const { id, createdAt: _, ...rest } = msg;
-      const saved = store.enqueue({ ...rest, ...(cause && { cause }) });
+      const saved = enqueue(store, { ...rest, ...(cause && { cause }) });
       ids.set(id, saved.id);
     }
-    store.enqueue({
+    enqueue(store, {
       thread: "t2",
       from: "source:ci",
       to: "coder",
@@ -204,10 +216,18 @@ describe("thread API", () => {
     expect(g?.subagents).toEqual([]);
   });
 
+  /** The turn that carries saved steps. */
+  const turnOf = (messageId: string) => ({
+    messageId,
+    agent: "coder",
+    outputText: "",
+    toolCalls: [],
+  });
+
   it("lists the subagents the thread's turns used", async () => {
     const toCoder = store.threadMessages("t1").find((m) => m.to === "coder");
     const allow = { decision: "allow" as const, rule: "subagent_allowed/1" };
-    store.steps.save(toCoder?.id as string, [
+    store.turns.save(turnOf(toCoder?.id as string), [
       { kind: "model_call", round: 1 },
       {
         kind: "tool_call",
@@ -258,7 +278,7 @@ describe("thread API", () => {
   it("returns a subagent node's runs: prompt, steps and report (ADR 0052)", async () => {
     const toCoder = store.threadMessages("t1").find((m) => m.to === "coder");
     const allow = { decision: "allow" as const, rule: "subagent_allowed/1" };
-    store.steps.save(toCoder?.id as string, [
+    store.turns.save(turnOf(toCoder?.id as string), [
       { kind: "model_call", round: 1 },
       {
         kind: "tool_call",
@@ -326,16 +346,74 @@ describe("thread API", () => {
     ).toBe(404);
   });
 
+  it("reads only subagent starts and their child steps (slow steps piece 3)", async () => {
+    const toCoder = store.threadMessages("t1").find((m) => m.to === "coder");
+    const allow = { decision: "allow" as const, rule: "subagent_allowed/1" };
+    const unrelated = (n: number) =>
+      Array.from({ length: n }, (_, i) => ({
+        kind: "tool_call" as const,
+        id: `u${i}`,
+        name: "Bash",
+        args: { command: `echo ${i}` },
+        decision: allow,
+      }));
+    store.turns.save(turnOf(toCoder?.id as string), [
+      { kind: "model_call", round: 1 },
+      ...unrelated(5),
+      {
+        kind: "tool_call",
+        id: "a1",
+        name: "Agent",
+        args: { subagent_type: "Explore", prompt: "p" },
+        decision: allow,
+      },
+      { kind: "model_call", round: 1, parent: "a1", text: "Found it." },
+      ...unrelated(5),
+      {
+        kind: "tool_call",
+        id: "b1",
+        parent: "a1",
+        name: "Grep",
+        args: { pattern: "x" },
+      },
+      { kind: "model_call", round: 2, text: "Done." },
+    ]);
+    const rows = store.turns.subagentSteps(toCoder?.id as string);
+    expect(rows).toEqual([
+      expect.objectContaining({ kind: "tool_call", id: "a1", name: "Agent" }),
+      { kind: "model_call", round: 1, parent: "a1", text: "Found it." },
+      expect.objectContaining({ kind: "tool_call", id: "b1", parent: "a1" }),
+    ]);
+    expect(store.turns.subagentSteps("no-such-message")).toEqual([]);
+
+    const g = (await (await get("/api/threads/t1/graph")).json()) as {
+      subagents: unknown[];
+    };
+    expect(g.subagents).toEqual([
+      { agent: "coder", type: "Explore", turns: 1, calls: 1 },
+    ]);
+    const runs = (await (
+      await get("/api/threads/t1/subagents?agent=coder&type=Explore")
+    ).json()) as { id: string; steps: unknown[]; report: string }[];
+    expect(runs).toHaveLength(1);
+    expect(runs[0]?.id).toBe("a1");
+    expect(runs[0]?.report).toBe("Found it.");
+    expect(runs[0]?.steps).toEqual([
+      { kind: "model_call", round: 1, parent: "a1", text: "Found it." },
+      expect.objectContaining({ kind: "tool_call", id: "b1" }),
+    ]);
+  });
+
   it("returns one conversation's messages, both directions, in order", async () => {
     const res = await get("/api/threads/t1/messages?a=researcher&b=coder");
-    const msgs = (await res.json()) as Envelope[];
+    const msgs = (await res.json()) as Message[];
     expect(msgs.map((x) => `${x.from}>${x.to}`)).toEqual([
       "coder>researcher",
       "researcher>coder",
     ]);
     const all = (await (
       await get("/api/threads/t1/messages")
-    ).json()) as Envelope[];
+    ).json()) as Message[];
     expect(all).toHaveLength(5);
     expect((await get("/api/threads/t1/messages?a=coder")).status).toBe(400);
     expect((await get("/api/threads/nope/messages")).status).toBe(404);

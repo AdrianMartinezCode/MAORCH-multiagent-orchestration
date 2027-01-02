@@ -4,12 +4,15 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { FsAgent as Agent } from "../src/adapters/definitions/agents.ts";
-import { loadTeams, teamFields } from "../src/adapters/definitions/teams.ts";
-import { agentFacts } from "../src/adapters/swipl/facts.ts";
-import { AgentConfigError } from "../src/core/domain/agent-config/errors.ts";
-import { teamRoles, teamsDirFor } from "../src/core/domain/team.ts";
-import type { AgentSpec } from "../src/core/domain/types.ts";
+import { FsAgentFolderReader as Agent } from "../src/adapters/out/definitions/fs-agent-folder.reader.ts";
+import {
+  loadTeams,
+  teamFields,
+} from "../src/adapters/out/definitions/teams.ts";
+import { agentFacts } from "../src/adapters/out/swipl/facts.ts";
+import type { AgentSpec } from "../src/core/agent/domain/model/agent-spec.ts";
+import { teamRoles, teamsDirFor } from "../src/core/agent/domain/model/team.ts";
+import { AgentConfigError } from "../src/core/shared/agent-config.error.ts";
 import { prolog } from "./prolog.ts";
 
 const AGENT_MD = "---\nrunner: native\nmodel: fake\n---\nYou are an agent.\n";
@@ -306,7 +309,11 @@ describe("gate with team facts", () => {
     team(root, "t1", "a", ["b"]);
     const { gate } = prolog(agents);
     const spec = new Agent({ dir: join(agents, "a") }).load();
-    const result = await gate({ agent: "a", action: { kind: "turn" }, spec });
+    const result = await gate.decide({
+      agent: "a",
+      action: { kind: "turn" },
+      spec,
+    });
     expect(spec.team).toBe("t1");
     expect(result.rule).not.toBe("rules_error/0");
   });

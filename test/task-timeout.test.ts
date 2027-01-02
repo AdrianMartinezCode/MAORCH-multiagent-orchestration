@@ -1,27 +1,42 @@
 // A Claude turn stopped by the runner's turn timer gets the task one retry; a
 // second timeout fails the task and keeps its worktree.
+
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { FsAgentFolderReader as Agent } from "../src/adapters/out/definitions/fs-agent-folder.reader.ts";
+import { GitTaskBranchReader } from "../src/adapters/out/git/git-task-branch.reader.ts";
+import { ensureWorktree, git } from "../src/adapters/out/git/worktree.ts";
+import { DEFAULT_TIMEOUT_MS } from "../src/adapters/out/headless/default-timeout.ts";
+import type { Caller } from "../src/core/shared/caller.ts";
 import {
-  listInstances,
-  prunable,
-  removeInstance,
-} from "../src/adapters/claude/instances.ts";
-import { FsAgent as Agent } from "../src/adapters/definitions/agents.ts";
-import { ensureWorktree } from "../src/adapters/git/worktree.ts";
-import { commitTurn } from "../src/core/app/commit.ts";
-import { Dispatcher } from "../src/core/app/dispatcher.ts";
-import { releaseOrCancelled } from "../src/core/app/runners/release.ts";
-import { feedSince } from "../src/core/app/task-feed.ts";
-import { taskBody } from "../src/core/app/tasks.ts";
-import type { Envelope } from "../src/core/domain/types.ts";
-import type { AgentRunner, TurnResult } from "../src/ports/runner.ts";
-import type { Caller } from "../src/ports/store/task.ts";
+  RESUME_NOTE,
+  TURN_TIMEOUT_MS,
+} from "../src/core/task/domain/model/task-timeout.ts";
+import { ReadTaskFeedQuery } from "../src/core/task/queries/read-task-feed/read-task-feed.query.ts";
+import { ReadTaskFeedUseCase } from "../src/core/task/queries/read-task-feed/read-task-feed.use-case.ts";
+import { dispatcherProcess } from "../src/main/engine.module.ts";
+import type { Repositories } from "../src/main/repositories.ts";
+import { fsProject } from "./support/agents.ts";
+import { enqueue } from "./support/messages.ts";
+import { moveTask, seedTask } from "./support/seed-task.ts";
+import { listInstances } from "./support/worktrees.ts";
+
+const feedSince = (store: Repositories, caller: Caller, cursor: number) =>
+  new ReadTaskFeedUseCase(store.tasks).execute(
+    new ReadTaskFeedQuery(caller, cursor),
+  );
+
+import type { AgentRunner } from "../src/core/engine/agent.runner.ts";
+import type { Message } from "../src/core/message/domain/model/message.ts";
+import { Task } from "../src/core/task/domain/model/task.ts";
+import { taskBody } from "../src/core/task/domain/model/task-notice.ts";
+import type { TurnResult } from "../src/core/turn/domain/model/turn.ts";
 import { systemClock } from "./clock.ts";
 import { gitRepo } from "./git.ts";
 import { Harness } from "./harness.ts";
 import { prolog } from "./prolog.ts";
+import { commitTurn, releaseOrCancelled, taskPorts } from "./support/tasks.ts";
 
 let h: Harness;
 beforeEach(() => {
@@ -31,13 +46,17 @@ afterEach(() => h.cleanup());
 
 const TIMEOUT = "claude timed out after 900000 ms";
 
-/** The runner's resume note, read from the module the feature adds. */
-async function noteFor(message: Envelope) {
-  const { resumeNote } = await import("../src/core/app/task-timeout.ts");
-  return resumeNote(h.store, message);
+/** The resume note a runner would give, from the task's events. */
+async function noteFor(message: Message) {
+  const { resumeNote } = await import(
+    "../src/core/task/domain/model/task-timeout.ts"
+  );
+  const id = Task.idOf(message.thread);
+  const timeouts = id ? h.store.tasks.eventsOfType(id, "run.timeout") : [];
+  return resumeNote(timeouts, message.id);
 }
 
-type Step = (message: Envelope) => TurnResult;
+type Step = (message: Message) => TurnResult;
 
 /** What a runner reports when its own turn timer stopped the turn. */
 const timesOut: Step = (m) =>
@@ -48,13 +67,17 @@ const releases =
   (m) =>
     releaseOrCancelled(h.store, m, error);
 const finishes: Step = (m) => {
-  commitTurn(h.store, {
-    trigger: m,
-    agent: m.to,
-    output: "All done.",
-    toolCalls: [],
-    outgoing: [],
-  });
+  commitTurn(
+    h.store,
+    {
+      trigger: m,
+      agent: m.to,
+      output: "All done.",
+      toolCalls: [],
+      outgoing: [],
+    },
+    taskPorts(h.store),
+  );
   return { status: "done", output: "All done." };
 };
 
@@ -62,12 +85,16 @@ const finishes: Step = (m) => {
  * A dispatcher whose runner plays `steps` for the writer's deliveries, the
  * last one for every delivery after; other agents' messages just complete.
  */
-function setup(steps: Step[], taskLimits: Record<string, number> = {}) {
+function setup(
+  steps: Step[],
+  taskLimits: Record<string, number> = {},
+  tasks = taskPorts(h.store),
+) {
   const ids = ["writer", "lead"];
   const agents = new Map(
     ids.map((id) => [id, new Agent({ dir: h.writeAgent(id, []) })]),
   );
-  const delivered: Envelope[] = [];
+  const delivered: Message[] = [];
   const notes: (string | undefined)[] = [];
   const native: AgentRunner = {
     deliver: async (message) => {
@@ -81,11 +108,13 @@ function setup(steps: Step[], taskLimits: Record<string, number> = {}) {
       return (step as Step)(message);
     },
   };
-  const dispatcher = new Dispatcher({
+  const dispatcher = dispatcherProcess({
     clock: systemClock,
     store: h.store,
+    tasks,
     agents: (id) => agents.get(id),
-    runners: { native },
+    // `claude-cli` too: a test may make the writer a Claude agent.
+    runners: { native, "claude-cli": native },
     gate: prolog(join(h.root, "agents")).gate,
     taskLimits: () => taskLimits,
   });
@@ -94,13 +123,13 @@ function setup(steps: Step[], taskLimits: Record<string, number> = {}) {
 
 /** A task for the writer, with its first message queued in its thread. */
 function startTask(by: Caller = "human") {
-  const task = h.store.tasks.create({
+  const task = seedTask(h.store.tasks, {
     agent: "writer",
     requestedBy: by,
     input: "Draft the intro.",
     ...(by === "lead" && { replyThread: "t1" }),
   });
-  const message = h.store.enqueue({
+  const message = enqueue(h.store, {
     thread: task.thread,
     from: by,
     to: "writer",
@@ -188,7 +217,7 @@ describe("a timed-out turn is resumed once", () => {
   it("a second timeout fails the task even while its thread has other work, and ends the subtasks", async () => {
     const { dispatcher } = setup([timesOut]);
     const { task } = startTask("lead");
-    const other = h.store.enqueue({
+    const other = enqueue(h.store, {
       thread: task.thread,
       from: "lead",
       to: "writer",
@@ -196,14 +225,14 @@ describe("a timed-out turn is resumed once", () => {
       body: "also this",
       hops: 0,
     });
-    const sub = h.store.tasks.create({
+    const sub = seedTask(h.store.tasks, {
       agent: "helper",
       requestedBy: "writer",
       input: "look it up",
       parentTaskId: task.id,
       replyThread: task.thread,
     });
-    h.store.tasks.setState(sub.id, "working");
+    moveTask(h.store.tasks, sub.id, "working");
     await dispatcher.runUntilIdle();
 
     expect(h.store.tasks.get(task.id)?.state).toBe("failed");
@@ -275,7 +304,7 @@ describe("a timed-out turn is resumed once", () => {
         (m) => (m.kind === "task" ? (mine[own++] as Step)(m) : finishes(m)),
       ]);
       const { task } = startTask("lead");
-      h.store.enqueue({
+      enqueue(h.store, {
         thread: task.thread,
         from: "lead",
         to: "writer",
@@ -310,18 +339,207 @@ describe("a timed-out turn is resumed once", () => {
   });
 });
 
+describe("the resume note", () => {
+  it("takes its time limit from the runners' turn timer", () => {
+    expect(TURN_TIMEOUT_MS).toBe(15 * 60 * 1000);
+    expect(DEFAULT_TIMEOUT_MS).toBe(TURN_TIMEOUT_MS);
+  });
+
+  it.each([
+    ["how long the turn ran", "stopped after 15 minutes"],
+    ["that a second stop fails the task", "second stop fails the task"],
+    ["not to start a full test run", "do not start a full test run"],
+    [
+      "to report now and name what was not run",
+      "report now and say what you did not run",
+    ],
+  ])("says %s", (_, words) => {
+    expect(RESUME_NOTE).toContain(words);
+  });
+});
+
+/** Writes a Claude agent with these frontmatter lines and returns its id. */
+function claudeAgent(id: string, ...lines: string[]) {
+  const dir = join(h.root, "agents", id);
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(
+    join(dir, "agent.md"),
+    `---\n${["route: claude-code", ...lines].join("\n")}\n---\nWork.\n`,
+  );
+  // A config the loader refuses fails the arrange, not the reader under test.
+  specOf(id);
+  return id;
+}
+
+const specOf = (id: string) =>
+  new Agent({
+    dir: join(h.root, "agents", id),
+    memoryRoot: join(h.root, "data", "memory"),
+  }).load();
+
+/** Commits in `dir`; returns the commit as the reader lists it. */
+function commit(dir: string, subject: string) {
+  const who = ["-c", "user.email=t@t", "-c", "user.name=t"];
+  git(dir, [...who, "commit", "--allow-empty", "-qm", subject]);
+  return `${git(dir, ["rev-parse", "--short", "HEAD"])} ${subject}`;
+}
+
+describe("the branch of a task's agent, read from git", () => {
+  const repo = () => join(h.root, "repo");
+  const worktrees = () => join(h.root, "data", "worktrees");
+  beforeEach(() => {
+    gitRepo(repo());
+  });
+
+  const taskFor = (agent: string, workspace?: string) =>
+    seedTask(h.store.tasks, {
+      agent,
+      requestedBy: "human",
+      input: "x",
+      ...(workspace && { workspace }),
+    });
+  const instantiated = () =>
+    claudeAgent("res", "workspace: repo", "kind: instantiated");
+  const unmerged = (task: ReturnType<typeof taskFor>) =>
+    new GitTaskBranchReader(specOf).unmerged(task);
+
+  it("lists the per-thread branch's commits, newest first", () => {
+    const task = taskFor(instantiated());
+    const dir = ensureWorktree("res", repo(), worktrees(), task.thread);
+    const first = commit(dir, "first");
+    const second = commit(dir, "second");
+
+    expect(unmerged(task)).toEqual({
+      branch: `agent/res@task@${task.id}`,
+      commits: [second, first],
+      total: 2,
+    });
+  });
+
+  it("lists at most 10 commits and counts them all", () => {
+    const task = taskFor(instantiated());
+    const dir = ensureWorktree("res", repo(), worktrees(), task.thread);
+    const all = Array.from({ length: 12 }, (_, i) => commit(dir, `c${i}`));
+
+    const found = unmerged(task);
+    expect(found?.commits).toEqual(all.reverse().slice(0, 10));
+    expect(found?.total).toBe(12);
+  });
+
+  it("is null when the branch has no new commit", () => {
+    const task = taskFor(instantiated());
+    ensureWorktree("res", repo(), worktrees(), task.thread);
+    expect(unmerged(task)).toBeNull();
+  });
+
+  it("is null when the repo has already merged the branch's commits", () => {
+    const task = taskFor(instantiated());
+    const dir = ensureWorktree("res", repo(), worktrees(), task.thread);
+    commit(dir, "first");
+    git(repo(), ["merge", "-q", `agent/res@task@${task.id}`]);
+    expect(unmerged(task)).toBeNull();
+  });
+
+  it("is null when the branch was never created", () => {
+    expect(unmerged(taskFor(instantiated()))).toBeNull();
+  });
+
+  it("reads agent/<agent> for a persistent agent in its default workspace", () => {
+    const task = taskFor(claudeAgent("dev", "workspace: repo"));
+    const first = commit(
+      ensureWorktree("dev", repo(), worktrees()),
+      "on the agent's branch",
+    );
+
+    expect(unmerged(task)).toEqual({
+      branch: "agent/dev",
+      commits: [first],
+      total: 1,
+    });
+  });
+
+  it("reads the per-thread branch of a persistent agent when the task names a workspace", () => {
+    const other = gitRepo(join(h.root, "other"));
+    const task = taskFor(claudeAgent("dev", "workspace: repo"), other);
+    const first = commit(
+      ensureWorktree("dev", other, worktrees(), task.thread),
+      "in the named folder",
+    );
+
+    expect(unmerged(task)).toEqual({
+      branch: `agent/dev@task@${task.id}`,
+      commits: [first],
+      total: 1,
+    });
+  });
+
+  it("is null for an agent with no workspace", () => {
+    // `workspaces` only: no default one, and this task names none.
+    const task = taskFor(claudeAgent("dev", "workspaces: [repo]"));
+    expect(unmerged(task)).toBeNull();
+  });
+
+  it("is null for an agent with worktree: false", () => {
+    const task = taskFor(
+      claudeAgent("dev", "workspace: repo", "worktree: false"),
+    );
+    commit(ensureWorktree("dev", repo(), worktrees()), "left from before");
+    expect(unmerged(task)).toBeNull();
+  });
+
+  it("is null, without throwing, when the workspace is not a git repo", () => {
+    mkdirSync(join(h.root, "plain"));
+    const task = taskFor(claudeAgent("dev", "workspace: plain"));
+    expect(unmerged(task)).toBeNull();
+  });
+
+  it("is null, without throwing, when the agent cannot be read", () => {
+    const task = taskFor("res");
+    const reader = new GitTaskBranchReader(() => {
+      throw new Error("broken agent.md");
+    });
+    expect(reader.unmerged(task)).toBeNull();
+  });
+});
+
+describe("a task that timed out twice says where its work is", () => {
+  it("the caller reads the failure with the task's branch and its commit", async () => {
+    const repo = gitRepo(join(h.root, "repo"));
+    const tasks = taskPorts(
+      h.store,
+      undefined,
+      undefined,
+      new GitTaskBranchReader(specOf),
+    );
+    const { dispatcher } = setup([timesOut], {}, tasks);
+    claudeAgent("writer", "workspace: repo", "kind: instantiated");
+    const { task } = startTask("lead");
+    const worktrees = join(h.root, "data", "worktrees");
+    const done = commit(
+      ensureWorktree("writer", repo, worktrees, task.thread),
+      "draft the intro",
+    );
+
+    await dispatcher.runUntilIdle();
+
+    expect(inbox("lead").at(-1)).toBe(
+      `Task ${task.id} (writer) failed: timed out twice: ${TIMEOUT}\nBranch agent/writer@task@${task.id} has 1 commit its base does not have:\n- ${done}`,
+    );
+  });
+});
+
 describe("the worktree of a task that timed out twice is kept", () => {
   /** A task `res` ran in its own worktree, failed, with no work waiting. */
   function failedTask(id: string, timedOut: boolean) {
     const worktrees = join(h.root, "data", "worktrees");
     ensureWorktree("res", join(h.root, "repo"), worktrees, `task:${id}`);
-    h.store.tasks.create({
+    seedTask(h.store.tasks, {
       id,
       agent: "res",
       requestedBy: "human",
       input: "x",
     });
-    h.store.tasks.setState(id, "working");
+    moveTask(h.store.tasks, id, "working");
     if (timedOut) {
       h.store.tasks.append(id, "run.timeout", {
         messageId: "m1",
@@ -336,15 +554,17 @@ describe("the worktree of a task that timed out twice is kept", () => {
         count: 2,
       });
     }
-    h.store.tasks.setState(id, "failed", { error: "boom" });
+    moveTask(h.store.tasks, id, "failed", { error: "boom" });
   }
 
-  const instance = (id: string) => {
-    const found = listInstances({
-      store: h.store,
-      agentsDir: join(h.root, "agents"),
-      worktreesDir: join(h.root, "data", "worktrees"),
-    }).find((i) => i.thread === `task:${id}`);
+  const instance = async (id: string) => {
+    const found = (
+      await listInstances({
+        store: h.store,
+        specs: fsProject(join(h.root, "agents")).agents.all(),
+        worktreesDir: join(h.root, "data", "worktrees"),
+      })
+    ).find((i) => i.thread === `task:${id}`);
     if (!found) throw new Error(`no instance for ${id}`);
     return found;
   };
@@ -358,20 +578,18 @@ describe("the worktree of a task that timed out twice is kept", () => {
     );
   });
 
-  it("is kept, not prunable, and cannot be removed", () => {
+  it("is kept though clean, idle and with nothing ahead", async () => {
     failedTask("t_0000dead", true);
-    const i = instance("t_0000dead");
+    const i = await instance("t_0000dead");
     expect(i).toMatchObject({ dirty: false, ahead: 0, pending: 0 });
     expect(i.kept).toBe(true);
-    expect(prunable(i)).toBe(false);
-    expect(() => removeInstance(i)).toThrow();
   });
 
-  it("a task that failed without a timeout is still prunable", () => {
+  it("a task that failed without a timeout is not kept", async () => {
     failedTask("t_0000beef", false);
-    const i = instance("t_0000beef");
+    const i = await instance("t_0000beef");
+    expect(i).toMatchObject({ dirty: false, ahead: 0, pending: 0 });
+    expect(i.workspace).not.toBeNull();
     expect(i.kept).toBe(false);
-    expect(prunable(i)).toBe(true);
-    expect(() => removeInstance(i)).not.toThrow();
   });
 });

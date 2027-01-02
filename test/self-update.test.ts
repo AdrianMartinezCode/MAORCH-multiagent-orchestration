@@ -3,14 +3,14 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   closeWithin,
   type Exec,
   pullUpdate,
   RestartRequest,
   supervised,
-} from "../src/adapters/system/self-update.ts";
+} from "../src/adapters/out/system/self-update.ts";
 import { Harness, text } from "./harness.ts";
 
 const git = (cwd: string, ...args: string[]) =>
@@ -99,6 +99,62 @@ describe("pulling an update (ADR 0091)", () => {
   });
 });
 
+describe("an update whose install or build failed after the pull", () => {
+  /** Real git; the first pnpm call fails. */
+  const failing: Exec = (cmd, args, cwd) => {
+    if (cmd === "pnpm") throw new Error("pnpm failed");
+    return exec([])(cmd, args, cwd);
+  };
+  const head = (repo: string) => git(repo, "rev-parse", "HEAD");
+
+  it("is finished by the next call, and only once", () => {
+    const from = head(server);
+    commit("pnpm-lock.yaml", "lock");
+    expect(() => pullUpdate(server, failing)).toThrow("pnpm failed");
+    const ran: string[] = [];
+    expect(pullUpdate(server, exec(ran))).toMatchObject({
+      status: "pulled",
+      from,
+      steps: ["pnpm install --frozen-lockfile"],
+    });
+    expect(ran).toEqual(["pnpm install --frozen-lockfile"]);
+    expect(pullUpdate(server, exec(ran))).toMatchObject({
+      status: "up-to-date",
+    });
+  });
+
+  it("is finished along with the commits that landed since", () => {
+    const from = head(server);
+    execFileSync("mkdir", ["-p", join(origin, "web")]);
+    commit("web/x.ts", "page");
+    expect(() => pullUpdate(server, failing)).toThrow("pnpm failed");
+    commit("a.txt", "later");
+    const r = pullUpdate(server, exec([]));
+    expect(r).toMatchObject({
+      status: "pulled",
+      from,
+      to: head(origin),
+      steps: ["pnpm build:web"],
+    });
+    const commits = r.status === "pulled" ? r.commits.join("\n") : "";
+    expect(commits).toMatch(/page$/m);
+    expect(commits).toMatch(/later$/m);
+  });
+
+  it("is finished after a server restart", async () => {
+    const from = head(server);
+    commit("pnpm-lock.yaml", "lock");
+    expect(() => pullUpdate(server, failing)).toThrow("pnpm failed");
+    vi.resetModules();
+    const fresh = await import("../src/adapters/out/system/self-update.ts");
+    expect(fresh.pullUpdate(server, exec([]))).toMatchObject({
+      status: "pulled",
+      from,
+      steps: ["pnpm install --frozen-lockfile"],
+    });
+  });
+});
+
 describe("a restart request", () => {
   it("leaves the restart to systemd when it runs the server", () => {
     expect(supervised({ INVOCATION_ID: "abc" })).toBe(true);
@@ -113,6 +169,45 @@ describe("a restart request", () => {
     expect(r.pending).toBe("a");
     r.clear();
     expect(r.pending).toBeNull();
+  });
+
+  it("is not pending while held, and says what holds it", () => {
+    const r = new RestartRequest();
+    let why: string | null = "busy";
+    r.holdWhile(() => "replaced");
+    r.holdWhile(() => why);
+    expect(r.heldBy).toBeNull();
+    r.request("a");
+    expect(r.pending).toBeNull();
+    expect(r.heldBy).toBe("busy");
+    why = null;
+    expect(r.pending).toBe("a");
+    expect(r.heldBy).toBeNull();
+  });
+
+  it("counts a hold that throws as held", () => {
+    const r = new RestartRequest();
+    r.holdWhile(() => {
+      throw new Error("boom");
+    });
+    r.request("a");
+    expect(r.pending).toBeNull();
+    expect(r.heldBy).not.toBeNull();
+  });
+
+  it("counts the drain time from the end of a hold, not from the request", () => {
+    const r = new RestartRequest();
+    let why: string | null = null;
+    r.holdWhile(() => why);
+    r.request("a");
+    expect(r.overdue(1000, 500)).toBe(false);
+    expect(r.overdue(1400, 500)).toBe(false);
+    why = "busy";
+    expect(r.overdue(5000, 500)).toBe(false);
+    why = null;
+    expect(r.overdue(6000, 500)).toBe(false);
+    expect(r.overdue(6499, 500)).toBe(false);
+    expect(r.overdue(6500, 500)).toBe(true);
   });
 
   it("holds the dispatcher: no new turn starts, it stops as held", async () => {

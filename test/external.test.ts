@@ -3,14 +3,17 @@ import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import type { Hono } from "hono";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import type { FakeScript } from "../src/adapters/fake/fake-model.ts";
-import { createApp } from "../src/adapters/http/app.ts";
-import { systemIds } from "../src/adapters/system/ids.ts";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { FakeScript } from "../src/adapters/out/fake/fake-model.ts";
+import { systemIds } from "../src/adapters/out/system/ids.ts";
 import { main } from "../src/main/cli-main.ts";
 import { systemClock } from "./clock.ts";
 import { Harness, text, toolCall } from "./harness.ts";
 import { prolog } from "./prolog.ts";
+import { createApp } from "./support/app.ts";
+import { addExternal } from "./support/externals.ts";
+import { seedQuestion } from "./support/seed-question.ts";
+import { moveTask, seedTask } from "./support/seed-task.ts";
 
 const PORT = 7777;
 const BASE = `http://127.0.0.1:${PORT}`;
@@ -45,7 +48,7 @@ function setup(writer: FakeScript = [[text("The answer.")]]) {
     port: PORT,
     ...prolog(agentsDir),
   });
-  token = h.store.externals.add("term").token;
+  token = addExternal(h.store.externals, "term").token;
   return out;
 }
 
@@ -75,11 +78,13 @@ async function call(
 
 describe("outside callers (ADR 0066)", () => {
   it("stores only a token hash; removing a caller revokes it", () => {
-    const { token: t } = h.store.externals.add("desk");
+    const { token: t } = addExternal(h.store.externals, "desk");
     expect(h.store.externals.byToken(t)?.name).toBe("desk");
     expect(h.store.externals.byToken("nope")).toBeNull();
-    expect(() => h.store.externals.add("desk")).toThrow(/exists/);
-    expect(() => h.store.externals.add("Bad Name")).toThrow(/bad name/);
+    expect(() => addExternal(h.store.externals, "desk")).toThrow(/exists/);
+    expect(() => addExternal(h.store.externals, "Bad Name")).toThrow(
+      /bad name/,
+    );
     expect(h.store.externals.remove("desk")).toBe(true);
     expect(h.store.externals.byToken(t)).toBeNull();
   });
@@ -133,9 +138,23 @@ describe("outside callers (ADR 0066)", () => {
       "watch_task",
       "reply_task",
       "cancel_task",
+      "list_memory",
+      "read_memory",
+      "edit_memory",
+      "delete_memory",
       "give_feedback",
       "list_feedback",
       "answer_question",
+      "plugin_format",
+      "scaffold_plugin",
+      "validate_plugin",
+      "register_plugin",
+      "unregister_plugin",
+      "list_plugins",
+      "get_eval_run",
+      "list_eval_runs",
+      "report_behaviour",
+      "list_reports",
       "subscribe",
       "unsubscribe",
       "list_subscriptions",
@@ -164,8 +183,8 @@ describe("outside callers (ADR 0066)", () => {
     expect(
       await call(client, "create_task", { agent: "ghost", input: "x" }),
     ).toBe("error: unknown agent 'ghost'");
-    const audit = h.store
-      .log()
+    const audit = h.store.logReader
+      .read()
       .flatMap((r) => (r.type === "audit" ? [r.entry] : []));
     expect(audit).toMatchObject([
       {
@@ -175,6 +194,24 @@ describe("outside callers (ADR 0066)", () => {
         rule: "accepts_tasks/2",
       },
     ]);
+  });
+
+  it("hides an unexpected error from the caller and logs it", async () => {
+    setup();
+    const client = await connect();
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    const read = vi.spyOn(h.store.tasks, "get").mockImplementation(() => {
+      throw new Error("disk I/O error in /secret/agents.db");
+    });
+    try {
+      expect(await call(client, "get_task", { task_id: "t_1" })).toBe(
+        "error: internal error",
+      );
+      expect(logged).toHaveBeenCalled();
+    } finally {
+      read.mockRestore();
+      logged.mockRestore();
+    }
   });
 
   it("creates a task, follows its milestones and reads the result", async () => {
@@ -218,6 +255,27 @@ describe("outside callers (ADR 0066)", () => {
     ).toEqual({ state: "completed", events: [], cursor: 5 });
   });
 
+  it("shows in watch_task that a task stalled and was resumed", async () => {
+    setup();
+    const client = await connect();
+    const { task_id: id } = (await call(client, "create_task", {
+      agent: "writer",
+      input: "Draft the intro.",
+    })) as { task_id: string };
+    const after = h.store.tasks.events(id).at(-1)?.seq ?? 0;
+    const stall = { kind: "silent", error: "no progress for 21 min" };
+    h.store.tasks.append(id, "run.stalled", { ...stall, resumed: true });
+    expect(
+      await call(client, "watch_task", {
+        task_id: id,
+        after_seq: after,
+        wait_seconds: 0,
+      }),
+    ).toMatchObject({
+      events: [{ type: "run.stalled", data: { ...stall, resumed: true } }],
+    });
+  });
+
   it("answers a waiting task's question with reply_task", async () => {
     const { runner } = setup([
       [toolCall("update_task", { state: "input-required", message: "Tone?" })],
@@ -259,7 +317,7 @@ describe("outside callers (ADR 0066)", () => {
       requestedBy: "external:term" | "writer" | "planner",
       parentTaskId?: string,
     ) =>
-      h.store.tasks.create({
+      seedTask(h.store.tasks, {
         id,
         agent,
         requestedBy,
@@ -269,8 +327,8 @@ describe("outside callers (ADR 0066)", () => {
     mk("t_1", "writer", "external:term");
     mk("t_2", "planner", "writer", "t_1");
     mk("t_3", "writer", "planner", "t_2");
-    h.store.tasks.setState("t_3", "working");
-    h.store.tasks.setState("t_3", "input-required", { question: "Tone?" });
+    moveTask(h.store.tasks, "t_3", "working");
+    moveTask(h.store.tasks, "t_3", "input-required", { question: "Tone?" });
   }
   const messageEvents = (id: string) =>
     h.store.tasks.events(id).filter((e) => e.type === "message");
@@ -303,7 +361,7 @@ describe("outside callers (ADR 0066)", () => {
   it("refuses a reply to a task below another caller's (ADR 0090)", async () => {
     setup();
     waitingBelow();
-    const other = await connect(h.store.externals.add("other").token);
+    const other = await connect(addExternal(h.store.externals, "other").token);
     expect(
       await call(other, "reply_task", { task_id: "t_3", message: "Casual." }),
     ).toBe("error: denied by manages_tasks");
@@ -318,7 +376,7 @@ describe("outside callers (ADR 0066)", () => {
       agent: "writer",
       input: "Draft it.",
     })) as { task_id: string };
-    const other = await connect(h.store.externals.add("other").token);
+    const other = await connect(addExternal(h.store.externals, "other").token);
     expect(await call(other, "get_task", { task_id: id })).toBe(
       `error: no task ${id} of yours`,
     );
@@ -333,6 +391,27 @@ describe("outside callers (ADR 0066)", () => {
     expect(h.store.threadMessages(`task:${id}`)[0]?.status).toBe("failed");
   });
 
+  it("lists a task that waits on the human's question (ADR 0174)", async () => {
+    setup();
+    const client = await connect();
+    const { task_id: id } = (await call(client, "create_task", {
+      agent: "writer",
+      input: "Draft it.",
+    })) as { task_id: string };
+    seedQuestion(h.store.questions, {
+      id: "q7",
+      agent: "writer",
+      thread: `task:${id}`,
+      messageId: "m1",
+      question: "Ship it?",
+      options: [],
+      multiple: false,
+    });
+    expect(await call(client, "list_tasks")).toMatchObject({
+      tasks: [{ task_id: id, waits_on_human: ["question q7"] }],
+    });
+  });
+
   it("sees and cancels the subtasks agents made for its task (ADR 0090)", async () => {
     setup();
     const client = await connect();
@@ -341,7 +420,7 @@ describe("outside callers (ADR 0066)", () => {
       input: "Draft it.",
     })) as { task_id: string };
     // The writer's turn handed part of it to the planner.
-    const sub = h.store.tasks.create({
+    const sub = seedTask(h.store.tasks, {
       agent: "planner",
       requestedBy: "writer",
       input: "Outline it.",
@@ -362,7 +441,7 @@ describe("outside callers (ADR 0066)", () => {
     ).toMatchObject({ state: "canceled", error: "canceled by external:term" });
     expect(h.store.tasks.get(id)?.state).not.toBe("canceled");
     // Cancelling the top task would also have stopped what is below it.
-    const sub2 = h.store.tasks.create({
+    const sub2 = seedTask(h.store.tasks, {
       agent: "planner",
       requestedBy: "writer",
       input: "Again.",

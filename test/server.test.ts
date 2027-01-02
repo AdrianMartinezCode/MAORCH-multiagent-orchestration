@@ -3,13 +3,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { createApp } from "../src/adapters/http/app.ts";
-import { listenLocal } from "../src/adapters/http/start.ts";
-import { SqliteStore } from "../src/adapters/sqlite/sqlite-store.ts";
-import { systemIds } from "../src/adapters/system/ids.ts";
-import type { LogRow } from "../src/ports/store/log.ts";
+import { listenLocal } from "../src/adapters/in/http/start.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
+import { systemIds } from "../src/adapters/out/system/ids.ts";
+import type { LogRow } from "../src/core/gate/domain/model/log-row.ts";
 import { systemClock } from "./clock.ts";
 import { prolog } from "./prolog.ts";
+import { createApp } from "./support/app.ts";
 
 const TOKEN = "test-token";
 const PORT = 7777;
@@ -17,12 +17,12 @@ const BASE = `http://127.0.0.1:${PORT}`;
 const auth = { authorization: `Bearer ${TOKEN}` };
 
 let root: string;
-let store: SqliteStore;
+let store: SqliteDatabase;
 let app: Hono;
 
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "server-test-"));
-  store = new SqliteStore(join(root, "agents.db"));
+  store = new SqliteDatabase(join(root, "agents.db"));
   const agentsDir = join(root, "agents");
   for (const [id, frontmatter] of [
     ["planner", "name: Planner\nmodel: default\ncan_message: [writer]"],
@@ -242,19 +242,19 @@ describe("api", () => {
     expect((await post({ to: "planner", body: "  " })).status).toBe(400);
     expect((await post("not json")).status).toBe(400);
     expect((await get("/api/log?limit=0")).status).toBe(400);
-    expect(store.log()).toEqual([]);
+    expect(store.logReader.read()).toEqual([]);
   });
 
   it("returns 404 naming the team for a post to an unknown team (ADR 0096)", async () => {
     const res = await post({ to: "team:nope", body: "hi" });
     expect(res.status).toBe(404);
     expect(await res.json()).toEqual({ error: "unknown team 'nope'" });
-    expect(store.log()).toEqual([]);
+    expect(store.logReader.read()).toEqual([]);
   });
 
   it("refuses a post without the token", async () => {
     expect((await post({ to: "planner", body: "hi" }, {})).status).toBe(401);
-    expect(store.log()).toEqual([]);
+    expect(store.logReader.read()).toEqual([]);
   });
 });
 

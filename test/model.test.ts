@@ -6,18 +6,17 @@ import type {
   ChatCompletionCreateParamsNonStreaming,
 } from "openai/resources/chat/completions";
 import { describe, expect, it } from "vitest";
+import { loadModelsConfig } from "../src/adapters/out/definitions/models.ts";
 import {
   type ChatClient,
   fromCompletion,
   OpenAICompatibleModel,
   toOpenAIMessage,
-} from "../src/adapters/openai/openai-model.ts";
-import type { ToolSpec, TurnEvent } from "../src/core/domain/types.ts";
+} from "../src/adapters/out/openai/openai-model.ts";
+import type { ModelEvent } from "../src/core/model/domain/model/model-call.ts";
+import { parseModelsConfig } from "../src/core/model/domain/model/models-config.ts";
+import type { ToolSpec } from "../src/core/turn/domain/model/tool-call.ts";
 import { createModel } from "../src/main/create-model.ts";
-import {
-  loadModelsConfig,
-  parseModelsConfig,
-} from "../src/main/models-config.ts";
 
 type ToolCallFixture = { id: string; name: string; arguments: string };
 
@@ -110,29 +109,26 @@ describe("fromCompletion", () => {
     expect(events[3]).toEqual({ type: "done" });
   });
 
-  it("turns invalid arguments into a text event and a warning, not a crash", () => {
+  it.each([
+    ["cut-off JSON", '{"to": "wri'],
+    ["valid JSON that is not an object", '["writer"]'],
+  ])("marks a call with %s invalid, with a warning", (_, raw) => {
     const warnings: string[] = [];
     const events = fromCompletion(
-      completion(null, [
-        { id: "c1", name: "send_message", arguments: '{"to": "wri' },
-      ]),
+      completion(null, [{ id: "c1", name: "send_message", arguments: raw }]),
       (w) => warnings.push(w),
     );
     expect(events[0]).toEqual({
-      type: "text",
-      text: '[invalid arguments for tool send_message: {"to": "wri]',
+      type: "tool_call",
+      call: {
+        id: "c1",
+        name: "send_message",
+        args: {},
+        invalid: `the arguments of send_message are not a JSON object, call it again with one: ${raw}`,
+      },
     });
-    expect(events.some((e) => e.type === "tool_call")).toBe(false);
+    expect(events.some((e) => e.type === "text")).toBe(false);
     expect(warnings).toHaveLength(1);
-  });
-
-  it("rejects arguments that are valid JSON but not an object", () => {
-    const events = fromCompletion(
-      completion(null, [
-        { id: "c1", name: "remember", arguments: '"just a string"' },
-      ]),
-    );
-    expect(events[0]?.type).toBe("text");
   });
 });
 
@@ -192,8 +188,8 @@ describe("OpenAICompatibleModel", () => {
     return { client, calls };
   }
 
-  async function collect(it: AsyncIterable<TurnEvent>) {
-    const out: TurnEvent[] = [];
+  async function collect(it: AsyncIterable<ModelEvent>) {
+    const out: ModelEvent[] = [];
     for await (const e of it) out.push(e);
     return out;
   }

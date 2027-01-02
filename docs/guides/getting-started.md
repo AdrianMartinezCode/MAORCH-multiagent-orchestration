@@ -1,6 +1,6 @@
 # Getting started
 
-Install the project, connect a model, send the agents a message from the CLI and read what they did. Then pick the next guide from [the docs index](../README.md).
+Install MAORCH, connect a model, send the agents a message from the CLI and read what they did. Then pick the next guide from [the docs index](../README.md).
 
 ## Requirements
 
@@ -55,7 +55,10 @@ For the web page instead of the CLI, run `pnpm build:web` once, then `pnpm cli s
 Each folder under `agents/` is an agent:
 
 - `agent.md`: YAML frontmatter (model, who it may message, runner, kind, permissions) and the system prompt below it.
-- `memory/MEMORY.md`: notes the agent saves with its `remember` tool.
+- `SOUL.md`: its stance and voice.
+- Optional: `skills/`, `subagents/`, `knowledge/`, `rules/*.pl`, `agent.ts`, `events.json` and `evals/`.
+
+What an agent learns is not in its folder: its notes are in `data/memory/<agent>/` ([Memory](memory.md)).
 
 The files are read again on every turn, so an edit applies on the agent's next turn without a restart. The agents in this repo:
 
@@ -66,13 +69,13 @@ Agents for everyday development, all Claude agents that take tasks in any git re
 | `scout` | a question about a codebase | a map: `file:line` entry points, the flow, files to read, risks |
 | `architect` | a feature or change request | a spec: goal, design, files, tests to write, done-when checks |
 | `builder` | a spec or a clear change | a branch with tests written first, and the checks it ran |
-| `reviewer` | a branch (and base, spec) | validated correctness findings with `file:line`, or "no findings" |
+| `reviewer` | a branch (and base, spec) | `Verdict: pass` or `fail`, then validated correctness findings with `file:line` |
 | `verifier` | an artifact (branch, files, output) and criteria | `Verdict: pass`, `fail` or `unknown`, then findings by severity; read-only, used by verification loops ([ADR 0119](../decisions/0119-verification-loop-workflows.md)) |
 | `debugger` | a failing test, stack trace, CI log or bug report | the root cause and a fix branch with a reproduction test |
 | `lead` | a feature request | the whole flow: spec, your approval, build, review, one fix round; a reviewed branch |
 | `researcher` | a question needing outside sources | a cited report |
 | `ops` | a question about this system, a stuck or runaway task, a bug or change to it | an answer from the docs and code, tasks cancelled on your confirmation, or the change built by `debugger` or `lead`, merged and applied to the running server ([ADR 0090](../decisions/0090-task-trees-and-ops-agent.md), [ADR 0091](../decisions/0091-ops-ships-and-updates-server.md)) |
-| `feedback` | feedback on a finished task's result, through `give_feedback` (not a task of its own) | a note for the rated agent's memory after your approval, a change handed to `debugger` or `lead` after your go-ahead, or a reasoned dismissal, recorded on the feedback ([ADR 0126](../decisions/0126-feedback-on-task-results.md)) |
+| `feedback` | feedback on a finished task's result, through `give_feedback` (not a task of its own) | a note for the rated agent's memory after that agent accepts it (or your approval when it is unsure), a change handed to `debugger` or `lead` after your go-ahead, or a reasoned dismissal, recorded on the feedback ([ADR 0126](../decisions/0126-feedback-on-task-results.md)) |
 
 Only `builder` and `debugger` change code, each on its own branch. Only `builder` and `ops` push, to `claude/` branches ([ADR 0089](../decisions/0089-builder-pushes-claude-branches.md)). Only `ops` merges, and only in this repo: a reviewed branch, when your request lets it, after which it restarts the server on the new code ([ADR 0091](../decisions/0091-ops-ships-and-updates-server.md)). Otherwise you review and merge.
 
@@ -87,6 +90,17 @@ Agents for training ML models ([ADR 0087](../decisions/0087-ml-agent-roster.md),
 | `model-evaluator` | a run to score, or a milestone | metrics recomputed with per-book intervals and slices; the test set only with your approval |
 
 Only `model-evaluator` reads the held-out folder, and each read asks you first; the other ML agents and `reviewer` are denied it. `reviewer` has an `ml-leakage` lens for training branches.
+
+Teams that hunt bugs, set up other repos and measure the agents themselves. Send the work to the team; its lead hands out the steps ([Teams](teams.md)):
+
+| Team | Give it | You get back |
+| --- | --- | --- |
+| `team:bughunt` | a trusted repo as workspace, a scope and a budget | a ranked list of validated bugs and, if you ask, a local branch with the picked ones fixed ([how](teams.md#hunting-the-bugs-of-a-repo)) |
+| `team:onboarding` | a repo with no plugin yet | a roster to confirm, then its `.agentbus/` landed and registered ([how](plugins.md#asking-the-onboarding-lead)) |
+| `team:evals` | an agent or team to review | failures labelled, new eval cases, and one batch of proposals ([how](evals.md#evals-team)) |
+| `team:ui` | a page to audit, a feature to check, feedback or a redesign | validated findings with screenshots, or a design you approve and a checked branch ([ADR 0101](../decisions/0101-ui-quality-team.md)) |
+
+`eval-labeller` is in no team: the server gives it one judged eval item at a time ([Automatic labelling](evals.md#automatic-labelling)).
 
 **Kinds.** `kind: static` (the default) runs one turn of the agent at a time, whatever the thread. `kind: instantiated` runs one instance per thread, so threads run in parallel: a reply reaches the instance already working in that thread, and a new thread starts a new one.
 

@@ -2,6 +2,8 @@
 
 How to add an agent to this repo: decide whether you need one, design it on one card, write its folder, wire its permissions, and check it. The checklist at the end is enforced by `test/agents-folder.test.ts`. Claude Code sessions in this repo follow the same steps through the `add-agent` skill (`.claude/skills/add-agent/`). Why it is shaped this way: [ADR 0074](../decisions/0074-adding-an-agent-guide.md) and [the research behind it](#background).
 
+This guide is for agents in this repo's `agents/`. An agent for another project lives in that project's own `.agentbus/` folder as a plugin the server loads: see [Project plugins](plugins.md), whose layout, ids and limits differ in a few places (no `rules/*.pl`, no `manages_tasks`, ids prefixed with the plugin's).
+
 ## 1. Do you need a new agent?
 
 An agent costs a context window, a queue identity, gate facts and a place in the page. Most needs are cheaper:
@@ -26,7 +28,7 @@ Write these down (in the PR description or the ADR) before any file. Most failur
 | Input | Who sends work, as a message or a task (`Task <id> from <caller>`)? | prompt, `accepts_tasks_from:` |
 | Output | The exact shape of the result and where it goes: a reply to whom, a file path, a task result. | prompt (hand-off step) |
 | Stop | When the turn ends and what its last line says. | prompt (last step) |
-| Runner | Native model (`runner: native`) or Claude Code (`runner: claude-sdk` or `claude-cli`)? | `runner:`, `model:` |
+| Runner | Native model (`runner: native`), Claude Code (`runner: claude-sdk` or `claude-cli`) or Google's `agy` ([`runner: antigravity-cli`](antigravity-agents.md))? | `runner:`, `model:` |
 | Least privilege | Which agents it may message, which Bash prefixes, web or not, which subagents, which folders. Start from none. | `can_message:`, `bash:`, `web:`, `subagents:`, `workspace(s):` |
 | Instances | One shared conversation (`static`) or one per thread (`instantiated`)? | `kind:` |
 | Cost | Budget per task and runs at once (Claude agents taking tasks). | `max_budget_usd:`, `max_concurrent_tasks:` |
@@ -39,7 +41,7 @@ agents/<id>/
   agent.md              # frontmatter = config, body = system prompt (required)
   SOUL.md               # its voice and stance, after the body (required, ADR 0098)
   agent.ts              # its own tools, in code (optional, any runner)
-  rules/*.pl            # its own rules, restrict-only (optional)
+  rules/*.pl            # its own rules: uses(...), restrict/3 (optional)
   events.json           # webhooks and schedules that wake it (optional)
   memory/MEMORY.md      # legacy notes only; never create it (see below)
   subagents/<name>.md   # its own helpers, Claude Code format (`runner: claude-sdk` only)
@@ -55,29 +57,32 @@ Only these are read. Because the SDK loads the agent folder as a plugin for its 
 
 ### Frontmatter
 
-Parsed by `src/adapters/definitions/frontmatter.ts` over the field tables in `src/core/domain/agent-config/` ([ADR 0081](../decisions/0081-runner-registry.md)). A key that belongs to another runner kind (`bash:` on a native agent) is an error; keys no runner reads are ignored, so check spelling. Each permission field becomes a Prolog fact (`src/adapters/swipl/facts.ts`) that `rules/gate.pl` decides on.
+Parsed by `src/adapters/out/definitions/frontmatter.ts` over the field tables in `src/core/agent/domain/model/` ([ADR 0081](../decisions/0081-runner-registry.md)). A key that belongs to another runner kind (`bash:` on a native agent) is an error; keys no runner reads are ignored, so check spelling. Each permission field becomes a Prolog fact (`src/adapters/out/swipl/facts.ts`) that `rules/core/gate.pl` and `rules/features/*.pl` decide on.
 
 | Field | For | Default | Meaning | Gate fact / rule |
 | --- | --- | --- | --- | --- |
 | `name` | all | folder id | Display name. | |
 | `description` | all | none | One line, at most 300 characters: what it does and returns, then "Use when …" (or before, after, to). Shown by `list_agents` to orchestrators, who pick agents by it; keep trigger words distinct from other agents'. Checked by the folder test (ADR 0076). | |
-| `runner` | all | `native` | The runner kind ([ADR 0081](../decisions/0081-runner-registry.md)): `native` (our loop and a model from `config/models.json`), `claude-cli` (`claude -p`) `claude-sdk` (the Agent SDK, [ADR 0068](../decisions/0068-agent-sdk-runner.md); needed for named subagents, skills and budgets) or `code` (the agent's own `run(turn)` in `agent.ts`, no model, [ADR 0084](../decisions/0084-agent-code-hooks-runner.md)). The older `route: provider \| claude-code` plus `runner: cli \| sdk` still loads. | `route/2` (`provider`, `claude_code` or `code`) |
-| `model` | all | required for `provider` | Provider: a model, chain or router name from `config/models.json`, or an inline list (a fallback chain). Claude: one model (`opus`, `sonnet`, `haiku`). | |
+| `runner` | all | `native` | The runner kind ([ADR 0081](../decisions/0081-runner-registry.md)): `native` (our loop and a model from `config/models.json`), `claude-cli` (`claude -p`), `claude-sdk` (the Agent SDK, [ADR 0068](../decisions/0068-agent-sdk-runner.md); needed for named subagents, skills and budgets), `antigravity-cli` (Google's `agy`, [guide](antigravity-agents.md), [ADR 0181](../decisions/0181-antigravity-cli-runner.md); of the `claude-*` rows below it reads `workspace`, `workspaces`, `bash`, `web` and `effort`) or `code` (the agent's own `run(turn)` in `agent.ts`, no model, [ADR 0084](../decisions/0084-agent-code-hooks-runner.md)). The older `route: provider \| claude-code` plus `runner: cli \| sdk` still loads. | `route/2` (`provider`, `claude_code`, `antigravity` or `code`) |
+| `model` | all | required for `provider` | Provider: a model, chain or router name from `config/models.json`, or an inline list (a fallback chain). Claude: one model, an alias (`opus`, `sonnet`, `haiku`, `fable`) or a full id such as `claude-opus-5-6` ([what the aliases mean](claude-code-agents.md#models)). Antigravity: required, one model slug that `agy` offers (`agy models` lists them), such as `gemini-4-hydrogen-low`. | |
 | `tags` | native | none | Labels a router's rules match on ([ADR 0062](../decisions/0062-providers-chains-routers.md)). | |
 | `kind` | all | `static` | `static`: one instance, one turn at a time. `instantiated`: one instance per thread, turns in parallel ([ADR 0049](../decisions/0049-instances-and-agent-kinds.md)). | `kind/2` |
 | `can_message` | all | none | Agents it may `send_message` to. The human can always write to any agent. | `can_message/2` → `can_message/2` rule, `reachable/2` |
 | `accepts_tasks_from` | all | none | Callers that may `create_task` for it: agent ids, `external:<name>`, `"external:*"` (every outside session, [ADR 0090](../decisions/0090-task-trees-and-ops-agent.md)), `human`, or `"*"` ([ADR 0065](../decisions/0065-tasks-on-the-queue.md)). | `accepts_tasks_from/2` → `accepts_tasks/2` |
 | `handles_feedback` | all | `false` | Gets the feedback tools (`get_feedback`, `list_feedback`, `amend_memory`, `resolve_feedback`) and triages feedback on task results ([ADR 0126](../decisions/0126-feedback-on-task-results.md)). One agent per server; `agents/feedback` has it. | `handles_feedback/1` → `handles_feedback/1`, `amend_memory/4` |
+| `claude_memory` | all | off | `read` shows the human's Claude Code notes for the turn's project in the `## Memory` block and lets the agent `recall(scope: "claude", topic)` one, read-only ([ADR 0151](../decisions/0151-claude-memory-bridge.md)). Any other value is off. For `lead` and `architect` only, never a native agent (prompts go to outside models); none has it yet. | `claude_memory/2` → `claude_memory/2` |
 | `manages_tasks` | all | `false` | May read, list, cancel and answer any task, not only its own and those below ([ADR 0090](../decisions/0090-task-trees-and-ops-agent.md)). Only for agents that take tasks from the human and outside sessions alone. | `manages_tasks/1` → `manages_tasks/1` |
 | `workspace` | claude-* | required (or `workspaces`) | Git repo it works on; it gets its own worktree. | `workspace_root/2` |
 | `workspaces` | claude-* | none | Repos a task may name with `create_task(…, workspace)` ([ADR 0073](../decisions/0073-task-workspace.md)). | `workspace_root/2` → `workspace_allowed/2` |
-| `effort` | claude-* | CLI default | `low`, `medium`, `high`, `xhigh`, `max`. | |
-| `bash` | claude-* | none | Allowed command prefixes, whole words (`ls` does not allow `lsof`). Chained, piped or redirected commands are always denied. | `bash_prefix/2` → `bash_simple/1`, `bash_allowed/2` |
+| `effort` | claude-* | CLI default (`medium` on the 5.6 models) | `low`, `medium`, `high`, `xhigh`, `max`. | |
+| `fallback_model` | claude-* | none | A model or a list, tried in order when `model` is overloaded or unavailable ([ADR 0178](../decisions/0178-claude-5-6-and-fallback-models.md)). | |
+| `bash` | claude-* | none | Allowed command prefixes, whole words (`ls` does not allow `lsof`). Chained, piped or redirected commands are always denied, and so are words the shell would expand and git options that write files or run programs. | `bash_prefix/2` → `bash_simple/1`, `shell_expansion/1`, `git_writes_or_runs/1`, `bash_allowed/2` |
 | `web` | claude-* | `false` | Allows WebSearch and WebFetch. | `web/1` → `web_allowed/1` |
 | `subagents` | claude-* | `false` | `true`: any Claude subagent. A list of names: only those, from `subagents/<name>.md`; needs `runner: claude-sdk`. | `subagents/1`, `named_subagent/2` → `subagent_allowed/1` |
 | `skills` | claude-sdk | none | Names of the agent's skills in `skills/<name>/SKILL.md` ([ADR 0078](../decisions/0078-agent-skills.md)), and `shared:<name>` for a shared one in `shared/skills/<name>/SKILL.md` ([ADR 0127](../decisions/0127-shared-skills-architecture-fit.md)); only their descriptions are in context until used; needs `runner: claude-sdk`. | `own_skill/2` → `skill_allowed/1` |
 | `workflows` | all | none | Names of workflows the agent may read with `read_workflow`: its own `workflows/<name>/` or the shared one ([guide](workflows.md), [ADR 0108](../decisions/0108-workflows.md)). | `own_workflow/2` → `own_workflow/2` |
 | `capabilities` | native, claude-* | none | Extra powers, each an MCP server for the turn: `[browser]`, or a mapping of names to options ([guide](capabilities.md), [ADR 0100](../decisions/0100-capabilities.md)). | `capability/2` → `capability_allowed/2`, `capability_denied/2` |
+| `eval_profile` | all | `default` | Which eval profile scores the agent: a file `evals/profiles/<name>.md` (`default`, `coder`, `checker`, `lead`, `writer`, `operator`). Its cases are `agents/<id>/evals/<suite>/<case>.md`, with suites `regression` and `capability`; held-out cases live in `<data>/evals-holdout/<id>/` ([guide](evals.md), [ADR 0162](../decisions/0162-evals.md), [ADR 0167](../decisions/0167-evals-holdout-outside-checkout.md)). A name with no file is reported and the agent has no scorecard. | |
 | `max_budget_usd` | tasks (Claude SDK) | none | Most one task may spend; split down delegation chains ([ADR 0067](../decisions/0067-delegation-guards.md)). | `budget_left/1` → `task_budget/1` |
 | `max_concurrent_tasks` | tasks | unlimited | Most of its tasks working at once; more wait. | |
 
@@ -123,13 +128,19 @@ The same `defineAgent({ ... })` takes three optional functions ([ADR 0084](../de
 
 ### Agent rules (`rules/*.pl`)
 
-For a policy only this agent needs and no frontmatter field expresses ("never `git push`", "ask before delegating"), add `rules/<name>.pl` ([ADR 0083](../decisions/0083-agent-rules-restrict-only.md)); template in `.claude/skills/add-agent/templates/rules.pl`. Each clause is `restrict(Action, Decision, Name)` over the action terms of `rules/gate.pl`; the files are loaded into the module `agent:<id>` and reloaded on change. Every dev agent has one to copy from: `agents/scout/rules/read-only.pl` (no edits), `agents/architect/rules/spec-only.pl` (edits under `runs/` only, tasks for two agents), `agents/builder/rules/commits.pl` (a Bash command pattern), `agents/ml-engineer/rules/heldout.pl` (a folder the agent may not read, through the path in `tool(_, read(Path, Dir))`, [ADR 0087](../decisions/0087-ml-agent-roster.md)).
+For a policy only this agent needs and no frontmatter field expresses ("never `git push`", "ask before delegating"), add `rules/<name>.pl` ([ADR 0083](../decisions/0083-agent-rules-restrict-only.md), [ADR 0147](../decisions/0147-rules-by-feature-team-agent.md)); template in `.claude/skills/add-agent/templates/rules.pl`. The files are loaded into the module `agent:<id>` and reloaded on change. Write them in this order of preference:
+
+1. **`uses(Rule)` first.** One line declares a library rule from `rules/lib/` (`uses(no_delegation)`, `uses(no_edit(read_only))`, `uses(edit_only(runs_only, ['/runs']))`; the table is in [Rules, approvals and questions](rules-and-approvals.md#library-rules)). The name inside the declaration is the rule name shown in `log`.
+2. **`restrict(Action, Decision, Name)`** when no library rule fits, over the action terms of `rules/core/gate.pl`. It tightens only.
+3. **`rule(Action, Decision, Strength, Name)`** only to loosen, which is rare and needs a review: the core denies something this agent should do, and no frontmatter field says so. A loosening shows as `<id>:<Name>[loosens:<rule>]` in the log, never beats a `firm` or `invariant` rule above it, and an `invariant` strength is for deny only ([ADR 0148](../decisions/0148-layered-rule-strengths.md)). Prefer a frontmatter field; no shipped agent uses `rule/4`.
+
+If the agent's team already has the rule in `teams/<team>/rules/`, do not repeat it. Every dev agent has one to copy from: `agents/scout/rules/read-only.pl` (no edits), `agents/architect/rules/spec-only.pl` (edits under `runs/` only, tasks for two agents), `agents/builder/rules/files.pl` (a Bash command pattern), `agents/ml-engineer/rules/heldout.pl` (a folder the agent may not read, through the path in `tool(_, read(Path, Dir))`, [ADR 0087](../decisions/0087-ml-agent-roster.md)).
 
 - **Several files add up.** Each file in `rules/` keeps its clauses; helper predicates still need distinct names across the agent's files.
 
-- **Restrict-only.** The strictest answer replaces the gate's decision only when it is stricter (allow → ask → deny), shown as `<id>:<Name>`. An agent's rules never allow what the gate denies; to widen a permission, use a frontmatter field.
+- **`restrict/3` and `uses` only tighten.** The strictest answer replaces the gate's decision only when it is stricter (allow → ask → deny), shown as `<id>:<Name>`. Neither can allow what the gate denies; to widen a permission, use a frontmatter field, or a reviewed `rule/4` as above.
 - An unknown decision or an error while running a clause is a deny (`<id>:rules_error` for an error).
-- A file that does not load denies that agent's actions with `rules_error/0` and pauses the queue when its turn comes, like a broken `rules/*.pl`, until it is fixed.
+- A file that does not load denies that agent's actions with `rules_error/0` and keeps its messages queued until it is fixed, while other agents keep running ([ADR 0195](../decisions/0195-broken-teams-saved-tokens-mockups-curl.md)).
 
 ### Sharing code between agents
 
@@ -143,8 +154,8 @@ Claude Code's subagent format, read only by the Agent SDK ([ADR 0069](../decisio
 
 - **Messaging edges are directed.** If agent `a` should hand work to the new agent and get a reply, add the new id to `a`'s `can_message:` and `a` to the new agent's. Prefer tasks (below): the agents in `agents/` talk only through tasks. Changing an existing agent's list changes what that agent may do: say so in the commit.
 - **Tasks** are the way for work that needs a result, a budget or an outside caller. Set `accepts_tasks_from:` as narrowly as you can; `"*"` is for service agents like the researcher. Depth, cycles, open tasks and budget are limited for everyone in `rules/limits.pl`.
-- **Schedules and webhooks** that wake it go in its own `events.json`, the shape of `config/events.json` without `to` ([ADR 0085](../decisions/0085-agent-events-shared-code.md)); entry `ci` of agent `debugger` is `POST /hooks/debugger.ci` and messages from `source:debugger.ci`. Read at startup, like `config/events.json`. Bodies from outside are untrusted, and their threads ask the human before risky actions ([ADR 0039](../decisions/0039-tainted-threads.md)).
-- **Prolog.** A new agent needs no Prolog: its frontmatter becomes facts, and the existing rules decide. Write Prolog only when the agent needs a kind of permission no field expresses. Then, in one change with its own ADR: a frontmatter field (the tables in `src/core/domain/agent-config/`), its fact (`src/adapters/swipl/facts.ts`, `:- dynamic` in `rules/gate.pl`), a `decide_rule/4` clause with a named rule placed before `default_deny/0`, and cases in `test/gate.cases.ts`. Rules in `rules/` are global and read-only to agents; keep per-agent policy in facts or the agent's own restrict-only `rules/*.pl`, not in `gate.pl` clauses that name an agent.
+- **Schedules and webhooks** that wake it go in its own `events.json`, the shape of `config/events.json` without `to` ([ADR 0085](../decisions/0085-agent-events-shared-code.md)); entry `ci` of agent `debugger` is `POST /hooks/debugger.ci` and messages from `source:debugger.ci`. Read at startup, like `config/events.json`. A webhook's body is untrusted, and its thread asks the human before risky actions ([ADR 0039](../decisions/0039-tainted-threads.md)). A schedule's body is read as the human's instruction and does not taint its thread ([ADR 0189](../decisions/0189-schedules-do-not-taint.md)).
+- **Prolog.** A new agent needs no Prolog: its frontmatter becomes facts, and the existing rules decide. Write Prolog only when the agent needs a kind of permission no field expresses. Then, in one change with its own ADR: a frontmatter field (the tables in `src/core/agent/domain/model/`), its fact (`src/adapters/out/swipl/facts.ts`, `:- dynamic` in `rules/core/gate.pl`), a `feature_rule/5` clause with a named rule in its `rules/features/<feature>.pl` (a new file needs its name in `feature_order/1`), its strength in `rule_strength/3` if it is a guard, and cases in `test/gate.cases.ts`; re-record `rules/inventory.json` and the rules golden. Rules in `rules/` are global and read-only to agents; keep per-agent policy in facts or the agent's own `rules/*.pl`, not in feature clauses that name an agent.
 
 ### Joining a team
 

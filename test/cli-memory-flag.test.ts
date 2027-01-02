@@ -2,11 +2,14 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fsDefinitions } from "../src/adapters/definitions/definitions.ts";
-import { SqliteStore } from "../src/adapters/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
+import { ListSubtasksUseCase } from "../src/core/task/queries/list-subtasks/list-subtasks.use-case.ts";
 import { main } from "../src/main/cli-main.ts";
 import type * as RunModule from "../src/main/run.ts";
 import { startStack } from "../src/main/stack.ts";
+import { workflowModule } from "../src/main/workflow.module.ts";
+import { fsProject, projectDeps } from "./support/agents.ts";
+import { approvalApi, featuresApi, taskPorts } from "./support/tasks.ts";
 
 vi.mock("../src/main/run.ts", async (importActual) => ({
   ...(await importActual<typeof RunModule>()),
@@ -70,14 +73,21 @@ describe("--memory", () => {
     const { run } =
       await vi.importActual<typeof RunModule>("../src/main/run.ts");
     const db = join(root, "agents.db");
-    const store = new SqliteStore(db);
+    const store = new SqliteDatabase(db);
     try {
       await run(
         {
           store,
+          tasks: taskPorts(store),
+          approvals: approvalApi({ store }),
           db,
-          agentsDir: root,
-          definitions: fsDefinitions(root),
+          ...projectDeps(fsProject(root)),
+          features: featuresApi({ store, project: fsProject(root) }),
+          workflowViews: workflowModule({
+            listSubtasks: new ListSubtasksUseCase(store.tasks),
+            store,
+            ...projectDeps(fsProject(root)),
+          }),
           out: () => {},
         },
         { once: true, memoryDir: "/x/mem" },

@@ -1,32 +1,35 @@
 // Shared setup for tests about pending approvals and questions in task trees.
 
-import type { Store } from "../src/ports/store/store.ts";
-import type { Caller } from "../src/ports/store/task.ts";
+import type { Caller } from "../src/core/shared/caller.ts";
+import type { Repositories } from "../src/main/repositories.ts";
+import { requestApproval } from "./support/seed-approval.ts";
+import { seedQuestion } from "./support/seed-question.ts";
+import { moveTask, seedTask } from "./support/seed-task.ts";
 
 /** A working task, with no message queued: it waits on the human. */
 export function waitingTask(
-  store: Store,
+  store: Repositories,
   id: string,
   by: Caller,
   parent?: string,
 ) {
-  store.tasks.create({
+  seedTask(store.tasks, {
     id,
     agent: `agent-${id}`,
     requestedBy: by,
     input: "work",
     ...(parent && { parentTaskId: parent, replyThread: `task:${parent}` }),
   });
-  return store.tasks.setState(id, "working");
+  return moveTask(store.tasks, id, "working");
 }
 
 /** A pending approval in `thread`, asked by a turn on a finished message. */
 export function pendingApproval(
-  store: Store,
+  store: Repositories,
   thread: string,
   agent = "worker",
 ) {
-  return store.approvals.request({
+  return requestApproval(store.approvals, {
     agent,
     thread,
     messageId: `m-${thread}`,
@@ -37,8 +40,12 @@ export function pendingApproval(
   }).approval;
 }
 
-export function pendingQuestion(store: Store, thread: string, id = "q1") {
-  return store.questions.add({
+export function pendingQuestion(
+  store: Repositories,
+  thread: string,
+  id = "q1",
+) {
+  return seedQuestion(store.questions, {
     id,
     agent: "worker",
     thread,

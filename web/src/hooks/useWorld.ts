@@ -1,7 +1,13 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { api } from "../api.ts";
 import { useLiveEvents } from "../events.ts";
-import { initialState, reducer, refreshesAgents } from "../model.ts";
+import { errorText } from "../format.ts";
+import {
+  initialState,
+  reducer,
+  refreshesAgents,
+  type Whole,
+} from "../model.ts";
 import type { LiveEvent, Task, ThreadSummary } from "../wire.ts";
 
 /** Calls `fn` once, 150 ms after the last call. */
@@ -66,15 +72,43 @@ export function useWorld() {
 
   // Each piece is applied when its own request returns, so a slow one (the
   // log) does not hold back the counts and the thread list.
+  const loadPlugins = useCallback(
+    () =>
+      api.plugins().then(
+        ({ plugins }) =>
+          dispatch({ type: "plugins", plugins: { status: "ready", plugins } }),
+        (e: unknown) =>
+          dispatch({
+            type: "plugins",
+            plugins: {
+              status: "failed",
+              reason: e instanceof Error ? e.message : String(e),
+            },
+          }),
+      ),
+    [],
+  );
+
+  const thinking = useRef(state.thinking);
+  thinking.current = state.thinking;
+  const ended = useRef(state.ended);
+  ended.current = state.ended;
   const reload = useCallback(async () => {
+    const since = thinking.current;
+    const endedBefore = ended.current;
     await Promise.all([
-      api.agents().then((agents) => dispatch({ type: "agents", agents })),
+      api
+        .agents()
+        .then((agents) => dispatch({ type: "agents", agents, since })),
       api.teams().then((teams) => dispatch({ type: "teams", teams })),
+      loadPlugins(),
       Promise.all([api.approvals(), api.questions()]).then(
         ([approvals, questions]) =>
           dispatch({ type: "pending", approvals, questions }),
       ),
-      api.log().then((rows) => dispatch({ type: "log", rows })),
+      api
+        .log()
+        .then((rows) => dispatch({ type: "log", rows, since: endedBefore })),
       api.threads().then((list) => {
         setThreads(list);
         setThreadsLoaded(true);
@@ -82,12 +116,21 @@ export function useWorld() {
       refreshTasks(),
     ]);
     setRefresh((v) => v + 1);
-  }, [refreshTasks]);
+  }, [refreshTasks, loadPlugins]);
 
   // Live events change queued counts and pending approvals: refetch the cards.
   const refreshAgentsSoon = useDebounced(() => {
     api.agents().then(
       (agents) => dispatch({ type: "agents", agents }),
+      () => {},
+    );
+  });
+  // A plugin added, removed, enabled or trusted from the terminal changes the
+  // plugins, the agents and the teams together (ADR 0154).
+  const refreshPluginsSoon = useDebounced(() => {
+    void loadPlugins();
+    api.teams().then(
+      (teams) => dispatch({ type: "teams", teams }),
       () => {},
     );
   });
@@ -101,6 +144,7 @@ export function useWorld() {
     (event: LiveEvent) => {
       dispatch({ type: "event", event });
       if (refreshesAgents(event)) refreshAgentsSoon();
+      if (event.type === "plugins_changed") refreshPluginsSoon();
       // A turn's subagents and steps are stored when it finishes, often with no message sent.
       if (
         event.type === "message_queued" ||
@@ -110,10 +154,37 @@ export function useWorld() {
         refreshThreadsSoon();
       }
     },
-    [refreshAgentsSoon, refreshThreadsSoon],
+    [refreshAgentsSoon, refreshPluginsSoon, refreshThreadsSoon],
   );
+  // A cut log holds only part of an old thread: the open one is read by itself,
+  // again after a reconnect, which may have missed rows of it.
+  const [threadTries, setThreadTries] = useState(0);
+  const retryThread = useCallback(() => setThreadTries((n) => n + 1), []);
+  const open = state.cut ? state.selected : null;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: threadTries is a refetch trigger.
+  useEffect(() => {
+    if (open === null) return;
+    let alive = true;
+    const say = (whole: Whole) => alive && dispatch({ type: "whole", whole });
+    say({ thread: open, status: "loading" });
+    const since = ended.current;
+    api.log(open).then(
+      (rows) => {
+        if (!alive) return;
+        dispatch({ type: "threadRows", thread: open, rows, since });
+        say({ thread: open, status: "ready" });
+      },
+      (e: unknown) =>
+        say({ thread: open, status: "failed", why: errorText(e) }),
+    );
+    return () => {
+      alive = false;
+    };
+  }, [open, threadTries]);
+
   const conn = useLiveEvents(onEvent, () => {
     reload().catch(showError);
+    retryThread();
   });
 
   useEffect(() => {
@@ -132,6 +203,8 @@ export function useWorld() {
     setError,
     showError,
     reload,
+    reloadPlugins: loadPlugins,
+    retryThread,
     refreshTasks,
     loadTasks: loadAndApplyTasks,
     tasks,

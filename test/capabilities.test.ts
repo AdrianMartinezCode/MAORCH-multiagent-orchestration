@@ -8,20 +8,24 @@ import {
   capabilityServers,
   capabilityTool,
   parseCapabilities,
-} from "../src/adapters/capabilities/registry.ts";
+} from "../src/adapters/out/capabilities/registry.ts";
 import {
   type CapabilityClient,
   type CapabilityConnector,
   contentText,
   MAX_RESULT_CHARS,
-} from "../src/adapters/capabilities/session.ts";
-import { claudeArgs, claudeSystemPrompt } from "../src/adapters/claude/args.ts";
-import { sdkOptions } from "../src/adapters/claude/sdk-runner.ts";
-import { actionTerm } from "../src/adapters/swipl/facts.ts";
-import { parseAgentConfig } from "../src/core/app/agent-config.ts";
-import type { OpenTurn } from "../src/core/app/turns.ts";
-import type { AgentSpec } from "../src/core/domain/types.ts";
-import type { StdioServer } from "../src/ports/capabilities.ts";
+} from "../src/adapters/out/capabilities/session.ts";
+import {
+  claudeArgs,
+  claudeSystemPrompt,
+} from "../src/adapters/out/claude/args.ts";
+import { sdkOptions } from "../src/adapters/out/claude/sdk-options.ts";
+import { actionTerm } from "../src/adapters/out/swipl/facts.ts";
+import { parseAgentConfig } from "../src/core/agent/domain/model/agent-config.ts";
+import type { AgentSpec } from "../src/core/agent/domain/model/agent-spec.ts";
+import type { StdioServer } from "../src/core/agent/domain/model/capability.ts";
+import type { OpenTurn } from "../src/core/engine/open-turn.ts";
+import { registry } from "../src/features/registry.ts";
 import { Harness, lastToolResult, text, toolCall } from "./harness.ts";
 
 const fail = (problem: string): never => {
@@ -100,6 +104,7 @@ describe("parseCapabilities", () => {
       { model: "m", capabilities: ["browser"] },
       "agent.md",
       parseCapabilities,
+      registry.fields,
     );
     expect(native.capabilities.map((c) => c.name)).toEqual(["browser"]);
     expect(() =>
@@ -107,6 +112,7 @@ describe("parseCapabilities", () => {
         { runner: "code", capabilities: ["browser"] },
         "agent.md",
         parseCapabilities,
+        registry.fields,
       ),
     ).toThrow(
       /"capabilities" is read by runner native, claude-cli, claude-sdk/,
@@ -225,6 +231,56 @@ describe("the browser capability", () => {
       "browser",
       "agentbus",
     ]);
+  });
+
+  it("gives a toolless agent a plain prompt, no built-in tools and no MCP servers, and an ordinary one the preset and agentbus (ADR 0185)", () => {
+    const base = {
+      system: "S",
+      session: null,
+      port: 1,
+      turn: { workdir: "/wt", token: "t" } as OpenTurn,
+      hook: async () => ({}),
+      abortController: new AbortController(),
+      env: {},
+    };
+    const judge = sdkOptions({
+      ...base,
+      spec: {
+        ...claudeSpec,
+        id: "eval-judge",
+        judgesEvals: true,
+        runner: "claude-sdk",
+      } as AgentSpec,
+    });
+    expect(judge.systemPrompt).toBe("S");
+    expect(judge.tools).toEqual([]);
+    expect(judge.mcpServers).toEqual({});
+    const ordinary = sdkOptions({
+      ...base,
+      spec: { ...claudeSpec, runner: "claude-sdk" },
+    });
+    expect(ordinary.systemPrompt).toEqual({
+      type: "preset",
+      preset: "claude_code",
+      append: "S",
+    });
+    expect(ordinary.tools).toBeUndefined();
+    expect(Object.keys(ordinary.mcpServers ?? {})).toContain("agentbus");
+  });
+
+  it("turns Claude Code's auto memory off for a Claude SDK agent and loads no settings files (ADR 0149)", () => {
+    const options = sdkOptions({
+      spec: { ...claudeSpec, runner: "claude-sdk" },
+      system: "S",
+      session: null,
+      port: 1,
+      turn: { workdir: "/wt", token: "t" } as OpenTurn,
+      hook: async () => ({}),
+      abortController: new AbortController(),
+      env: {},
+    });
+    expect(options.settingSources).toEqual([]);
+    expect(options.settings).toMatchObject({ autoMemoryEnabled: false });
   });
 
   it("writes under the project's data folder", () => {

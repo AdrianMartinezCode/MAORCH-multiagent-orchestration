@@ -5,17 +5,34 @@
 // Usage: tsx scripts/seed-demo.ts <db> [--workspace <dir>]
 // --workspace makes <dir> a git repo with one commit, for Claude agents'
 // worktrees (`pnpm sandbox:live`, ADR 0061).
+
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { SqliteStore } from "../src/adapters/sqlite/sqlite-store.ts";
-import { commitTurn } from "../src/core/app/commit.ts";
-import type { TurnMetrics } from "../src/core/domain/metrics.ts";
-import type { TurnStep } from "../src/core/domain/steps.ts";
-import type { AgentId, Envelope } from "../src/core/domain/types.ts";
+import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
+import { systemIds } from "../src/adapters/out/system/ids.ts";
+import { systemClock } from "../src/adapters/out/system/system-clock.ts";
+import type { AgentId } from "../src/core/agent/domain/model/agent-id.ts";
+import { CommitTurnCommand } from "../src/core/engine/commit-turn/commit-turn.command.ts";
+import { SendMessageCommand } from "../src/core/message/commands/send-message/send-message.command.ts";
+import type { Message } from "../src/core/message/domain/model/message.ts";
+import type { TurnMetrics } from "../src/core/turn/domain/model/turn-metrics.ts";
+import type { TurnStep } from "../src/core/turn/domain/model/turn-step.ts";
+import { engineModule } from "../src/main/engine.module.ts";
+import { externalCallerModule } from "../src/main/external-caller.module.ts";
 import { wireFeatures } from "../src/main/features.ts";
+import { messageModule } from "../src/main/message.module.ts";
+import { questionModule } from "../src/main/question.module.ts";
+import { readsModule } from "../src/main/reads.module.ts";
+import { taskLifecycleModule } from "../src/main/task-lifecycle.module.ts";
+import { requestApproval } from "../test/support/seed-approval.ts";
+import { seedEvals } from "./seed-evals.ts";
+import { seedGate } from "./seed-gate.ts";
+import { seedLabelling } from "./seed-labelling.ts";
 import { demoMemoryRoot, seedMemory } from "./seed-memory.ts";
 import { seedPlans } from "./seed-plans.ts";
+import { seedPlugins } from "./seed-plugins.ts";
 import { seedTasks } from "./seed-tasks.ts";
 import { seedVerificationLoop } from "./seed-verification-loop.ts";
 
@@ -40,7 +57,7 @@ if (workspace) {
   git("add", "hello.js");
   git("commit", "-q", "-m", "demo");
 }
-const store = new SqliteStore(path);
+const store = new SqliteDatabase(path);
 
 const claude = (ctx: number, cost: number, s: number): TurnMetrics => ({
   contextTokens: ctx,
@@ -61,21 +78,23 @@ function human(
   body: string,
   thread: string,
   team?: string,
-): Envelope {
-  return store.enqueue({
-    thread,
-    from: "human",
-    to,
-    kind: "tell",
-    body,
-    hops: 0,
-    ...(team && { team }),
-  });
+): Message {
+  return message.sendMessage.execute(
+    new SendMessageCommand({
+      thread,
+      from: "human",
+      to,
+      kind: "tell",
+      body,
+      hops: 0,
+      ...(team && { team }),
+    }),
+  );
 }
 
 /** Claims `msg` and commits a turn for it, like a runner would. */
 function turn(
-  msg: Envelope,
+  msg: Message,
   output: string,
   opts: {
     sends?: { to: AgentId; body: string }[];
@@ -83,88 +102,124 @@ function turn(
     metrics?: TurnMetrics;
     question?: { question: string; options: string[]; id: string };
   } = {},
-): Envelope[] {
+): Message[] {
   const claimed = store.claimNext(msg.to);
   if (claimed?.id !== msg.id) throw new Error(`expected to claim ${msg.id}`);
   const sends = opts.sends ?? [];
-  return commitTurn(store, {
-    trigger: msg,
-    agent: msg.to,
-    output,
-    toolCalls: [],
-    outgoing: sends.map((s) => ({
-      thread: msg.thread,
-      from: msg.to,
-      to: s.to,
-      kind: "tell" as const,
-      body: s.body,
-      hops: msg.hops + 1,
-    })),
-    steps: [
-      ...(opts.steps ?? []),
-      ...sends.map(
-        (s): TurnStep => ({
-          kind: "tool_call",
-          name: "send_message",
+  return engine.commitTurn.execute(
+    new CommitTurnCommand({
+      trigger: msg,
+      agent: msg.to,
+      output,
+      toolCalls: [],
+      outgoing: sends.map((s) => ({
+        thread: msg.thread,
+        from: msg.to,
+        to: s.to,
+        kind: "tell" as const,
+        body: s.body,
+        hops: msg.hops + 1,
+      })),
+      steps: [
+        ...(opts.steps ?? []),
+        ...sends.map(
+          (s): TurnStep => ({
+            kind: "tool_call",
+            name: "send_message",
+            args: { to: s.to, body: s.body },
+            decision: { decision: "allow", rule: "can_message/2" },
+          }),
+        ),
+      ],
+      // Gate decisions, as the runners write them while the turn runs.
+      audit: [
+        ...(opts.steps ?? []).flatMap((s) =>
+          s.kind === "tool_call" && !s.parent
+            ? [
+                {
+                  agent: msg.to,
+                  action: `tool:${s.name}`,
+                  args: s.args,
+                  decision: s.decision?.decision ?? ("allow" as const),
+                  rule: s.decision?.rule ?? "read_only_tool/1",
+                  messageId: msg.id,
+                },
+              ]
+            : [],
+        ),
+        ...sends.map((s) => ({
+          agent: msg.to,
+          action: "send_message",
           args: { to: s.to, body: s.body },
-          decision: { decision: "allow", rule: "can_message/2" },
-        }),
-      ),
-    ],
-    // Gate decisions, as the runners write them while the turn runs.
-    audit: [
-      ...(opts.steps ?? []).flatMap((s) =>
-        s.kind === "tool_call" && !s.parent
+          decision: "allow" as const,
+          rule: "can_message/2",
+          messageId: msg.id,
+        })),
+        ...(opts.question
           ? [
               {
                 agent: msg.to,
-                action: `tool:${s.name}`,
-                args: s.args,
-                decision: s.decision?.decision ?? ("allow" as const),
-                rule: s.decision?.rule ?? "claude_tools/1",
+                action: "ask_human",
+                args: {
+                  question: opts.question.question,
+                  options: opts.question.options,
+                },
+                decision: "allow" as const,
+                rule: "ask_human_any/0",
                 messageId: msg.id,
               },
             ]
-          : [],
-      ),
-      ...sends.map((s) => ({
-        agent: msg.to,
-        action: "send_message",
-        args: { to: s.to, body: s.body },
-        decision: "allow" as const,
-        rule: "can_message/2",
-        messageId: msg.id,
-      })),
-      ...(opts.question
-        ? [
-            {
-              agent: msg.to,
-              action: "ask_human",
-              args: {
-                question: opts.question.question,
-                options: opts.question.options,
-              },
-              decision: "allow" as const,
-              rule: "ask_human_any/0",
-              messageId: msg.id,
-            },
-          ]
-        : []),
-    ],
-    ...(opts.metrics && { metrics: opts.metrics }),
-    ...(opts.question && {
-      questions: [
-        {
-          ...opts.question,
-          agent: msg.to,
-          thread: msg.thread,
-          messageId: msg.id,
-          multiple: false,
-        },
+          : []),
       ],
+      ...(opts.metrics && { metrics: opts.metrics }),
+      ...(opts.question && {
+        questions: [
+          {
+            ...opts.question,
+            agent: msg.to,
+            thread: msg.thread,
+            messageId: msg.id,
+            multiple: false,
+          },
+        ],
+      }),
     }),
-  });
+  );
 }
+
+// No listeners while seeding: the commits' events reach nobody.
+const events = new EventBus();
+const reads = readsModule(store);
+const message = messageModule({
+  store,
+  reads,
+  events,
+  clock: systemClock,
+  ids: systemIds,
+});
+const tasks = {
+  ...taskLifecycleModule({
+    store,
+    reads,
+    events,
+    clock: systemClock,
+    message,
+  }),
+  ...questionModule({
+    store,
+    reads,
+    events,
+    clock: systemClock,
+    message,
+    externalCallers: externalCallerModule({
+      store,
+      clock: systemClock,
+      ids: systemIds,
+    }),
+  }),
+};
+// No events, as before: the seed announces no commit.
+const engine = engineModule({ ...tasks, store });
 
 // 1. A planning thread: human → lead → researcher (with a subagent) and architect.
 const t1 = "t-demo-plan";
@@ -300,19 +355,19 @@ turn(fix, "Fixed `Helo` → `Hello` in greet.js. Tests pass (3/3).", {
       kind: "tool_call",
       name: "Read",
       args: { file_path: "greet.js" },
-      decision: { decision: "allow", rule: "claude_tools/1" },
+      decision: { decision: "allow", rule: "read_only_tool/1" },
     },
     {
       kind: "tool_call",
       name: "Edit",
       args: { file_path: "greet.js" },
-      decision: { decision: "allow", rule: "claude_tools/1" },
+      decision: { decision: "allow", rule: "edit_in_workspace/2" },
     },
     {
       kind: "tool_call",
       name: "Bash",
       args: { command: "pnpm test" },
-      decision: { decision: "allow", rule: "claude_tools/1" },
+      decision: { decision: "allow", rule: "bash_allowed/2" },
     },
     { kind: "model_call", round: 2, text: "Done." },
   ],
@@ -320,14 +375,14 @@ turn(fix, "Fixed `Helo` → `Hello` in greet.js. Tests pass (3/3).", {
 });
 const push = human("builder", "Now push it to a new branch.", t2);
 // The gate asked: the push waits for the human, and the turn ends saying so.
-store.approvals.request({
+requestApproval(store.approvals, {
   agent: "builder",
   thread: t2,
   messageId: push.id,
   action: "tool:Bash",
   args: { command: "git push -u origin fix/greet-typo" },
   key: "tool:Bash git push",
-  rule: "risky_in_tainted_thread/2",
+  rule: "tainted_thread/1",
 });
 turn(
   push,
@@ -341,13 +396,13 @@ turn(
           command:
             "git switch -c fix/greet-typo && git commit -am 'Fix greeting typo'",
         },
-        decision: { decision: "allow", rule: "claude_tools/1" },
+        decision: { decision: "allow", rule: "bash_allowed/2" },
       },
       {
         kind: "tool_call",
         name: "Bash",
         args: { command: "git push -u origin fix/greet-typo" },
-        decision: { decision: "ask", rule: "risky_in_tainted_thread/2" },
+        decision: { decision: "ask", rule: "tainted_thread/1" },
       },
     ],
     metrics: claude(22_400, 0.03, 9),
@@ -378,14 +433,45 @@ turn(
   { metrics: claude(11_200, 0.02, 4) },
 );
 
+// 4b. A thread with an agent from a plugin (ADR 0154).
+const toMixer = human(
+  "audio.mixer",
+  "Ramp the master gain over 20 ms when a clip starts.",
+  "t-demo-plugin",
+);
+turn(
+  toMixer,
+  "Added a 20 ms linear ramp in `gain.ts`; the clip edges no longer click.",
+  {
+    // Gate decisions of a plugin's agent, for the Gate page's chip (ADR 0158).
+    steps: [
+      {
+        kind: "tool_call",
+        name: "Edit",
+        args: { file_path: "gain.ts" },
+        decision: { decision: "allow", rule: "edit_in_workspace/2" },
+      },
+    ],
+    metrics: claude(9_800, 0.02, 4),
+  },
+);
+
 // 5. Tasks: a finished research run, one working, one asking, one for a team (ADR 0070, 0096).
 seedTasks(store);
+// 5a. Evals: six weeks of scored tasks, small and empty samples, two suite runs (docs/design/evals).
+seedEvals(store, path);
+// 5a2. Automatic labelling: an item in every state (docs/design/evals-labelling).
+seedLabelling(store);
+// 5b. Plugins: the sandbox's registry and a task for a plugin's agent (ADR 0154).
+seedPlugins(store, path);
 // 6. Verification-loop runs of verify-change (ADR 0119).
 seedVerificationLoop(store);
 // 7. Adaptive workflow runs with their plans (ADR 0120).
 seedPlans(store);
 // 8. Agent memory next to the database, never in data/memory (ADR 0125).
 seedMemory(demoMemoryRoot(path));
+// 9. Gate decisions with recorded proof trees, for the Gate page (ADR 0153).
+await seedGate(store);
 
 store.close();
 console.log(`seeded ${path}`);

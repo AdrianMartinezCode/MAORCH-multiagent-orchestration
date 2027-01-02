@@ -1,22 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { FakeModel } from "../src/adapters/fake/fake-model.ts";
-import {
-  ChainError,
-  ChainModel,
-  estimateTokens,
-} from "../src/core/app/models/chain.ts";
+import { FakeModel } from "../src/adapters/out/fake/fake-model.ts";
+import { Health } from "../src/adapters/out/models/catalog-model-gateway.factory.ts";
+import { ChainModelGateway } from "../src/adapters/out/models/chain-model.gateway.ts";
+import { RouterModelGateway } from "../src/adapters/out/models/router-model.gateway.ts";
+import { ChainError } from "../src/core/model/domain/errors/chain.error.ts";
+import type {
+  ModelEvent,
+  ModelRequest,
+  RouteContext,
+} from "../src/core/model/domain/model/model-call.ts";
+import { estimateTokens } from "../src/core/model/domain/model/model-chain.ts";
 import {
   pickRoute,
-  RouterModel,
   ruleMatches,
-} from "../src/core/app/models/router.ts";
-import { Health } from "../src/core/domain/models/health.ts";
-import type {
-  RouteContext,
-  TurnEvent,
-  TurnRequest,
-} from "../src/core/domain/types.ts";
-import type { ModelAdapter } from "../src/ports/model.ts";
+} from "../src/core/model/domain/model/model-route.ts";
+import type { ModelGateway } from "../src/core/model/ports/out/model.gateway.ts";
 import { systemClock, testClock } from "./clock.ts";
 
 const httpError = (status: number, message = `HTTP ${status}`) =>
@@ -33,26 +31,29 @@ function model(id: string, error?: Error): FakeModel {
   }, id);
 }
 
-const req = (over: Partial<TurnRequest> = {}): TurnRequest => ({
+const req = (over: Partial<ModelRequest> = {}): ModelRequest => ({
   model: "x",
   messages: [{ role: "user", content: "hi" }],
   tools: [],
   ...over,
 });
 
-async function run(m: ModelAdapter, r = req()): Promise<TurnEvent[]> {
-  const out: TurnEvent[] = [];
+async function run(m: ModelGateway, r = req()): Promise<ModelEvent[]> {
+  const out: ModelEvent[] = [];
   for await (const e of m.complete(r)) out.push(e);
   return out;
 }
 
-const done = (events: TurnEvent[]) =>
-  events.find((e) => e.type === "done") as Extract<TurnEvent, { type: "done" }>;
+const done = (events: ModelEvent[]) =>
+  events.find((e) => e.type === "done") as Extract<
+    ModelEvent,
+    { type: "done" }
+  >;
 
-describe("ChainModel", () => {
+describe("ChainModelGateway", () => {
   it("answers from the first model that works and records every attempt", async () => {
     const health = new Health(Date.now);
-    const chain = new ChainModel(
+    const chain = new ChainModelGateway(
       "free",
       [{ adapter: model("a", httpError(429)) }, { adapter: model("b") }],
       health,
@@ -74,7 +75,7 @@ describe("ChainModel", () => {
   it("skips a cooling model on the next call", async () => {
     const health = new Health(Date.now);
     const a = model("a", httpError(503));
-    const chain = new ChainModel(
+    const chain = new ChainModelGateway(
       "c",
       [{ adapter: a }, { adapter: model("b") }],
       health,
@@ -91,7 +92,7 @@ describe("ChainModel", () => {
   });
 
   it("skips models without tools or with too small a window", async () => {
-    const chain = new ChainModel(
+    const chain = new ChainModelGateway(
       "c",
       [
         { adapter: model("notools"), tools: false },
@@ -124,7 +125,7 @@ describe("ChainModel", () => {
       cooldown: 10_000,
       message: "",
     });
-    const chain = new ChainModel(
+    const chain = new ChainModelGateway(
       "c",
       [{ adapter: model("a") }, { adapter: model("b") }],
       health,
@@ -142,7 +143,7 @@ describe("ChainModel", () => {
 
   it("stops on a bad request without trying the rest", async () => {
     const b = model("b");
-    const chain = new ChainModel(
+    const chain = new ChainModelGateway(
       "c",
       [{ adapter: model("a", httpError(400, "invalid role")) }, { adapter: b }],
       new Health(Date.now),
@@ -153,7 +154,7 @@ describe("ChainModel", () => {
   });
 
   it("throws one error naming every attempt when all fail", async () => {
-    const chain = new ChainModel(
+    const chain = new ChainModelGateway(
       "c",
       [
         { adapter: model("a", httpError(429)) },
@@ -170,7 +171,7 @@ describe("ChainModel", () => {
   it("rethrows an abort as is and does not cool the model down", async () => {
     const abort = Object.assign(new Error("aborted"), { name: "AbortError" });
     const health = new Health(Date.now);
-    const chain = new ChainModel(
+    const chain = new ChainModelGateway(
       "c",
       [{ adapter: model("a", abort) }],
       health,
@@ -181,7 +182,7 @@ describe("ChainModel", () => {
   });
 
   it("round-robin starts one further on each call", async () => {
-    const chain = new ChainModel(
+    const chain = new ChainModelGateway(
       "c",
       [
         { adapter: model("a") },
@@ -253,17 +254,17 @@ describe("routers", () => {
   });
 
   it("reports its choice and answers from the target", async () => {
-    const targets: Record<string, ModelAdapter> = {
+    const targets: Record<string, ModelGateway> = {
       coder: model("coder"),
       cheap: model("cheap"),
     };
-    const router = new RouterModel(
+    const router = new RouterModelGateway(
       "r",
       {
         rules: [{ name: "code", when: { match: "bug" }, use: "coder" }],
         default: "cheap",
       },
-      (t) => targets[t] as ModelAdapter,
+      (t) => targets[t] as ModelGateway,
     );
     const events = await run(router, req({ context: ctx }));
     expect(events[0]).toEqual({

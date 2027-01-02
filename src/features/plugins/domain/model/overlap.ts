@@ -1,0 +1,63 @@
+// A plugin agent that a core agent could do the work of (ADR 0165). Pure: the
+// core agent ids come in as an argument. It only warns; it never refuses.
+
+import {
+  folderName,
+  pluginOf,
+} from "../../../../core/plugin/domain/model/plugin-id.ts";
+import type { PluginIssue } from "./inspection.ts";
+
+/** Usual names for the work of a core agent, so `dev` is read as `builder`. */
+const ALIASES: Record<string, string> = {
+  dev: "builder",
+  developer: "builder",
+  coder: "builder",
+  implementer: "builder",
+  review: "reviewer",
+  "code-reviewer": "reviewer",
+  explorer: "scout",
+  mapper: "scout",
+  tester: "verifier",
+  qa: "verifier",
+  spec: "architect",
+  designer: "architect",
+  research: "researcher",
+};
+
+/**
+ * The core agent a plugin agent's bare name stands for: its own id, or the core
+ * agent an alias names when that agent exists. Null when it overlaps nothing.
+ */
+export function overlapsCore(
+  bareName: string,
+  coreIds: string[],
+): string | null {
+  if (coreIds.includes(bareName)) return bareName;
+  const alias = ALIASES[bareName];
+  return alias !== undefined && coreIds.includes(alias) ? alias : null;
+}
+
+/** The warning a person reads, one sentence per plugin agent. */
+export function overlapSentence(pluginAgent: string, coreId: string): string {
+  return `agent ${pluginAgent} could maybe do the same work as default agent ${coreId}`;
+}
+
+/** One `overlaps_core` warning for each plugin agent a core agent could do the work of. */
+export function overlapWarnings(
+  agents: string[],
+  coreIds: string[],
+): PluginIssue[] {
+  return agents.flatMap((agent) => {
+    const bare = folderName(pluginOf(agent), agent);
+    const coreId = overlapsCore(bare, coreIds);
+    if (coreId === null) return [];
+    return [
+      {
+        file: `agents/${bare}/agent.md`,
+        field: null,
+        problem: overlapSentence(agent, coreId),
+        code: "overlaps_core" as const,
+      },
+    ];
+  });
+}

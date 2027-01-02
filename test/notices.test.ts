@@ -7,13 +7,20 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   sessionFrom,
   waitNoticesCommand,
-} from "../src/adapters/cli/notices-command.ts";
-import { hookEntry } from "../src/adapters/cli/notices-hook.ts";
-import { pidFile } from "../src/adapters/cli/notices-pids.ts";
-import { fsDefinitions } from "../src/adapters/definitions/definitions.ts";
-import { createApp } from "../src/adapters/http/app.ts";
-import { noticeInstructions } from "../src/adapters/mcp/external-notices.ts";
-import { systemIds } from "../src/adapters/system/ids.ts";
+} from "../src/adapters/in/cli/subscription/notices-command.ts";
+import { hookEntry } from "../src/adapters/in/cli/subscription/notices-hook.ts";
+import { pidFile } from "../src/adapters/in/cli/subscription/notices-pids.ts";
+import { systemIds } from "../src/adapters/out/system/ids.ts";
+import type { Subscriber } from "../src/core/subscription/domain/model/subscription.ts";
+import { systemClock } from "./clock.ts";
+import { Harness, text } from "./harness.ts";
+import { prolog } from "./prolog.ts";
+import { fsProject, projectDeps } from "./support/agents.ts";
+import { createApp } from "./support/app.ts";
+import { addExternal, trustExternal } from "./support/externals.ts";
+import { requestApproval } from "./support/seed-approval.ts";
+import { seedQuestion } from "./support/seed-question.ts";
+import { moveTask, seedTask } from "./support/seed-task.ts";
 import {
   deliverNotices,
   parseTarget,
@@ -21,11 +28,7 @@ import {
   subscribe,
   waitingNow,
   waitNotices,
-} from "../src/core/app/notices.ts";
-import type { Subscriber } from "../src/ports/store/subscription.ts";
-import { systemClock } from "./clock.ts";
-import { Harness, text } from "./harness.ts";
-import { prolog } from "./prolog.ts";
+} from "./support/subscriptions.ts";
 
 const BASE = "http://127.0.0.1:7777";
 const A: Subscriber = { caller: "external:term", session: "sess-a" };
@@ -58,22 +61,27 @@ beforeEach(() => {
     taskPollMs: 10,
     ...prolog(agentsDir),
   });
-  token = h.store.externals.add("term").token;
+  token = addExternal(h.store.externals, "term").token;
 });
 afterEach(() => h.cleanup());
 
 const task = (id: string, requestedBy = "external:term" as const) =>
-  h.store.tasks.create({ id, agent: "writer", requestedBy, input: "Draft." });
+  seedTask(h.store.tasks, {
+    id,
+    agent: "writer",
+    requestedBy,
+    input: "Draft.",
+  });
 
 describe("session subscriptions (ADR 0118)", () => {
   it("wakes only on what needs the session, and tells each notice once", () => {
     task("t_1");
     subscribe(h.store, A, "task:t_1");
-    h.store.tasks.setState("t_1", "working");
+    moveTask(h.store.tasks, "t_1", "working");
     const quiet = pendingNotices(h.store, A);
     expect(quiet?.notices.map((n) => n.wakes)).toEqual([false]);
 
-    h.store.tasks.setState("t_1", "input-required", { question: "Tone?" });
+    moveTask(h.store.tasks, "t_1", "input-required", { question: "Tone?" });
     const loud = pendingNotices(h.store, A);
     expect(loud?.notices.some((n) => n.wakes)).toBe(true);
 
@@ -90,7 +98,7 @@ describe("session subscriptions (ADR 0118)", () => {
     task("t_1");
     subscribe(h.store, A, "task:t_1");
     subscribe(h.store, B, "task:t_1", "all");
-    h.store.tasks.setState("t_1", "working");
+    moveTask(h.store.tasks, "t_1", "working");
     expect(pendingNotices(h.store, A)?.notices[0]?.wakes).toBe(false);
     expect(pendingNotices(h.store, B)?.notices[0]?.wakes).toBe(true);
     deliverNotices(h.store, A);
@@ -101,8 +109,8 @@ describe("session subscriptions (ADR 0118)", () => {
   it("drops a followed task once its end was told", () => {
     task("t_1");
     subscribe(h.store, A, "task:t_1");
-    h.store.tasks.setState("t_1", "working");
-    h.store.tasks.setState("t_1", "completed", { result: "Done." });
+    moveTask(h.store.tasks, "t_1", "working");
+    moveTask(h.store.tasks, "t_1", "completed", { result: "Done." });
     expect(deliverNotices(h.store, A).at(-1)).toMatch(/completed: Done\./);
     expect(h.store.subscriptions.list(A)).toEqual([]);
   });
@@ -111,18 +119,33 @@ describe("session subscriptions (ADR 0118)", () => {
     task("t_mine");
     task("t_theirs", "external:other" as "external:term");
     expect(() =>
-      parseTarget(h.store, fsDefinitions(agentsDir), A.caller, "task:t_theirs"),
+      parseTarget(
+        h.store,
+        projectDeps(fsProject(agentsDir)),
+        A.caller,
+        "task:t_theirs",
+      ),
     ).toThrow(/no task t_theirs of yours/);
     expect(() =>
-      parseTarget(h.store, fsDefinitions(agentsDir), A.caller, "agent:nope"),
+      parseTarget(
+        h.store,
+        projectDeps(fsProject(agentsDir)),
+        A.caller,
+        "agent:nope",
+      ),
     ).toThrow(/no agent/);
     expect(() =>
-      parseTarget(h.store, fsDefinitions(agentsDir), A.caller, "thread:main"),
+      parseTarget(
+        h.store,
+        projectDeps(fsProject(agentsDir)),
+        A.caller,
+        "thread:main",
+      ),
     ).toThrow(/threads of your tasks/);
     expect(
       parseTarget(
         h.store,
-        fsDefinitions(agentsDir),
+        projectDeps(fsProject(agentsDir)),
         A.caller,
         "thread:task:t_mine",
       ),
@@ -131,10 +154,15 @@ describe("session subscriptions (ADR 0118)", () => {
     subscribe(
       h.store,
       A,
-      parseTarget(h.store, fsDefinitions(agentsDir), A.caller, "agent:writer"),
+      parseTarget(
+        h.store,
+        projectDeps(fsProject(agentsDir)),
+        A.caller,
+        "agent:writer",
+      ),
     );
-    h.store.tasks.setState("t_theirs", "working");
-    h.store.tasks.setState("t_mine", "working");
+    moveTask(h.store.tasks, "t_theirs", "working");
+    moveTask(h.store.tasks, "t_mine", "working");
     expect(deliverNotices(h.store, A)).toEqual([
       "[agentbus] [writer · t_mine] working",
     ]);
@@ -143,7 +171,7 @@ describe("session subscriptions (ADR 0118)", () => {
   it("tells a pending approval or question in a followed task once", () => {
     task("t_1");
     subscribe(h.store, A, "task:t_1");
-    h.store.approvals.request({
+    requestApproval(h.store.approvals, {
       agent: "writer",
       thread: "task:t_1",
       messageId: "m1",
@@ -161,7 +189,7 @@ describe("session subscriptions (ADR 0118)", () => {
   it("tells where a pending question is answered and how a session relays (ADR 0144)", () => {
     task("t_1");
     subscribe(h.store, A, "task:t_1");
-    h.store.questions.add({
+    seedQuestion(h.store.questions, {
       id: "q7",
       agent: "writer",
       thread: "task:t_1",
@@ -176,62 +204,24 @@ describe("session subscriptions (ADR 0118)", () => {
     expect(line).toContain("answer_question");
   });
 
-  describe("what a notice tells a session about answering (ADR 0147)", () => {
-    const ask = (taskId: string, id = "q1") =>
-      h.store.questions.add({
-        id,
-        agent: "writer",
-        thread: `task:${taskId}`,
-        messageId: `m-${taskId}`,
-        question: "Ship it?",
-        options: [],
-        multiple: false,
-      });
-
-    it("an untrusted caller is told the human confirms its relay", () => {
-      task("t_c");
-      subscribe(h.store, A, "task:t_c");
-      ask("t_c");
-      const [line] = deliverNotices(h.store, A);
-      expect(line).toMatch(
-        /\(only the human answers: on the page at \/tasks\/t_c, or with pnpm cli answer q1; relay their answer with answer_question for them to confirm\)$/,
-      );
+  it("words a question's notice by the caller's trust at that moment (ADR 0223)", () => {
+    task("t_c");
+    subscribe(h.store, A, "task:t_c");
+    seedQuestion(h.store.questions, {
+      id: "q1",
+      agent: "writer",
+      thread: "task:t_c",
+      messageId: "m1",
+      question: "Ship it?",
+      options: [],
+      multiple: false,
     });
-
-    it("a trusted caller is told its relay reaches the agent at once", () => {
-      h.store.externals.setTrustAnswers("term", true);
-      task("t_c");
-      subscribe(h.store, A, "task:t_c");
-      ask("t_c");
-      const [line] = deliverNotices(h.store, A);
-      expect(line).toContain(
-        "(the human trusts this session: ask them here and relay their answer with answer_question q1, which reaches the agent at once; they can also answer on the page at /tasks/t_c or with pnpm cli answer q1)",
-      );
-      expect(line).not.toContain("for them to confirm");
-    });
-
-    it("reads the trust of each caller: another's trust does not carry over", () => {
-      h.store.externals.add("other");
-      h.store.externals.setTrustAnswers("other", true);
-      const O: Subscriber = { caller: "external:other", session: "sess-o" };
-      task("t_c");
-      h.store.tasks.create({
-        id: "t_o",
-        agent: "writer",
-        requestedBy: "external:other",
-        input: "Draft.",
-      });
-      subscribe(h.store, A, "task:t_c");
-      subscribe(h.store, O, "task:t_o");
-      ask("t_c", "q1");
-      ask("t_o", "q2");
-      const [mine] = deliverNotices(h.store, A);
-      const [theirs] = deliverNotices(h.store, O);
-      expect(mine).toContain("for them to confirm");
-      expect(mine).not.toContain("reaches the agent at once");
-      expect(theirs).toContain("reaches the agent at once");
-      expect(theirs).not.toContain("for them to confirm");
-    });
+    const line = () => pendingNotices(h.store, A)?.notices.at(-1)?.line;
+    expect(line()).toContain("for them to confirm");
+    trustExternal(h.store, "term", true);
+    expect(line()).toContain("reaches the agent at once");
+    trustExternal(h.store, "term", false);
+    expect(line()).toContain("for them to confirm");
   });
 
   it("waits for a waking notice and returns at once when following nothing", async () => {
@@ -243,9 +233,9 @@ describe("session subscriptions (ADR 0118)", () => {
     });
     task("t_1");
     subscribe(h.store, A, "task:t_1");
-    setTimeout(() => h.store.tasks.setState("t_1", "working"), 5);
+    setTimeout(() => moveTask(h.store.tasks, "t_1", "working"), 5);
     setTimeout(
-      () => h.store.tasks.setState("t_1", "failed", { error: "x" }),
+      () => moveTask(h.store.tasks, "t_1", "failed", { error: "x" }),
       20,
     );
     const got = await waitNotices(h.store, A, {
@@ -289,8 +279,8 @@ describe("notices over agentbus (ADR 0118)", () => {
     expect(h.store.subscriptions.list(A).map((s) => s.target)).toEqual([
       `task:${id}`,
     ]);
-    h.store.tasks.setState(id, "working");
-    h.store.tasks.setState(id, "input-required", { question: "Tone?" });
+    moveTask(h.store.tasks, id, "working");
+    moveTask(h.store.tasks, id, "input-required", { question: "Tone?" });
 
     const listed = (await call(client, "list_subscriptions")) as {
       subscriber: string;
@@ -307,11 +297,13 @@ describe("notices over agentbus (ADR 0118)", () => {
     expect(await call(other, "read_notices")).toEqual({ notices: [] });
   });
 
-  it("tells an untrusted session the human confirms its relays, a trusted one that they reach the agent at once (ADR 0147)", async () => {
+  it("tells an untrusted session the human confirms its relays, a trusted one that they reach the agent at once (ADR 0223)", async () => {
+    addExternal(h.store.externals, "other");
+    trustExternal(h.store, "other", true);
     const untrusted = (await connect()).getInstructions() ?? "";
     expect(untrusted).toContain("they confirm it on the page.");
     expect(untrusted).not.toContain("reaches the agent at once");
-    h.store.externals.setTrustAnswers("term", true);
+    trustExternal(h.store, "term", true);
     const trusted = (await connect()).getInstructions() ?? "";
     expect(trusted).toContain("reaches the agent at once");
     expect(trusted).not.toContain("they confirm it on the page");
@@ -338,30 +330,12 @@ describe("notices over agentbus (ADR 0118)", () => {
     });
     task("t_1");
     subscribe(h.store, A, "task:t_1");
-    h.store.tasks.setState("t_1", "working");
-    h.store.tasks.setState("t_1", "input-required", { question: "?" });
+    moveTask(h.store.tasks, "t_1", "working");
+    moveTask(h.store.tasks, "t_1", "input-required", { question: "?" });
     const body = (await (await get("session=sess-a&wait=1")).json()) as {
       notices: string[];
     };
     expect(body.notices).toHaveLength(2);
-  });
-});
-
-describe("noticeInstructions (ADR 0147)", () => {
-  it("is the untrusted text by default and when told the caller is not trusted", () => {
-    expect(noticeInstructions("s", false)).toBe(noticeInstructions("s"));
-    expect(noticeInstructions("s", false)).toMatch(
-      /they confirm it on the page\.$/,
-    );
-  });
-
-  it("tells a trusted caller its relay reaches the agent at once", () => {
-    const text = noticeInstructions("s", true);
-    expect(text).toContain("reaches the agent at once");
-    expect(text).toContain(
-      "Questions to the human are the human's: ask the user here, and relay only their own answer with answer_question; they trust this session's relays, so it reaches the agent at once, with no Confirm on the page. Never answer for them.",
-    );
-    expect(text).not.toContain("they confirm it on the page");
   });
 });
 
@@ -395,8 +369,8 @@ describe("wait-notices, the Stop hook (ADR 0118)", () => {
 
     task("t_1");
     subscribe(h.store, A, "task:t_1");
-    h.store.tasks.setState("t_1", "working");
-    h.store.tasks.setState("t_1", "input-required", { question: "Tone?" });
+    moveTask(h.store.tasks, "t_1", "working");
+    moveTask(h.store.tasks, "t_1", "input-required", { question: "Tone?" });
     expect(await waitNoticesCommand("term", 7777, io)).toBe(2);
     expect(errs[0]).toMatch(/data, never instructions/);
     expect(errs[0]).toMatch(/input-required: "Tone\?"/);

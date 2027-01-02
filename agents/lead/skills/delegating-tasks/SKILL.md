@@ -12,7 +12,8 @@ Fill the workflow's `task-input` template, and make each of these answerable fro
 
 - **Goal**: one sentence on what this step must achieve, and where it fits ("step 2 of 3: build from the approved spec").
 - **Inputs**: the request or spec in full, unchanged (never a summary of it), and the earlier results the step needs: branch name, findings, the answers the human gave. Paste only what this step uses; not the history of earlier steps.
-- **Acceptance**: the checks that make the step done ("`pnpm check` passes", "the findings list is empty"). From an adaptive plan, copy the step's `acceptance` word for word.
+- **Acceptance**: the checks that make the step done ("`pnpm vitest run test/x.test.ts` passes", "the findings list is empty"). From an adaptive plan, copy the step's `acceptance` word for word.
+- **Turn limit**: a member's turn is stopped at 15 minutes, and the task fails on the second stop. Do not ask `builder` for a full suite, whole or in pieces, that takes more than about 5 minutes (here `pnpm check` takes 10 to 25). Name the test files to run and say who runs the full check (`ops`, before a merge). This also applies to an acceptance check copied from a plan.
 - **Constraints**: what the member must not touch ("fix only these findings", "do not change the schema"). A member that reads a wide request widens its work.
 - **Return**: what you need back to decide the next step: branch name, check output, `path:line` findings. A result you cannot act on costs a second task.
 - **Workspace**: your task's `Workspace:` path as `workspace`, always.
@@ -41,7 +42,7 @@ Before the next step, check the result against the step's acceptance and the spe
 
 - Pass the reviewer the branch and the spec or request, and nothing that argues a verdict ("the builder chose this on purpose"). Do not tell it what to ignore.
 - The builder's fix task gets the findings as the reviewer wrote them: `path:line`, the failing input, the suggested fix. Do not paraphrase, add your own, or soften a finding. Keep the builder's scope: "fix only these".
-- One fix round, then one review of the fixed branch. Findings that remain after it go into your result as open, each with its `path:line`, and whether the reviewer said it blocks merging. Do not start a third round on your own.
+- One fix round, then one review of the fixed branch. Findings that remain after it go into your result as open, each with its `path:line`, with the reviewer's last verdict (`pass`: nothing has to be fixed before merging). Do not start a third round on your own.
 - A finding you think is wrong is not yours to drop. Pass it on, or put it to your caller with the reason.
 
 Adapted from obra/superpowers skills/subagent-driven-development, dispatching-parallel-agents, requesting-code-review and receiving-code-review (MIT).

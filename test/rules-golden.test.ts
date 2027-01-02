@@ -1,0 +1,319 @@
+// The gate's decisions over the project's real agents/ and teams/, recorded
+// before the rules are reorganised into core, features, lib, team and agent
+// layers. Every agent folder (sorted) is asked every case in
+// test/rules-golden-cases.ts, and each answer is "<decision> <rule>": both
+// must stay identical through the reorganisation, except in the commits that
+// change a case on purpose.
+// GOLDEN_RECORD=1 rewrites test/rules-golden.json (then run pnpm format):
+// `pnpm golden:record test/rules-golden.test.ts`.
+//
+// The specs are read once from agents/ and teams/ as the server reads them,
+// so team_member/2 and team_lead/2 exist. The workdir is fixed, so no
+// machine path reaches a decision. Editing an agent's frontmatter or rules,
+// or a team, changes this golden on purpose: re-record it.
+
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterAll, describe, expect, it, vi } from "vitest";
+import type { AgentSpec } from "../src/core/agent/domain/model/agent-spec.ts";
+import type { GateInput } from "../src/core/gate/domain/model/gate-input.ts";
+import type { PluginRoot } from "../src/core/plugin/domain/model/plugin-root.ts";
+import { golden } from "./features/golden.ts";
+import { prolog } from "./prolog.ts";
+import { AGENTS, casesFor, specs } from "./rules-golden-cases.ts";
+import { fsProject } from "./support/agents.ts";
+
+// On each decision the gate checks every definition file for a change and
+// parses the `rules:` lists again: most of a decision's time, and about 9000
+// decisions are asked here over folders that do not change (ADR 0216). So both
+// are read once per gate, by the real code. That an edit applies on the next
+// decision is checked in spec-cache, prolog-gate and rule-assignments-gate
+// tests. The shared values are frozen: a decision that changed one would throw
+// and be recorded as rules_error/0, not leak into the next.
+const { deepFreeze } = vi.hoisted(() => {
+  const deepFreeze = <T>(value: T): T => {
+    if (typeof value === "object" && value !== null) {
+      Object.freeze(value);
+      for (const inner of Object.values(value)) deepFreeze(inner);
+    }
+    return value;
+  };
+  return { deepFreeze };
+});
+
+vi.mock(
+  "../src/adapters/out/definitions/spec-cache.ts",
+  async (importOriginal) => {
+    const real =
+      await importOriginal<
+        typeof import("../src/adapters/out/definitions/spec-cache.ts")
+      >();
+    const specLoader: typeof real.specLoader = (...args) => {
+      const load = real.specLoader(...args);
+      let specs: AgentSpec[] | undefined;
+      return () => {
+        specs ??= deepFreeze(load());
+        return specs;
+      };
+    };
+    return { ...real, specLoader };
+  },
+);
+
+vi.mock(
+  "../src/adapters/out/definitions/rule-assignments.ts",
+  async (importOriginal) => {
+    const real =
+      await importOriginal<
+        typeof import("../src/adapters/out/definitions/rule-assignments.ts")
+      >();
+    const cache = new Map<
+      string,
+      ReturnType<typeof real.loadRuleAssignments>
+    >();
+    const loadRuleAssignments: typeof real.loadRuleAssignments = (...args) => {
+      const key = JSON.stringify(args);
+      let found = cache.get(key);
+      if (!found) {
+        found = deepFreeze(real.loadRuleAssignments(...args));
+        cache.set(key, found);
+      }
+      return found;
+    };
+    return { ...real, loadRuleAssignments };
+  },
+);
+
+const PLUGIN_FIXTURE = join(
+  import.meta.dirname,
+  "fixtures",
+  "plugins",
+  "audio",
+);
+
+const check = golden(join(import.meta.dirname, "rules-golden.json"));
+
+/** Whether the next decision has an approved grant (the `granted` fact). */
+let grant = false;
+// The fixture audio plugin (ADR 0154): its agents are `audio.mixer` and
+// `audio.reviewer`, and its rules come from plugin.md and mixer/agent.md.
+const AUDIO: PluginRoot = {
+  definitionsDir: join(PLUGIN_FIXTURE, ".agentbus"),
+  repoDir: PLUGIN_FIXTURE,
+  serverRoot: join(import.meta.dirname, ".."),
+};
+const { gate } = prolog(AGENTS, {
+  granted: () => grant,
+  plugins: [AUDIO],
+});
+
+describe("the gate's decisions over the real agents/ and teams/", () => {
+  it("loads the agents with their teams, as the server does", () => {
+    const team = (id: string) => specs.find((s) => s.id === id)?.team;
+    expect(team("builder")).toBe("dev");
+    expect(team("lead")).toBe("dev");
+    expect(team("ml-engineer")).toBe("ml");
+    expect(team("ux-evaluator")).toBe("ui");
+    expect(team("researcher")).toBeUndefined();
+    expect(specs.length).toBeGreaterThan(10);
+  });
+
+  // One agent is asked about 300 cases, a few seconds in all but more on a busy
+  // machine, so its cases go in tests of CHUNK each. Each chunk
+  // compares its answers with its part of the agent's entry, and one more test
+  // per agent compares the entry's case names with the cases asked, so a case
+  // missing from or extra in the file fails whichever chunk runs alone.
+  const CHUNK = 50;
+  describe.each(specs.map((s) => [s.id, s] as const))("%s", (id, spec) => {
+    const cases = casesFor(id);
+    for (let from = 0; from < cases.length; from += CHUNK) {
+      const chunk = cases.slice(from, from + CHUNK);
+      it(`cases ${from + 1}-${from + chunk.length}`, async () => {
+        const answers: Record<string, string> = {};
+        try {
+          for (const [label, make] of chunk) {
+            const { granted = false, ...made } = make(spec);
+            grant = granted;
+            const result = await gate.decide({
+              agent: id,
+              action: { kind: "turn" },
+              spec,
+              ...made,
+            });
+            answers[label] = `${result.decision} ${result.rule}`;
+          }
+        } finally {
+          grant = false;
+        }
+        check.part(id, answers);
+      }, 60_000);
+    }
+
+    it("records exactly the cases asked", () => {
+      check.names(
+        id,
+        cases.map(([label]) => label),
+      );
+    });
+  });
+});
+
+// A few cases for the plugin's agents, on purpose and small: the mixer's own
+// edit_only (named audio.mixer:own_area) and the plugin-wide no_verify_skip
+// (firm, so it reaches both agents). Each answer is "<decision> <rule>".
+describe("the gate's decisions over the fixture audio plugin's agents", () => {
+  const defs = fsProject(AGENTS, [AUDIO]);
+  const edit = (rel: string) => (workspace: string) => ({
+    action: {
+      kind: "tool" as const,
+      tool: "Edit",
+      input: { file_path: join(workspace, rel) },
+    },
+  });
+  const bash = (command: string) => () => ({
+    action: { kind: "tool" as const, tool: "Bash", input: { command } },
+  });
+  const PLUGIN_CASES: [string, (workspace: string) => Partial<GateInput>][] = [
+    ["Edit src/audio/eq.ts", edit("src/audio/eq.ts")],
+    ["Edit runs/t_1/out.md", edit("runs/t_1/out.md")],
+    ["Edit src/ui/x.ts", edit("src/ui/x.ts")],
+    ["bash git status", bash("git status")],
+    ["bash git commit -m fix", bash("git commit -m fix")],
+    ["send to reviewer", () => ({ action: send("audio.reviewer") })],
+    ["send to builder", () => ({ action: send("builder") })],
+  ];
+  // The fixture's agents may not commit, so these ask the same agent with
+  // `git` added to its bash list: only no_verify_skip tells the two apart.
+  const GIT_CASES: [string, (workspace: string) => Partial<GateInput>][] = [
+    ["bash git commit -m fix (bash: git)", bash("git commit -m fix")],
+    [
+      "bash git commit --no-verify -m fix (bash: git)",
+      bash("git commit --no-verify -m fix"),
+    ],
+    ["bash git commit -n -m fix (bash: git)", bash("git commit -n -m fix")],
+    ["bash git log --output=x (bash: git)", bash("git log --output=x")],
+    ["bash git -c a.b=x log (bash: git)", bash("git -c a.b=x log")],
+    ["bash git log {-p,-1} (bash: git)", bash("git log {-p,-1}")],
+  ];
+
+  it.each(["audio.mixer", "audio.reviewer"])(
+    "%s",
+    async (id) => {
+      const spec = defs.agents.find(id);
+      if (!spec?.workspace) throw new Error(`no plugin agent ${id}`);
+      const answers: Record<string, string> = {};
+      for (const [label, make] of PLUGIN_CASES) {
+        const result = await gate.decide({
+          agent: id,
+          spec,
+          workdir: spec.workspace,
+          ...(make(spec.workspace) as Pick<GateInput, "action">),
+        });
+        answers[label] = `${result.decision} ${result.rule}`;
+      }
+      const withGit = { ...spec, bash: [...(spec.bash ?? []), "git"] };
+      for (const [label, make] of GIT_CASES) {
+        const result = await gate.decide({
+          agent: id,
+          spec: withGit,
+          workdir: spec.workspace,
+          ...(make(spec.workspace) as Pick<GateInput, "action">),
+        });
+        answers[label] = `${result.decision} ${result.rule}`;
+      }
+      check(id, answers);
+    },
+    60_000,
+  );
+});
+
+// Core agents outside any task have no workspace, so they reach no plugin
+// agent (ADR 0164); a task in the plugin's repo is in test/workspace-reach.test.ts.
+describe("the gate's decisions for core agents reaching the audio plugin", () => {
+  const CORE_IDS = ["builder", "lead", "scout", "onboarding-lead"];
+  it.each(CORE_IDS)(
+    "%s",
+    async (id) => {
+      const spec = specs.find((s) => s.id === id);
+      if (!spec) throw new Error(`no agent ${id}`);
+      const answers: Record<string, string> = {};
+      for (const [label, action] of [
+        ["create_task audio.mixer, no task", createTask("audio.mixer")],
+        ["send to audio.mixer, no task", send("audio.mixer")],
+      ] as const) {
+        const result = await gate.decide({ agent: id, spec, action });
+        answers[label] = `${result.decision} ${result.rule}`;
+      }
+      check(`reach ${id}`, answers);
+    },
+    60_000,
+  );
+});
+
+// The onboarding lead delegates to its own team and asks before a task for a
+// plugin agent, until a plugin is registered in its task; its task works in the
+// plugin's repo, so the reach rule lets it see the plugin's agents. The fixture
+// audio plugin's agents take no tasks, so a small plugin whose `x` takes tasks
+// from anyone stands in (ADR 0165).
+describe("the gate's decisions for the onboarding lead's delegation", () => {
+  const ID = "onboarding-lead";
+  const REPO = mkdtempSync(join(tmpdir(), "golden-onboarding-"));
+  const DEFS = join(REPO, ".agentbus");
+  mkdirSync(join(DEFS, "agents", "x"), { recursive: true });
+  writeFileSync(
+    join(DEFS, "plugin.md"),
+    "---\nid: audio\nname: Audio\nversion: 0.1.0\nworkspaces: [.]\n---\nAudio agents.\n",
+  );
+  writeFileSync(
+    join(DEFS, "agents", "x", "agent.md"),
+    '---\nname: X\ndescription: Does x. Use to do x.\nrunner: claude-sdk\nmodel: sonnet\nworkspace: .\naccepts_tasks_from: ["*"]\ncan_message: []\nbash: [ls]\n---\nYou are x.\n',
+  );
+  const plugin: PluginRoot = {
+    definitionsDir: DEFS,
+    repoDir: REPO,
+    serverRoot: join(import.meta.dirname, ".."),
+  };
+  const { gate: pluginGate } = prolog(AGENTS, { plugins: [plugin] });
+  afterAll(() => rmSync(REPO, { recursive: true, force: true }));
+
+  const CASES: [string, string[]][] = [
+    ["create_task audio.x", []],
+    ["create_task audio.x, audio registered", ["audio"]],
+  ];
+
+  it("asks for a plugin agent until a plugin is registered, and lets advocate take a task", async () => {
+    const spec = specs.find((s) => s.id === ID);
+    if (!spec) throw new Error(`no agent ${ID}`);
+    const answers: Record<string, string> = {};
+    for (const [label, registeredPlugins] of CASES) {
+      const result = await pluginGate.decide({
+        agent: ID,
+        spec,
+        action: createTask("audio.x"),
+        task: { workspace: REPO, registeredPlugins },
+      } as GateInput);
+      answers[label] = `${result.decision} ${result.rule}`;
+    }
+    const advocate = await pluginGate.decide({
+      agent: ID,
+      spec,
+      action: createTask("advocate"),
+      task: { workspace: REPO },
+    } as GateInput);
+    answers["create_task advocate"] = `${advocate.decision} ${advocate.rule}`;
+
+    expect(answers["create_task audio.x"]).toMatch(/^ask /);
+    expect(answers["create_task audio.x, audio registered"]).toMatch(/^allow /);
+    expect(answers["create_task advocate"]).toMatch(/^allow /);
+    check(`delegation ${ID}`, answers);
+  }, 60_000);
+});
+
+function createTask(agent: string): GateInput["action"] {
+  return { kind: "create_task", agent, input: "do it" };
+}
+
+function send(to: string): GateInput["action"] {
+  return { kind: "send_message", to, body: "hi" };
+}

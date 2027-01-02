@@ -3,9 +3,9 @@
 // area, and only the planner hands work on.
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { FsAgent as Agent } from "../src/adapters/definitions/agents.ts";
-import type { Action } from "../src/core/domain/types.ts";
-import type { GateInput } from "../src/ports/gate.ts";
+import { FsAgentFolderReader as Agent } from "../src/adapters/out/definitions/fs-agent-folder.reader.ts";
+import type { Action } from "../src/core/gate/domain/model/action.ts";
+import type { GateInput } from "../src/core/gate/domain/model/gate-input.ts";
 import { prolog } from "./prolog.ts";
 
 const AGENTS = join(import.meta.dirname, "..", "agents");
@@ -16,7 +16,7 @@ const STORE = "/home/u/ml-store/books/runs/r1/metrics.json";
 const { gate } = prolog(AGENTS);
 const spec = (id: string) => new Agent({ dir: join(AGENTS, id) }).load();
 const decide = (agent: string, action: Action) =>
-  gate({ agent, action, spec: spec(agent), workdir: WORK } as GateInput);
+  gate.decide({ agent, action, spec: spec(agent), workdir: WORK } as GateInput);
 
 const tool = (name: string, input: Record<string, unknown>): Action => ({
   kind: "tool",
@@ -74,12 +74,14 @@ describe("the held-out set (ADR 0087)", () => {
   });
 
   it.each(KEPT_OUT)("%s may not search a folder that holds it", async (id) => {
-    for (const path of ["/home/u", "/"]) {
-      await expect(
-        decide(id, tool("Grep", { pattern: "chapter", path })),
-        path,
-      ).resolves.toEqual({ decision: "deny", rule: `${id}:search_scope` });
-    }
+    const search = (path: string) =>
+      decide(id, tool("Grep", { pattern: "chapter", path }));
+    await expect(search("/home/u")).resolves.toEqual({
+      decision: "deny",
+      rule: `${id}:search_scope`,
+    });
+    // The rule on saved tokens may answer first for the whole disk (ADR 0195).
+    await expect(search("/")).resolves.toMatchObject({ decision: "deny" });
   });
 
   it("the engineer may not name it in a command", async () => {
@@ -150,7 +152,7 @@ describe("one writer per area (ADR 0087)", () => {
     });
     await expect(decide(id, bash("git commit -nm x"))).resolves.toEqual({
       decision: "deny",
-      rule: `${id}:no_verify_skip`,
+      rule: "team:ml:no_verify_skip",
     });
   });
 

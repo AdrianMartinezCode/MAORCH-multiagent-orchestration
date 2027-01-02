@@ -2,32 +2,34 @@
 // native path (`runTool`) and through the real agentbus MCP handler, then code
 // and capability tools, the task API and the hook, with a gate that denies and
 // one that allows. Static: effect writes only in allow-listed files.
+
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { afterAll, expect, it } from "vitest";
-import type { CapabilitySession } from "../../src/adapters/capabilities/session.ts";
-import { FsAgent as Agent } from "../../src/adapters/definitions/agents.ts";
-import { fsDefinitions } from "../../src/adapters/definitions/definitions.ts";
-import { handleAgentbus } from "../../src/adapters/mcp/server.ts";
-import { EventBus } from "../../src/adapters/memory/event-bus.ts";
-import { systemIds } from "../../src/adapters/system/ids.ts";
-import { runTool } from "../../src/core/app/act.ts";
-import { newEffectSink } from "../../src/core/app/chain/run.ts";
-import {
-  cancelTask,
-  createTask,
-  replyTask,
-  type TaskServiceDeps,
-} from "../../src/core/app/task-service.ts";
-import { agentToolSpecs } from "../../src/core/app/tools.ts";
-import { TurnRegistry } from "../../src/core/app/turns.ts";
-import type { FeedbackSpec } from "../../src/features/feedback/app/field.ts";
-import type { Gate, GateInput } from "../../src/ports/gate.ts";
+import { handleAgentbus } from "../../src/adapters/in/mcp/turn/server.ts";
+import type { CapabilitySession } from "../../src/adapters/out/capabilities/session.ts";
+import { FsAgentFolderReader as Agent } from "../../src/adapters/out/definitions/fs-agent-folder.reader.ts";
+import { EventBus } from "../../src/adapters/out/memory/event-bus.ts";
+import { systemIds } from "../../src/adapters/out/system/ids.ts";
+import { OpenTurnRegistry } from "../../src/core/engine/open-turn.registry.ts";
+import { possibleToolSpecs } from "../../src/core/engine/tool-call/bus-tools.ts";
+import { runTool } from "../../src/core/engine/tool-call/run-tool.ts";
+import { newEffectSink } from "../../src/core/engine/tool-call/tool-call-chain.ts";
+import type { GateInput } from "../../src/core/gate/domain/model/gate-input.ts";
+import type { ActionPolicy } from "../../src/core/gate/ports/out/action.policy.ts";
+import { CancelTaskCommand } from "../../src/core/task/commands/cancel-task/cancel-task.command.ts";
+import { CreateTaskCommand } from "../../src/core/task/commands/create-task/create-task.command.ts";
+import { ReplyTaskCommand } from "../../src/core/task/commands/reply-task/reply-task.command.ts";
+import type { FeedbackSpec } from "../../src/features/feedback/domain/model/handles-feedback.ts";
+import type { TaskModule } from "../../src/main/task.module.ts";
+import { toolCallModule } from "../../src/main/tool-call.module.ts";
 import type { AgentTool } from "../../src/sdk/agent.ts";
 import { systemClock } from "../clock.ts";
 import { hostPorts } from "../ports.ts";
+import { fsProject, projectDeps } from "../support/agents.ts";
+import { approvalApi, featuresApi, taskApi } from "../support/tasks.ts";
 import { ALLOW, DENY, T, World } from "./world.ts";
 
 const world = new World();
@@ -49,9 +51,16 @@ const CALLS: Record<string, [Record<string, unknown>, string]> = {
   get_task: [{ task_id: T.child }, lead],
   list_tasks: [{}, lead],
   read_workflow: [{ workflow: "x" }, lead],
+  workflow: [{ action: "list" }, lead],
+  finish_node: [{ outcome: "done" }, lead],
   get_plan: [{ workflow: "x" }, lead],
   set_plan: [{ workflow: "x", steps: [{ step: "build" }] }, lead],
   update_plan: [{ workflow: "x", step: "build", status: "done" }, lead],
+  report_behaviour: [
+    { target: "builder", kind: "bug", what: "It skipped the tests" },
+    "t1",
+  ],
+  give_feedback: [{ task_id: T.child, rating: "good" }, lead],
   get_feedback: [{ feedback_id: world.feedback.id }, triage],
   list_feedback: [{}, triage],
   amend_memory: [
@@ -81,7 +90,9 @@ const stored = () => ({
 });
 const lead_spec = world.context(ALLOW).ctx.spec;
 const curator: FeedbackSpec = { ...lead_spec, handlesFeedback: true };
-const names = agentToolSpecs(curator).map((t) => t.name);
+const names = possibleToolSpecs(curator).map((t) => t.name);
+// What the gate stops is asked here, not which turn a tool is offered in.
+const toolOffers = { isOffered: () => true };
 
 it.each(names)("native %s: a denying gate leaves no effect", async (name) => {
   const [args, thread] = CALLS[name] ?? [{}, "t1"];
@@ -90,7 +101,7 @@ it.each(names)("native %s: a denying gate leaves no effect", async (name) => {
   const before = stored();
   const out = await runTool(
     { id: "c1", name, args },
-    { ...ctx, path: "native", effects },
+    { ...ctx, toolOffers, path: "native", effects },
   );
   expect(out.content).toMatch(/^denied/);
   expect(out.decision?.decision).toBe("deny");
@@ -109,11 +120,13 @@ async function viaAgentbus(
   thread: string,
 ) {
   const gateInputs: GateInput[] = [];
-  const gate: Gate = async (input) => {
-    gateInputs.push(input);
-    return DENY;
+  const gate: ActionPolicy = {
+    decide: async (input) => {
+      gateInputs.push(input);
+      return DENY;
+    },
   };
-  const turn = new TurnRegistry(systemIds).open({
+  const turn = new OpenTurnRegistry(systemIds).open({
     agent: new Agent({
       dir: join(world.agentsDir, "lead"),
       memoryRoot: world.memoryRoot,
@@ -121,15 +134,28 @@ async function viaAgentbus(
     message: world.trigger(thread),
     workdir: world.root,
   });
-  const deps = {
+  const project = fsProject(world.agentsDir);
+  const tasks = taskApi({
     store: world.store,
     gate,
-    events: new EventBus(),
-    actionKey: hostPorts.actionKey,
-    workspace: hostPorts.workspace,
-    definitions: fsDefinitions(world.agentsDir),
-    ids: hostPorts.ids,
+    project,
     clock: systemClock,
+    ...hostPorts,
+  });
+  const deps = {
+    tasks,
+    ...toolCallModule({
+      auditLog: world.store,
+      tasks,
+      gate,
+      events: new EventBus(),
+      approvals: approvalApi({ store: world.store }),
+      features: featuresApi({ store: world.store, project }),
+      ...projectDeps(project),
+      ids: hostPorts.ids,
+      clock: systemClock,
+      toolOffers,
+    }),
   };
   const transport = new StreamableHTTPClientTransport(
     new URL("http://127.0.0.1/mcp"),
@@ -210,38 +236,38 @@ it.each([
 });
 
 const taskCalls = {
-  createTask: (deps: TaskServiceDeps) =>
-    createTask(deps, "external:cli", { agent: "writer", input: "Write it" }),
-  replyTask: (deps: TaskServiceDeps) =>
-    replyTask(deps, "lead", T.child, "README.md"),
-  cancelTask: (deps: TaskServiceDeps) => cancelTask(deps, "lead", T.open),
+  createTask: (tasks: TaskModule) =>
+    tasks.createTask.execute(
+      new CreateTaskCommand("external:cli", "writer", "Write it"),
+    ),
+  replyTask: (tasks: TaskModule) =>
+    tasks.replyTask.execute(new ReplyTaskCommand("lead", T.child, "README.md")),
+  cancelTask: (tasks: TaskModule) =>
+    tasks.cancelTask.execute(new CancelTaskCommand("lead", T.open)),
 };
 const allTasks = () => world.store.tasks.list({ limit: 10_000 });
 
-it.each(
-  (["external", "http"] as const).flatMap((path) =>
-    (Object.keys(taskCalls) as (keyof typeof taskCalls)[]).map(
-      (name) => [path, name] as const,
-    ),
-  ),
-)("%s %s: a denying gate leaves no effect", async (path, name) => {
-  const { deps } = world.taskDeps(DENY);
-  const effects = newEffectSink();
-  const before = allTasks();
-  await expect(
-    taskCalls[name]({ ...deps, path, effects }),
-  ).rejects.toMatchObject({ code: "denied" });
-  expect(effects.effects).toEqual([]);
-  expect(allTasks()).toEqual(before);
-});
+it.each(Object.keys(taskCalls) as (keyof typeof taskCalls)[])(
+  "%s: a denying gate leaves no effect",
+  async (name) => {
+    const { deps, project } = world.taskDeps(DENY);
+    const effects = newEffectSink();
+    const before = allTasks();
+    await expect(
+      taskCalls[name](taskApi({ ...deps, project, effects })),
+    ).rejects.toMatchObject({ kind: "denied" });
+    expect(effects.effects).toEqual([]);
+    expect(allTasks()).toEqual(before);
+  },
+);
 
 it.each([
-  ["external", "createTask", "create_task"],
-  ["http", "replyTask", "reply_task"],
-] as const)("%s %s: an allow records one effect", async (path, name, kind) => {
-  const { deps } = world.taskDeps(ALLOW);
+  ["createTask", "create_task"],
+  ["replyTask", "reply_task"],
+] as const)("%s: an allow records one effect", async (name, kind) => {
+  const { deps, project } = world.taskDeps(ALLOW);
   const effects = newEffectSink();
-  await taskCalls[name]({ ...deps, path, effects });
+  await taskCalls[name](taskApi({ ...deps, project, effects }));
   expect(effects.effects).toEqual([{ kind }]);
 });
 
@@ -258,20 +284,46 @@ it.each([
 
 /** Where an effect may be written, each with why (ADR 0128); every entry must still match. */
 const EFFECT_WRITERS: Record<string, string> = {
-  "src/core/app/chain/": "the chain's execute steps",
-  "src/core/app/code-tool.ts":
+  "src/core/engine/tool-call/": "the chain's execute steps",
+  "src/core/engine/tool-call/run-code-tool.ts":
     "the code tool's handler, called by core:execute",
-  "src/core/app/capability-tool.ts":
+  "src/core/engine/tool-call/run-capability-tool.ts":
     "the capability tool's handler, called by core:execute",
-  "src/core/app/task-service.ts":
-    "apply, reached only from the gated effect thunk",
-  "src/core/app/tasks.ts": "where applyTaskOps is defined",
-  "src/core/app/commit.ts": "commits a turn's held effects",
-  "src/features/tasks/app/execute.ts":
+  "src/core/engine/commit-turn/commit-turn.use-case.ts":
+    "commits a turn's held effects",
+  "src/core/task/commands/change-tasks/change-tasks.use-case.ts":
+    "applies and announces; its callers are listed here too",
+  "src/core/task/commands/create-task/create-task.use-case.ts":
+    "after authorize-action resolves, which throws unless the gate allows",
+  "src/core/task/commands/reply-task/reply-task.use-case.ts":
+    "after authorize-action resolves, which throws unless the gate allows",
+  "src/core/task/commands/cancel-task/cancel-task.use-case.ts":
+    "after authorize-action resolves, which throws unless the gate allows",
+  "src/core/engine/task-tools/execute-task.ts":
     "the task tools' effect, called only by core:execute",
+  "src/features/evals/adapters/in/turn/proposal.tools.ts":
+    "propose_change's effect, run only after the human's grant (ADR 0162)",
+  "src/features/evals/commands/start-investigation/start-investigation.use-case.ts":
+    "creates the investigation task as the human (eval-lead takes tasks from the human only), after the gate allowed report_behaviour or for the human's own report (ADR 0173)",
+  "src/features/evals/commands/close-report/close-report.use-case.ts":
+    "tells each agent that reported the verdict, after the gate allowed close_report (ADR 0173)",
+  "src/features/evals/commands/tell-run-end/tell-run-end.use-case.ts":
+    "tells the starter of a run, from the server, that its run ended; it moves no task and runs no tool (ADR 0168)",
+  "src/features/plugins/commands/unregister-plugin/unregister-plugin.use-case.ts":
+    "plugins remove --force cancels the plugin's tasks: the human's operator command, or a tool the gate already decided (ADR 0154)",
+  "src/features/evals/commands/start-labelling-task/start-labelling-task.use-case.ts":
+    "the server's labelling dispatcher and the operator's command create eval-labeller's tasks; no agent asks for one, and the labeller accepts no caller's create_task (L2)",
+  "src/features/evals/commands/dispatch-labelling/dispatch-labelling.use-case.ts":
+    "the server's labelling dispatcher cancels a labelling task that asked a question, which nobody can answer (L2)",
+  "src/features/workflows/adapters/out/core/core-node-task.gateway.ts":
+    "the engine of workflow runs creates a node's task only after the gate allowed it as the owner's create_task, or the human approved that one; it cancels and taints only tasks of its own runs and their owner (ADR 0221)",
+  "src/features/workflows/adapters/out/core/core-step-question.gateway.ts":
+    "the engine of workflow runs writes one task change, the quiet `input-required` on the task of a run's owner, so that its caller answers a `human` step of that run (ADR 0221, 0222)",
+  "src/features/workflows/domain/model/engine-plan.ts":
+    "pure: it lists what the engine is to send, and writes nothing (ADR 0221)",
 };
 const EFFECT_WRITE =
-  /outgoing\.push\(|taskOps\.push\(|effects\.push\(|applyTaskOps\(|session\.call\(|tool\.run\(/;
+  /outgoing\.push\(|taskOps\.push\(|effects\.push\(|(?:applyTaskChanges|changeTasks)\s*\.execute\(|session\.call\(|tool\.run\(/;
 
 it("effects are written only where the allow-list says", () => {
   const root = join(import.meta.dirname, "..", "..");

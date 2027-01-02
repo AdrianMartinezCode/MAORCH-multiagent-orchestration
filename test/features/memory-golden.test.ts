@@ -8,38 +8,36 @@ import { join, relative } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { afterEach, beforeEach, describe, it } from "vitest";
-import { claudeSystemPrompt } from "../../src/adapters/claude/args.ts";
-import { FsAgent as Agent } from "../../src/adapters/definitions/agents.ts";
-import { createApp } from "../../src/adapters/http/app.ts";
-import { systemIds } from "../../src/adapters/system/ids.ts";
-import { runTool } from "../../src/core/app/act.ts";
-import { newEffectSink } from "../../src/core/app/chain/run.ts";
-import { systemMessage } from "../../src/core/app/context.ts";
-import { agentToolSpecs } from "../../src/core/app/tools.ts";
-import { TurnRegistry } from "../../src/core/app/turns.ts";
-import type {
-  AgentSpec,
-  Envelope,
-  GateResult,
-} from "../../src/core/domain/types.ts";
+import { claudeSystemPrompt } from "../../src/adapters/out/claude/args.ts";
+import { FsAgentFolderReader as Agent } from "../../src/adapters/out/definitions/fs-agent-folder.reader.ts";
+import { systemIds } from "../../src/adapters/out/system/ids.ts";
+import type { AgentSpec } from "../../src/core/agent/domain/model/agent-spec.ts";
+import { OpenTurnRegistry } from "../../src/core/engine/open-turn.registry.ts";
+import { agentToolSpecs } from "../../src/core/engine/tool-call/bus-tools.ts";
+import { runTool } from "../../src/core/engine/tool-call/run-tool.ts";
+import { newEffectSink } from "../../src/core/engine/tool-call/tool-call-chain.ts";
+import { systemMessage } from "../../src/core/engine/turn-context.ts";
+import type { GateResult } from "../../src/core/gate/domain/model/gate-result.ts";
+import type { Message } from "../../src/core/message/domain/model/message.ts";
 import { withTurnContext } from "../../src/features/context.ts";
-import { writeTopic } from "../../src/features/memory/app/files.ts";
-import { projectKey } from "../../src/features/memory/app/names.ts";
 import { main } from "../../src/main/cli-main.ts";
-import type { Store } from "../../src/ports/store/store.ts";
+import type { Repositories } from "../../src/main/repositories.ts";
 import { ALLOW, ASK, DENY, World } from "../chain/world.ts";
 import { systemClock } from "../clock.ts";
 import { prolog } from "../prolog.ts";
+import { createApp } from "../support/app.ts";
+import { projectKey, writeTopic } from "../support/memory.ts";
+import { moveTask, seedTask } from "../support/seed-task.ts";
 import { golden, Masker } from "./golden.ts";
 
 // --- adapter: where each entry point lives ---------------------------------
 /** The spec with this turn's memory, as the runners build it. */
 const forTurn = (
   spec: AgentSpec,
-  store: Store,
+  store: Repositories,
   thread: string,
   memoryRoot: string,
-): AgentSpec => withTurnContext(spec, store, thread, memoryRoot);
+): AgentSpec => withTurnContext(spec, store.tasks, thread, memoryRoot);
 // ---------------------------------------------------------------------------
 
 const BASE = "http://127.0.0.1:7777";
@@ -101,14 +99,14 @@ beforeEach(() => {
   projectKey(mem, "/r/b", { create: true });
   topic(join(mem, "projects", "a"), "pipeline", ["Deploy on tag."]);
   topic(join(mem, "projects", "b"), "secret-b", ["Not for a."]);
-  w.store.tasks.create({
+  seedTask(w.store.tasks, {
     id: WSP,
     agent: "lead",
     requestedBy: "human",
     input: "Work on a",
     workspace: "/r/a",
   });
-  w.store.tasks.setState(WSP, "working");
+  moveTask(w.store.tasks, WSP, "working");
   // The old notes file, for `memory import`.
   mkdirSync(join(w.agentsDir, "writer", "memory"), { recursive: true });
   writeFileSync(
@@ -252,7 +250,7 @@ describe("memory golden (before feature modules phase 3)", () => {
     const audit: Parameters<World["auditedStore"]>[0] = [];
     let result: GateResult = ALLOW;
     const gateActions: unknown[] = [];
-    const turns = new TurnRegistry(systemIds);
+    const turns = new OpenTurnRegistry(systemIds);
     const app = createApp({
       ids: systemIds,
       clock: systemClock,
@@ -262,12 +260,14 @@ describe("memory golden (before feature modules phase 3)", () => {
       port: 7777,
       turns,
       ...prolog(w.agentsDir),
-      gate: async (input) => {
-        gateActions.push(input.action);
-        return result;
+      gate: {
+        decide: async (input) => {
+          gateActions.push(input.action);
+          return result;
+        },
       },
     });
-    const open = (trigger: Envelope) =>
+    const open = (trigger: Message) =>
       turns.open({ agent: lead(), message: trigger, workdir: w.root });
     const connect = async (token: string) => {
       const transport = new StreamableHTTPClientTransport(

@@ -59,8 +59,8 @@ afterAll(async () => {
   rmSync(root, { recursive: true, force: true });
 });
 
-/** Opens `agent`'s drawer by its address (ADR 0112) and scrolls to Memory,
- * which shows without opening Raw definition. */
+/** Opens `agent`'s drawer by its address (ADR 0112) and its Memory tab,
+ * which shows without Raw definition (that is in the Overview tab). */
 async function memoryOf(agent: string, width: number): Promise<Page> {
   const page = await browser.newPage({ viewport: { width, height: 900 } });
   page.setDefaultTimeout(10_000);
@@ -71,13 +71,12 @@ async function memoryOf(agent: string, width: number): Promise<Page> {
     `history.pushState(null, "", "/agents/${agent}");
      dispatchEvent(new PopStateEvent("popstate"));`,
   );
-  await page.getByRole("dialog", { name: `Agent ${agent}` }).waitFor();
+  const drawer = page.getByRole("dialog", { name: `Agent ${agent}` });
+  await drawer.getByRole("tab", { name: /^Memory/ }).click();
   const memory = page.getByRole("region", { name: "Memory" });
   await memory.scrollIntoViewIfNeeded();
   expect(await memory.isVisible()).toBe(true);
-  expect(
-    await page.locator("details.raw-definition").getAttribute("open"),
-  ).toBeNull();
+  expect(await page.locator("details.raw-definition").count()).toBe(0);
   return page;
 }
 
@@ -94,9 +93,10 @@ describe("agent memory in the drawer", () => {
     it(`shows role and project topics (${label})`, async () => {
       const page = await memoryOf("builder", width);
       const memory = page.getByRole("region", { name: "Memory" });
-      const headings = await memory.locator("h4").allTextContents();
-      expect(headings[0]).toBe("Role");
-      expect(headings.some((h) => /^my-app-[0-9a-f]{6}/.test(h))).toBe(true);
+      // Each topic is a row that names its scope: Role, or the project.
+      const text = (await memory.textContent()) ?? "";
+      expect(text).toContain("Role · ");
+      expect(text).toContain("my-app · ");
       await memory.locator("summary", { hasText: "testing" }).click();
       expect(await memory.textContent()).toContain("2 notes");
       await shot(page, `filled-${label}`);

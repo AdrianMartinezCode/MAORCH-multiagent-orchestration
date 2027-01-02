@@ -1,13 +1,16 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import type { FakeScript } from "../src/adapters/fake/fake-model.ts";
-import { EventBus } from "../src/adapters/memory/event-bus.ts";
-import { cancelThread } from "../src/core/app/cancel.ts";
-import { recordTaskToolCalls } from "../src/core/app/tasks.ts";
-import { toAction } from "../src/core/app/tools.ts";
-import type { GateInput } from "../src/ports/gate.ts";
+import type { FakeScript } from "../src/adapters/out/fake/fake-model.ts";
+import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
+import { toAction } from "../src/core/engine/tool-call/bus-tools.ts";
+import type { GateInput } from "../src/core/gate/domain/model/gate-input.ts";
+import { SettleTaskRunCommand } from "../src/core/task/commands/settle-task-run/settle-task-run.command.ts";
+import { StartTaskRunCommand } from "../src/core/task/commands/start-task-run/start-task-run.command.ts";
 import { Harness, lastToolResult, send, text, toolCall } from "./harness.ts";
+import { enqueue } from "./support/messages.ts";
+import { moveTask, seedTask } from "./support/seed-task.ts";
+import { cancelThread, recordToolCalls, taskPorts } from "./support/tasks.ts";
 import { pendingApproval, pendingQuestion } from "./waits.ts";
 
 let h: Harness;
@@ -44,7 +47,7 @@ function setup(scripts: { planner: FakeScript; writer: FakeScript }) {
   const events = new EventBus();
   const out = h.setup(scripts, { events });
   writerAccepts(["planner"]);
-  recordTaskToolCalls(h.store, events);
+  recordToolCalls(h.store, events);
   return { ...out, events };
 }
 
@@ -53,6 +56,53 @@ const states = (id: string) =>
     .events(id)
     .filter((e) => e.type === "task.state")
     .map((e) => e.data.state);
+
+describe("task cost", () => {
+  it("adds what a failed run's model calls cost to its task and the parent", async () => {
+    const { runner } = setup({
+      planner: [],
+      writer: (_req, call) => {
+        if (call > 0) throw new Error("model down");
+        return [
+          toolCall("update_task", { state: "working", message: "on it" }),
+          {
+            type: "done",
+            served: { name: "m", provider: "p", model: "m" },
+            costUsd: 0.5,
+          },
+        ];
+      },
+    });
+    const parent = seedTask(h.store.tasks, {
+      agent: "planner",
+      requestedBy: "human",
+      input: "work",
+    });
+    const child = seedTask(h.store.tasks, {
+      agent: "writer",
+      requestedBy: "planner",
+      input: "work",
+      parentTaskId: parent.id,
+    });
+    moveTask(h.store.tasks, child.id, "working");
+    const message = enqueue(h.store, {
+      thread: child.thread,
+      from: "planner",
+      to: "writer",
+      kind: "task",
+      body: "work",
+      hops: 0,
+    });
+
+    await runner.runOnce();
+
+    expect(h.store.get(message.id)?.lastError).toBe("model down");
+    expect({
+      child: h.store.tasks.get(child.id)?.costUsd,
+      parent: h.store.tasks.get(parent.id)?.costUsd,
+    }).toEqual({ child: 0.5, parent: 0.5 });
+  });
+});
 
 describe("task tool arguments (ADR 0065)", () => {
   const parse = (name: string, args: Record<string, unknown>) =>
@@ -179,6 +229,55 @@ describe("tasks between agents (ADR 0065)", () => {
     expect(JSON.stringify(writerSaw)).toContain("Casual.");
   });
 
+  it("a subtask's late result does not end a task still waiting for its caller's answer", () => {
+    const tasks = h.store.tasks;
+    seedTask(tasks, {
+      id: "t_parent",
+      agent: "writer",
+      requestedBy: "planner",
+      input: "Plan",
+    });
+    moveTask(tasks, "t_parent", "working");
+    seedTask(tasks, {
+      id: "t_child",
+      agent: "planner",
+      requestedBy: "writer",
+      input: "Evaluate",
+      parentTaskId: "t_parent",
+      replyThread: "task:t_parent",
+    });
+    moveTask(tasks, "t_child", "working");
+    moveTask(tasks, "t_child", "completed", { result: "Duplicate report." });
+    moveTask(tasks, "t_parent", "input-required", {
+      question: "Reply approve.",
+    });
+    // The child's completion notice wakes the parent's agent in its thread.
+    const notice = enqueue(h.store, {
+      thread: "task:t_parent",
+      from: "planner",
+      to: "writer",
+      kind: "reply",
+      body: "Task t_child (planner) completed:\n\nDuplicate report.",
+      hops: 0,
+    });
+    expect(h.store.claimNext("writer")?.id).toBe(notice.id);
+    taskPorts(h.store).startTaskRun.execute(new StartTaskRunCommand(notice));
+    h.store.complete(notice.id);
+    taskPorts(h.store).settleTaskRun.execute(
+      new SettleTaskRunCommand(
+        notice,
+        "writer",
+        "The approval question is still open.",
+      ),
+    );
+    expect(tasks.get("t_parent")?.state).toBe("input-required");
+    expect(states("t_parent")).toEqual([
+      "submitted",
+      "working",
+      "input-required",
+    ]);
+  });
+
   it("cancel_task stops a task waiting for input", async () => {
     const { runner } = setup({
       planner: (_req, call) =>
@@ -226,14 +325,14 @@ describe("tasks between agents (ADR 0065)", () => {
 
   /** An input-required task made by an outside caller, in no tree of the planner. */
   const outsideWaiting = () => {
-    h.store.tasks.create({
+    seedTask(h.store.tasks, {
       id: "t_0000face",
       agent: "writer",
       requestedBy: "external:desk",
       input: "Draft it.",
     });
-    h.store.tasks.setState("t_0000face", "working");
-    h.store.tasks.setState("t_0000face", "input-required", {
+    moveTask(h.store.tasks, "t_0000face", "working");
+    moveTask(h.store.tasks, "t_0000face", "input-required", {
       question: "Tone?",
     });
   };
@@ -289,7 +388,7 @@ describe("tasks between agents (ADR 0065)", () => {
       readFileSync(file, "utf8").replace("---\n", "---\nmanages_tasks: true\n"),
     );
     outsideWaiting();
-    h.store.tasks.setState("t_0000face", "working");
+    moveTask(h.store.tasks, "t_0000face", "working");
     h.fromHuman("planner", "go");
     await runner.runOnce();
     expect(h.store.tasks.get("t_0000face")?.state).toBe("working");
@@ -317,7 +416,7 @@ describe("tasks between agents (ADR 0065)", () => {
     await runner.runOnce();
     const id = taskId();
     // What reply_task queues for a working task while its turn is yet to run.
-    h.store.enqueue({
+    enqueue(h.store, {
       thread: `task:${id}`,
       from: "planner",
       to: "writer",
@@ -383,7 +482,7 @@ describe("tasks between agents (ADR 0065)", () => {
       writer: [],
     });
     outsideWaiting();
-    h.store.tasks.setState("t_0000face", "canceled");
+    moveTask(h.store.tasks, "t_0000face", "canceled");
     h.fromHuman("planner", "go");
     await runner.runOnce();
     expect(lastToolResult(fake("planner").requests[1]?.messages ?? [])).toBe(
@@ -398,7 +497,7 @@ describe("tasks between agents (ADR 0065)", () => {
       writer: [],
     });
     outsideWaiting();
-    h.store.tasks.setState("t_0000face", "working");
+    moveTask(h.store.tasks, "t_0000face", "working");
     wait();
     h.fromHuman("planner", "go");
     await runner.runOnce();
@@ -490,7 +589,10 @@ describe("tasks between agents (ADR 0065)", () => {
     });
     h.fromHuman("planner", "plan");
     await runner.runOnce();
-    cancelThread({ store: h.store }, `task:${taskId()}`);
+    cancelThread(
+      { store: h.store, tasks: taskPorts(h.store) },
+      `task:${taskId()}`,
+    );
     await runner.runUntilIdle();
     expect(h.store.tasks.get(taskId())?.state).toBe("canceled");
     expect(h.store.threadMessages("t1").at(-1)?.body).toContain(
@@ -548,13 +650,15 @@ describe("addressing a team from an agent (ADR 0096)", () => {
     const events = new EventBus();
     const out = h.setup(scripts, {
       events,
-      gate: (real) => async (input) => {
-        seen.push(input);
-        return real(input);
-      },
+      gate: (real) => ({
+        decide: async (input) => {
+          seen.push(input);
+          return real.decide(input);
+        },
+      }),
     });
     writerAccepts(["planner"]);
-    recordTaskToolCalls(h.store, events);
+    recordToolCalls(h.store, events);
     return { ...out, seen };
   }
 

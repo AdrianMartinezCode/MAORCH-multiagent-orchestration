@@ -1,19 +1,18 @@
-import type { BaseContext, Interceptor } from "../core/app/chain/types.ts";
-import type { KindRuntime } from "../core/app/workflows/kind-runtime.ts";
-import type { Action } from "../core/domain/types.ts";
-import { FEATURES } from "./list.ts";
 import type {
+  BaseContext,
+  Interceptor,
+} from "../core/engine/tool-call/interceptor.ts";
+import type { Action } from "../core/gate/domain/model/action.ts";
+import type {
+  AnyFeatureTool,
   ExternalPart,
   ExternalTool,
   Feature,
   FeatureAction,
-  FeatureTool,
   FieldSpec,
 } from "./types.ts";
 
-export { FEATURES };
-
-/** A clash between features, found when the registry loads. */
+/** A clash between features, or a registry read before `main` filled it. */
 export class RegistryError extends Error {
   override name = "RegistryError";
 }
@@ -22,10 +21,12 @@ export class RegistryError extends Error {
 export type Registry = {
   features: Feature[];
   /** Feature tools by call name. */
-  tools: Map<string, FeatureTool & { feature: string }>;
+  tools: Map<string, AnyFeatureTool & { feature: string }>;
   /** Feature tools by the action kind they make. */
-  terms: Map<string, FeatureTool & { feature: string }>;
+  terms: Map<string, AnyFeatureTool & { feature: string }>;
   fields: Map<string, FieldSpec & { feature: string }>;
+  /** The keys features add to `team.md`. */
+  teamFields: Map<string, FieldSpec & { feature: string }>;
   factNames: Map<string, string>;
   /** Typed against the base context, so they run on every path. */
   interceptors: Interceptor<BaseContext>[];
@@ -33,7 +34,13 @@ export type Registry = {
   /** Each feature's external part, in load order. */
   externalParts: (ExternalPart & { feature: string })[];
   /** Workflow kind runtimes by kind name (ADR 0122). */
-  workflowKinds: Map<string, KindRuntime & { feature: string }>;
+  workflowKinds: Map<
+    string,
+    {
+      create: NonNullable<Feature["workflowKinds"]>[string];
+      feature: string;
+    }
+  >;
 };
 
 /** Adds `value` under `key`, or throws when another feature already has it. */
@@ -65,6 +72,7 @@ export function buildRegistry(features: Feature[]): Registry {
     tools: new Map(),
     terms: new Map(),
     fields: new Map(),
+    teamFields: new Map(),
     factNames: new Map(),
     interceptors: [],
     external: new Map(),
@@ -101,15 +109,24 @@ export function buildRegistry(features: Feature[]): Registry {
     for (const s of f.frontmatter ?? []) {
       claim(reg.fields, s.key, { ...s, feature }, "frontmatter key", byFeature);
     }
+    for (const s of f.teamFrontmatter ?? []) {
+      claim(
+        reg.teamFields,
+        s.key,
+        { ...s, feature },
+        "team frontmatter key",
+        byFeature,
+      );
+    }
     for (const name of f.factNames ?? []) {
       claim(reg.factNames, name, feature, "fact name", (v) => v);
     }
     reg.interceptors.push(...(f.interceptors ?? []));
-    for (const [kind, rt] of Object.entries(f.workflowKinds ?? {})) {
+    for (const [kind, create] of Object.entries(f.workflowKinds ?? {})) {
       claim(
         reg.workflowKinds,
         kind,
-        { ...rt, feature },
+        { create, feature },
         "workflow kind",
         byFeature,
       );
@@ -120,14 +137,15 @@ export function buildRegistry(features: Feature[]): Registry {
 
 let built: Registry | undefined;
 
-/**
- * The registry of `FEATURES`, built on first use rather than at module load:
- * features import core modules that import this file, so at load time some of
- * their exports are not set yet.
- */
+/** Fills the registry. `main` does it once at start, tests in their setup. */
+export function installRegistry(features: Feature[]): void {
+  built = buildRegistry(features);
+}
+
+/** What the installed features add; reading it before that throws. */
 export const registry: Registry = new Proxy({} as Registry, {
   get(_target, key) {
-    built ??= buildRegistry(FEATURES);
+    if (!built) throw new RegistryError("no features installed yet");
     return Reflect.get(built, key);
   },
 });

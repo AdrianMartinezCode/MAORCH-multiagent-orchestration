@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest";
-import { CORE_STEPS } from "../../src/core/app/chain/core-steps.ts";
-import type { ChainState } from "../../src/core/app/chain/types.ts";
+import { describe, expect, it, onTestFinished } from "vitest";
+import { RegistryToolOfferReader } from "../../src/adapters/out/registry/registry-tool-offer.reader.ts";
+import { CORE_STEPS } from "../../src/core/engine/tool-call/core-steps.ts";
+import type { ChainState } from "../../src/core/engine/tool-call/interceptor.ts";
 import {
   adapterRegistry,
   buildAdapterRegistry,
@@ -11,7 +12,7 @@ import {
 } from "../../src/features/adapter-types.ts";
 import {
   buildRegistry,
-  FEATURES,
+  installRegistry,
   isFeatureAction,
   RegistryError,
   registry,
@@ -19,8 +20,10 @@ import {
 import type {
   Feature,
   FeatureAction,
+  FeatureRepositories,
   FeatureTool,
 } from "../../src/features/types.ts";
+import { FEATURES } from "../../src/main/feature-list.ts";
 
 const tool = (name: string, kind = name): FeatureTool => ({
   name,
@@ -37,8 +40,36 @@ const external = (name: string) => ({
 const cli = (name: string) => ({ name, usage: name, run: () => {} });
 const up = () => {};
 
+describe("RegistryToolOfferReader", () => {
+  it("answers a tool's offeredIn, and true for a name without one", () => {
+    const asked: unknown[] = [];
+    const gated: FeatureTool = {
+      ...tool("gated"),
+      offeredIn: (repositories, turn) => {
+        asked.push([repositories, turn]);
+        return turn.thread === "yes";
+      },
+    };
+    installRegistry([{ id: "probe", tools: [gated, tool("plain")] }]);
+    onTestFinished(() => installRegistry(FEATURES));
+    // Passed through as it is: the fake tool reads none of it.
+    const repositories = {} as FeatureRepositories;
+    const reader = new RegistryToolOfferReader(repositories);
+    const no = { agent: "lead", thread: "no" };
+
+    expect(reader.isOffered("gated", no)).toBe(false);
+    expect(reader.isOffered("gated", { agent: "lead", thread: "yes" })).toBe(
+      true,
+    );
+    expect(asked[0]).toEqual([repositories, no]);
+    expect(reader.isOffered("plain", no)).toBe(true);
+    expect(reader.isOffered("send_message", no)).toBe(true);
+    expect(reader.isOffered("nothing_of_the_kind", no)).toBe(true);
+  });
+});
+
 describe("registry", () => {
-  it("holds the tasks, workflows, plans, memory, feedback, questions and approvals features in phase 8a", () => {
+  it("holds the tasks, workflows, plans, memory, feedback, questions, approvals, plugins and evals features", () => {
     expect(FEATURES.map((f) => f.id)).toEqual([
       "tasks",
       "workflows",
@@ -47,6 +78,8 @@ describe("registry", () => {
       "feedback",
       "questions",
       "approvals",
+      "plugins",
+      "evals",
     ]);
     expect([...registry.tools.keys()]).toEqual([
       "create_task",
@@ -56,6 +89,8 @@ describe("registry", () => {
       "get_task",
       "list_tasks",
       "read_workflow",
+      "workflow",
+      "finish_node",
       "get_plan",
       "set_plan",
       "update_plan",
@@ -66,9 +101,41 @@ describe("registry", () => {
       "list_feedback",
       "amend_memory",
       "resolve_feedback",
+      "give_feedback",
       "ask_human",
+      "plugin_format",
+      "scaffold_plugin",
+      "validate_plugin",
+      "register_plugin",
+      "land_plugin",
+      "list_plugins",
+      // The suite runner's command check; offered to no agent (ADR 0162).
+      "eval_check",
+      "get_eval_item",
+      // The evals team's tools, offered to agents with runs_evals (E4).
+      "record_finding",
+      "list_findings",
+      "get_scorecard",
+      "list_eval_runs",
+      "get_eval_run",
+      "get_task_trace",
+      "sample_tasks",
+      "list_label_queue",
+      "list_reports",
+      "close_report",
+      "get_calibration",
+      "get_self_measures",
+      "conclude_run",
+      "propose_change",
+      "run_eval",
+      "cancel_eval_run",
+      "report_behaviour",
+      "get_label_item",
+      "submit_label",
     ]);
-    expect(registry.interceptors).toEqual([]);
+    expect(registry.interceptors).toMatchObject([
+      { id: "feedback:note-review", stage: "gate" },
+    ]);
   });
 
   it("offers agents no tool that answers or confirms a question (ADR 0144)", () => {
@@ -93,13 +160,25 @@ describe("registry", () => {
     ]);
   });
 
+  it("collects each feature's onStart hook once", () => {
+    const onStart = () => {};
+    const reg = buildAdapterRegistry([
+      defineFeature({ id: "a", onStart }),
+      defineFeature({ id: "b" }),
+    ]);
+    expect(reg.starts).toEqual([{ feature: "a", run: onStart }]);
+  });
+
   it("reads the adapter slots of the real features through the second lookup", () => {
     expect(adapterRegistry.migrations.map((m) => m.feature).sort()).toEqual(
       FEATURES.flatMap((f) => (f.migrations ?? []).map(() => f.id)).sort(),
     );
     expect(adapterRegistry.stores.map((s) => s.feature)).toEqual([
+      "workflows",
       "plans",
+      "memory",
       "feedback",
+      "evals",
     ]);
     expect(adapterRegistry.routes.length).toBeGreaterThan(0);
     expect(adapterRegistry.cli.size).toBeGreaterThan(0);

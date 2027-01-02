@@ -1,22 +1,24 @@
 // Gate contract cases. Any gate implementation (rules/gate.pl since
 // iteration 4) must pass all of them unchanged (ADR 0006).
-import type { FeedbackSpec } from "../src/features/feedback/app/field.ts";
-import type { FeedbackAction } from "../src/features/feedback/app/tools.ts";
-import type { MemoryAction } from "../src/features/memory/app/act.ts";
-import type { AskHuman } from "../src/features/questions/app/tools.ts";
+
+import type { AskHuman } from "../src/core/engine/question-tools/question-action.ts";
+import type { FeedbackAction } from "../src/features/feedback/adapters/in/turn/feedback.tools.ts";
+import type { FeedbackSpec } from "../src/features/feedback/domain/model/handles-feedback.ts";
+import type { MemoryAction } from "../src/features/memory/adapters/in/turn/memory.tools.ts";
 import type { FeatureAction } from "../src/features/types.ts";
 
 /** A memory action as the registry's tools make it (ADR 0132). */
 export const mem = (a: MemoryAction) => a as unknown as FeatureAction;
+/** A recall in the read-only claude scope (ADR 0151). */
+const claudeRecall = () =>
+  ({ kind: "recall", scope: "claude", topic: "a" }) as unknown as FeatureAction;
 /** An `ask_human` action as the questions feature makes it (ADR 0133). */
 const question = (a: AskHuman) => a as unknown as FeatureAction;
 
-import type {
-  Action,
-  AgentSpec,
-  GateResult,
-} from "../src/core/domain/types.ts";
-import type { GateInput } from "../src/ports/gate.ts";
+import type { AgentSpec } from "../src/core/agent/domain/model/agent-spec.ts";
+import type { Action } from "../src/core/gate/domain/model/action.ts";
+import type { GateInput } from "../src/core/gate/domain/model/gate-input.ts";
+import type { GateResult } from "../src/core/gate/domain/model/gate-result.ts";
 
 const spec = (
   id: string,
@@ -137,6 +139,21 @@ const CODE_CASES: GateCase[] = [
     name: "Bash with command substitution is denied",
     input: tool("Bash", { command: "ls $(cat /etc/passwd)" }),
     expected: deny("bash_simple/1"),
+  },
+  {
+    name: "Bash with a word the shell would rewrite is denied",
+    input: tool("Bash", { command: "git status {--short,-b}" }),
+    expected: deny("shell_expansion/1"),
+  },
+  {
+    name: "Bash with braces and a dollar in single quotes is allowed",
+    input: tool("Bash", { command: "ls 'a{b,c}$d'" }),
+    expected: allow("bash_allowed/2"),
+  },
+  {
+    name: "Bash with a git option that writes a file is denied",
+    input: tool("Bash", { command: "git log --output=x" }),
+    expected: deny("git_writes_or_runs/1"),
   },
   {
     name: "Bash with no command is denied",
@@ -336,6 +353,12 @@ export const CASE_AGENTS: AgentSpec[] = [
     workspaces: ["/repos"],
   },
   { ...spec("scout", []), acceptsTasksFrom: ["planner"] },
+  // The verifier's Bash list is what a case's `run:` command is checked against (ADR 0162).
+  spec(
+    "verifier",
+    [],
+    ["ls", "git diff", "git log", "pnpm test", "pnpm vitest"],
+  ),
   { ...spec("ops", []), acceptsTasksFrom: ["human", "external:*"] },
   // Team dev (ADR 0096): devlead leads; coder, tester, linter and qa are members.
   { ...DEV_LEAD, acceptsTasksFrom: [] },
@@ -355,6 +378,85 @@ const createTask = (agent: string, workspace?: string): Action => ({
   input: "look into it",
   ...(workspace && { workspace }),
 });
+
+/** A case's command in a trial, as the suite runner asks it (ADR 0162). */
+const evalCheck = (agent: string, command: string): GateInput => ({
+  agent,
+  action: {
+    kind: "eval_check",
+    target: "builder",
+    command,
+  } as unknown as FeatureAction,
+});
+
+/** Eval runs (ADR 0162): their tasks and their commands. */
+const EVAL_CASES: GateCase[] = [
+  {
+    name: "an eval run hands a task to an agent that lists no one (ADR 0162)",
+    input: {
+      agent: "evals:e_1",
+      action: createTask("scout", "/data/evals/workspaces/e_1/add-1"),
+    },
+    expected: allow("accepts_tasks/2"),
+  },
+  {
+    name: "an eval run's task may name its trial folder only",
+    input: {
+      agent: "evals:e_1",
+      action: createTask("scout", "/elsewhere/repo"),
+    },
+    expected: deny("workspace_allowed/2"),
+  },
+  {
+    name: "another agent may not name an eval trial folder",
+    input: {
+      agent: "planner",
+      action: createTask("builder", "/data/evals/workspaces/e_1/add-1"),
+      spec: spec("planner", []),
+    },
+    expected: deny("workspace_allowed/2"),
+  },
+  {
+    name: "an eval run's command on the verifier's Bash list is allowed",
+    input: evalCheck("evals:e_1", "pnpm test"),
+    expected: allow("eval_check/2"),
+  },
+  {
+    name: "a command with arguments is allowed by its prefix",
+    input: evalCheck("evals:e_1", "pnpm vitest run test/slug.test.ts"),
+    expected: allow("eval_check/2"),
+  },
+  {
+    name: "a command off the list is denied",
+    input: evalCheck("evals:e_1", "curl http://example.com"),
+    expected: deny("eval_check/2"),
+  },
+  {
+    name: "a chained command is denied though its first part is allowed",
+    input: evalCheck("evals:e_1", "pnpm test && curl http://example.com"),
+    expected: deny("eval_check/2"),
+  },
+  {
+    name: "a command with a $ outside single quotes is denied (ADR 0190)",
+    input: evalCheck("evals:e_1", "pnpm test $HOME"),
+    expected: deny("eval_check/2"),
+  },
+  {
+    name: "a command with an unquoted { is denied (ADR 0190)",
+    input: evalCheck("evals:e_1", "pnpm test {a,b}"),
+    expected: deny("eval_check/2"),
+  },
+  {
+    name: "a git option that writes a file is denied (ADR 0190)",
+    input: evalCheck("evals:e_1", "git log -1 --output=out.txt"),
+    expected: deny("eval_check/2"),
+  },
+  {
+    name: "an agent naming eval_check is denied",
+    input: { ...evalCheck("builder", "pnpm test"), spec: spec("builder", []) },
+    expected: deny("eval_check/2"),
+  },
+];
 
 /** Tasks (ADR 0065): the receiver's accepts_tasks_from decides. */
 const TASK_CASES: GateCase[] = [
@@ -681,6 +783,225 @@ const SECRET_CASES: GateCase[] = [
     input: tool("Read", { file_path: "/tmp/x/desk.token" }),
     expected: { decision: "deny", rule: "secret_path/1" },
   },
+  {
+    name: "no agent reads the human's Claude Code memory notes (ADR 0149)",
+    input: tool("Read", {
+      file_path: "/home/u/.claude/projects/-home-u-repo/memory/MEMORY.md",
+    }),
+    expected: deny("claude_memory_path/1"),
+  },
+  {
+    name: "a session's tool-results file is still read (ADR 0149)",
+    input: tool("Read", {
+      file_path: "/home/u/.claude/projects/-home-u-wt/abc/tool-results/t1.txt",
+    }),
+    expected: allow("read_only_tool/1"),
+  },
+  {
+    name: "a project whose encoded name has memory in it is not a memory folder (ADR 0149)",
+    input: tool("Read", {
+      file_path:
+        "/home/u/.claude/projects/-home-u-memory-app/abc/tool-results/t.txt",
+    }),
+    expected: allow("read_only_tool/1"),
+  },
+  {
+    name: "ls of a memory folder is denied though ls is allowed (ADR 0149)",
+    input: tool("Bash", {
+      command: "ls ~/.claude/projects/-home-u-repo/memory",
+    }),
+    expected: deny("claude_memory_path/1"),
+  },
+  // Held-out eval cases (ADR 0162 §4): no agent reads, searches or names them.
+  {
+    name: "no agent reads a case in an evals-holdout folder (ADR 0162)",
+    input: tool("Read", {
+      file_path: `${WORKDIR}/agents/builder/evals/evals-holdout/slug.md`,
+    }),
+    expected: deny("eval_holdout/1"),
+  },
+  {
+    name: "a Grep rooted at an evals-holdout folder is denied (ADR 0162)",
+    input: tool("Grep", {
+      pattern: "x",
+      path: `${WORKDIR}/teams/dev/evals/evals-holdout`,
+    }),
+    expected: deny("eval_holdout/1"),
+  },
+  {
+    name: "an absolute Glob naming evals-holdout is denied (ADR 0162)",
+    input: tool("Glob", {
+      pattern: `${WORKDIR}/agents/*/evals/evals-holdout/*.md`,
+    }),
+    expected: deny("eval_holdout/1"),
+  },
+  {
+    name: "a Grep with no path but a glob naming evals-holdout is denied (ADR 0162)",
+    input: tool("Grep", { pattern: ".", glob: "**/evals-holdout/**" }),
+    expected: deny("eval_holdout/1"),
+  },
+  {
+    name: "a relative Glob pattern naming evals-holdout is denied (ADR 0162)",
+    input: tool("Glob", { pattern: "**/evals-holdout/*.md" }),
+    expected: deny("eval_holdout/1"),
+  },
+  {
+    name: "ls of an evals-holdout folder is denied though ls is allowed (ADR 0162)",
+    input: tool("Bash", { command: "ls agents/builder/evals/evals-holdout" }),
+    expected: deny("eval_holdout/1"),
+  },
+  // Held-out cases live in <data>/evals-holdout/ (ADR 0167): a search of the data
+  // folder, which names no evals-holdout, reaches them, so it is denied too.
+  {
+    name: "a Grep rooted at the server data folder is denied from a worktree (ADR 0167)",
+    input: tool(
+      "Grep",
+      { pattern: "x", path: "/srv/app/data" },
+      "/srv/app/data/worktrees/coder",
+    ),
+    expected: deny("eval_holdout/1"),
+  },
+  {
+    name: "a Grep rooted at .. .. (the data folder) is denied from a worktree (ADR 0167)",
+    input: tool(
+      "Grep",
+      { pattern: "x", path: "../.." },
+      "/srv/app/data/worktrees/coder",
+    ),
+    expected: deny("eval_holdout/1"),
+  },
+  {
+    name: "an absolute Glob under the server data folder is denied (ADR 0167)",
+    input: tool(
+      "Glob",
+      { pattern: "/srv/app/data/**/*.md" },
+      "/srv/app/data/worktrees/coder",
+    ),
+    expected: deny("eval_holdout/1"),
+  },
+  {
+    name: "a Grep of data from the server root is denied (ADR 0167)",
+    input: tool("Grep", { pattern: "x", path: "data" }, "/srv/app"),
+    expected: deny("eval_holdout/1"),
+  },
+  {
+    name: "a Grep of the other worktrees under the data folder is allowed (ADR 0167)",
+    input: tool(
+      "Grep",
+      { pattern: "x", path: "/srv/app/data/worktrees" },
+      "/srv/app/data/worktrees/coder",
+    ),
+    expected: allow("read_only_tool/1"),
+  },
+  {
+    name: "a Grep of the workspace's own data folder is allowed (ADR 0167)",
+    input: tool(
+      "Grep",
+      { pattern: "x", path: "data" },
+      "/srv/app/data/worktrees/coder",
+    ),
+    expected: allow("read_only_tool/1"),
+  },
+  {
+    name: "a Grep of the repo source from the server root is allowed (ADR 0167)",
+    input: tool("Grep", { pattern: "x", path: "src" }, "/srv/app"),
+    expected: allow("read_only_tool/1"),
+  },
+  {
+    name: "a regression case is still read (ADR 0162)",
+    input: tool("Read", {
+      file_path: `${WORKDIR}/agents/builder/evals/regression/slug.md`,
+    }),
+    expected: allow("read_only_tool/1"),
+  },
+  // Other spellings of the same Bash path (ADR 0149): repeated or `./` steps,
+  // quotes, and shell globs.
+  ...[
+    "ls ~/.claude//projects/-home-u-repo/memory",
+    "ls ~/.claude/./projects/-home-u-repo/memory",
+    'ls ~/.claude/projects/-home-u-repo/"memory"',
+    "ls ~/.claude/projects/-home-u-repo/'mem'ory",
+    "ls ~/.claude/projects/-home-u-repo/mem\\ory",
+    "ls ~/.claude/projects/*/memor?/",
+    "ls ~/.claude/*/*/memory",
+    "ls ~/.claude/*/*/*/MEMORY.md",
+    "ls ~/.claude/projects/-home-u-repo/mem[o]ry",
+    "ls ~/.claude/projects/-home-u-repo/{memory,x}",
+    "ls ~/.claude/projects/-home-u-repo/mem$X",
+    "ls ~/.claude/skills/../projects/-home-u-repo/memory",
+  ].map(
+    (command): GateCase => ({
+      name: `Bash ${command} is denied (ADR 0149)`,
+      input: tool("Bash", { command }),
+      expected: deny("claude_memory_path/1"),
+    }),
+  ),
+  {
+    name: "git diff --no-index of a memory file by a double slash is denied (ADR 0149)",
+    input: {
+      agent: "coder",
+      action: {
+        kind: "tool",
+        tool: "Bash",
+        input: {
+          command:
+            "git diff --no-index /dev/null ~/.claude//projects/-home-u-repo/memory/MEMORY.md",
+        },
+      },
+      spec: spec("coder", ["planner"], ["git diff"]),
+      workdir: WORKDIR,
+    },
+    expected: deny("claude_memory_path/1"),
+  },
+  ...[
+    "ls ~/.claude/projects",
+    "ls ~/.claude/skills/*",
+    "ls /work/coder/.claude/*",
+    "ls ~/.claude/projects/-home-u-memory-app",
+  ].map(
+    (command): GateCase => ({
+      name: `Bash ${command} is not a memory path (ADR 0149)`,
+      input: tool("Bash", { command }),
+      expected: allow("bash_allowed/2"),
+    }),
+  ),
+  {
+    name: "a Glob pattern with a glob for projects and memory is denied (ADR 0149)",
+    input: tool("Glob", { pattern: "/home/u/.claude/*/*/memor?/*.md" }),
+    expected: deny("claude_memory_path/1"),
+  },
+  // Grep and Glob rooted at .claude: only projects (or .claude itself) is denied.
+  ...[
+    { name: "Grep", path: "/home/u/.claude/projects" },
+    { name: "Grep", path: "/home/u/.claude/projects/-home-u-repo" },
+    { name: "Grep", path: "/home/u/.claude" },
+    { name: "Grep", path: "/home/u/.claude/" },
+    { name: "Glob", path: "/home/u/.claude//projects" },
+  ].map(
+    ({ name, path }): GateCase => ({
+      name: `${name} rooted at ${path} is denied (ADR 0149)`,
+      input: tool(name, { pattern: "x", path }),
+      expected: deny("claude_memory_path/1"),
+    }),
+  ),
+  ...[
+    { name: "Grep", path: "/work/coder/.claude/skills" },
+    { name: "Grep", path: "/work/coder/.claude/agents/a.md" },
+    { name: "Glob", path: "/home/u/.claude/skills" },
+    { name: "Grep", path: "/home/u/.claude/plugins" },
+    { name: "Grep", path: "/home/u/.claude-foo" },
+    { name: "Grep", path: "/home/u/.claude-foo/projects" },
+    {
+      name: "Grep",
+      path: "/home/u/.claude/projects/-home-u-wt/abc/tool-results",
+    },
+  ].map(
+    ({ name, path }): GateCase => ({
+      name: `${name} at ${path} stays allowed (ADR 0149)`,
+      input: tool(name, { pattern: "x", path }),
+      expected: allow("read_only_tool/1"),
+    }),
+  ),
 ];
 
 /** Tainted threads (ADR 0039): risky actions that would be allowed ask. */
@@ -746,6 +1067,24 @@ const TAINT_CASES: GateCase[] = [
     name: "a bare confirm_answer tool name is denied too",
     input: tool("confirm_answer", {}),
     expected: deny("human_answers_only/1"),
+  },
+  {
+    name: "no agent edits another agent's notes: edit_memory is denied (ADR 0169)",
+    input: tool("edit_memory", { agent: "writer", note_id: "n_x", text: "x" }),
+    expected: deny("human_manages_memory/1"),
+  },
+  {
+    name: "the agentbus delete_memory tool is denied the same way (ADR 0169)",
+    input: tool("mcp__agentbus__delete_memory", {
+      agent: "writer",
+      note_id: "n_x",
+    }),
+    expected: deny("human_manages_memory/1"),
+  },
+  {
+    name: "confirm_memory_change is denied: only the human confirms (ADR 0169)",
+    input: tool("confirm_memory_change", { change_id: "mc_1" }),
+    expected: deny("human_manages_memory/1"),
   },
   {
     name: "in a tainted thread an allowed Bash command asks",
@@ -990,7 +1329,451 @@ const amend = (agent: string) =>
     note: "Run the whole suite before reporting done.",
     agent,
   });
+const onboarder = () => ({ ...spec("onboarder", []), managesPlugins: true });
+/** A plugin tool's feature action, as its tools make them (ADR 0160). */
+const pluginTool = (op: string, args: Record<string, unknown> = {}) =>
+  ({ kind: "plugins", op, args }) as unknown as FeatureAction;
+const PLUGINS_CASES: GateCase[] = [
+  {
+    name: "an agent with manages_plugins may validate a plugin (ADR 0160)",
+    input: {
+      agent: "onboarder",
+      action: pluginTool("validate_plugin", { repo: "/r" }),
+      spec: onboarder(),
+    },
+    expected: allow("manages_plugins/1"),
+  },
+  {
+    name: "registering a plugin asks the human (ADR 0160)",
+    input: {
+      agent: "onboarder",
+      action: pluginTool("register_plugin", { repo: "/r" }),
+      spec: onboarder(),
+    },
+    expected: ask("register_plugin/1"),
+  },
+  {
+    name: "registering the checkout this task landed needs no second ask (ADR 0161)",
+    input: {
+      agent: "onboarder",
+      action: pluginTool("register_plugin", { repo: "/r" }),
+      spec: onboarder(),
+      task: { landedCheckouts: ["/r"] },
+    },
+    expected: allow("register_plugin/1"),
+  },
+  {
+    name: "registering another checkout than the landed one still asks (ADR 0161)",
+    input: {
+      agent: "onboarder",
+      action: pluginTool("register_plugin", { repo: "/other" }),
+      spec: onboarder(),
+      task: { landedCheckouts: ["/r"] },
+    },
+    expected: ask("register_plugin/1"),
+  },
+  {
+    name: "a landed checkout lets no other agent register it (ADR 0161)",
+    input: {
+      agent: "scout",
+      action: pluginTool("register_plugin", { repo: "/r" }),
+      spec: spec("scout", []),
+      task: { landedCheckouts: ["/r"] },
+    },
+    expected: deny("register_plugin/1"),
+  },
+  {
+    name: "landing the task branch asks the human (ADR 0160)",
+    input: {
+      agent: "onboarder",
+      action: pluginTool("land_plugin", {
+        branch: "main",
+        checkout: "/r",
+        sha: "abc123",
+      }),
+      spec: onboarder(),
+    },
+    expected: ask("land_plugin/3"),
+  },
+  {
+    name: "other agents may not land a plugin (ADR 0160)",
+    input: {
+      agent: "scout",
+      action: pluginTool("land_plugin", {
+        branch: "main",
+        checkout: "/r",
+        sha: "abc123",
+      }),
+      spec: spec("scout", []),
+    },
+    expected: deny("land_plugin/3"),
+  },
+  {
+    name: "other agents may not use the plugin tools (ADR 0160)",
+    input: {
+      agent: "scout",
+      action: pluginTool("list_plugins"),
+      spec: spec("scout", []),
+    },
+    expected: deny("manages_plugins/1"),
+  },
+  {
+    name: "other agents may not register a plugin (ADR 0160)",
+    input: {
+      agent: "scout",
+      action: pluginTool("register_plugin", { repo: "/r" }),
+      spec: spec("scout", []),
+    },
+    expected: deny("register_plugin/1"),
+  },
+];
+/** An agent with judges_evals, and the tool it alone reads items with (ADR 0162 §5). */
+const judge = (): AgentSpec & { judgesEvals: boolean } => ({
+  ...spec("judge", []),
+  judgesEvals: true,
+});
+const evalItem = (agent: string, sp: AgentSpec): GateInput => ({
+  agent,
+  action: {
+    kind: "get_eval_item",
+    item: "t_1:overall",
+  } as unknown as FeatureAction,
+  spec: sp,
+});
+const JUDGE_CASES: GateCase[] = [
+  {
+    name: "an agent with judges_evals reads an eval item (ADR 0162)",
+    input: evalItem("judge", judge()),
+    expected: allow("get_eval_item/1"),
+  },
+  {
+    name: "other agents may not read an eval item (ADR 0162)",
+    input: evalItem("scout", spec("scout", [])),
+    expected: deny("get_eval_item/1"),
+  },
+  {
+    name: "an eval run may not read an eval item: it is no agent with judges_evals",
+    input: { agent: "evals:e_1", action: evalItem("x", spec("x", [])).action },
+    expected: deny("get_eval_item/1"),
+  },
+];
+/** An agent of the evals team with its `runs_evals` role (ADR 0162 §6). */
+const evalsAgent = (
+  id: string,
+  role: "lead" | "designer" | "auditor" | null,
+  team?: { id: string; role: "lead" | "member" },
+): AgentSpec =>
+  ({
+    ...spec(id, []),
+    ...(role && { runsEvals: role }),
+    ...(team && { team: team.id, teamRole: team.role }),
+  }) as AgentSpec;
+const evalsAction = (a: Record<string, unknown>): FeatureAction =>
+  a as unknown as FeatureAction;
+const evalsCall = (agent: string, sp: AgentSpec, a: Record<string, unknown>) =>
+  ({ agent, action: evalsAction(a), spec: sp }) as GateInput;
+const EVAL_TEAM_CASES: GateCase[] = [
+  {
+    name: "a designer records a finding (ADR 0162)",
+    input: evalsCall("eval-designer", evalsAgent("eval-designer", "designer"), {
+      kind: "record_finding",
+      target: "builder",
+    }),
+    expected: allow("record_finding/1"),
+  },
+  {
+    name: "a lead records a finding (ADR 0162)",
+    input: evalsCall("eval-lead", evalsAgent("eval-lead", "lead"), {
+      kind: "record_finding",
+      target: "builder",
+    }),
+    expected: allow("record_finding/1"),
+  },
+  {
+    name: "an auditor may not record a finding (ADR 0162)",
+    input: evalsCall("eval-auditor", evalsAgent("eval-auditor", "auditor"), {
+      kind: "record_finding",
+      target: "builder",
+    }),
+    expected: deny("record_finding/1"),
+  },
+  {
+    name: "an agent without runs_evals may not record a finding (ADR 0162)",
+    input: evalsCall("builder", evalsAgent("builder", null), {
+      kind: "record_finding",
+      target: "builder",
+    }),
+    expected: deny("record_finding/1"),
+  },
+  {
+    name: "an auditor reads the evals data (ADR 0162)",
+    input: evalsCall("eval-auditor", evalsAgent("eval-auditor", "auditor"), {
+      kind: "eval_read",
+      op: "scorecard",
+    }),
+    expected: allow("eval_read/1"),
+  },
+  {
+    name: "a designer reads one task's trace, whoever created it (ADR 0162)",
+    input: evalsCall("eval-designer", evalsAgent("eval-designer", "designer"), {
+      kind: "eval_read",
+      op: "task",
+    }),
+    expected: allow("eval_read/1"),
+  },
+  {
+    name: "a lead samples tasks of a target, which is an eval read (ADR 0168)",
+    input: evalsCall("eval-lead", evalsAgent("eval-lead", "lead"), {
+      kind: "eval_read",
+      op: "sample",
+    }),
+    expected: allow("eval_read/1"),
+  },
+  {
+    name: "a lead and a designer read the label queue, which is an eval read (ADR 0168)",
+    input: evalsCall("eval-designer", evalsAgent("eval-designer", "designer"), {
+      kind: "eval_read",
+      op: "queue",
+    }),
+    expected: allow("eval_read/1"),
+  },
+  {
+    name: "a builder may not read the label queue (ADR 0168)",
+    input: evalsCall("builder", evalsAgent("builder", null), {
+      kind: "eval_read",
+      op: "queue",
+    }),
+    expected: deny("eval_read/1"),
+  },
+  {
+    name: "a builder may not sample tasks (ADR 0168)",
+    input: evalsCall("builder", evalsAgent("builder", null), {
+      kind: "eval_read",
+      op: "sample",
+    }),
+    expected: deny("eval_read/1"),
+  },
+  {
+    name: "a builder may not read a task's trace (ADR 0162)",
+    input: evalsCall("builder", evalsAgent("builder", null), {
+      kind: "eval_read",
+      op: "task",
+    }),
+    expected: deny("eval_read/1"),
+  },
+  {
+    name: "an agent without runs_evals may not read the evals data (ADR 0162)",
+    input: evalsCall("builder", evalsAgent("builder", null), {
+      kind: "eval_read",
+      op: "scorecard",
+    }),
+    expected: deny("eval_read/1"),
+  },
+  {
+    name: "a lead starts a run (ADR 0162)",
+    input: evalsCall("eval-lead", evalsAgent("eval-lead", "lead"), {
+      kind: "run_eval",
+      target: "builder",
+    }),
+    expected: allow("run_eval/2"),
+  },
+  {
+    name: "a designer may not start a run (ADR 0162)",
+    input: evalsCall("eval-designer", evalsAgent("eval-designer", "designer"), {
+      kind: "run_eval",
+      target: "builder",
+    }),
+    expected: deny("run_eval/2"),
+  },
+  {
+    name: "a lead cancels a run (ADR 0168)",
+    input: evalsCall("eval-lead", evalsAgent("eval-lead", "lead"), {
+      kind: "cancel_eval_run",
+      runId: "e_1",
+    }),
+    expected: allow("cancel_eval_run/1"),
+  },
+  {
+    name: "a designer may not cancel a run (ADR 0168)",
+    input: evalsCall("eval-designer", evalsAgent("eval-designer", "designer"), {
+      kind: "cancel_eval_run",
+      runId: "e_1",
+    }),
+    expected: deny("cancel_eval_run/1"),
+  },
+  {
+    name: "an agent without runs_evals may not cancel a run (ADR 0168)",
+    input: evalsCall("builder", evalsAgent("builder", null), {
+      kind: "cancel_eval_run",
+      runId: "e_1",
+    }),
+    expected: deny("cancel_eval_run/1"),
+  },
+  {
+    name: "a lead concludes a run (ADR 0162)",
+    input: evalsCall("eval-lead", evalsAgent("eval-lead", "lead"), {
+      kind: "conclude_run",
+      runId: "e_1",
+    }),
+    expected: allow("conclude_run/1"),
+  },
+  {
+    name: "an auditor may not conclude a run (ADR 0162)",
+    input: evalsCall("eval-auditor", evalsAgent("eval-auditor", "auditor"), {
+      kind: "conclude_run",
+      runId: "e_1",
+    }),
+    expected: deny("conclude_run/1"),
+  },
+  {
+    name: "a builder reports behaviour (ADR 0173)",
+    input: evalsCall("builder", evalsAgent("builder", null), {
+      kind: "report_behaviour",
+      target: "builder",
+    }),
+    expected: allow("report_behaviour/1"),
+  },
+  {
+    name: "an agent with judges_evals may not report behaviour (ADR 0173)",
+    input: evalsCall("judge", judge(), {
+      kind: "report_behaviour",
+      target: "builder",
+    }),
+    expected: deny("report_behaviour/1"),
+  },
+  {
+    name: "an eval run may not report behaviour: trials never report (ADR 0173)",
+    input: evalsCall("evals:e_1", evalsAgent("evals:e_1", null), {
+      kind: "report_behaviour",
+      target: "builder",
+    }),
+    expected: deny("report_behaviour/1"),
+  },
+  {
+    name: "a lead lists reports, which is an eval read (ADR 0173)",
+    input: evalsCall("eval-lead", evalsAgent("eval-lead", "lead"), {
+      kind: "eval_read",
+      op: "reports",
+    }),
+    expected: allow("eval_read/1"),
+  },
+  {
+    name: "a lead closes a report (ADR 0173)",
+    input: evalsCall("eval-lead", evalsAgent("eval-lead", "lead"), {
+      kind: "close_report",
+      reportId: "rp_1",
+    }),
+    expected: allow("close_report/1"),
+  },
+  {
+    name: "a designer may not close a report (ADR 0173)",
+    input: evalsCall("eval-designer", evalsAgent("eval-designer", "designer"), {
+      kind: "close_report",
+      reportId: "rp_1",
+    }),
+    expected: deny("close_report/1"),
+  },
+  {
+    name: "an agent without runs_evals may not close a report (ADR 0173)",
+    input: evalsCall("builder", evalsAgent("builder", null), {
+      kind: "close_report",
+      reportId: "rp_1",
+    }),
+    expected: deny("close_report/1"),
+  },
+  {
+    name: "a lead's proposals for known leads ask the human once (ADR 0162)",
+    input: evalsCall(
+      "eval-lead",
+      evalsAgent("eval-lead", "lead", { id: "evals", role: "lead" }),
+      {
+        kind: "propose_change",
+        proposals: [],
+        leads: ["eval-lead", "ops"],
+        hash: "abc123",
+      },
+    ),
+    expected: ask("propose_change/2"),
+  },
+  {
+    name: "proposals for a lead no team has are denied (ADR 0162)",
+    input: evalsCall(
+      "eval-lead",
+      evalsAgent("eval-lead", "lead", { id: "evals", role: "lead" }),
+      {
+        kind: "propose_change",
+        proposals: [],
+        leads: ["eval-lead", "nobody"],
+        hash: "abc123",
+      },
+    ),
+    expected: deny("propose_change/2"),
+  },
+  {
+    name: "a lead's batch of case changes alone, with no leads, is allowed (ADR 0200)",
+    input: evalsCall(
+      "eval-lead",
+      evalsAgent("eval-lead", "lead", { id: "evals", role: "lead" }),
+      {
+        kind: "propose_change",
+        proposals: [],
+        leads: [],
+        hash: "abc123",
+      },
+    ),
+    expected: allow("propose_change/2"),
+  },
+  {
+    name: "a call with no leads and no hash is denied (ADR 0168)",
+    input: evalsCall(
+      "eval-lead",
+      evalsAgent("eval-lead", "lead", { id: "evals", role: "lead" }),
+      {
+        kind: "propose_change",
+        proposals: [],
+        leads: [],
+      },
+    ),
+    expected: deny("propose_change/2"),
+  },
+  {
+    name: "a designer may not propose case changes alone (ADR 0168)",
+    input: evalsCall("eval-designer", evalsAgent("eval-designer", "designer"), {
+      kind: "propose_change",
+      proposals: [],
+      leads: [],
+      hash: "abc123",
+    }),
+    expected: deny("propose_change/2"),
+  },
+  {
+    name: "a designer may not propose changes (ADR 0162)",
+    input: evalsCall("eval-designer", evalsAgent("eval-designer", "designer"), {
+      kind: "propose_change",
+      proposals: [],
+      leads: ["ops"],
+      hash: "abc123",
+    }),
+    expected: deny("propose_change/2"),
+  },
+];
 const FEEDBACK_CASES: GateCase[] = [
+  {
+    name: "a builder rates a subtask with give_feedback (ADR 0173)",
+    input: evalsCall("builder", evalsAgent("builder", null), {
+      kind: "rate_task",
+      taskId: "t_c",
+    }),
+    expected: allow("rate_task/1"),
+  },
+  {
+    name: "an agent with judges_evals may not rate a task (ADR 0173)",
+    input: evalsCall("judge", judge(), {
+      kind: "rate_task",
+      taskId: "t_c",
+    }),
+    expected: deny("rate_task/1"),
+  },
   {
     name: "an agent with handles_feedback reads and resolves feedback (ADR 0126)",
     input: {
@@ -1084,6 +1867,33 @@ export const GATE_CASES: GateCase[] = [
     expected: { decision: "allow", rule: "recall_own/1" },
   },
   {
+    name: "recall in the claude scope is denied without claude_memory: read (ADR 0151)",
+    input: {
+      agent: "writer",
+      action: claudeRecall(),
+      spec: spec("writer", []),
+    },
+    expected: { decision: "deny", rule: "claude_memory/2" },
+  },
+  {
+    name: "recall in the claude scope is allowed with claude_memory: read (ADR 0151)",
+    input: {
+      agent: "writer",
+      action: claudeRecall(),
+      spec: { ...spec("writer", []), claudeMemory: "read" } as AgentSpec,
+    },
+    expected: { decision: "allow", rule: "claude_memory/2" },
+  },
+  {
+    name: "claude_memory: read does not change recall in the role scope (ADR 0151)",
+    input: {
+      agent: "writer",
+      action: mem({ kind: "recall", scope: "role", topic: "t" }),
+      spec: { ...spec("writer", []), claudeMemory: "read" } as AgentSpec,
+    },
+    expected: { decision: "allow", rule: "recall_own/1" },
+  },
+  {
     name: "agent may forget its own notes (ADR 0125)",
     input: {
       agent: "writer",
@@ -1127,6 +1937,10 @@ export const GATE_CASES: GateCase[] = [
   ...CODE_TOOL_CASES,
   ...CAPABILITY_CASES,
   ...TASK_CASES,
+  ...EVAL_CASES,
   ...TEAM_CASES,
+  ...JUDGE_CASES,
+  ...EVAL_TEAM_CASES,
   ...FEEDBACK_CASES,
+  ...PLUGINS_CASES,
 ];

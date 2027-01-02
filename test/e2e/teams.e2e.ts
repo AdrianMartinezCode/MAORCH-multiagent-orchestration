@@ -24,6 +24,17 @@ let page: Page;
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/** Teams of the repo that the page must show; a new team adds to them, so the
+ * checks below fix the ends of the list and not its length. */
+const DEMO_TEAMS = [
+  "Bug hunt",
+  "Software development",
+  "Evals",
+  "Machine learning",
+  "Onboarding",
+  "UI quality",
+];
+
 beforeAll(async () => {
   mkdirSync(SHOTS, { recursive: true });
   root = mkdtempSync(join(tmpdir(), "e2e-teams-"));
@@ -68,12 +79,10 @@ describe("teams on the page", () => {
     const board = page.getByRole("main", { name: "Agents" });
     await board.locator(".team-head h3").first().waitFor();
     const headings = await board.locator(".team-head h3").allTextContents();
-    expect(headings).toEqual([
-      "Software development",
-      "Machine learning",
-      "UI quality",
-      "No team",
-    ]);
+    // The ends are fixed; a team added to the demo goes in between.
+    expect(headings[0]).toBe("Bug hunt");
+    expect(headings.at(-1)).toBe("No team");
+    expect(headings).toEqual(expect.arrayContaining(DEMO_TEAMS));
     const dev = board.getByRole("region", { name: "Software development" });
     expect(
       await dev.getByRole("article").first().getAttribute("aria-label"),
@@ -101,12 +110,13 @@ describe("teams on the page", () => {
     const groups = await select
       .locator("optgroup")
       .evaluateAll((els) => els.map((g) => g.getAttribute("label")));
-    expect(groups).toEqual([
-      "Teams",
-      "Software development",
-      "Machine learning",
-      "UI quality",
+    expect(groups.slice(0, 2)).toEqual(["Teams", "Bug hunt"]);
+    expect(groups).toEqual(expect.arrayContaining(DEMO_TEAMS));
+    // The demo's plugins follow core's groups, named after their plugin (ADR 0154).
+    expect(groups.slice(-3)).toEqual([
       "No team",
+      "audio · Audio development",
+      "video · No team",
     ]);
     await select.selectOption("team:dev");
     await page.getByPlaceholder("Message Software development…").waitFor();

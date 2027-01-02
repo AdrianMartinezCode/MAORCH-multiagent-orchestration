@@ -3,10 +3,10 @@
 // may go (ADR 0101).
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { FsAgent as Agent } from "../src/adapters/definitions/agents.ts";
-import { loadTeams } from "../src/adapters/definitions/teams.ts";
-import type { Action } from "../src/core/domain/types.ts";
-import type { GateInput } from "../src/ports/gate.ts";
+import { FsAgentFolderReader as Agent } from "../src/adapters/out/definitions/fs-agent-folder.reader.ts";
+import { loadTeams } from "../src/adapters/out/definitions/teams.ts";
+import type { Action } from "../src/core/gate/domain/model/action.ts";
+import type { GateInput } from "../src/core/gate/domain/model/gate-input.ts";
 import { prolog } from "./prolog.ts";
 
 const AGENTS = join(import.meta.dirname, "..", "agents");
@@ -15,7 +15,7 @@ const WORK = "/home/u/work/repo";
 const { gate } = prolog(AGENTS);
 const spec = (id: string) => new Agent({ dir: join(AGENTS, id) }).load();
 const decide = (agent: string, action: Action) =>
-  gate({ agent, action, spec: spec(agent), workdir: WORK } as GateInput);
+  gate.decide({ agent, action, spec: spec(agent), workdir: WORK } as GateInput);
 const edit = (path: string): Action => ({
   kind: "tool",
   tool: "Write",
@@ -138,6 +138,37 @@ describe("the ui team (ADR 0101)", () => {
       ).resolves.toEqual({ decision: "allow", rule: "capability_allowed/2" });
     },
   );
+
+  it("given ux-evaluator, when it loads, then ui, dev and start are its commands", async () => {
+    const commands = (id: string) => {
+      const use = spec(id).capabilities?.find((c) => c.name === "devserver");
+      const options = use?.options as
+        | { commands: Record<string, unknown> }
+        | undefined;
+      return options?.commands ?? {};
+    };
+    expect(commands("ux-evaluator")).toEqual({
+      ui: {
+        run: "pnpm sandbox:ui {port}",
+        urlFile: "data/sandbox-ui-{port}/url",
+      },
+      dev: { run: "npm run dev -- --port {port}" },
+      start: { run: "npm start" },
+    });
+    for (const name of ["dev", "start"]) {
+      await expect(
+        decide("ux-evaluator", {
+          kind: "tool",
+          tool: "mcp__devserver__devserver_start",
+          input: { name },
+        }),
+        name,
+      ).resolves.toEqual({ decision: "allow", rule: "capability_allowed/2" });
+    }
+    expect(Object.keys(commands("ui-designer"))).toEqual(["ui"]);
+    expect(spec("ux-evaluator").systemPrompt).toContain("`dev`");
+    expect(spec("ux-evaluator").systemPrompt).toContain("`start`");
+  });
 
   it("the lead no longer asks the caller to start this repo's page", () => {
     expect(spec("ui-lead").systemPrompt).not.toContain("pnpm sandbox:ui");

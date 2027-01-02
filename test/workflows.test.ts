@@ -1,25 +1,27 @@
 // Workflows (ADR 0108): folders of markdown of any shape, a router built from
 // frontmatter on every read, attached to agents and teams by name.
+
 import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { FsAgent as Agent } from "../src/adapters/definitions/agents.ts";
-import { fsDefinitions } from "../src/adapters/definitions/definitions.ts";
-import { loadTeams } from "../src/adapters/definitions/teams.ts";
+import { FsAgentFolderReader as Agent } from "../src/adapters/out/definitions/fs-agent-folder.reader.ts";
+import { loadTeams } from "../src/adapters/out/definitions/teams.ts";
 import {
   loadWorkflow,
   readWorkflowFile,
   resolveWorkflow,
-} from "../src/adapters/definitions/workflows.ts";
-import { systemMessage } from "../src/core/app/context.ts";
-import { AgentConfigError } from "../src/core/domain/agent-config/errors.ts";
-import { renderRouter } from "../src/core/domain/workflows/router.ts";
+} from "../src/adapters/out/definitions/workflows.ts";
+import type { AgentSpec } from "../src/core/agent/domain/model/agent-spec.ts";
+import { systemMessage } from "../src/core/engine/turn-context.ts";
+import { AgentConfigError } from "../src/core/shared/agent-config.error.ts";
+import { renderRouter } from "../src/core/workflow/domain/model/workflow-router.ts";
+import { ReadWorkflowQuery } from "../src/core/workflow/queries/read-workflow/read-workflow.query.ts";
 import type { FeatureAction } from "../src/features/types.ts";
-import { readWorkflow } from "../src/features/workflows/app/tool.ts";
 import { main } from "../src/main/cli-main.ts";
 import { Harness, lastToolResult, text, toolCall } from "./harness.ts";
 import { prolog } from "./prolog.ts";
+import { fsProject, projectDeps } from "./support/agents.ts";
 
 const FIXTURES = join(import.meta.dirname, "fixtures", "workflows");
 let root: string;
@@ -379,7 +381,7 @@ describe("gate", () => {
     const { gate } = prolog(agents);
     const read = async (id: string, workflow: string) =>
       (
-        await gate({
+        await gate.decide({
           agent: id,
           action: readAction(workflow),
           spec: new Agent({ dir: join(agents, id) }).load(),
@@ -405,7 +407,7 @@ describe("gate", () => {
       const spec = new Agent({ dir: join(agents, "lead") }).load();
       const read = async (workflow: string, who = "lead") =>
         (
-          await gate({
+          await gate.decide({
             agent: who,
             action: readAction(workflow),
             spec:
@@ -415,10 +417,9 @@ describe("gate", () => {
           })
         ).decision;
       const tool = (workflow: string) =>
-        readWorkflow(fsDefinitions(agents), spec, {
-          kind: "read_workflow",
-          workflow,
-        });
+        projectDeps(fsProject(agents)).readWorkflow.execute(
+          new ReadWorkflowQuery(spec.workflows, workflow),
+        );
       return { read, tool };
     };
 
@@ -434,12 +435,39 @@ describe("gate", () => {
       const { read, tool } = setup();
       wf("workflows/dev-change", "emergency");
       expect(await read("dev-change/nope")).toBe("allow");
-      expect(tool("dev-change/nope")).toBe(
-        "error: no workflow 'dev-change/nope'",
+      // The tool writes this as "error: ...".
+      expect(() => tool("dev-change/nope")).toThrow(
+        "no workflow 'dev-change/nope'",
       );
       expect(await read("other/x")).toBe("deny");
       expect(await read("dev-change/emergency", "ops")).toBe("deny");
     });
+  });
+});
+
+describe("an agents folder not named agents (--agents ./crew)", () => {
+  it("gives the agent its team and workflows, and read_workflow checks agent: against that folder", () => {
+    put(
+      "crew/lead/agent.md",
+      "---\nrunner: native\nmodel: fake\n---\nYou are lead.\n",
+    );
+    put(
+      "teams/dev/team.md",
+      "---\nname: Team dev\ndescription: Does things\nlead: lead\nmembers: []\nworkflows: [flow]\n---\nCharter.\n",
+    );
+    wf("workflows", "flow");
+    const defs = fsProject(join(root, "crew"));
+    const spec = defs.agents.find("lead");
+    expect(spec?.team).toBe("dev");
+    expect(spec?.teamRole).toBe("lead");
+    expect(spec?.workflows?.map((w) => w.name)).toEqual(["flow"]);
+    // Added after the load, as in the sub-workflow tests above.
+    md("workflows/flow/a.md", "name: a\ndescription: d\nagent: lead");
+    expect(
+      projectDeps(defs).readWorkflow.execute(
+        new ReadWorkflowQuery((spec as AgentSpec).workflows, "flow"),
+      ),
+    ).toContain("Agent: lead");
   });
 });
 
@@ -544,7 +572,7 @@ describe("cli workflows", () => {
     expect(parsed.unresolved).toEqual([]);
   });
 
-  it("lists adaptive-change, dev-change and verify-change (shared, team dev) and server-health (agent ops), with no errors, in this repo", async () => {
+  it("lists adaptive-change, bug-hunt (team bughunt), dev-change,eval-investigate and eval-review (team evals), onboard-repo (team onboarding) and verify-change (shared, team dev) and server-health (agent ops), with no errors, in this repo", async () => {
     const out: string[] = [];
     const code = await main(
       [
@@ -570,9 +598,29 @@ describe("cli workflows", () => {
         attachedBy: ["team:dev"],
       }),
       expect.objectContaining({
+        name: "bug-hunt",
+        owner: "shared",
+        attachedBy: ["team:bughunt"],
+      }),
+      expect.objectContaining({
         name: "dev-change",
         owner: "shared",
         attachedBy: ["team:dev"],
+      }),
+      expect.objectContaining({
+        name: "eval-investigate",
+        owner: "shared",
+        attachedBy: ["agent:eval-lead", "team:evals"],
+      }),
+      expect.objectContaining({
+        name: "eval-review",
+        owner: "shared",
+        attachedBy: ["agent:eval-lead", "team:evals"],
+      }),
+      expect.objectContaining({
+        name: "onboard-repo",
+        owner: "shared",
+        attachedBy: ["team:onboarding"],
       }),
       expect.objectContaining({
         name: "verify-change",

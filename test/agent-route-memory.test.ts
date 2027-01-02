@@ -2,17 +2,17 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { createApp } from "../src/adapters/http/app.ts";
-import { SqliteStore } from "../src/adapters/sqlite/sqlite-store.ts";
-import { systemIds } from "../src/adapters/system/ids.ts";
-import { writeTopic } from "../src/features/memory/app/files.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
+import { systemIds } from "../src/adapters/out/system/ids.ts";
 import { systemClock } from "./clock.ts";
 import { prolog, RULES_DIR } from "./prolog.ts";
+import { createApp } from "./support/app.ts";
+import { writeTopic } from "./support/memory.ts";
 
 let root: string;
 let agents: string;
 let mem: string;
-let store: SqliteStore;
+let store: SqliteDatabase;
 
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "agent-route-memory-"));
@@ -23,7 +23,7 @@ beforeEach(() => {
     join(agents, "coder", "agent.md"),
     "---\nmodel: default\ncan_message: []\n---\nYou are coder.\n",
   );
-  store = new SqliteStore(join(root, "agents.db"));
+  store = new SqliteDatabase(join(root, "agents.db"));
 });
 afterEach(() => {
   store.close();

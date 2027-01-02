@@ -1,9 +1,13 @@
 // The real `teams/` folder next to `agents/`: every team loads, reads well and
 // names agents that exist.
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { FsAgent as Agent } from "../src/adapters/definitions/agents.ts";
-import { loadTeams } from "../src/adapters/definitions/teams.ts";
+import { FsAgentFolderReader as Agent } from "../src/adapters/out/definitions/fs-agent-folder.reader.ts";
+import { loadTeams } from "../src/adapters/out/definitions/teams.ts";
+import { loadWorkflow } from "../src/adapters/out/definitions/workflows.ts";
+import { readRules } from "../src/adapters/out/swipl/rules.ts";
+import { engine } from "./prolog.ts";
 
 const ROOT = join(import.meta.dirname, "..");
 const AGENTS = join(ROOT, "agents");
@@ -48,6 +52,32 @@ describe("teams/", () => {
     ]);
   });
 
+  it("names in dev's charter when a change gets two reviews", () => {
+    const dev = teams.find((t) => t.id === "dev");
+    const charter = dev?.charter.replace(/\s+/g, " ");
+    for (const words of [
+      "two `reviewer` tasks",
+      "neither mentioning the other",
+      "secrets or permissions",
+      "deleting or publishing data",
+      "the gate's rules",
+      "database schema",
+      "concurrency in the queue or the dispatcher",
+    ]) {
+      expect(charter).toContain(words);
+    }
+  });
+
+  it.each(["dev-change", "adaptive-change", "verify-change"])(
+    "points %s to the charter's list of risky changes",
+    (name) => {
+      const { body } = loadWorkflow(join(ROOT, "workflows", name), 1, AGENTS);
+      const text = body.replace(/\s+/g, " ");
+      expect(text).toMatch(/risky change/i);
+      expect(text).toContain("charter");
+    },
+  );
+
   it.each(["ops", "researcher"])("keeps %s out of every team", (id) => {
     const spec = load(id);
     expect(spec.team).toBeUndefined();
@@ -75,6 +105,14 @@ describe("teams/", () => {
 
     it("has a charter", () => {
       expect(t.charter.trim()).not.toBe("");
+    });
+
+    it("loads its rules, if it has any (ADR 0147)", () => {
+      const dir = join(ROOT, "teams", t.id, "rules");
+      if (!existsSync(dir)) return;
+      expect(() =>
+        engine.consultTeam(t.id, readRules(dir, false)),
+      ).not.toThrow();
     });
 
     it("has members that load as agents of this team, the lead as lead", () => {

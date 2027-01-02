@@ -1,25 +1,26 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
-import type { CommandContext } from "../adapters/cli/commands.ts";
-import { formatOutcome } from "../adapters/cli/format.ts";
-import { systemClock } from "../adapters/system/clock.ts";
-import { systemIds } from "../adapters/system/ids.ts";
+import { DEFAULT_PARALLEL } from "../adapters/in/cli/arguments.ts";
+import type { CommandContext } from "../adapters/in/cli/command-context.ts";
+import { formatOutcome } from "../adapters/in/cli/turn/turn-line.ts";
+import { stopAllProcesses } from "../adapters/out/headless/process.ts";
 import {
   closeWithin,
   DRAIN_MS,
   respawn,
   restart,
-} from "../adapters/system/self-update.ts";
-import { lockDatabase } from "../adapters/system/server-lock.ts";
+} from "../adapters/out/system/self-update.ts";
+import { lockDatabase } from "../adapters/out/system/server-lock.ts";
+import { systemClock } from "../adapters/out/system/system-clock.ts";
+import { feedbackGatewaysModule } from "./feedback-gateways.module.ts";
+import { registryFileFor } from "./plugin-root.module.ts";
+import type { Repositories } from "./repositories.ts";
 import { type Stack, startStack } from "./stack.ts";
 
-/** The CLI adapter takes its clock and ids from here until `main/` builds them (phase 6). */
-export { systemClock, systemIds };
+/** A command's context, and the database `run` and `serve` start the server over. */
+export type ServerContext = CommandContext & { store: Repositories };
 
 const POLL_MS = 1000;
-export const DEFAULT_PORT = 7777;
-/** Turns running at once (ADR 0050). */
-export const DEFAULT_PARALLEL = 4;
 
 /** For demos of the page (ADR 0061): Claude agents run another binary, worktrees live elsewhere. */
 export type ClaudeOverrides = { claudeBin?: string; worktreesDir?: string };
@@ -30,8 +31,14 @@ export type StartOptions = ClaudeOverrides & {
   noAuth?: boolean;
   /** Minutes without progress before a task stalls; 0 = off (ADR 0117). */
   stallMinutes?: number;
+  /** Above this a workflow run needs an approval; default 10. */
+  runApprovalLimitUsd?: number;
+  /** The agents that may try the `workflow` tool. */
+  workflowTool?: readonly string[];
   /** Where agents' notes live (ADR 0125); sandboxes pass their own. */
   memoryDir?: string;
+  /** Sweep worktrees and branches at start and hourly; it pushes and opens PRs. */
+  sweepWorktrees?: boolean;
 };
 
 /**
@@ -40,7 +47,7 @@ export type StartOptions = ClaudeOverrides & {
  * also freed when the process exits.
  */
 async function start(
-  ctx: CommandContext,
+  ctx: ServerContext,
   port: number,
   dev: StartOptions = {},
   parallel: number = DEFAULT_PARALLEL,
@@ -51,6 +58,9 @@ async function start(
   const release = () => lock?.release();
   process.once("exit", release);
   try {
+    // After the lock, like recover: a second server must not strip or vacuum a
+    // database the first one is writing. Synchronous, so the server listens only after it.
+    ctx.repair?.();
     return { stack: await recoverAndStart(ctx, port, dev, parallel), release };
   } catch (err) {
     release();
@@ -59,7 +69,7 @@ async function start(
 }
 
 function recoverAndStart(
-  ctx: CommandContext,
+  ctx: ServerContext,
   port: number,
   dev: StartOptions,
   parallel: number,
@@ -71,9 +81,22 @@ function recoverAndStart(
     agentsDir: ctx.agentsDir,
     port,
     parallel,
+    // Only a started server reaches the `claude` command (ADR 0172, 0184).
+    ...feedbackGatewaysModule(),
     ...(dev.stallMinutes !== undefined && { stallMinutes: dev.stallMinutes }),
+    ...(dev.runApprovalLimitUsd !== undefined && {
+      runApprovalLimitUsd: dev.runApprovalLimitUsd,
+    }),
+    ...(dev.workflowTool && { workflowTool: dev.workflowTool }),
     ...(dev.noAuth && { noAuth: true }),
     ...(dev.memoryDir !== undefined && { memoryDir: dev.memoryDir }),
+    // The registry sits beside the database, so a sandbox's own database has its own (ADR 0154).
+    ...(ctx.db !== undefined &&
+      ctx.db !== ":memory:" && { pluginsFile: registryFileFor(ctx.db) }),
+    // The report and the kept files sit beside the database too.
+    ...(dev.sweepWorktrees &&
+      ctx.db !== undefined &&
+      ctx.db !== ":memory:" && { sweep: { dataDir: dirname(ctx.db) } }),
     onTurn: (o) => ctx.out(formatOutcome(o)),
     ...(dev.modelsConfig !== undefined && { modelsConfig: dev.modelsConfig }),
     claude: {
@@ -110,7 +133,7 @@ async function pollForever(
  * then the server closes, the same command starts again, and this one exits.
  */
 function restartWhenAsked(
-  ctx: CommandContext,
+  ctx: ServerContext,
   stack: Stack,
   release: () => void,
   drainMs = DRAIN_MS,
@@ -123,6 +146,8 @@ function restartWhenAsked(
     // Never hang here (ADR 0109): the old process must exit for the new one to start.
     const problem = await closeWithin(stack.close);
     if (problem) ctx.out(`restart: the server ${problem}; restarting anyway`);
+    // A child left running would race its replayed turn (ADR 0028).
+    stopAllProcesses();
     try {
       ctx.store.close();
     } catch (err) {
@@ -133,12 +158,9 @@ function restartWhenAsked(
     respawn();
     process.exit(0);
   };
-  let since: number | null = null;
   // The interval is not cleared: the process exits through `go` (ADR 0091).
   systemClock.every(POLL_MS, () => {
-    if (restart.pending === null) return;
-    since ??= systemClock.now();
-    if (systemClock.now() - since >= drainMs) {
+    if (restart.overdue(systemClock.now(), drainMs)) {
       ctx.out("restart: running turns did not end in time; restarting anyway");
       void go();
     }
@@ -153,12 +175,14 @@ function restartWhenAsked(
  * page URL printed (ADR 0028).
  */
 export async function run(
-  ctx: CommandContext,
+  ctx: ServerContext,
   opts: {
     once?: boolean;
     parallel?: number;
     modelsConfig?: string;
     stallMinutes?: number;
+    runApprovalLimitUsd?: number;
+    workflowTool?: readonly string[];
     memoryDir?: string;
   } = {},
 ): Promise<void> {
@@ -174,6 +198,10 @@ export async function run(
       ...(opts.stallMinutes !== undefined && {
         stallMinutes: opts.stallMinutes,
       }),
+      ...(opts.runApprovalLimitUsd !== undefined && {
+        runApprovalLimitUsd: opts.runApprovalLimitUsd,
+      }),
+      ...(opts.workflowTool && { workflowTool: opts.workflowTool }),
     },
     parallel,
   );
@@ -203,7 +231,7 @@ export async function run(
  * URL has no token and stays the same across restarts (ADR 0083).
  */
 export async function serve(
-  ctx: CommandContext,
+  ctx: ServerContext,
   opts: { port: number; parallel?: number; urlFile?: string } & StartOptions,
 ): Promise<void> {
   const parallel = opts.parallel ?? DEFAULT_PARALLEL;
@@ -225,5 +253,34 @@ export async function serve(
   ctx.out(
     `open that URL in a browser; up to ${parallel} turn(s) at once; Ctrl-C to stop`,
   );
-  await pollForever(stack, parallel, restartWhenAsked(ctx, stack, release));
+  try {
+    await pollForever(stack, parallel, restartWhenAsked(ctx, stack, release));
+  } catch (err) {
+    await endFailed(ctx, stack, release, err);
+  }
+}
+
+/**
+ * Ends the process after the loop failed for good (ADR 0187). Returning is not
+ * enough: the HTTP server and its streams keep the process alive, answering
+ * without a database, and systemd restarts only one that exits.
+ */
+async function endFailed(
+  ctx: ServerContext,
+  stack: Stack,
+  release: () => void,
+  err: unknown,
+): Promise<never> {
+  const why = err instanceof Error ? (err.stack ?? err.message) : String(err);
+  ctx.out(`serve failed, exiting: ${why}`);
+  const problem = await closeWithin(stack.close);
+  if (problem) ctx.out(`serve: the server ${problem}; exiting anyway`);
+  stopAllProcesses();
+  try {
+    ctx.store.close();
+  } catch (e) {
+    ctx.out(`serve: closing the database failed: ${String(e)}`);
+  }
+  release();
+  process.exit(1);
 }

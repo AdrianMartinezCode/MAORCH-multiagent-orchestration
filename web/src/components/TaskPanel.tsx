@@ -1,10 +1,20 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../api.ts";
-import { money, questionOf, type TaskDetail, withEvents } from "../tasks.ts";
-import type { TaskEvent, TeamView } from "../wire.ts";
+import { openStream } from "../events.ts";
+import { errorText } from "../format.ts";
+import {
+  askedOf,
+  money,
+  questionOf,
+  type TaskDetail,
+  withEvents,
+} from "../tasks.ts";
+import type { Task, TaskEvent, TeamView } from "../wire.ts";
 import { BudgetMeter } from "./BudgetMeter.tsx";
 import { Composer } from "./Composer.tsx";
+import { ReportForm, useReportForm } from "./evals/ReportForm.tsx";
 import { Markdown } from "./Markdown.tsx";
+import { AgentOrigin } from "./OriginChip.tsx";
 import { TaskState, TaskTree, TeamChip } from "./TaskTree.tsx";
 import { WorkflowChip } from "./WorkflowChip.tsx";
 
@@ -14,36 +24,65 @@ const FINAL = new Set(["completed", "failed", "canceled"]);
 export function TaskPanel({
   id,
   teams,
+  tasks,
   onTask,
   onThread,
+  onStart,
   onError,
   onChanged,
 }: {
   id: string;
   teams: TeamView[];
+  /** The page's task list: a change in the subtasks it lists reads the task again. */
+  tasks?: Task[] | undefined;
   onChanged: () => void;
   onTask: (id: string) => void;
   onThread: (thread: string) => void;
+  /** An action starts: what the last one said goes. */
+  onStart?: (() => void) | undefined;
   onError: (e: unknown) => void;
 }) {
   const [detail, setDetail] = useState<TaskDetail | null>(null);
+  // A task's report has its own draft, whoever it is about.
+  const report = useReportForm("", id);
+  // A failed read is said in the panel, and the next good one takes it back.
+  const [failed, setFailed] = useState<{ id: string; why: string }>();
   const refresh = useCallback(
     () =>
-      api.task(id).then((d) => {
-        setDetail(d);
-        onChanged();
-      }, onError),
-    [id, onError, onChanged],
+      api.task(id).then(
+        (d) => {
+          setFailed(undefined);
+          setDetail(d);
+          onChanged();
+        },
+        (e: unknown) => setFailed({ id, why: errorText(e) }),
+      ),
+    [id, onChanged],
   );
 
   useEffect(() => {
+    setFailed(undefined);
     setDetail(null);
     void refresh();
   }, [refresh]);
 
+  // A subtask's change, or a new one, puts no event on this task's stream: the
+  // page's list is what shows it.
+  const subtasks = (tasks ?? [])
+    .filter((t) => t.parentTaskId === id)
+    .map((t) => `${t.id} ${t.state} ${t.updatedAt} ${t.costUsd}`)
+    .sort()
+    .join();
+  const seen = useRef(subtasks);
+  useEffect(() => {
+    if (seen.current === subtasks) return;
+    seen.current = subtasks;
+    void refresh();
+  }, [subtasks, refresh]);
+
   // Live: the task's own SSE stream (the shared one carries no task events),
-  // opened once per task from the last event loaded; the browser resumes it
-  // with Last-Event-ID.
+  // opened from the last event loaded; the browser resumes it with
+  // Last-Event-ID, and a page that was hidden opens it again and reloads.
   const after = useRef(0);
   after.current = detail?.events.at(-1)?.seq ?? 0;
   const reload = useRef(refresh);
@@ -55,26 +94,38 @@ export function TaskPanel({
   const done = detail !== null && FINAL.has(detail.task.state);
   useEffect(() => {
     if (!loaded || done) return;
-    const source = new EventSource(
-      `/api/tasks/${encodeURIComponent(id)}/stream?after=${after.current}`,
+    return openStream(
+      () =>
+        `/api/tasks/${encodeURIComponent(id)}/stream?after=${after.current}`,
+      (source, returned) => {
+        if (returned) void reload.current();
+        source.addEventListener("task_event", (m) => {
+          let e: TaskEvent;
+          try {
+            e = JSON.parse((m as MessageEvent<string>).data) as TaskEvent;
+          } catch {
+            return; // a malformed frame must not stop the stream
+          }
+          setDetail((d) => (d ? withEvents(d, [e]) : d));
+          // Children and cost live on other rows: reload them on milestones.
+          if (e.type === "task.state" || e.type === "run.done") {
+            void reload.current();
+          }
+        });
+        return undefined;
+      },
     );
-    source.addEventListener("task_event", (m) => {
-      let e: TaskEvent;
-      try {
-        e = JSON.parse((m as MessageEvent<string>).data) as TaskEvent;
-      } catch {
-        return; // a malformed frame must not stop the stream
-      }
-      setDetail((d) => (d ? withEvents(d, [e]) : d));
-      // Children and cost live on other rows: reload them on milestones.
-      if (e.type === "task.state" || e.type === "run.done") {
-        void reload.current();
-      }
-    });
-    return () => source.close();
   }, [id, loaded, done]);
 
-  if (!detail) return <p className="muted">Loading…</p>;
+  if (!detail) {
+    return failed?.id === id ? (
+      <p className="run-error" role="alert">
+        This task could not be loaded: {failed.why}
+      </p>
+    ) : (
+      <p className="muted">Loading…</p>
+    );
+  }
   const { task } = detail;
   const question = questionOf(detail.events);
   const final = FINAL.has(task.state);
@@ -82,6 +133,7 @@ export function TaskPanel({
     <section className="task-panel" aria-label={`Task ${task.id}`}>
       <header className="task-head">
         <h2>Task for {task.agent}</h2>
+        <AgentOrigin id={task.agent} />
         <TeamChip task={task} teams={teams} />
         {task.workflow && (
           <WorkflowChip
@@ -91,30 +143,56 @@ export function TaskPanel({
             link
           />
         )}
-        <TaskState state={task.state} />
+        <TaskState state={task.state} requestedBy={task.requestedBy} />
         <span className="muted">
           from {task.requestedBy}
           {task.budgetUsd === undefined && ` · ${money(task.costUsd)}`}
         </span>
         <BudgetMeter spent={task.costUsd} max={task.budgetUsd} />
-        <span className="spacer" />
-        <button
-          type="button"
-          className="btn secondary sm"
-          onClick={() => onThread(task.thread)}
-        >
-          Open thread
-        </button>
-        {!final && (
+        <span className="task-actions">
           <button
             type="button"
             className="btn secondary sm"
-            onClick={() => api.cancelTask(task.id).then(refresh, onError)}
+            {...report.trigger}
           >
-            Cancel task
+            Report behaviour
           </button>
-        )}
+          <button
+            type="button"
+            className="btn secondary sm"
+            onClick={() => onThread(task.thread)}
+          >
+            Open thread
+          </button>
+          {!final && (
+            <button
+              type="button"
+              className="btn secondary sm"
+              onClick={() => {
+                onStart?.();
+                api.cancelTask(task.id).then(refresh, onError);
+              }}
+            >
+              Cancel task
+            </button>
+          )}
+        </span>
       </header>
+      {report.open && (
+        <ReportForm
+          key={task.id}
+          target={task.agent}
+          targetName={task.agent}
+          taskId={task.id}
+          takeFocus={report.takeFocus}
+          onClose={report.onClose}
+        />
+      )}
+      {failed?.id === id && (
+        <p className="run-error" role="status">
+          This task could not be refreshed: {failed.why}
+        </p>
+      )}
       {detail.chain.length > 0 && (
         <p className="muted">
           Part of{" "}
@@ -142,14 +220,20 @@ export function TaskPanel({
           <Markdown text={question} />
           {task.requestedBy === "human" ? (
             <Composer
+              draftKey={`task:${task.id}`}
               label="answer"
               placeholder="Answer, then Enter"
-              onSend={(text) =>
-                api.replyTask(task.id, text).then(refresh, (e) => {
-                  onError(e);
-                  throw e;
-                })
-              }
+              question={askedOf(detail.events)}
+              onSend={(text) => {
+                onStart?.();
+                const asked = askedOf(detail.events);
+                return api
+                  .replyTask(task.id, text, asked)
+                  .then(refresh, (e) => {
+                    onError(e);
+                    throw e;
+                  });
+              }}
             />
           ) : (
             <p className="muted">{task.requestedBy} answers this.</p>

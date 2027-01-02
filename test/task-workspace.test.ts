@@ -1,4 +1,5 @@
 // A task names the repo its Claude agent works in (ADR 0073).
+
 import { execFileSync } from "node:child_process";
 import {
   mkdirSync,
@@ -11,22 +12,39 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { listInstances } from "../src/adapters/claude/instances.ts";
-import { turnWorkdir } from "../src/adapters/claude/workdir.ts";
-import { FsAgent as Agent } from "../src/adapters/definitions/agents.ts";
-import { fsDefinitions } from "../src/adapters/definitions/definitions.ts";
-import { taskWorkspace } from "../src/adapters/git/workspace.ts";
-import { SqliteStore } from "../src/adapters/sqlite/sqlite-store.ts";
-import { systemIds } from "../src/adapters/system/ids.ts";
-import { createTask, listAgents } from "../src/core/app/task-service.ts";
-import { toAction } from "../src/core/app/tools.ts";
+import { FsAgentFolderReader as Agent } from "../src/adapters/out/definitions/fs-agent-folder.reader.ts";
+import { turnWorkdir } from "../src/adapters/out/headless/workdir.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
+import { systemIds } from "../src/adapters/out/system/ids.ts";
+import { ListAgentsQuery } from "../src/core/agent/queries/list-agents/list-agents.query.ts";
+import type { Caller } from "../src/core/shared/caller.ts";
+import { CreateTaskCommand } from "../src/core/task/commands/create-task/create-task.command.ts";
+import type { TaskModule } from "../src/main/task.module.ts";
+import { fsProject } from "./support/agents.ts";
+import { listInstances } from "./support/worktrees.ts";
+
+type Deps = { tasks: TaskModule };
+const createTask = (
+  { tasks }: Deps,
+  caller: Caller,
+  req: { agent: string; input: string; workspace?: string },
+) =>
+  tasks.createTask.execute(
+    new CreateTaskCommand(caller, req.agent, req.input, req.workspace),
+  );
+const listAgents = ({ tasks }: Deps, caller: Caller) =>
+  tasks.listAgents.execute(new ListAgentsQuery(caller));
+
+import { toAction } from "../src/core/engine/tool-call/bus-tools.ts";
 import { systemClock } from "./clock.ts";
 import { gitRepo } from "./git.ts";
 import { hostPorts } from "./ports.ts";
 import { prolog } from "./prolog.ts";
+import { taskWorkspace } from "./support/task-workspace.ts";
+import { withTasks } from "./support/tasks.ts";
 
 let root: string;
-let store: SqliteStore;
+let store: SqliteDatabase;
 let agentsDir: string;
 let worktreesDir: string;
 
@@ -73,7 +91,7 @@ beforeEach(() => {
     ].join("\n"),
   );
   writeAgent("writer", 'model: w\naccepts_tasks_from: ["*"]');
-  store = new SqliteStore(join(root, "agents.db"));
+  store = new SqliteDatabase(join(root, "agents.db"));
 });
 
 afterEach(() => {
@@ -81,14 +99,15 @@ afterEach(() => {
   rmSync(root, { recursive: true, force: true });
 });
 
-const deps = () => ({
-  clock: systemClock,
-  ids: systemIds,
-  store,
-  definitions: fsDefinitions(agentsDir),
-  workspace: hostPorts.workspace,
-  ...prolog(agentsDir),
-});
+const deps = () =>
+  withTasks({
+    clock: systemClock,
+    ids: systemIds,
+    store,
+    project: fsProject(agentsDir),
+    workspace: hostPorts.workspace,
+    ...prolog(agentsDir),
+  });
 const term = "external:term" as const;
 
 describe("taskWorkspace", () => {
@@ -193,7 +212,7 @@ describe("where the task's turn runs", () => {
       input: "Fix it.",
       workspace: repo,
     });
-    const dir = turnWorkdir(store, coder(), task.thread, worktreesDir);
+    const dir = turnWorkdir(store.tasks, coder(), task.thread, worktreesDir);
     expect(dir).toBe(join(worktreesDir, `coder@task@${task.id}`));
     expect(git(repo, "worktree", "list")).toContain(dir);
     expect(git(dir, "branch", "--show-current")).toBe(
@@ -201,14 +220,18 @@ describe("where the task's turn runs", () => {
     );
 
     // A static agent's other threads keep its one shared worktree (ADR 0024).
-    const shared = turnWorkdir(store, coder(), "t1", worktreesDir);
+    const shared = turnWorkdir(store.tasks, coder(), "t1", worktreesDir);
     expect(shared).toBe(join(worktreesDir, "coder"));
     expect(git(join(root, "repos", "default"), "worktree", "list")).toContain(
       shared,
     );
 
     // Cleanup looks at the task's repo.
-    const instances = listInstances({ store, agentsDir, worktreesDir });
+    const instances = await listInstances({
+      store,
+      specs: fsProject(agentsDir).agents.all(),
+      worktreesDir,
+    });
     expect(instances).toMatchObject([
       { thread: task.thread, workspace: repo, ahead: 0, dirty: false },
     ]);
@@ -216,7 +239,7 @@ describe("where the task's turn runs", () => {
 
   it("fails clearly for an agent with no default outside a task", () => {
     const spec = new Agent({ dir: join(agentsDir, "repo-only") }).load();
-    expect(() => turnWorkdir(store, spec, "t1", worktreesDir)).toThrow(
+    expect(() => turnWorkdir(store.tasks, spec, "t1", worktreesDir)).toThrow(
       /has no default workspace/,
     );
   });

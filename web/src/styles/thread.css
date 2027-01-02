@@ -72,6 +72,15 @@ main.thread {
 .needs-banner .btn {
   flex: none;
 }
+.answer-changed {
+  margin: 0 0 var(--s-2);
+  color: var(--warn);
+}
+.whole-note {
+  flex: none;
+  margin: 0;
+  padding: var(--s-2) var(--s-4);
+}
 .more-chip {
   flex: none;
   padding: 1px var(--s-2);
@@ -232,6 +241,13 @@ main.thread {
   padding: 8px 12px 10px;
   background: var(--surface);
   border: 1px solid var(--line);
+  /* A long URL wraps. Not `anywhere`: that also shrinks table cells into
+     broken words. */
+  overflow-wrap: break-word;
+}
+.bubble table {
+  display: block;
+  overflow-x: auto;
 }
 .bubble.mine {
   align-self: flex-end;
@@ -352,10 +368,6 @@ main.thread {
 .post {
   border-top: 1px solid var(--line);
   padding: 12px 20px 14px;
-}
-.post .error {
-  margin: 0 0 8px;
-  font-size: 13px;
 }
 .post-row {
   display: flex;

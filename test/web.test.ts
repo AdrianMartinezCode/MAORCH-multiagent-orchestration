@@ -3,11 +3,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { createApp } from "../src/adapters/http/app.ts";
-import { SqliteStore } from "../src/adapters/sqlite/sqlite-store.ts";
-import { systemIds } from "../src/adapters/system/ids.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
+import { systemIds } from "../src/adapters/out/system/ids.ts";
 import { systemClock } from "./clock.ts";
 import { prolog } from "./prolog.ts";
+import { createApp } from "./support/app.ts";
 
 const BASE = "http://127.0.0.1:7777";
 const COOKIE = { cookie: "token=t" };
@@ -15,7 +15,7 @@ const INDEX =
   '<!doctype html><script type="module" crossorigin src="/assets/index-abc.js"></script>';
 
 let root: string;
-let store: SqliteStore;
+let store: SqliteDatabase;
 let app: Hono;
 
 const appWith = (webDir: string) =>
@@ -32,7 +32,7 @@ const appWith = (webDir: string) =>
 
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "web-test-"));
-  store = new SqliteStore(join(root, "agents.db"));
+  store = new SqliteDatabase(join(root, "agents.db"));
   const web = join(root, "web");
   mkdirSync(join(web, "assets"), { recursive: true });
   writeFileSync(join(web, "index.html"), INDEX);
@@ -103,12 +103,21 @@ describe("the built page", () => {
       "/agents/lead",
       "/db/tasks",
       "/workflows/dev-change",
+      "/plugins",
+      "/plugins/faulty",
       "/threads",
       "/tasks",
       "/workflows",
       "/agents",
       "/metrics",
+      "/evals",
+      "/evals/table",
+      "/teams/dev",
       "/db",
+      "/gate",
+      "/gate/decisions",
+      "/gate/decisions/12",
+      "/gate/rules/agent%3Abuilder",
     ]) {
       const res = await app.request(`${BASE}${path}`, { headers: COOKIE });
       expect(res.status, path).toBe(200);
@@ -118,6 +127,14 @@ describe("the built page", () => {
       expect(csp, path).toContain("default-src 'none'");
       expect(csp, path).toContain("script-src 'self'");
       expect(csp, path).not.toMatch(/unsafe-(inline|eval)/);
+    }
+  });
+
+  it("serves index.html at /memory, with and without a query", async () => {
+    for (const path of ["/memory", "/memory?project=my-app"]) {
+      const res = await app.request(`${BASE}${path}`, { headers: COOKIE });
+      expect(res.status, path).toBe(200);
+      expect(await res.text(), path).toBe(INDEX);
     }
   });
 

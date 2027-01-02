@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { classify, retryAfterMs } from "../src/core/domain/models/errors.ts";
+import { Health } from "../src/adapters/out/models/catalog-model-gateway.factory.ts";
+import {
+  classify,
+  retryAfterMs,
+} from "../src/core/model/domain/model/model-error.ts";
 import {
   BACKOFF_BASE_MS,
   BACKOFF_MAX_MS,
-  Health,
-} from "../src/core/domain/models/health.ts";
+} from "../src/core/model/domain/model/model-health.ts";
 
 const httpError = (status: number, message = "err", headers = {}) =>
   Object.assign(new Error(message), { status, headers });

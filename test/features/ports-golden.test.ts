@@ -5,19 +5,21 @@
 // generated ids are masked, so the file must stay the same after every step of
 // the phase. GOLDEN_RECORD=1 rewrites test/features/ports-golden.json (then
 // run pnpm format); otherwise any difference fails.
+
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { afterEach, describe, it } from "vitest";
-import { createApp } from "../../src/adapters/http/app.ts";
-import { EventBus } from "../../src/adapters/memory/event-bus.ts";
-import { systemIds } from "../../src/adapters/system/ids.ts";
-import { recordTaskToolCalls } from "../../src/core/app/tasks.ts";
-import type { LiveEvent } from "../../src/core/domain/events.ts";
-import type { LogRow } from "../../src/ports/store/log.ts";
+import { EventBus } from "../../src/adapters/out/memory/event-bus.ts";
+import { systemIds } from "../../src/adapters/out/system/ids.ts";
+import type { LogRow } from "../../src/core/gate/domain/model/log-row.ts";
+import type { LiveEvent } from "../../src/core/shared/live-event.ts";
 import { systemClock } from "../clock.ts";
 import { Harness, text, toolCall } from "../harness.ts";
+import { createApp } from "../support/app.ts";
+import { addExternal } from "../support/externals.ts";
+import { recordToolCalls } from "../support/tasks.ts";
 import { golden, Masker } from "./golden.ts";
 import { TasksWorld } from "./tasks-golden-helpers.ts";
 
@@ -34,7 +36,7 @@ function nameCallIds<T>(value: T): T {
 }
 
 /**
- * The log rows by kind. `store.log()` orders rows by time, and rows written in
+ * The log rows by kind. `store.logReader.read()` orders rows by time, and rows written in
  * the same millisecond have no fixed order between kinds (nor between turns),
  * so each kind keeps its own order and turns follow their messages.
  */
@@ -94,7 +96,7 @@ describe("ports golden (before phase 5)", () => {
         "---\naccepts_tasks_from: [planner]\n",
       ),
     );
-    recordTaskToolCalls(h.store, events);
+    recordToolCalls(h.store, events);
     h.fromHuman("planner", "plan the post");
     const run = await runner.runUntilIdle();
 
@@ -109,7 +111,7 @@ describe("ports golden (before phase 5)", () => {
         run,
         outcomes,
         live,
-        log: byKind(store.log({ limit: 1000 })),
+        log: byKind(store.logReader.read({ limit: 1000 })),
         threads: store.threads().sort((a, b) => a.id.localeCompare(b.id)),
         tasks,
         queued: store.queuedCounts(),
@@ -131,7 +133,7 @@ describe("ports golden (before phase 5)", () => {
       ...world.rules,
       gate: world.gate,
     });
-    const token = world.store.externals.add("term").token;
+    const token = addExternal(world.store.externals, "term").token;
     const client = new Client({ name: "ports-golden", version: "0" });
     await client.connect(
       new StreamableHTTPClientTransport(
@@ -155,7 +157,7 @@ describe("ports golden (before phase 5)", () => {
         gate: world.gateLog,
         audit: world.storeAudit,
         tasks: world.allTasks(),
-        log: byKind(world.store.log({ limit: 1000 })),
+        log: byKind(world.store.logReader.read({ limit: 1000 })),
       }),
     );
   });

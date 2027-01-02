@@ -4,33 +4,39 @@
 // (then run pnpm format); otherwise any difference fails. The adapter below
 // is the only part later commits may change: it names where each entry point
 // lives.
+
 import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, it } from "vitest";
-import { FsAgent as Agent } from "../../src/adapters/definitions/agents.ts";
-import { createApp } from "../../src/adapters/http/app.ts";
-import { systemIds } from "../../src/adapters/system/ids.ts";
-import { type ActContext, runTool } from "../../src/core/app/act.ts";
-import { newEffectSink } from "../../src/core/app/chain/run.ts";
-import { agentToolSpecs } from "../../src/core/app/tools.ts";
-import { type OpenTurn, TurnRegistry } from "../../src/core/app/turns.ts";
-import type { GateResult } from "../../src/core/domain/types.ts";
+import { FsAgentFolderReader as Agent } from "../../src/adapters/out/definitions/fs-agent-folder.reader.ts";
+import { systemIds } from "../../src/adapters/out/system/ids.ts";
+import { OpenTurnRegistry } from "../../src/core/engine/open-turn.registry.ts";
+import type { OpenTurn } from "../../src/core/engine/open-turn.ts";
+import { agentToolSpecs } from "../../src/core/engine/tool-call/bus-tools.ts";
+import { runTool } from "../../src/core/engine/tool-call/run-tool.ts";
+import { newEffectSink } from "../../src/core/engine/tool-call/tool-call-chain.ts";
+import type { ToolCallContext } from "../../src/core/engine/tool-call/tool-call-context.ts";
+import type { GateResult } from "../../src/core/gate/domain/model/gate-result.ts";
 import { main } from "../../src/main/cli-main.ts";
-import type { Store } from "../../src/ports/store/store.ts";
+import type { Repositories } from "../../src/main/repositories.ts";
 import { ALLOW, ASK, DENY, World } from "../chain/world.ts";
 import { systemClock } from "../clock.ts";
 import { prolog } from "../prolog.ts";
+import { createApp } from "../support/app.ts";
+import { addExternal } from "../support/externals.ts";
+import { seedQuestion } from "../support/seed-question.ts";
+import { moveTask, seedTask } from "../support/seed-task.ts";
 import { golden, Masker } from "./golden.ts";
 
 // --- adapter: where each entry point lives ---------------------------------
 /** The questions a native call holds until its turn commits. */
-const heldByCall = (ctx: ActContext) => ctx.questions;
+const heldByCall = (ctx: ToolCallContext) => ctx.questions;
 /** The questions a Claude Code turn holds until it commits. */
 const heldByTurn = (turn: OpenTurn) => turn.questions;
 /** The stored questions. */
-const questionsOf = (store: Store) => store.questions;
+const questionsOf = (store: Repositories) => store.questions;
 // ---------------------------------------------------------------------------
 
 const BASE = "http://127.0.0.1:7777";
@@ -75,7 +81,7 @@ const lead = () =>
 
 /** A pending question `id` from `agent`, asked by a turn in `thread`. */
 function ask(id: string, thread: string, extra: object = {}, agent = "lead") {
-  return questionsOf(w.store).add({
+  return seedQuestion(questionsOf(w.store), {
     id,
     agent,
     thread,
@@ -89,8 +95,13 @@ function ask(id: string, thread: string, extra: object = {}, agent = "lead") {
 
 /** A task in `task:<id>`, working (or as `states` take it). */
 function task(id: string, by: string, agent = "lead", states = ["working"]) {
-  w.store.tasks.create({ id, agent, requestedBy: by, input: "Draft the docs" });
-  for (const s of states) w.store.tasks.setState(id, s as "working");
+  seedTask(w.store.tasks, {
+    id,
+    agent,
+    requestedBy: by,
+    input: "Draft the docs",
+  });
+  for (const s of states) moveTask(w.store.tasks, id, s as "working");
 }
 
 async function cli(...args: string[]) {
@@ -182,13 +193,15 @@ describe("questions golden (before feature modules phase 4)", () => {
     const audit: Parameters<World["auditedStore"]>[0] = [];
     let result: GateResult = ALLOW;
     const gateActions: unknown[] = [];
-    const turns = new TurnRegistry(systemIds);
+    const turns = new OpenTurnRegistry(systemIds);
     const hono = app({
       store: w.auditedStore(audit),
       turns,
-      gate: async (input: { action: unknown }) => {
-        gateActions.push(input.action);
-        return result;
+      gate: {
+        decide: async (input: { action: unknown }) => {
+          gateActions.push(input.action);
+          return result;
+        },
       },
     });
     const turn = turns.open({
@@ -359,7 +372,7 @@ describe("questions golden (before feature modules phase 4)", () => {
     const client = await mcp(
       hono,
       "/mcp/external",
-      w.store.externals.add("term").token,
+      addExternal(w.store.externals, "term").token,
     );
     const call = async (name: string, args: Record<string, unknown> = {}) => {
       const res = await client.callTool({ name, arguments: args });
@@ -369,7 +382,7 @@ describe("questions golden (before feature modules phase 4)", () => {
     const id = "t_ext00001";
     task(id, "external:term", "writer");
     check("external.subscribe", await call("subscribe", { target: id }));
-    w.store.tasks.setState(id, "input-required", { question: "Which file?" });
+    moveTask(w.store.tasks, id, "input-required", { question: "Which file?" });
     ask("q_ext", `task:${id}`, { question: "Deploy now?" }, "writer");
     check("external.listSubscriptions", await call("list_subscriptions"));
     check("external.readNotices", await call("read_notices"));

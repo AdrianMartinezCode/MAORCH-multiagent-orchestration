@@ -33,8 +33,38 @@ describe("parseRoute", () => {
     expect(parseRoute("/nope/x")).toEqual({ view: "threads", id: null });
   });
 
+  it("reads the gate's tab and its third part", () => {
+    expect(parseRoute("/gate")).toEqual({ view: "gate", id: null });
+    expect(parseRoute("/gate/decisions/12", "?node=7")).toEqual({
+      view: "gate",
+      id: "decisions",
+      sub: "12",
+      query: { node: "7" },
+    });
+    expect(parseRoute("/gate/rules/agent%3Abuilder")).toEqual({
+      view: "gate",
+      id: "rules",
+      sub: "agent:builder",
+    });
+  });
+
+  it("writes the gate's address back", () => {
+    const r: Route = { view: "gate", id: "rules", sub: "agent:builder" };
+    expect(formatRoute(r)).toBe("/gate/rules/agent%3Abuilder");
+    expect(parseRoute(formatRoute(r))).toEqual(r);
+  });
+
   it("reads /metrics", () => {
     expect(parseRoute("/metrics")).toEqual({ view: "metrics", id: null });
+  });
+
+  it("reads /memory with its query", () => {
+    expect(parseRoute("/memory")).toEqual({ view: "memory", id: null });
+    expect(parseRoute("/memory", "?project=my-app")).toEqual({
+      view: "memory",
+      id: null,
+      query: { project: "my-app" },
+    });
   });
 
   it("reads the query string into query", () => {
@@ -97,6 +127,13 @@ describe("formatRoute", () => {
     expect(parseRoute(path, search ? `?${search}` : "")).toEqual(r);
   });
 
+  it("writes /memory, with its query when there is one", () => {
+    expect(formatRoute({ view: "memory", id: null })).toBe("/memory");
+    expect(
+      formatRoute({ view: "memory", id: null, query: { project: "my-app" } }),
+    ).toBe("/memory?project=my-app");
+  });
+
   it("round-trips every view", () => {
     const routes: Route[] = [
       { view: "threads", id: "a/b" },
@@ -108,5 +145,27 @@ describe("formatRoute", () => {
       { view: "metrics", id: null },
     ];
     for (const r of routes) expect(parseRoute(formatRoute(r))).toEqual(r);
+  });
+
+  it("writes /plugins and /plugins/<registered id>", () => {
+    expect(formatRoute({ view: "plugins", id: null })).toBe("/plugins");
+    expect(formatRoute({ view: "plugins", id: "faulty" })).toBe(
+      "/plugins/faulty",
+    );
+    expect(parseRoute("/plugins/video")).toEqual({
+      view: "plugins",
+      id: "video",
+    });
+    expect(parseRoute("/plugins")).toEqual({ view: "plugins", id: null });
+  });
+
+  it("round-trips the memory view with and without a query", () => {
+    for (const r of [
+      { view: "memory", id: null },
+      { view: "memory", id: null, query: { project: "my-app" } },
+    ] as Route[]) {
+      const [path = "", search = ""] = formatRoute(r).split("?");
+      expect(parseRoute(path, search ? `?${search}` : "")).toEqual(r);
+    }
   });
 });

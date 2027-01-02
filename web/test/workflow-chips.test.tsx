@@ -121,7 +121,8 @@ describe("Agents view: attachments", () => {
   it("check 28: a team and agents in no workflow show no chip", () => {
     board();
     const ml = screen.getByRole("region", { name: "Team ml" });
-    expect(within(ml).queryByRole("link")).toBeNull();
+    // The team's own heading is a link now (to its drawer); no workflow chip is.
+    expect(within(ml).queryByRole("link", { name: /^Workflow/ })).toBeNull();
     const researcher = screen.getByRole("article", { name: "researcher" });
     expect(within(researcher).queryByRole("link")).toBeNull();
     expect(within(researcher).queryByText(/dev-change/)).toBeNull();
@@ -158,6 +159,7 @@ describe("agent details drawer", () => {
       live: [],
       approvals: [],
       instances: [],
+      instancesTotal: 0,
       turns: [],
     } as never);
     vi.spyOn(api, "tasks").mockResolvedValue([]);

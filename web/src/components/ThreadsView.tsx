@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { ChatItem, Pair } from "../chat.ts";
 import type { useActions } from "../hooks/useActions.ts";
-import type { UiState } from "../model.ts";
+import { partial, type UiState } from "../model.ts";
 import type { LiveUse } from "../selectors.ts";
 import { entryState, listEntries } from "../thread-list.ts";
 import type { Timeline } from "../timeline.ts";
@@ -30,8 +30,9 @@ type Props = {
   onFlow: (open: boolean) => void;
   chat: ChatItem[];
   actions: ReturnType<typeof useActions>;
-  error: string;
   onError: (e: unknown) => void;
+  /** Reads the open thread again after that failed. */
+  onRetryThread: () => void;
   side: Side;
   onSide: (side: Side) => void;
   onOpenPair: (pair: Pair) => void;
@@ -51,10 +52,55 @@ function threadInfo(state: UiState, summary: ThreadSummary): ThreadInfo {
     costUsd: summary.costUsd,
     budgetUsd: summary.budgetUsd,
     messages: summary.messages,
-    startedAt: e?.startedAt,
+    // From part of a thread it would be the wrong time.
+    startedAt: partial(state) ? undefined : e?.startedAt,
     workflow: summary.workflow,
     step: summary.step,
+    recipient: recipientOf(state, summary.id),
   };
+}
+
+/** Who the thread is with: the first message's recipient, a team by name (ADR 0096, 0154). */
+function recipientOf(state: UiState, thread: string): ThreadInfo["recipient"] {
+  const first = state.rows.find(
+    (r) => r.type === "message" && r.message.thread === thread,
+  );
+  if (first?.type !== "message") return undefined;
+  const { to, team } = first.message;
+  if (team) {
+    const name = state.teams.find((t) => t.id === team)?.name;
+    return { id: `team:${team}`, ...(name && { name }) };
+  }
+  const plugin = state.agents.find((a) => a.id === to)?.plugin;
+  return { id: to, ...(plugin && { plugin }) };
+}
+
+/** Says that the open thread is not all here yet, or could not be read. */
+function WholeNotice({
+  state,
+  onRetry,
+}: {
+  state: UiState;
+  onRetry: () => void;
+}) {
+  if (!partial(state)) return null;
+  const { whole, selected } = state;
+  if (whole?.thread === selected && whole.status === "failed") {
+    return (
+      <p className="whole-note run-error" role="alert">
+        Could not load the whole thread: {whole.why.replace(/\.?$/, ".")} Older
+        messages may be missing.{" "}
+        <button type="button" className="linkish" onClick={onRetry}>
+          Try again
+        </button>
+      </p>
+    );
+  }
+  return (
+    <p className="whole-note muted" role="status">
+      Loading the whole thread…
+    </p>
+  );
 }
 
 /**
@@ -95,7 +141,10 @@ export function ThreadsView(p: Props) {
           {...(p.actions.busy && { onStop: p.actions.stop })}
         />
         <NeedsYouBanner questions={questions} approvals={approvals} />
+        <WholeNotice state={state} onRetry={p.onRetryThread} />
         <Transcript
+          // Scroll position and the "new" count belong to one thread.
+          key={`chat/${state.selected ?? "new"}`}
           state={state}
           items={p.chat}
           onOpen={p.onOpenPair}
@@ -107,7 +156,6 @@ export function ThreadsView(p: Props) {
         <PostForm
           key={`${state.selected ?? "new"}${side?.kind === "pair" ? `/${side.pair.a}/${side.pair.b}` : ""}`}
           state={state}
-          error={p.error}
           pair={side?.kind === "pair" ? side.pair : null}
           onPost={p.actions.post}
           onError={p.onError}

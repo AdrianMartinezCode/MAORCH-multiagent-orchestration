@@ -1,0 +1,863 @@
+{
+  "GET /api/agents :: every agent": {
+    "body": [
+      {
+        "acceptsTasksFrom": ["lead"],
+        "canMessage": ["lead"],
+        "handsTasksTo": ["builder", "lead", "researcher"],
+        "id": "architect",
+        "model": "opus",
+        "name": "Architect",
+        "pending": 0,
+        "queued": 0,
+        "reaches": ["lead", "researcher"],
+        "route": "claude-code",
+        "running": 0,
+        "state": "idle",
+        "team": "dev",
+        "teamRole": "member"
+      },
+      {
+        "acceptsTasksFrom": ["*"],
+        "canMessage": [],
+        "handsTasksTo": ["lead", "researcher"],
+        "id": "builder",
+        "model": "sonnet",
+        "name": "Builder",
+        "pending": 1,
+        "queued": 0,
+        "reaches": [],
+        "route": "claude-code",
+        "running": 0,
+        "state": "waiting",
+        "team": "dev",
+        "teamRole": "member",
+        "workflows": [
+          {
+            "name": "adaptive-change",
+            "steps": ["build"]
+          },
+          {
+            "name": "verify-change",
+            "steps": ["make"]
+          }
+        ]
+      },
+      {
+        "acceptsTasksFrom": ["*"],
+        "canMessage": ["researcher", "architect"],
+        "handsTasksTo": [
+          "architect",
+          "builder",
+          "planner",
+          "researcher",
+          "reviewer"
+        ],
+        "id": "lead",
+        "model": "opus",
+        "name": "Lead",
+        "pending": 1,
+        "queued": 0,
+        "reaches": ["architect", "researcher"],
+        "route": "claude-code",
+        "running": 0,
+        "state": "waiting",
+        "team": "dev",
+        "teamRole": "lead"
+      },
+      {
+        "acceptsTasksFrom": ["lead"],
+        "canMessage": [],
+        "handsTasksTo": ["builder", "lead", "researcher"],
+        "id": "planner",
+        "model": "sonnet",
+        "name": "Planner",
+        "pending": 0,
+        "queued": 0,
+        "reaches": [],
+        "route": "claude-code",
+        "running": 0,
+        "state": "idle",
+        "team": "dev",
+        "teamRole": "member"
+      },
+      {
+        "acceptsTasksFrom": ["*"],
+        "canMessage": ["lead", "architect"],
+        "handsTasksTo": ["builder", "lead", "reviewer"],
+        "id": "researcher",
+        "model": "sonnet",
+        "name": "Researcher",
+        "pending": 0,
+        "queued": 0,
+        "reaches": ["architect", "lead"],
+        "route": "claude-code",
+        "running": 0,
+        "state": "idle"
+      },
+      {
+        "acceptsTasksFrom": ["lead", "researcher"],
+        "canMessage": ["lead"],
+        "handsTasksTo": ["builder", "lead", "researcher"],
+        "id": "reviewer",
+        "model": "groq-oss",
+        "modelKind": "model",
+        "name": "Reviewer",
+        "pending": 0,
+        "queued": 0,
+        "reaches": ["architect", "lead", "researcher"],
+        "route": "provider",
+        "running": 0,
+        "state": "idle",
+        "team": "dev",
+        "teamRole": "member",
+        "workflows": [
+          {
+            "name": "verify-change",
+            "steps": ["review"]
+          }
+        ]
+      },
+      {
+        "acceptsTasksFrom": [],
+        "canMessage": ["audio.reviewer"],
+        "handsTasksTo": ["builder", "lead", "researcher"],
+        "id": "audio.mixer",
+        "model": "sonnet",
+        "name": "Mixer",
+        "pending": 0,
+        "plugin": "audio",
+        "queued": 0,
+        "reaches": ["audio.reviewer"],
+        "route": "claude-code",
+        "running": 0,
+        "state": "idle",
+        "team": "audio.dev",
+        "teamRole": "lead"
+      },
+      {
+        "acceptsTasksFrom": [],
+        "canMessage": [],
+        "handsTasksTo": ["builder", "lead", "researcher"],
+        "id": "audio.reviewer",
+        "model": "sonnet",
+        "name": "Reviewer",
+        "pending": 0,
+        "plugin": "audio",
+        "queued": 0,
+        "reaches": [],
+        "route": "claude-code",
+        "running": 0,
+        "state": "idle",
+        "team": "audio.dev",
+        "teamRole": "member"
+      },
+      {
+        "acceptsTasksFrom": [],
+        "canMessage": [],
+        "handsTasksTo": ["builder", "lead", "researcher"],
+        "id": "video.editor",
+        "model": "sonnet",
+        "name": "Editor",
+        "pending": 0,
+        "plugin": "video",
+        "queued": 0,
+        "reaches": [],
+        "route": "claude-code",
+        "running": 0,
+        "state": "idle"
+      },
+      {
+        "error": "<repo>/test/fixtures/plugins/video/.agentbus/agents/encoder/agent.md: \"runner\" its code is not trusted: run `plugins trust video` after reading it",
+        "id": "video.encoder",
+        "pending": 0,
+        "plugin": "video",
+        "queued": 0,
+        "running": 0,
+        "state": "idle"
+      },
+      {
+        "error": "<repo>/test/fixtures/plugins/broken/.agentbus/agents/overseer/agent.md: \"manages_tasks\" is not allowed in plugin 'broken': it acts on the whole server",
+        "id": "broken.overseer",
+        "pending": 0,
+        "plugin": "broken",
+        "queued": 0,
+        "running": 0,
+        "state": "idle"
+      }
+    ],
+    "status": 200
+  },
+  "GET /api/agents :: no token": {
+    "body": {
+      "error": "missing or bad token"
+    },
+    "status": 401
+  },
+  "GET /api/agents/:id :: builder": {
+    "body": {
+      "approvals": [
+        {
+          "action": "tool:Bash",
+          "agent": "builder",
+          "args": {
+            "command": "git push -u origin fix/greet-typo"
+          },
+          "createdAt": "2026-12-21T12:00:09.000Z",
+          "id": "<id0>",
+          "key": "tool:Bash git push",
+          "messageId": "<uuid0>",
+          "rule": "tainted_thread/1",
+          "status": "pending",
+          "thread": "t-demo-code"
+        }
+      ],
+      "definition": {
+        "frontmatter": {
+          "acceptsTasksFrom": ["*"],
+          "bash": ["git status", "git diff", "git push", "pnpm test"],
+          "canMessage": [],
+          "description": "Implements a change on its own branch.",
+          "evalProfile": "coder",
+          "id": "builder",
+          "kind": "instantiated",
+          "maxBudgetUsd": 6,
+          "maxConcurrentTasks": 2,
+          "model": "sonnet",
+          "name": "Builder",
+          "route": "claude-code",
+          "runner": "claude-sdk",
+          "subagentDefs": [
+            {
+              "description": "Writes tests first.",
+              "name": "test-writer",
+              "prompt": "Write tests.",
+              "tools": ["Read", "Edit"]
+            }
+          ],
+          "subagents": true,
+          "team": "dev",
+          "teamContext": "## Your team\nYou are in Software development (`team:dev`); its lead is `lead`.",
+          "teamRole": "member",
+          "web": false,
+          "workflows": [
+            {
+              "description": "Builds a change and checks it until it passes.",
+              "dir": "<root>/workflows/verify-change",
+              "inPrompt": false,
+              "kind": "verification-loop",
+              "name": "verify-change",
+              "owner": "shared"
+            },
+            {
+              "description": "Takes a change to a reviewed branch with a plan sized to it.",
+              "dir": "<root>/workflows/adaptive-change",
+              "inPrompt": false,
+              "kind": "adaptive",
+              "name": "adaptive-change",
+              "owner": "shared"
+            }
+          ],
+          "workspace": "<root>",
+          "workspaces": ["<root>/home"]
+        },
+        "soul": "",
+        "systemPrompt": "You build.",
+        "user": ""
+      },
+      "id": "builder",
+      "instances": [],
+      "instancesTotal": 0,
+      "live": [],
+      "memory": {
+        "dir": "<root>/data/memory/builder",
+        "projects": [
+          {
+            "key": "my-app",
+            "path": "/home/demo/work/my-app",
+            "topics": [
+              {
+                "always": false,
+                "description": "installing and running locally",
+                "modified": "2026-12-01T10:00:00.000Z",
+                "name": "setup",
+                "notes": ["Use pnpm, not npm.", "Vite dev server on 5173."],
+                "readOnly": false
+              }
+            ]
+          },
+          {
+            "key": "my-app-3a2623",
+            "path": "/home/demo/forks/my-app",
+            "topics": [
+              {
+                "always": false,
+                "description": "installing and running locally",
+                "modified": "2026-12-01T10:00:00.000Z",
+                "name": "setup",
+                "notes": ["This fork pins Node 20."],
+                "readOnly": false
+              }
+            ]
+          }
+        ],
+        "role": [
+          {
+            "always": false,
+            "description": "branches and commit messages",
+            "modified": "2026-12-01T10:00:00.000Z",
+            "name": "git",
+            "notes": ["Push only to claude/ branches; never force."],
+            "readOnly": false
+          },
+          {
+            "always": true,
+            "description": "how to run and trust the checks",
+            "modified": "2026-12-01T10:00:00.000Z",
+            "name": "testing",
+            "notes": [
+              "Run the single test file first, then the full suite before a commit.",
+              "A red test is information: report it, never skip it."
+            ],
+            "readOnly": false
+          }
+        ]
+      },
+      "pending": [],
+      "rules": {
+        "facts": [
+          "team(dev)",
+          "team_member(dev, builder)",
+          "agent(builder)",
+          "route(builder, claude_code)",
+          "kind(builder, instantiated)",
+          "accepts_tasks_from(builder, *)",
+          "workspace_root(builder, <root>)",
+          "workspace_root(builder, <root>/home)",
+          {
+            "<more>": 9,
+            "<digest>": "498ca5dab2ea83fd"
+          }
+        ],
+        "files": ["<rule files>"],
+        "reaches": []
+      },
+      "sessions": [],
+      "turns": [
+        {
+          "at": "2026-12-21T12:00:09.000Z",
+          "audit": [
+            {
+              "action": "tool:Bash",
+              "agent": "builder",
+              "args": {
+                "command": "git switch -c fix/greet-typo && git commit -am 'Fix greeting typo'"
+              },
+              "decision": "allow",
+              "messageId": "<uuid0>",
+              "rule": "bash_allowed/2"
+            },
+            {
+              "action": "tool:Bash",
+              "agent": "builder",
+              "args": {
+                "command": "git push -u origin fix/greet-typo"
+              },
+              "decision": "ask",
+              "messageId": "<uuid0>",
+              "rule": "tainted_thread/1"
+            }
+          ],
+          "from": "human",
+          "messageId": "<uuid0>",
+          "metrics": {
+            "cachedTokens": 22400,
+            "contextTokens": 22400,
+            "contextWindow": 1000000,
+            "costUsd": 0.03,
+            "cpuSeconds": 1.8,
+            "durationMs": 9000,
+            "inputTokens": 2240,
+            "outputTokens": 560,
+            "peakRssBytes": 230000000,
+            "rssBytes": 210000000
+          },
+          "output": "Committed on `fix/greet-typo`. The push needs your approval; I'll push once it's approved.",
+          "stepCount": 2,
+          "thread": "t-demo-code",
+          "trigger": "Now push it to a new branch."
+        },
+        {
+          "at": "2026-12-21T12:00:07.000Z",
+          "audit": [
+            {
+              "action": "tool:Read",
+              "agent": "builder",
+              "args": {
+                "file_path": "greet.js"
+              },
+              "decision": "allow",
+              "messageId": "<uuid1>",
+              "rule": "read_only_tool/1"
+            },
+            {
+              "action": "tool:Edit",
+              "agent": "builder",
+              "args": {
+                "file_path": "greet.js"
+              },
+              "decision": "allow",
+              "messageId": "<uuid1>",
+              "rule": "edit_in_workspace/2"
+            },
+            {
+              "action": "tool:Bash",
+              "agent": "builder",
+              "args": {
+                "command": "pnpm test"
+              },
+              "decision": "allow",
+              "messageId": "<uuid1>",
+              "rule": "bash_allowed/2"
+            }
+          ],
+          "from": "human",
+          "messageId": "<uuid1>",
+          "metrics": {
+            "cachedTokens": 19900,
+            "contextTokens": 19900,
+            "contextWindow": 1000000,
+            "costUsd": 0.04,
+            "cpuSeconds": 2.4,
+            "durationMs": 12000,
+            "inputTokens": 1990,
+            "outputTokens": 498,
+            "peakRssBytes": 230000000,
+            "rssBytes": 210000000
+          },
+          "output": "Fixed `Helo` → `Hello` in greet.js. Tests pass (3/3).",
+          "stepCount": 5,
+          "thread": "t-demo-code",
+          "trigger": "Fix the typo in `greet.js` and run the tests."
+        }
+      ],
+      "workflows": ["adaptive-change", "verify-change"]
+    },
+    "status": 200
+  },
+  "GET /api/agents/:id :: lead": {
+    "body": {
+      "approvals": [],
+      "definition": {
+        "frontmatter": {
+          "acceptsTasksFrom": ["*"],
+          "bash": [],
+          "canMessage": ["researcher", "architect"],
+          "description": "Plans the work and hands it to members.",
+          "id": "lead",
+          "maxBudgetUsd": 14,
+          "model": "opus",
+          "name": "Lead",
+          "route": "claude-code",
+          "runner": "claude-sdk",
+          "team": "dev",
+          "teamContext": "## Your team: Software development (team:dev)\nYou lead this team: what is addressed to `team:dev` comes to you. Hand each step to a member with create_task.\n\nThe lead delegates.\n\nMembers:\n- `architect`: Writes specs.\n- `builder`: Implements a change on its own branch.\n- `reviewer`: Reviews a branch.\n- `planner`: Sizes a change.",
+          "teamRole": "lead",
+          "web": false,
+          "workflowContext": "## Workflows\n- `verify-change`: Builds a change and checks it until it passes.\n- `adaptive-change`: Takes a change to a reviewed branch with a plan sized to it.\nRead a workflow's router with read_workflow(name) before you start it, then read only the file you need.",
+          "workflows": [
+            {
+              "description": "Builds a change and checks it until it passes.",
+              "dir": "<root>/workflows/verify-change",
+              "inPrompt": true,
+              "kind": "verification-loop",
+              "name": "verify-change",
+              "owner": "shared"
+            },
+            {
+              "description": "Takes a change to a reviewed branch with a plan sized to it.",
+              "dir": "<root>/workflows/adaptive-change",
+              "inPrompt": true,
+              "kind": "adaptive",
+              "name": "adaptive-change",
+              "owner": "shared"
+            }
+          ],
+          "workspace": "<root>"
+        },
+        "soul": "",
+        "systemPrompt": "You lead.",
+        "user": ""
+      },
+      "id": "lead",
+      "instances": [],
+      "instancesTotal": 0,
+      "live": [],
+      "memory": {
+        "dir": "<root>/data/memory/lead",
+        "projects": [],
+        "role": []
+      },
+      "pending": [],
+      "rules": {
+        "facts": [
+          "team(dev)",
+          "team_member(dev, lead)",
+          "team_lead(dev, lead)",
+          "agent(lead)",
+          "route(lead, claude_code)",
+          "kind(lead, static)",
+          "can_message(lead, researcher)",
+          "can_message(lead, architect)",
+          {
+            "<more>": 5,
+            "<digest>": "0120e29b48495e85"
+          }
+        ],
+        "files": ["<rule files>"],
+        "reaches": ["architect", "researcher"]
+      },
+      "sessions": [],
+      "turns": [
+        {
+          "at": "2026-12-21T12:00:12.000Z",
+          "audit": [],
+          "from": "human",
+          "messageId": "<uuid0>",
+          "metrics": {
+            "cachedTokens": 11200,
+            "contextTokens": 11200,
+            "contextWindow": 1000000,
+            "costUsd": 0.02,
+            "cpuSeconds": 0.8,
+            "durationMs": 4000,
+            "inputTokens": 1120,
+            "outputTokens": 280,
+            "peakRssBytes": 230000000,
+            "rssBytes": 210000000
+          },
+          "output": "On it: architect specs a `team` filter on `GET /api/tasks` and the Tasks view, then builder implements it.",
+          "stepCount": 0,
+          "thread": "t-demo-team",
+          "trigger": "Add a team filter to the task list."
+        },
+        {
+          "at": "2026-12-21T12:00:06.000Z",
+          "audit": [
+            {
+              "action": "ask_human",
+              "agent": "lead",
+              "args": {
+                "options": ["Build", "Revise the spec", "Keep as a draft"],
+                "question": "The spec is ready. Build it now?"
+              },
+              "decision": "allow",
+              "messageId": "<uuid1>",
+              "rule": "ask_human_any/0"
+            }
+          ],
+          "from": "architect",
+          "messageId": "<uuid1>",
+          "metrics": {
+            "cachedTokens": 16800,
+            "contextTokens": 16800,
+            "contextWindow": 1000000,
+            "costUsd": 0.02,
+            "cpuSeconds": 0.6,
+            "durationMs": 3000,
+            "inputTokens": 1680,
+            "outputTokens": 420,
+            "peakRssBytes": 230000000,
+            "rssBytes": 210000000
+          },
+          "output": "Here is the spec.",
+          "stepCount": 0,
+          "thread": "t-demo-plan",
+          "trigger": "## Spec: login rate limit\n\n**Goal**: after 5 failed logins in 15 minutes for an account or an IP, `POST /login` answers 429 with `Retry-After`.\n\n**Tests**\n- given 5 failures, when a 6th login comes, then 429\n- given a success, then the account's counter resets\n\n> Per account and per IP, delay before lockout."
+        },
+        {
+          "at": "2026-12-21T12:00:05.000Z",
+          "audit": [
+            {
+              "action": "send_message",
+              "agent": "lead",
+              "args": {
+                "body": "Facts:\n- limit per account and per IP\n- 5 failures in 15 minutes, then a growing delay",
+                "to": "architect"
+              },
+              "decision": "allow",
+              "messageId": "<uuid2>",
+              "rule": "can_message/2"
+            }
+          ],
+          "from": "researcher",
+          "messageId": "<uuid2>",
+          "metrics": {
+            "cachedTokens": 14100,
+            "contextTokens": 14100,
+            "contextWindow": 1000000,
+            "costUsd": 0.02,
+            "cpuSeconds": 0.6,
+            "durationMs": 3000,
+            "inputTokens": 1410,
+            "outputTokens": 353,
+            "peakRssBytes": 230000000,
+            "rssBytes": 210000000
+          },
+          "output": "Forwarded the facts to architect.",
+          "stepCount": 1,
+          "thread": "t-demo-plan",
+          "trigger": "1. Limit failed logins **per account**, not only per IP, so a botnet cannot spread attempts.\n2. A common default is **5 failures in 15 minutes**, then a growing delay rather than a hard lockout."
+        },
+        {
+          "at": "2026-12-21T12:00:03.000Z",
+          "audit": [
+            {
+              "action": "send_message",
+              "agent": "lead",
+              "args": {
+                "body": "Find the usual limits for failed logins (per account, per IP) and how they reset. Cite sources.",
+                "to": "researcher"
+              },
+              "decision": "allow",
+              "messageId": "<uuid3>",
+              "rule": "can_message/2"
+            },
+            {
+              "action": "send_message",
+              "agent": "lead",
+              "args": {
+                "body": "Write a spec for rate limiting `POST /login`. Facts will follow from researcher.",
+                "to": "architect"
+              },
+              "decision": "allow",
+              "messageId": "<uuid3>",
+              "rule": "can_message/2"
+            }
+          ],
+          "from": "human",
+          "messageId": "<uuid3>",
+          "metrics": {
+            "cachedTokens": 12400,
+            "contextTokens": 12400,
+            "contextWindow": 1000000,
+            "costUsd": 0.02,
+            "cpuSeconds": 0.8,
+            "durationMs": 4000,
+            "inputTokens": 1240,
+            "outputTokens": 310,
+            "peakRssBytes": 230000000,
+            "rssBytes": 210000000
+          },
+          "output": "I'll split this: researcher checks the usual limits, architect writes the spec once they're in.",
+          "stepCount": 2,
+          "thread": "t-demo-plan",
+          "trigger": "Plan **rate limiting** for the login endpoint. Ask research for the usual limits, then have architect write the spec."
+        }
+      ],
+      "workflows": ["adaptive-change", "verify-change"]
+    },
+    "status": 200
+  },
+  "GET /api/agents/:id :: plugin agent": {
+    "body": {
+      "approvals": [],
+      "definition": {
+        "frontmatter": {
+          "bash": ["ls", "git status"],
+          "canMessage": ["audio.reviewer"],
+          "description": "Changes the DSP code of the audio project and returns the diff. Use when a filter, gain or mix needs a change.",
+          "id": "audio.mixer",
+          "model": "sonnet",
+          "name": "Mixer",
+          "plugin": "audio",
+          "repoDir": "test/fixtures/plugins/audio",
+          "route": "claude-code",
+          "runner": "claude-sdk",
+          "serverRoot": "<root>",
+          "skills": [
+            {
+              "description": "How to change an equalizer band without clicking. Load it before touching filter code.",
+              "name": "shared:audio.eq",
+              "shared": true,
+              "sharedDir": "<repo>/test/fixtures/plugins/audio/.agentbus/shared"
+            }
+          ],
+          "team": "audio.dev",
+          "teamContext": "## Your team: Audio development (team:audio.dev)\nYou lead this team: what is addressed to `team:audio.dev` comes to you. Hand each step to a member with create_task.\n\nThe mixer makes the change; the reviewer checks it.\n\nMembers:\n- `audio.reviewer`: Reviews the mixer's changes and returns findings. Use after the mixer has changed audio code.",
+          "teamRole": "lead",
+          "web": false,
+          "workflowContext": "## Workflows\n- `audio.change`: Change audio code, then review it\nRead a workflow's router with read_workflow(name) before you start it, then read only the file you need.",
+          "workflows": [
+            {
+              "description": "Change audio code, then review it",
+              "dir": "test/fixtures/plugins/audio/.agentbus/workflows/change",
+              "inPrompt": true,
+              "name": "audio.change",
+              "owner": "shared"
+            }
+          ],
+          "workspace": "<repo>/test/fixtures/plugins/audio"
+        },
+        "soul": "# Soul: mixer\n\n**Stance.** Small changes you can hear and measure beat a rewrite. One band, one gain ramp, one commit; anything else goes in the report.\n\n**Voice.** Plain and brief. Say what changed, what you ran and what it printed.\n\n**When unsure.** Ask rather than guess a filter setting.",
+        "systemPrompt": "You are the mixer. You change the DSP code of the audio project.",
+        "user": ""
+      },
+      "id": "audio.mixer",
+      "instances": [],
+      "instancesTotal": 0,
+      "live": [],
+      "memory": {
+        "dir": "<root>/data/memory/audio.mixer",
+        "projects": [],
+        "role": [
+          {
+            "always": false,
+            "description": "how gain changes are made",
+            "modified": "2026-12-01T10:00:00.000Z",
+            "name": "gain",
+            "notes": ["Ramp gain over at least 10 ms; a step clicks."],
+            "readOnly": false
+          }
+        ]
+      },
+      "pending": [],
+      "rules": {
+        "facts": [
+          "team(audio.dev)",
+          "team_member(audio.dev, audio.mixer)",
+          "team_lead(audio.dev, audio.mixer)",
+          "plugin_repo(audio, <repo>/test/fixtures/plugins/audio)",
+          "agent(audio.mixer)",
+          "route(audio.mixer, claude_code)",
+          "kind(audio.mixer, static)",
+          "plugin_of(audio.mixer, audio)",
+          {
+            "<more>": 6,
+            "<digest>": "691441666768cdd8"
+          }
+        ],
+        "files": ["<rule files>"],
+        "reaches": ["audio.reviewer"]
+      },
+      "sessions": [],
+      "turns": [
+        {
+          "at": "2026-12-21T12:00:13.000Z",
+          "audit": [
+            {
+              "action": "tool:Edit",
+              "agent": "audio.mixer",
+              "args": {
+                "file_path": "gain.ts"
+              },
+              "decision": "allow",
+              "messageId": "<uuid0>",
+              "rule": "edit_in_workspace/2"
+            }
+          ],
+          "from": "human",
+          "messageId": "<uuid0>",
+          "metrics": {
+            "cachedTokens": 9800,
+            "contextTokens": 9800,
+            "contextWindow": 1000000,
+            "costUsd": 0.02,
+            "cpuSeconds": 0.8,
+            "durationMs": 4000,
+            "inputTokens": 980,
+            "outputTokens": 245,
+            "peakRssBytes": 230000000,
+            "rssBytes": 210000000
+          },
+          "output": "Added a 20 ms linear ramp in `gain.ts`; the clip edges no longer click.",
+          "stepCount": 1,
+          "thread": "t-demo-plugin",
+          "trigger": "Ramp the master gain over 20 ms when a clip starts."
+        }
+      ],
+      "workflows": ["audio.change"]
+    },
+    "status": 200
+  },
+  "GET /api/agents/:id :: unknown id": {
+    "body": {
+      "error": "no agent 'nobody'"
+    },
+    "status": 404
+  },
+  "GET /api/agents/:id/turns/:messageId/steps :: another agent's turn": {
+    "body": {
+      "error": "no such turn of this agent"
+    },
+    "status": 404
+  },
+  "GET /api/agents/:id/turns/:messageId/steps :: researcher's turn": {
+    "body": [
+      {
+        "calls": ["Agent"],
+        "kind": "model_call",
+        "round": 1,
+        "text": "I'll ask a research-worker subagent to check the guidance."
+      },
+      {
+        "args": {
+          "description": "Find login rate limit guidance",
+          "prompt": "Find primary guidance on limiting failed logins.",
+          "subagent_type": "research-worker"
+        },
+        "decision": {
+          "decision": "allow",
+          "rule": "subagent_allowed/1"
+        },
+        "id": "toolu_sub1",
+        "kind": "tool_call",
+        "name": "Agent",
+        "result": "OWASP: limit failed attempts per account, not only per IP; lock out or slow down after a few failures."
+      },
+      {
+        "calls": ["WebSearch"],
+        "kind": "model_call",
+        "parent": "toolu_sub1",
+        "round": 1,
+        "text": "Searching for the OWASP authentication cheat sheet."
+      },
+      {
+        "args": {
+          "query": "OWASP authentication cheat sheet failed login"
+        },
+        "decision": {
+          "decision": "allow",
+          "rule": "web_allowed/1"
+        },
+        "kind": "tool_call",
+        "name": "WebSearch",
+        "parent": "toolu_sub1"
+      },
+      {
+        "kind": "model_call",
+        "round": 2,
+        "text": "Sending both facts to lead."
+      },
+      {
+        "args": {
+          "body": "1. Limit failed logins **per account**, not only per IP, so a botnet cannot spread attempts.\n2. A common default is **5 failures in 15 minutes**, then a growing delay rather than a hard lockout.",
+          "to": "lead"
+        },
+        "decision": {
+          "decision": "allow",
+          "rule": "can_message/2"
+        },
+        "kind": "tool_call",
+        "name": "send_message"
+      }
+    ],
+    "status": 200
+  },
+  "GET /api/agents/:id/turns/:messageId/steps :: unknown id": {
+    "body": {
+      "error": "no such turn of this agent"
+    },
+    "status": 404
+  }
+}

@@ -1,6 +1,6 @@
 # 0086. The dev agents use their own rules, tools and events
 
-- Status: accepted
+- Status: accepted; amended by [0209](0209-reviewer-works-alone.md): the `reviewer` has no subagents
 - Date: 2026-12-08
 
 ## Context

@@ -5,23 +5,28 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { loadWorkflow } from "../src/adapters/definitions/workflows.ts";
-import { SqliteStore } from "../src/adapters/sqlite/sqlite-store.ts";
-import type { AgentConfigError } from "../src/core/domain/agent-config/errors.ts";
+import { loadWorkflow } from "../src/adapters/out/definitions/workflows.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
+import type { AgentConfigError } from "../src/core/shared/agent-config.error.ts";
 import {
   type AdaptiveSettings,
   readAdaptive,
-} from "../src/core/domain/workflows/adaptive-settings.ts";
-import { renderRouter } from "../src/core/domain/workflows/router.ts";
+} from "../src/core/workflow/domain/model/adaptive-settings.ts";
+import { renderRouter } from "../src/core/workflow/domain/model/workflow-router.ts";
+import { readDraft } from "../src/features/plans/adapters/in/turn/plan.args.ts";
+import type { PlanStep } from "../src/features/plans/domain/model/plan.ts";
 import {
   approvalFor,
   checkPlan,
   findCycle,
-  type PlanDraft,
-  readDraft,
-} from "../src/features/plans/app/check.ts";
-import { planView, stepStatuses } from "../src/features/plans/app/plan-view.ts";
-import type { PlanStep } from "../src/features/plans/ports/store.ts";
+} from "../src/features/plans/domain/model/plan-check.ts";
+import type { PlanDraft } from "../src/features/plans/domain/model/plan-draft.ts";
+import {
+  planView,
+  stepStatuses,
+} from "../src/features/plans/domain/model/plan-progress.ts";
+import { addRevision } from "./support/plans.ts";
+import { moveTask, seedTask } from "./support/seed-task.ts";
 
 let root: string;
 beforeEach(() => {
@@ -90,7 +95,7 @@ const step = (id: string, template: string, deps: string[] = []): PlanStep => ({
 
 const draft = (
   size: string,
-  steps: PlanStep[],
+  steps: readonly PlanStep[],
   reason?: string,
 ): PlanDraft => ({
   size,
@@ -103,7 +108,7 @@ const draft = (
 const agents = new Set(["scout", "builder", "reviewer", "planner"]);
 const ctx = (extra = {}) => ({
   settings: settings(),
-  agentExists: (id: string) => agents.has(id),
+  agents,
   ...extra,
 });
 
@@ -280,14 +285,14 @@ describe("plan validation", () => {
 });
 
 describe("plan store, revisions and approval", () => {
-  let store: SqliteStore;
+  let store: SqliteDatabase;
   beforeEach(() => {
-    store = new SqliteStore(join(root, "db.sqlite"));
+    store = new SqliteDatabase(join(root, "db.sqlite"));
   });
   afterEach(() => store.close());
 
   const task = () =>
-    store.tasks.create({
+    seedTask(store.tasks, {
       agent: "lead",
       requestedBy: "human",
       input: "Workflow: x\n\nAdd a page",
@@ -305,7 +310,8 @@ describe("plan store, revisions and approval", () => {
     expect(approvalFor(draft("small", v1.steps), st)).toEqual({
       approval: "not-required",
     });
-    let plan = store.plans.revise(
+    let plan = addRevision(
+      store.plans,
       t.id,
       "x",
       { ...v1, by: "planner" },
@@ -345,7 +351,7 @@ describe("plan store, revisions and approval", () => {
     expect(checkPlan(v2, ctx({ previous: plan, statuses }))).toEqual([]);
     const carried = approvalFor(v2, st, plan);
     expect(carried).toMatchObject({ approval: "approved", version: 2 });
-    plan = store.plans.revise(t.id, "x", { ...v2, by: "lead" }, carried);
+    plan = addRevision(store.plans, t.id, "x", { ...v2, by: "lead" }, carried);
     expect(plan).toMatchObject({
       version: 2,
       approval: "approved",
@@ -372,34 +378,42 @@ describe("plan store, revisions and approval", () => {
       step("build", "build", ["scout"]),
       step("review", "review", ["build"]),
     ]);
-    store.plans.revise(
+    addRevision(
+      store.plans,
       t.id,
       "x",
       { ...d, by: "lead" },
       { approval: "not-required" },
     );
     const sub = (input: string) =>
-      store.tasks.create({
+      seedTask(store.tasks, {
         agent: "scout",
         requestedBy: "lead",
         parentTaskId: t.id,
         input,
       });
     const scout = sub("Workflow: x, step: scout\n\nMap it");
-    store.tasks.setState(scout.id, "working");
+    moveTask(store.tasks, scout.id, "working");
     // `file:` names a step when one step uses that template.
     const build = sub("Workflow: x, file: build.md\n\nBuild it");
-    store.tasks.setState(build.id, "working");
-    let view = planView(store.plans.get(t.id) as never, st, store.tasks);
+    moveTask(store.tasks, build.id, "working");
+    const run = () => ({
+      task: store.tasks.get(t.id),
+      children: store.tasks.children(t.id),
+    });
+    let view = planView(store.plans.get(t.id) as never, st, run());
     expect(view.steps.map((s) => [s.id, s.status, s.level])).toEqual([
       ["scout", "running", 0],
       ["build", "running", 1],
       ["review", "pending", 2],
     ]);
     expect(view.current).toEqual(["scout", "build"]);
-    store.tasks.setState(scout.id, "completed", { result: "ok" });
-    store.tasks.setState(build.id, "failed", { error: "boom" });
-    const statuses = stepStatuses(store.plans.get(t.id) as never, store.tasks);
+    moveTask(store.tasks, scout.id, "completed", { result: "ok" });
+    moveTask(store.tasks, build.id, "failed", { error: "boom" });
+    const statuses = stepStatuses(
+      store.plans.get(t.id) as never,
+      run().children,
+    );
     expect(statuses.get("scout")).toEqual({
       status: "done",
       subtask: scout.id,
@@ -407,7 +421,7 @@ describe("plan store, revisions and approval", () => {
     expect(statuses.get("build")?.status).toBe("failed");
     // A later mark wins over the failed subtask.
     store.plans.mark(t.id, "build", "skipped", "lead", "done by hand");
-    view = planView(store.plans.get(t.id) as never, st, store.tasks);
+    view = planView(store.plans.get(t.id) as never, st, run());
     expect(view.steps[1]).toMatchObject({
       status: "skipped",
       note: "done by hand",

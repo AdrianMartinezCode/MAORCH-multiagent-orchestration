@@ -5,19 +5,21 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   offsetFile,
   waitNoticesCommand,
-} from "../src/adapters/cli/notices-command.ts";
+} from "../src/adapters/in/cli/subscription/notices-command.ts";
 import {
   claimsFrom,
   linesSince,
-} from "../src/adapters/cli/transcript-claims.ts";
-import { fsDefinitions } from "../src/adapters/definitions/definitions.ts";
-import { createApp } from "../src/adapters/http/app.ts";
-import { systemIds } from "../src/adapters/system/ids.ts";
-import { claimSubscriptions, subscribe } from "../src/core/app/notices.ts";
-import type { Subscriber } from "../src/ports/store/subscription.ts";
+} from "../src/adapters/in/cli/subscription/transcript-claims.ts";
+import { systemIds } from "../src/adapters/out/system/ids.ts";
+import type { Subscriber } from "../src/core/subscription/domain/model/subscription.ts";
 import { systemClock } from "./clock.ts";
 import { Harness, text } from "./harness.ts";
 import { prolog } from "./prolog.ts";
+import { fsProject, projectDeps } from "./support/agents.ts";
+import { createApp } from "./support/app.ts";
+import { addExternal } from "./support/externals.ts";
+import { moveTask, seedTask } from "./support/seed-task.ts";
+import { claimSubscriptions, subscribe } from "./support/subscriptions.ts";
 
 const SHARED: Subscriber = { caller: "external:term", session: "" };
 const A: Subscriber = { caller: "external:term", session: "sess-a" };
@@ -41,12 +43,17 @@ beforeEach(() => {
     taskPollMs: 10,
     ...prolog(agentsDir),
   });
-  token = h.store.externals.add("term").token;
+  token = addExternal(h.store.externals, "term").token;
 });
 afterEach(() => h.cleanup());
 
 const task = (id: string, requestedBy = "external:term" as const) =>
-  h.store.tasks.create({ id, agent: "writer", requestedBy, input: "Draft." });
+  seedTask(h.store.tasks, {
+    id,
+    agent: "writer",
+    requestedBy,
+    input: "Draft.",
+  });
 
 /** Transcript lines as Claude Code writes them: a tool call, then its result. */
 function call(id: string, name: string, input: object, result: string) {
@@ -112,6 +119,55 @@ describe("claims from the session's transcript (ADR 0124)", () => {
     });
   });
 
+  const tool = (id: string, name: string, target: string) =>
+    call(id, `mcp__agentbus__${name}`, { target }, "{}");
+
+  it("ends subscribed after unsubscribe then subscribe of a target", () => {
+    const lines = [
+      ...tool("u1", "unsubscribe", "task:t_1"),
+      ...tool("u2", "subscribe", "task:t_1"),
+    ];
+    expect(claimsFrom(lines)).toEqual({
+      subscribe: [{ target: "task:t_1" }],
+      unsubscribe: [],
+    });
+  });
+
+  it("ends subscribed after unsubscribe then create_task of that task", () => {
+    const lines = [
+      ...tool("u1", "unsubscribe", "task:t_1"),
+      ...call("u2", "mcp__agentbus__create_task", {}, '{"task_id":"t_1"}'),
+    ];
+    expect(claimsFrom(lines)).toEqual({
+      subscribe: [{ target: "task:t_1" }],
+      unsubscribe: [],
+    });
+  });
+
+  it("matches a bare task id with its task: form when subscribing again", () => {
+    const bareFirst = [
+      ...tool("u1", "unsubscribe", "t_1"),
+      ...tool("u2", "subscribe", "task:t_1"),
+    ];
+    const bareLast = [
+      ...tool("u1", "unsubscribe", "task:t_1"),
+      ...tool("u2", "subscribe", "t_1"),
+    ];
+    expect(claimsFrom(bareFirst).unsubscribe).toEqual([]);
+    expect(claimsFrom(bareLast).unsubscribe).toEqual([]);
+  });
+
+  it("ends unsubscribed after subscribe then unsubscribe, once claimed", () => {
+    task("t_1");
+    const claims = claimsFrom([
+      ...tool("u1", "subscribe", "task:t_1"),
+      ...tool("u2", "unsubscribe", "task:t_1"),
+    ]);
+    expect(claims.subscribe).toEqual([{ target: "task:t_1" }]);
+    claimSubscriptions(h.store, projectDeps(fsProject(agentsDir)), A, claims);
+    expect(h.store.subscriptions.list(A)).toEqual([]);
+  });
+
   it("reads only complete lines after an offset", () => {
     const file = join(h.root, "t.jsonl");
     writeFileSync(file, "a\nb\npartial");
@@ -124,13 +180,18 @@ describe("claims from the session's transcript (ADR 0124)", () => {
     task("t_1");
     task("t_theirs", "external:other" as "external:term");
     subscribe(h.store, SHARED, "task:t_1");
-    h.store.tasks.setState("t_1", "working");
-    h.store.tasks.setState("t_1", "input-required", { question: "Tone?" });
+    moveTask(h.store.tasks, "t_1", "working");
+    moveTask(h.store.tasks, "t_1", "input-required", { question: "Tone?" });
 
-    const out = claimSubscriptions(h.store, fsDefinitions(agentsDir), A, {
-      subscribe: [{ target: "task:t_1" }, { target: "task:t_theirs" }],
-      unsubscribe: [],
-    });
+    const out = claimSubscriptions(
+      h.store,
+      projectDeps(fsProject(agentsDir)),
+      A,
+      {
+        subscribe: [{ target: "task:t_1" }, { target: "task:t_theirs" }],
+        unsubscribe: [],
+      },
+    );
     expect(out).toEqual({
       subscribed: ["task:t_1"],
       unsubscribed: [],
@@ -159,8 +220,8 @@ describe("the Stop hook claims, then wakes the session (ADR 0124)", () => {
       transcript,
       `${call("u1", "mcp__agentbus__create_task", {}, '{"task_id":"t_1"}').join("\n")}\n`,
     );
-    h.store.tasks.setState("t_1", "working");
-    h.store.tasks.setState("t_1", "input-required", { question: "Tone?" });
+    moveTask(h.store.tasks, "t_1", "working");
+    moveTask(h.store.tasks, "t_1", "input-required", { question: "Tone?" });
 
     const errs: string[] = [];
     const code = await waitNoticesCommand("term", 7777, {

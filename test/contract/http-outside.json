@@ -1,0 +1,194 @@
+{
+  "GET /external/notices :: bad session": {
+    "body": {
+      "error": "bad session"
+    },
+    "status": 400
+  },
+  "GET /external/notices :: bad wait": {
+    "body": {
+      "error": "wait must be a number >= 0"
+    },
+    "status": 400
+  },
+  "GET /external/notices :: nothing pending": {
+    "body": {
+      "notices": [],
+      "subscribed": false
+    },
+    "status": 200
+  },
+  "GET /external/notices :: unknown token": {
+    "body": {
+      "error": "missing or bad token"
+    },
+    "status": 401
+  },
+  "GET /external/stream :: a caller": {
+    "status": 200,
+    "type": "text/plain; charset=utf-8"
+  },
+  "GET /external/stream :: unknown token": {
+    "body": {
+      "error": "missing or bad token"
+    },
+    "status": 401
+  },
+  "POST /external/reactions :: [wrong-shape]": {
+    "body": {
+      "error": "'session' is not a session id"
+    },
+    "status": 400
+  },
+  "POST /external/reactions :: a message": {
+    "body": {
+      "accepted": 1
+    },
+    "status": 202
+  },
+  "POST /external/reactions :: unknown token": {
+    "body": {
+      "error": "missing or bad token"
+    },
+    "status": 401
+  },
+  "POST /external/subscriptions :: a task and an unknown name": {
+    "body": {
+      "skipped": ["<task0>", "nobody"],
+      "subscribed": [],
+      "unsubscribed": []
+    },
+    "status": 200
+  },
+  "POST /external/subscriptions :: bad session [wrong-shape]": {
+    "body": {
+      "error": "bad session"
+    },
+    "status": 400
+  },
+  "POST /external/subscriptions :: unknown token": {
+    "body": {
+      "error": "missing or bad token"
+    },
+    "status": 401
+  },
+  "POST /gate :: [wrong-shape]": {
+    "body": {
+      "error": "expected a PreToolUse body with tool_name and tool_input"
+    },
+    "status": 400
+  },
+  "POST /gate :: a tool call": {
+    "body": {
+      "hookSpecificOutput": {
+        "hookEventName": "PreToolUse",
+        "permissionDecision": "allow",
+        "permissionDecisionReason": "allowed by bash_allowed"
+      }
+    },
+    "status": 200
+  },
+  "POST /gate :: no token": {
+    "body": {
+      "error": "missing or bad turn token"
+    },
+    "status": 401
+  },
+  "POST /gate :: unknown token": {
+    "body": {
+      "error": "missing or bad turn token"
+    },
+    "status": 401
+  },
+  "POST /gate/antigravity :: a tool call": {
+    "body": {
+      "decision": "deny",
+      "reason": "denied by antigravity_tool_map: the command's working directory is outside the worktree"
+    },
+    "status": 200
+  },
+  "POST /gate/antigravity :: body not JSON [wrong-shape]": {
+    "body": {
+      "decision": "deny",
+      "reason": "denied by antigravity_tool_map: malformed hook call"
+    },
+    "status": 200
+  },
+  "POST /gate/antigravity :: unknown token": {
+    "body": {
+      "error": "missing or bad turn token"
+    },
+    "status": 401
+  },
+  "POST /hooks/:name :: a source": {
+    "after": {
+      "queued": [
+        {
+          "at": "2026-12-21T12:03:48.000Z",
+          "entry": {
+            "action": "tool:Bash",
+            "agent": "builder",
+            "args": {
+              "command": "pnpm test && rm -rf build"
+            },
+            "decision": "deny",
+            "rule": "bash_simple/1"
+          },
+          "type": "audit"
+        },
+        {
+          "at": "2026-12-21T12:03:48.000Z",
+          "entry": {
+            "action": "tool:Bash",
+            "agent": "builder",
+            "args": {
+              "command": "git diff"
+            },
+            "decision": "ask",
+            "rule": "tainted_thread/1"
+          },
+          "type": "audit"
+        },
+        {
+          "at": "2026-12-22T12:00:02.000Z",
+          "message": {
+            "attempts": 0,
+            "body": "{\"build\":\"failed\"}",
+            "createdAt": "2026-12-22T12:00:02.000Z",
+            "from": "source:ci",
+            "hops": 0,
+            "id": "<uuid0>",
+            "kind": "event",
+            "status": "queued",
+            "thread": "<id0>",
+            "to": "builder"
+          },
+          "type": "message"
+        }
+      ]
+    },
+    "body": {
+      "id": "<uuid0>",
+      "thread": "<id0>"
+    },
+    "status": 202
+  },
+  "POST /hooks/:name :: bad secret": {
+    "body": {
+      "error": "unknown source or bad secret"
+    },
+    "status": 401
+  },
+  "POST /hooks/:name :: bad size": {
+    "body": {
+      "error": "body over 65536 bytes"
+    },
+    "status": 413
+  },
+  "POST /hooks/:name :: unknown source": {
+    "body": {
+      "error": "unknown source or bad secret"
+    },
+    "status": 401
+  }
+}

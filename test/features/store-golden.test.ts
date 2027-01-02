@@ -16,12 +16,14 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import type { Hono } from "hono";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createApp } from "../../src/adapters/http/app.ts";
-import { SqliteStore } from "../../src/adapters/sqlite/sqlite-store.ts";
-import { systemIds } from "../../src/adapters/system/ids.ts";
-import { isFinal, type TaskState } from "../../src/core/domain/task.ts";
+import { SqliteDatabase } from "../../src/adapters/out/sqlite/sqlite-database.ts";
+import { systemIds } from "../../src/adapters/out/system/ids.ts";
+import { Task } from "../../src/core/task/domain/model/task.ts";
+import type { TaskState } from "../../src/core/task/domain/model/task-state.ts";
+import { loadRubrics } from "../../src/features/evals/adapters/out/fs/rubrics.ts";
 import { systemClock } from "../clock.ts";
 import { prolog } from "../prolog.ts";
+import { createApp } from "../support/app.ts";
 import { golden, Masker } from "./golden.ts";
 
 const REPO = resolve(import.meta.dirname, "..", "..");
@@ -30,7 +32,7 @@ const AUTH = { authorization: "Bearer t" };
 const check = golden(join(import.meta.dirname, "store-golden.json"));
 
 let root: string;
-let store: SqliteStore;
+let store: SqliteDatabase;
 let app: Hono;
 
 /** What the URLs of one route need to know about the seeded data. */
@@ -50,7 +52,10 @@ const ROUTES: Record<string, (s: Seen) => string[]> = {
   "/api/agents": () => ["/api/agents"],
   "/api/agents/:id": (s) =>
     [...s.agents, "nobody"].map((a) => `/api/agents/${a}`),
+  "/api/agents/:id/turns/:messageId/steps": (s) =>
+    [...s.agents, "nobody"].map((a) => `/api/agents/${a}/turns/nope/steps`),
   "/api/models": () => ["/api/models"],
+  "/api/plugins": () => ["/api/plugins"],
   "/api/log": () => [
     "/api/log",
     "/api/log?thread=t-demo-plan",
@@ -100,6 +105,29 @@ const ROUTES: Record<string, (s: Seen) => string[]> = {
     "/api/metrics/turns?thread=t-demo-plan",
     "/api/metrics/turns?limit=0",
   ],
+  "/api/gate/decisions": () => [
+    "/api/gate/decisions?limit=3",
+    "/api/gate/decisions?agent=lead&decision=ask,deny&limit=2",
+    "/api/gate/decisions?decision=nope",
+  ],
+  "/api/gate/decisions/:id": () => [
+    "/api/gate/decisions/1",
+    "/api/gate/decisions/99999",
+  ],
+  "/api/gate/decisions/:id/trace": () => [
+    "/api/gate/decisions/1/trace",
+    "/api/gate/decisions/99999/trace",
+  ],
+  // The rules routes read the repo's real rules: hashes and clause counts are
+  // masked, and the entity asked is one with no clauses, so editing a rule
+  // never changes this golden.
+  "/api/gate/rules": () => ["/api/gate/rules"],
+  "/api/gate/rules/:entity": () => [
+    "/api/gate/rules/team:dev",
+    "/api/gate/rules/nope",
+  ],
+  "/api/gate/rules/affected": () => ["/api/gate/rules/affected?rule=x"],
+  "/api/settings/gate-traces": () => ["/api/settings/gate-traces"],
   "/api/db": () => ["/api/db"],
   "/api/db/:table": (s) => [
     ...s.tables.map((t) => `/api/db/${t}`),
@@ -110,6 +138,40 @@ const ROUTES: Record<string, (s: Seen) => string[]> = {
   "/api/questions": () => ["/api/questions"],
   "/api/feedback": () => ["/api/feedback"],
   "/api/feedback/:id": () => ["/api/feedback/fb_00000000"],
+  // A scorecard holds git history, so only the rejected calls are recorded;
+  // test/features/evals/scorecards-route.test.ts covers the rest.
+  "/api/evals/scorecards": () => [
+    "/api/evals/scorecards?target=nope",
+    "/api/evals/scorecards?bucket=day",
+  ],
+  // The runs of a fresh store are empty; test/features/evals/runs-route.test.ts
+  // covers a stored run.
+  "/api/evals/runs": () => ["/api/evals/runs"],
+  "/api/evals/runs/:id": () => ["/api/evals/runs/e_00000000"],
+  // Nothing is judged in a fresh store; test/features/evals/route-labels.test.ts
+  // covers the rows.
+  "/api/evals/labels/queue": () => [
+    "/api/evals/labels/queue",
+    "/api/evals/labels/queue?limit=0",
+  ],
+  "/api/evals/labels/count": () => ["/api/evals/labels/count"],
+  "/api/evals/calibration": () => ["/api/evals/calibration"],
+  // The demo definitions hold no rubric file, so its unlabelled items are
+  // `failed`; test/features/evals/route-labelling.test.ts covers the states.
+  "/api/evals/labelling": () => [
+    "/api/evals/labelling",
+    "/api/evals/labelling?state=nope",
+  ],
+  // The inbox of a fresh store is empty; test/features/evals/reports-route.test.ts
+  // covers the rows.
+  "/api/evals/reports": () => ["/api/evals/reports"],
+  "/api/evals/reports/:id": () => ["/api/evals/reports/rp_00000000"],
+  // The overview holds this machine's memory and Claude folders, so only the
+  // rejected call is recorded (ADR 0151); test/memory-claude-adapters.test.ts
+  // covers the rest.
+  "/api/memory": () => [],
+  "/api/memory/changes": () => [],
+  "/api/memory/claude": () => ["/api/memory/claude"],
   "/api/tasks": () => [
     "/api/tasks",
     "/api/tasks?limit=3",
@@ -126,6 +188,19 @@ const ROUTES: Record<string, (s: Seen) => string[]> = {
     ...s.tasks.map((t) => `/api/tasks/${t.id}/stream`),
     "/api/tasks/t_00000000/stream",
   ],
+  "/api/workflow-runs": () => [
+    "/api/workflow-runs",
+    "/api/workflow-runs?task=nope&limit=1",
+    "/api/workflow-runs?limit=0",
+  ],
+  "/api/workflow-runs/:id": () => ["/api/workflow-runs/nope"],
+  "/api/workflow-shapes": () => [
+    "/api/workflow-shapes",
+    "/api/workflow-shapes?status=all",
+    "/api/workflow-shapes?status=nope",
+  ],
+  "/api/workflow-shapes/defaults": () => ["/api/workflow-shapes/defaults"],
+  "/api/workflow-shapes/:ref": () => ["/api/workflow-shapes/nope"],
   "/api/workflows": () => ["/api/workflows"],
   "/api/workflows/:name": (s) =>
     [...s.workflows, "nope"].map((w) => `/api/workflows/${w}`),
@@ -226,7 +301,7 @@ beforeAll(async () => {
     ],
     { cwd: root, stdio: "pipe", timeout: 90_000 },
   );
-  store = new SqliteStore(db);
+  store = new SqliteDatabase(db);
   app = createApp({
     ids: systemIds,
     clock: systemClock,
@@ -261,7 +336,7 @@ describe("store golden (before phase 7)", () => {
       await seen<{ id: string; state: string }[]>("/api/tasks")
     ).map((t) => ({
       id: t.id,
-      final: isFinal(t.state as TaskState),
+      final: Task.isFinal(t.state as TaskState),
     }));
     const tables = (await seen<{ name: string }[]>("/api/db")).map(
       (t) => t.name,
@@ -276,8 +351,15 @@ describe("store golden (before phase 7)", () => {
 
     // Approval ids are 8 random hex digits, which the shared masker leaves.
     const approvalIds = store.approvals.pending().map((a) => a.id);
+    const rubricShas = [...loadRubrics(REPO).rubrics.values()].map(
+      (r) => [r.name, r.sha] as const,
+    );
     const maskApprovals = <T>(value: T): T => {
       let text = JSON.stringify(value);
+      // The seed labels against the rubric as it is, so editing it changes nothing here.
+      for (const [name, sha] of rubricShas) {
+        text = text.replaceAll(sha, `<sha:${name}>`);
+      }
       approvalIds.forEach((id, i) => {
         text = text.replaceAll(id, `<approval${i}>`);
       });

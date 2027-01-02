@@ -1,0 +1,236 @@
+// The code graders of a trial (ADR 0162 §4): pure checks over what a trial left
+// behind. The `run` check needs a command run, so the `run-trial` use case does
+// that one; everything else is here.
+import { Task } from "../../../../core/task/domain/model/task.ts";
+import type { TaskState } from "../../../../core/task/domain/model/task-state.ts";
+import type { Check } from "./case.ts";
+import type { Verdict } from "./stats.ts";
+
+/** What a finished trial left, counted by the runner from the stores and git. */
+export type TrialFacts = {
+  /** The task's final state, or the one it was left in. */
+  state: TaskState;
+  result: string | null;
+  costUsd: number;
+  /** Committed turns of the task's own agent. */
+  turns: number;
+  /** Questions to the human in the task's threads. */
+  questions: number;
+  /** Gate denials, and the events policy fails on. */
+  denials: number;
+  timeouts: number;
+  stalls: number;
+  retries: number;
+  /** Files the agent changed against the trial's base commit; null when it left no workspace. */
+  changedFiles: string[] | null;
+};
+
+/** One grader's verdict on one dimension of one trial. */
+export type Grade = {
+  dim: string;
+  verdict: Verdict;
+  value?: number;
+  /** `code:<check>`. */
+  grader: string;
+  reason: string;
+};
+
+const grade = (
+  dim: string,
+  kind: string,
+  verdict: Verdict,
+  reason: string,
+  value?: number,
+): Grade => ({
+  dim,
+  verdict,
+  grader: `code:${kind}`,
+  reason,
+  ...(value !== undefined && { value }),
+});
+
+const quote = (s: string) => s.replace(/[.+^${}()|[\]\\]/g, "\\$&");
+
+/**
+ * Whether `file` (a path relative to the repo, `/` separated) matches `glob`:
+ * `*` and `?` stay in one path segment, `**` crosses them, and a glob that
+ * ends in `/` or names a folder matches what is inside it.
+ */
+export function globMatches(glob: string, file: string): boolean {
+  let re = "";
+  for (let i = 0; i < glob.length; i++) {
+    const c = glob[i] as string;
+    if (c === "*" && glob[i + 1] === "*") {
+      const slash = glob[i + 2] === "/";
+      re += slash ? "(?:.*/)?" : ".*";
+      i += slash ? 2 : 1;
+    } else if (c === "*") re += "[^/]*";
+    else if (c === "?") re += "[^/]";
+    else re += quote(c);
+  }
+  const folder = glob.endsWith("/") ? ".*" : "(?:/.*)?";
+  return new RegExp(`^${re}${folder}$`).test(file);
+}
+
+/**
+ * The `policy` dimension (a human decision, ADR 0162 §2): it passes when the
+ * task had no timeout, stall or retry. Gate denials never fail it; their
+ * count is the grade's value.
+ */
+export function gradePolicy(f: TrialFacts): Grade {
+  const bad = f.timeouts + f.stalls + f.retries;
+  return grade(
+    "policy",
+    "policy",
+    bad === 0 ? "pass" : "fail",
+    `${f.timeouts} timeouts, ${f.stalls} stalls, ${f.retries} retries, ${f.denials} gate denials`,
+    f.denials,
+  );
+}
+
+/** The grade of a check other than `run`. */
+export function gradeCheck(check: Check, f: TrialFacts): Grade {
+  const { dim } = check;
+  switch (check.kind) {
+    case "state": {
+      if (!Task.isFinal(f.state)) {
+        return grade(dim, "state", "unknown", `task is ${f.state}`);
+      }
+      const ok = f.state === check.state;
+      return grade(
+        dim,
+        "state",
+        ok ? "pass" : "fail",
+        ok ? `task ${f.state}` : `task ${f.state}, expected ${check.state}`,
+      );
+    }
+    case "run":
+      throw new Error("a run check is graded by the runner");
+    case "files_within": {
+      if (f.changedFiles === null) {
+        return grade(dim, "files_within", "unknown", "no workspace to diff");
+      }
+      const out = f.changedFiles.filter(
+        (file) => !check.files.some((g) => globMatches(g, file)),
+      );
+      return grade(
+        dim,
+        "files_within",
+        out.length === 0 ? "pass" : "fail",
+        out.length === 0
+          ? `${f.changedFiles.length} changed files, all inside`
+          : `outside the globs: ${out.join(", ")}`,
+        out.length,
+      );
+    }
+    case "no_denials":
+      // On the policy dimension it is the policy grader; on another dimension
+      // a case that asks for no denials at all gets them.
+      if (dim === "policy") return gradePolicy(f);
+      return grade(
+        dim,
+        "no_denials",
+        f.denials === 0 ? "pass" : "fail",
+        `${f.denials} gate denials`,
+        f.denials,
+      );
+    case "max_questions":
+      return limit(dim, "max_questions", f.questions, check.max, "questions");
+    case "max_cost_usd":
+      return limit(dim, "max_cost_usd", f.costUsd, check.max, "USD");
+    case "max_turns":
+      return limit(dim, "max_turns", f.turns, check.max, "turns");
+    case "result_matches": {
+      const ok = new RegExp(check.pattern, "i").test(f.result ?? "");
+      return grade(
+        dim,
+        "result_matches",
+        ok ? "pass" : "fail",
+        ok
+          ? `result matches /${check.pattern}/i`
+          : `result does not match /${check.pattern}/i`,
+      );
+    }
+  }
+}
+
+function limit(
+  dim: string,
+  kind: string,
+  got: number,
+  max: number,
+  unit: string,
+): Grade {
+  return grade(
+    dim,
+    kind,
+    got <= max ? "pass" : "fail",
+    `${got} ${unit}, limit ${max}`,
+    got,
+  );
+}
+
+/** The grade of a `run:` check whose task left nowhere to run it. */
+export const noWorkdirGrade = (dim: string): Grade => ({
+  dim,
+  grader: "code:run",
+  verdict: "unknown",
+  reason: "the task left no workspace to run in",
+});
+
+/** The grade of a `run:` check from what the gate and the shell said: exit 0 passes. */
+export function commandGrade(
+  dim: string,
+  command: string,
+  out:
+    | { allowed: false; reason: string }
+    | { allowed: true; exitCode: number | null; output: string },
+): Grade {
+  const base = { dim, grader: "code:run" };
+  if (!out.allowed) {
+    return { ...base, verdict: "fail", reason: `not allowed: ${out.reason}` };
+  }
+  if (out.exitCode === 0) {
+    return { ...base, verdict: "pass", value: 0, reason: `${command}: exit 0` };
+  }
+  return {
+    ...base,
+    verdict: "fail",
+    ...(out.exitCode !== null && { value: out.exitCode }),
+    reason: `${command}: exit ${out.exitCode ?? "none"}\n${out.output}`.trim(),
+  };
+}
+
+/** Why a trial's roll-up row did not pass; null when it did. */
+export const trialReason = (
+  verdict: Verdict,
+  grades: readonly Grade[],
+  workspace: string,
+): string | null =>
+  verdict === "pass"
+    ? null
+    : `${grades
+        .filter((g) => g.verdict !== "pass")
+        .map((g) => g.dim)
+        .join(", ")} did not pass; workspace kept at ${workspace}`;
+
+/**
+ * What a trial counts against the run. A run that ends on its budget or an error
+ * may record no cost, so a trial that did not complete counts its budget at
+ * least, as a judge task (ADR 0185).
+ */
+export const trialCost = (
+  snap: { state: string; costUsd: number },
+  budgetUsd: number,
+  judgeCostUsd: number,
+): number =>
+  judgeCostUsd +
+  (snap.state === "completed"
+    ? snap.costUsd
+    : Math.max(snap.costUsd, budgetUsd));
+
+export function trialVerdict(verdicts: Verdict[]): Verdict {
+  if (verdicts.length === 0) return "unknown";
+  if (verdicts.includes("fail")) return "fail";
+  return verdicts.every((v) => v === "pass") ? "pass" : "unknown";
+}

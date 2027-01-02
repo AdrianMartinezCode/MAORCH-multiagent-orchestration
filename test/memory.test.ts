@@ -11,21 +11,29 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { claudeSystemPrompt } from "../src/adapters/out/claude/args.ts";
+import type { AgentSpec } from "../src/core/agent/domain/model/agent-spec.ts";
+import { agentToolSpecs } from "../src/core/engine/tool-call/bus-tools.ts";
+import { featureContext } from "../src/features/context.ts";
+import type { RememberAction } from "../src/features/memory/adapters/in/turn/memory.tools.ts";
 import {
-  type MemoryToolContext,
-  type RememberAction,
-  runMemoryTool,
-} from "../src/features/memory/app/act.ts";
-import { writeTopic } from "../src/features/memory/app/files.ts";
+  matchingNotes,
+  removeNote,
+} from "../src/features/memory/domain/model/topic.ts";
 import {
   checkTopic,
+  sanitizeKey,
+} from "../src/features/memory/domain/model/topic-name.ts";
+import type { Repositories } from "../src/main/repositories.ts";
+import {
+  type MemoryToolContext,
   memoryDir,
   projectKey,
-  sanitizeKey,
-} from "../src/features/memory/app/names.ts";
-import { renderMemory } from "../src/features/memory/app/render.ts";
-import { projectOf } from "../src/features/memory/app/scope.ts";
-import type { Store } from "../src/ports/store/store.ts";
+  projectOf,
+  renderMemory,
+  runMemoryTool,
+  writeTopic,
+} from "./support/memory.ts";
 
 let root: string;
 let agentDir: string;
@@ -34,8 +42,11 @@ let mem: string;
 /** A store that knows one task, `task:t1`. */
 const store = (task?: { agent: string; workspace?: string }) =>
   ({
-    tasks: { get: (id: string) => (id === "t1" && task ? task : null) },
-  }) as unknown as Store;
+    tasks: {
+      ofThread: (thread: string) =>
+        thread === "task:t1" && task ? task : null,
+    },
+  }) as unknown as Repositories;
 
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "memory-test-"));
@@ -68,6 +79,43 @@ const remember = (note: string, over: Partial<RememberAction> = {}) =>
     description: "How tests run",
     ...over,
   }) as RememberAction;
+
+describe("matchingNotes and removeNote", () => {
+  const short = "Run pnpm test";
+  const long = "Run pnpm test with --run in CI";
+  const topicOf = (...stored: string[]) => ({
+    name: "testing",
+    description: "How tests run",
+    always: false,
+    modified: null,
+    notes: stored,
+  });
+
+  it("matches only the note whose whole text is quoted", () => {
+    expect(matchingNotes(topicOf(short, long), short)).toEqual([short]);
+  });
+
+  it("removes only the note whose whole text is quoted", () => {
+    const topic = topicOf(short, long);
+    const left = removeNote(topic, short);
+    expect(left.hits).toEqual([short]);
+    expect(left.topic.notes).toEqual([long]);
+  });
+
+  it("removes exactly one of two identical notes", () => {
+    const topic = topicOf(short, short);
+    const left = removeNote(topic, short);
+    expect(left.hits).toEqual([short]);
+    expect(left.topic.notes).toEqual([short]);
+  });
+
+  it("refuses a partial quote that several notes contain", () => {
+    const topic = topicOf(short, long);
+    const left = removeNote(topic, "pnpm");
+    expect(left.hits).toEqual([short, long]);
+    expect(left.topic.notes).toEqual([short, long]);
+  });
+});
 
 describe("projectOf", () => {
   const spec = { id: "coder", workspace: "/r/default" };
@@ -167,7 +215,7 @@ describe("remember, recall, forget", () => {
         { kind: "forget", scope: "role", topic: "testing", note },
         ctx(),
       );
-    expect(forget("use pnpm")).toMatch(/^error: 2 notes match; quote more/);
+    expect(forget("pnpm")).toMatch(/^error: 2 notes match; quote more/);
     expect(forget("pnpm test")).toMatch(/^removed/);
     expect(forget("pnpm test")).toBe(
       "error: no note in 'testing' contains 'pnpm test'",
@@ -206,6 +254,118 @@ describe("remember, recall, forget", () => {
   });
 });
 
+/** The spec keys that decide an agent's tools, read from its real `agent.md`. */
+const loadSpecFor = (id: string) => {
+  const md = readFileSync(
+    join(import.meta.dirname, "..", "agents", id, "agent.md"),
+    "utf8",
+  );
+  const judges = /^judges_evals: true$/m.test(md);
+  const labels = /^labels_evals: true$/m.test(md);
+  return {
+    id,
+    ...(judges && { judgesEvals: true }),
+    ...(labels && { labelsEvals: true }),
+  } as unknown as AgentSpec;
+};
+const NO_TURN = { memoryRoot: "/nonexistent", thread: null } as never;
+
+const NEW_GUIDANCE =
+  "Role notes (true in any project) and notes for this project only. Before you start, recall(scope, topic) each listed topic whose description matches the task. Before you end a task, remember at most one or two notes, and only when something taught you one: a denied command and what worked instead, a repo command, path or convention found the hard way, a correction from your caller, a reviewer or the human, an approach that failed. Scope project when it holds only for this repo, role otherwise. One short sentence per note; check the topics before adding one; when a note is wrong, forget it and remember the corrected one.";
+
+describe("every agent's finish step (ADR 0150)", () => {
+  const agents = join(import.meta.dirname, "..", "agents");
+  const files = readdirSync(agents)
+    .map((id) => join(agents, id, "agent.md"))
+    .filter((file) => existsSync(file));
+
+  it.each(files.map((file) => [file.split("/").at(-2), file] as const))(
+    "%s tells the agent to save a note before it ends, not only for a lasting lesson",
+    (id, file) => {
+      const text = readFileSync(file, "utf8");
+      expect(text).not.toContain("only for a lasting lesson");
+      if (id && id in NO_MEMORY) {
+        expect(text).not.toContain("mcp__agentbus__remember");
+      } else {
+        expect(text).toContain("mcp__agentbus__remember");
+      }
+    },
+  );
+});
+
+/**
+ * Agents that keep no memory, with why. None is offered a memory tool. The judge
+ * is toolless (test/features/evals/toolless.test.ts); the labeller is not.
+ */
+const NO_MEMORY: Record<string, string> = {
+  // Notes would change its verdicts between calibrations, and a calibration is
+  // per rubric version and judge model (ADR 0162 §5).
+  "eval-judge": "a judge must give the same verdict for the same item",
+  "eval-labeller": "notes would change its verdicts over time",
+};
+
+describe("agents without memory", () => {
+  const toolNames = (spec: AgentSpec) =>
+    agentToolSpecs(spec).map((t) => t.name);
+
+  it.each(Object.keys(NO_MEMORY))("%s is offered no memory tool", (id) => {
+    const spec = loadSpecFor(id);
+    for (const tool of ["remember", "recall", "forget", "amend_memory"]) {
+      expect(toolNames(spec)).not.toContain(tool);
+    }
+    expect(featureContext(spec, NO_TURN)).not.toContain("## Memory");
+  });
+
+  it("eval-labeller has no memory but keeps its label tools", () => {
+    const names = toolNames(loadSpecFor("eval-labeller"));
+    expect(names).toContain("get_label_item");
+    expect(names).toContain("submit_label");
+    expect(names).not.toContain("remember");
+  });
+
+  it("a labeller that handles feedback is not offered amend_memory", () => {
+    const curator = { id: "x", handlesFeedback: true };
+    expect(toolNames(curator as unknown as AgentSpec)).toContain(
+      "amend_memory",
+    );
+    const labeller = { ...curator, labelsEvals: true };
+    expect(toolNames(labeller as unknown as AgentSpec)).not.toContain(
+      "amend_memory",
+    );
+  });
+
+  it("a labeller's Claude prompt names no memory tool", () => {
+    const spec: AgentSpec = {
+      id: "x",
+      name: "X",
+      route: "claude-code",
+      runner: "claude-cli",
+      workspace: "/repo",
+      canMessage: [],
+      bash: [],
+      web: false,
+      systemPrompt: "You label.",
+      featureContext: "",
+      dir: "/agents/x",
+    };
+    const memory = [
+      "mcp__agentbus__remember",
+      "mcp__agentbus__recall",
+      "mcp__agentbus__forget",
+      "Your only memory",
+    ];
+    const kept = ["mcp__agentbus__send_message", "mcp__agentbus__ask_human"];
+    const control = claudeSystemPrompt(spec, "/wt");
+    for (const text of [...memory, ...kept]) expect(control).toContain(text);
+    const labeller = claudeSystemPrompt(
+      { ...spec, labelsEvals: true } as AgentSpec,
+      "/wt",
+    );
+    for (const text of kept) expect(labeller).toContain(text);
+    for (const text of memory) expect(labeller).not.toContain(text);
+  });
+});
+
 describe("renderMemory", () => {
   const topic = (
     dir: string,
@@ -239,6 +399,12 @@ describe("renderMemory", () => {
     const off = renderMemory(mem, agentDir, null);
     expect(off).toContain("Project notes are off");
     expect(off).not.toContain("pipeline");
+  });
+
+  it("opens with the guidance: recall before starting, remember at the end and when (ADR 0150)", () => {
+    expect(renderMemory(mem, agentDir, "/r/a").startsWith(NEW_GUIDANCE)).toBe(
+      true,
+    );
   });
 
   it("caps the index at 40 topics and inlined notes at 60", () => {

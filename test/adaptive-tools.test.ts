@@ -1,29 +1,36 @@
 // Adaptive workflows (ADR 0120): the plan tools offered to agents that read an
 // adaptive workflow, the gate rule `adaptive_workflow/2`, running the tools on
 // a run's task, and the plan in the workflows and tasks routes.
+
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { FsAgent as Agent } from "../src/adapters/definitions/agents.ts";
-import { fsDefinitions } from "../src/adapters/definitions/definitions.ts";
-import { createApp } from "../src/adapters/http/app.ts";
-import { SqliteStore } from "../src/adapters/sqlite/sqlite-store.ts";
-import { systemIds } from "../src/adapters/system/ids.ts";
-import { agentToolSpecs, toAction } from "../src/core/app/tools.ts";
-import type { AgentSpec } from "../src/core/domain/types.ts";
+import { FsAgentFolderReader as Agent } from "../src/adapters/out/definitions/fs-agent-folder.reader.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
+import { systemIds } from "../src/adapters/out/system/ids.ts";
+import type { AgentSpec } from "../src/core/agent/domain/model/agent-spec.ts";
+import {
+  agentToolSpecs,
+  toAction,
+} from "../src/core/engine/tool-call/bus-tools.ts";
 import {
   type PlanAction,
   runPlanTool,
-} from "../src/features/plans/app/tool.ts";
+} from "../src/features/plans/adapters/in/turn/plan.tools.ts";
 import type { FeatureAction } from "../src/features/types.ts";
 import { systemClock } from "./clock.ts";
 import { prolog } from "./prolog.ts";
+import { fsProject } from "./support/agents.ts";
+import { createApp } from "./support/app.ts";
+import { moveTask, seedTask } from "./support/seed-task.ts";
+import { featuresApi } from "./support/tasks.ts";
+import { toolAnswer } from "./support/tool-answer.ts";
 
 let root: string;
 let agentsDir: string;
-let store: SqliteStore;
+let store: SqliteDatabase;
 
 const write = (path: string, text: string) => {
   mkdirSync(join(path, ".."), { recursive: true });
@@ -45,7 +52,7 @@ const tmpl = (name: string, extra: string) =>
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "adaptive-tools-"));
   agentsDir = join(root, "agents");
-  store = new SqliteStore(join(root, "agents.db"));
+  store = new SqliteDatabase(join(root, "agents.db"));
   for (const id of ["lead", "planner", "builder", "reviewer", "ops"]) agent(id);
   write(
     join(root, "teams", "dev", "team.md"),
@@ -94,24 +101,25 @@ const call = (
 ) => {
   const parsed = toAction({ id: "c1", name, args });
   if ("error" in parsed) return `error: ${parsed.error}`;
-  return runPlanTool(parsed.action as unknown as PlanAction, {
-    store,
-    definitions: fsDefinitions(agentsDir),
-    spec: spec(who),
-    thread,
-  });
+  return toolAnswer(() =>
+    runPlanTool(parsed.action as unknown as PlanAction, {
+      features: featuresApi({ store, project: fsProject(agentsDir) }),
+      spec: spec(who),
+      thread,
+    }),
+  );
 };
 
 const plan = (op: PlanAction["op"], workflow: string) =>
   ({ kind: "plan", op, workflow, args: {} }) as unknown as FeatureAction;
 
 const runTask = () => {
-  const t = store.tasks.create({
+  const t = seedTask(store.tasks, {
     agent: "lead",
     requestedBy: "human",
     input: "Workflow: x\n\nAdd a health endpoint",
   });
-  store.tasks.setState(t.id, "working");
+  moveTask(store.tasks, t.id, "working");
   return t;
 };
 
@@ -133,7 +141,7 @@ describe("plan tools", () => {
     const { gate } = prolog(agentsDir);
     const decide = async (who: string, workflow: string) =>
       (
-        await gate({
+        await gate.decide({
           agent: who,
           action: plan("set", workflow),
           spec: spec(who),
@@ -143,7 +151,7 @@ describe("plan tools", () => {
     expect(await decide("planner", "x")).toBe("allow");
     expect(await decide("lead", "seq")).toBe("deny");
     expect(await decide("ops", "x")).toBe("deny");
-    const r = await gate({
+    const r = await gate.decide({
       agent: "lead",
       action: plan("get", "x"),
       spec: spec("lead"),
@@ -153,7 +161,7 @@ describe("plan tools", () => {
 
   it("let the planner store the plan on its caller's task, and the lead run it", () => {
     const run = runTask();
-    const planning = store.tasks.create({
+    const planning = seedTask(store.tasks, {
       agent: "planner",
       requestedBy: "lead",
       parentTaskId: run.id,
@@ -206,17 +214,17 @@ describe("plan tools", () => {
         leadThread,
       ),
     ).toContain("approval approved (v1)");
-    const sub = store.tasks.create({
+    const sub = seedTask(store.tasks, {
       agent: "builder",
       requestedBy: "lead",
       parentTaskId: run.id,
       input: "Workflow: x, step: build\n\nAdd the endpoint",
     });
-    store.tasks.setState(sub.id, "working");
+    moveTask(store.tasks, sub.id, "working");
     expect(call("lead", "get_plan", { workflow: "x" }, leadThread)).toContain(
       "- build [running]",
     );
-    store.tasks.setState(sub.id, "completed", { result: "branch b" });
+    moveTask(store.tasks, sub.id, "completed", { result: "branch b" });
     const marked = call(
       "lead",
       "update_plan",

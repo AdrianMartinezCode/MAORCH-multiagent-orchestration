@@ -7,6 +7,7 @@ import { plainTitle } from "../thread.ts";
 import type { WorkflowDetail, WorkflowRun } from "../wire.ts";
 import { ownerLabel, stepChip } from "../workflows.ts";
 import { BudgetMeter } from "./BudgetMeter.tsx";
+import { OriginChip } from "./OriginChip.tsx";
 import { RouteLink } from "./RouteLink.tsx";
 import { TaskState } from "./TaskTree.tsx";
 import { Avatar, Icon } from "./ui.tsx";
@@ -66,7 +67,7 @@ function RunsTable({
                   )}
                 </td>
                 <td>
-                  <TaskState state={r.state} />
+                  <TaskState state={r.state} requestedBy={r.requestedBy} />
                 </td>
                 <td>
                   <BudgetMeter spent={r.costUsd} max={r.budgetUsd} />
@@ -202,6 +203,7 @@ export function WorkflowDetailPane({
     <main className="wf-detail" aria-label={name}>
       <header className="wf-head">
         <Title>{name}</Title>
+        <OriginChip plugin={data?.plugin} />
         {data && <span className="chip">{ownerLabel(data)}</span>}
         {data?.kind && data.kind !== "sequence" && (
           <span className="chip kind">{kindLabel(data.kind)}</span>

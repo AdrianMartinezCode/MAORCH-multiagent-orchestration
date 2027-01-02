@@ -9,7 +9,8 @@ import { cpSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
-import { SqliteStore } from "../src/adapters/sqlite/sqlite-store.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
+import { wireFeatures } from "../src/main/features.ts";
 import { startStack } from "../src/main/stack.ts";
 import { startFakeOpenAI } from "./fake-openai.ts";
 
@@ -67,7 +68,9 @@ export async function startRoutingSandbox(opts: {
       2,
     ),
   );
-  const store = new SqliteStore(join(root, "agents.db"));
+  // Opening the database reads the features' migrations.
+  wireFeatures();
+  const store = new SqliteDatabase(join(root, "agents.db"));
   const stack = await startStack({
     store,
     agentsDir: join(root, "agents"),

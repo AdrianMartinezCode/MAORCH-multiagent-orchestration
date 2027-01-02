@@ -2,13 +2,14 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { createApp } from "../src/adapters/http/app.ts";
-import { SqliteStore } from "../src/adapters/sqlite/sqlite-store.ts";
-import { systemIds } from "../src/adapters/system/ids.ts";
-import { instanceMetrics } from "../src/core/app/queries/instance-metrics.ts";
-import type { TurnMetrics } from "../src/core/domain/metrics.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
+import { systemIds } from "../src/adapters/out/system/ids.ts";
+import { instanceMetrics } from "../src/core/turn/domain/model/instance-metrics.ts";
+import type { TurnMetrics } from "../src/core/turn/domain/model/turn-metrics.ts";
 import { systemClock } from "./clock.ts";
 import { prolog } from "./prolog.ts";
+import { createApp } from "./support/app.ts";
+import { enqueue } from "./support/messages.ts";
 
 const m = (over: Partial<TurnMetrics> = {}): TurnMetrics => ({
   inputTokens: 10,
@@ -65,10 +66,10 @@ describe("instanceMetrics (ADR 0057)", () => {
 
 describe("GET /api/threads/:id/metrics", () => {
   let root: string;
-  let store: SqliteStore;
+  let store: SqliteDatabase;
   beforeEach(() => {
     root = mkdtempSync(join(tmpdir(), "imetrics-"));
-    store = new SqliteStore(join(root, "agents.db"));
+    store = new SqliteDatabase(join(root, "agents.db"));
   });
   afterEach(() => {
     store.close();
@@ -77,7 +78,7 @@ describe("GET /api/threads/:id/metrics", () => {
 
   it("returns totals per agent of that thread only, and 404 for an unknown thread", async () => {
     const turn = (thread: string, to: string, metrics: TurnMetrics) => {
-      const msg = store.enqueue({
+      const msg = enqueue(store, {
         thread,
         from: "human",
         to,
@@ -85,13 +86,16 @@ describe("GET /api/threads/:id/metrics", () => {
         body: "x",
         hops: 0,
       });
-      store.saveTurn({
-        messageId: msg.id,
-        agent: to,
-        outputText: "",
-        toolCalls: [],
-        metrics,
-      });
+      store.turns.save(
+        {
+          messageId: msg.id,
+          agent: to,
+          outputText: "",
+          toolCalls: [],
+          metrics,
+        },
+        [],
+      );
     };
     turn("t1", "coder", m({ costUsd: 0.5 }));
     turn("t1", "coder", m());

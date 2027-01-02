@@ -2,10 +2,10 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { claudeSystemPrompt } from "../src/adapters/claude/args.ts";
-import { sdkOptions } from "../src/adapters/claude/sdk-runner.ts";
-import { FsAgent as Agent } from "../src/adapters/definitions/agents.ts";
-import type { OpenTurn } from "../src/core/app/turns.ts";
+import { claudeSystemPrompt } from "../src/adapters/out/claude/args.ts";
+import { sdkOptions } from "../src/adapters/out/claude/sdk-options.ts";
+import { FsAgentFolderReader as Agent } from "../src/adapters/out/definitions/fs-agent-folder.reader.ts";
+import type { OpenTurn } from "../src/core/engine/open-turn.ts";
 
 let dir: string;
 beforeEach(() => {

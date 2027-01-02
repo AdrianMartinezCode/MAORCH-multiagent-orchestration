@@ -1,14 +1,11 @@
 import { homedir } from "node:os";
 import { describe, expect, it } from "vitest";
-import { loadAgents } from "../src/adapters/definitions/agents.ts";
-import {
-  actionTerm,
-  agentFacts,
-  decisionFacts,
-} from "../src/adapters/swipl/facts.ts";
-import type { AgentSpec } from "../src/core/domain/types.ts";
-import type { GateInput } from "../src/ports/gate.ts";
+import { loadAgents } from "../src/adapters/out/definitions/agents.ts";
+import { actionTerm, agentFacts } from "../src/adapters/out/swipl/facts.ts";
+import type { AgentSpec } from "../src/core/agent/domain/model/agent-spec.ts";
+import type { GateInput } from "../src/core/gate/domain/model/gate-input.ts";
 import { mem } from "./gate.cases.ts";
+import { decisionFacts } from "./support/definitions.ts";
 
 const REMEMBER = mem({
   kind: "remember",
@@ -62,6 +59,7 @@ describe("agentFacts", () => {
         "own_skill(researcher, researcher:report-format)",
         "own_skill(researcher, source-quality)",
         "own_skill(researcher, researcher:source-quality)",
+        "own_skill(researcher, shared:reporting-behaviour)",
         "agent(scout)",
         "route(scout, claude_code)",
         "kind(scout, instantiated)",
@@ -85,6 +83,7 @@ describe("agentFacts", () => {
         "own_skill(scout, scout:code-map)",
         "own_skill(scout, shared:architecture-fit)",
         "own_skill(scout, shared:follow-conventions)",
+        "own_skill(scout, shared:reporting-behaviour)",
       ]
     `);
   });
@@ -281,11 +280,17 @@ describe("actionTerm", () => {
     expect(actionTerm(tool("Glob", { pattern: "/data/**/*.json" }, W))).toEqual(
       ["tool", "Glob", ["read", "/data/**/*.json", W]],
     );
+    // A relative pattern or Grep glob is part of the path, under `path` or the worktree.
     expect(actionTerm(tool("Glob", { pattern: "src/**" }, W))).toEqual([
       "tool",
       "Glob",
-      ["read", W, W],
+      ["read", "/work/coder/src/**", W],
     ]);
+    expect(
+      actionTerm(
+        tool("Grep", { pattern: "x", path: "docs/", glob: "*.md" }, W),
+      ),
+    ).toEqual(["tool", "Grep", ["read", "/work/coder/docs/*.md", W]]);
   });
 
   it("carries how the task relates to the caller for reply_task (ADR 0090)", () => {
@@ -312,7 +317,9 @@ describe("actionTerm", () => {
 
 describe("facts and action term in the engine", () => {
   it("assert as facts and turn into a term with =..", async () => {
-    const { PrologEngine } = await import("../src/adapters/swipl/engine.ts");
+    const { PrologEngine } = await import(
+      "../src/adapters/out/swipl/engine.ts"
+    );
     const engine = await PrologEngine.start();
     engine.assertFacts(
       agentFacts([spec({ id: "coder", bash: ["git status"], web: true })]),

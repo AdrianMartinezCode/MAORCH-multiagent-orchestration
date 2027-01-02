@@ -1,10 +1,8 @@
 import { describe, expectTypeOf, it } from "vitest";
-import type {
-  Action,
-  Envelope,
-  GateResult,
-  TurnEvent,
-} from "../src/core/domain/types.ts";
+import type { Action } from "../src/core/gate/domain/model/action.ts";
+import type { GateResult } from "../src/core/gate/domain/model/gate-result.ts";
+import type { Message } from "../src/core/message/domain/model/message.ts";
+import type { ModelEvent } from "../src/core/model/domain/model/model-call.ts";
 
 describe("shared types", () => {
   it("narrow on their discriminants", () => {
@@ -13,7 +11,7 @@ describe("shared types", () => {
       expectTypeOf(action.to).toEqualTypeOf<string>();
     }
 
-    const event = { type: "text", text: "ok" } as TurnEvent;
+    const event = { type: "text", text: "ok" } as ModelEvent;
     if (event.type === "tool_call") {
       expectTypeOf(event.call.args).toEqualTypeOf<Record<string, unknown>>();
     }
@@ -21,6 +19,6 @@ describe("shared types", () => {
     expectTypeOf<GateResult["decision"]>().toEqualTypeOf<
       "allow" | "deny" | "ask"
     >();
-    expectTypeOf<Envelope["from"]>().toEqualTypeOf<string>();
+    expectTypeOf<Message["from"]>().toEqualTypeOf<string>();
   });
 });

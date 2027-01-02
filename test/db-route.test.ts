@@ -3,20 +3,21 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { createApp } from "../src/adapters/http/app.ts";
-import { SqliteStore } from "../src/adapters/sqlite/sqlite-store.ts";
-import { systemIds } from "../src/adapters/system/ids.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
+import { systemIds } from "../src/adapters/out/system/ids.ts";
 import { systemClock } from "./clock.ts";
 import { prolog } from "./prolog.ts";
+import { createApp } from "./support/app.ts";
+import { enqueue } from "./support/messages.ts";
 
 const AUTH = { authorization: "Bearer t" };
 let root: string;
-let store: SqliteStore;
+let store: SqliteDatabase;
 let app: Hono;
 
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "db-route-"));
-  store = new SqliteStore(join(root, "agents.db"));
+  store = new SqliteDatabase(join(root, "agents.db"));
   app = createApp({
     ids: systemIds,
     clock: systemClock,
@@ -27,7 +28,7 @@ beforeEach(() => {
     ...prolog(root),
   });
   for (let i = 1; i <= 5; i++) {
-    store.enqueue({
+    enqueue(store, {
       thread: "t1",
       from: "human",
       to: "planner",
@@ -72,6 +73,17 @@ describe("database API", () => {
       "plan_revisions",
       "plan_steps",
       "feedback",
+      "eval_runs",
+      "eval_results",
+      "eval_labels",
+      "eval_findings",
+      "eval_proposals",
+      "workflow_shapes",
+      "workflow_shape_versions",
+      "workflow_default_switches",
+      "workflow_runs",
+      "workflow_run_graphs",
+      "workflow_run_attempts",
     ]);
     expect(tables.find((t) => t.name === "messages")?.rows).toBe(5);
   });
@@ -115,7 +127,7 @@ describe("database API", () => {
     }
     expect((await get("/api/db/messages?limit=500")).status).toBe(400);
     expect((await get("/api/db/messages?before=x")).status).toBe(400);
-    expect(store.log()).toHaveLength(6);
+    expect(store.logReader.read()).toHaveLength(6);
   });
 
   it("needs the token", async () => {

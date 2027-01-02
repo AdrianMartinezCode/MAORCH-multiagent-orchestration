@@ -1,0 +1,311 @@
+{
+  "--help": {
+    "code": 0,
+    "out": [
+      "usage: pnpm cli <command> [options]",
+      "",
+      "commands:",
+      "  send <agent|team:id> \"<body>\" [--thread <id>]",
+      "                                          enqueue a message from the human (team: its lead gets it)",
+      "  run [--once] [--parallel <n>]           run agent turns (--once: until idle)",
+      "  log [--thread <id>] [--limit <n>]       show messages and gate decisions",
+      "  serve [--port <n>] [--parallel <n>]     agent loop + local web server (default port 7777)",
+      "        [--url-file <path>]               also write the page URL (with its token) to a file",
+      "        [--no-auth]                       no token for the page and API from this machine",
+      "        [--claude-bin <path>]             run Claude agents with another binary (page demos)",
+      "        [--worktrees <dir>]               where Claude agents' worktrees go (default data/worktrees)",
+      "        [--sweep-worktrees]               sweep worktrees at start and hourly: removes worktrees and",
+      "                                          branches, pushes and opens draft pull requests",
+      "  models                                  providers, models, chains, routers and what each agent uses",
+      "  teams [--json]                          teams (lead, members), broken team files, agents in no team",
+      "  workflows [--json]                      workflow folders (owner, files), who attaches them, errors",
+      "  shapes list [--all] [--json]            workflow shapes, active ones unless --all (being built: nothing runs them yet)",
+      "  shapes show <ref> [--version <n>] [--json]  one shape: its texts, versions and graph",
+      "  shapes export <ref> [--version <n>]     the JSON that import reads",
+      "  shapes import <file> [--scope <s>]      a new persistent shape of yours (scope global)",
+      "      import <file> --change <ref> [--version <n>]  its next version, based on <n> (default: the latest)",
+      "  shapes archive|restore <ref>            take a shape out of use, or back in",
+      "  shapes defaults [--json]                the MAORCH defaults and their state",
+      "      defaults on|off [<name>]            switch all of them, or one",
+      "  shapes runs [--task <id>] [--all] [--json]  runs, the 20 newest unless --all; * marks the open ones",
+      "  shapes run <id> [--json]                a run's whole record: revisions, attempts, outputs",
+      "  shapes cancel-run <id> [--reason <text>]  cancel a run and its tasks",
+      "  shapes decide <run> <step> <decision> [<outcome>]  take, again, skip, end or fail a held step",
+      "      decide ... [--item <n>] [--outputs <json>]  one item of a list; outputs the step lacks",
+      "  plan <task_id> [--json]                 an adaptive run's plan: steps, status, agents, revisions",
+      "  memory [<agent>] [--json]               agents' notes: a count line per agent, or one agent's",
+      "                                          role and project topics (--json: the API view)",
+      "  memory --projects [--json]              every agent's notes by project, with the human's Claude",
+      "                                          notes next to them (--json: GET /api/memory)",
+      "  memory --claude [<path>] [--json]       the human's Claude Code notes for a repo (default: the",
+      "                                          current directory), read-only (--json: GET /api/memory/claude)",
+      "  memory import [--agent <id>] [--dry-run]",
+      "                                          move the old agents/<id>/memory/MEMORY.md into scoped",
+      "                                          imported topics, then delete it (--dry-run: only print)",
+      "  memory move-worktrees [--dry-run] [--agent <id>] [--only <x>]... [--skip <x>]...",
+      "                                          move project notes kept under a git worktree's path into",
+      "                                          its repo's folder, after a backup; <x> is an agent, a",
+      "                                          folder name, agent/folder or the worktree path. Stop the",
+      "                                          server first; run --dry-run before",
+      "  memory changes [--all] [--json]         edits and deletes outside sessions proposed, waiting for you",
+      "                                          (--all: decided ones too)",
+      "  memory confirm <id>                     apply one proposed change to the note, once",
+      "  memory reject <id> [--reason <text>]    drop one proposed change",
+      "  feedback [<task_id>] [--json]           feedback on task results: rating, status, outcome",
+      "  feedback reactions status|on|off        rate tasks from your reactions in a Claude session (off by default)",
+      "      reactions cap <n>                   most reads a day (default 40)",
+      "      reactions model haiku|sonnet        which model reads them (default haiku)",
+      "      reactions dry-run <file>...         read past transcripts with the real reader and print what it would rate (--model, --db; writes nothing)",
+      "  feedback confirm <fb_id>                make a rating read from a reaction your own",
+      "  questions                               list questions agents asked you",
+      "  answer <id> \"<text>\"                    answer one (an exact option, or free text)",
+      "  approvals [<id>]                        list actions waiting for your approval, or show one whole",
+      "  approve <id>                            approve one; the agent is told to retry",
+      "  reject <id> [--reason <text>]           reject one; the agent is told why",
+      "  plugins [--json]                        projects whose agents this server loads (trust, agents, errors)",
+      "  plugins add <repo> [--workspace <dir>]  register a git repo under ~ with .agentbus/plugin.md (untrusted)",
+      "  plugins remove <id> [--force]           forget it; with open tasks it refuses, --force cancels them",
+      "  plugins enable|disable <id>             load or stop loading its agents",
+      "  plugins trust|untrust <id>              pin the hash of its agent.ts code, or forget it (CLI only)",
+      "  plugins validate <repo|id> [--json]     what loading it says, without registering",
+      "  plugins format [--json]                 how to write a plugin: layout, manifest, load errors, limits, rule catalogue",
+      "  plugins scaffold <repo> --id <id> [<agent>...]  write the starting files into <repo>/.agentbus (never overwrites)",
+      "  evals scorecard [<target>]              scorecards of agents and teams: success, rating, policy, weeks, versions",
+      "      [--since <ISO or Nd>] [--json]    (target: an agent id or team:<id>; none = all)",
+      "  evals run <target> [--suite <s>]      run a target's cases as real tasks; prints the run id at once,",
+      "      [--trials <k>] [--budget <usd>]   then waits for the grades (needs `serve` on this database)",
+      "  evals runs [<target>] [--json]        runs, newest first",
+      "  evals show <run_id> [--json]          one run: cases by trials, verdicts, reasons, pass@1, pass^k, policy and denials",
+      "  evals label <task_id> <rubric> pass|fail   your label of a judged task; prints its split (train, dev or test)",
+      "  evals calibration [--rubric <r>] [--json]  each judge against the labels: n, TPR, TNR, kappa and the calibrated flag",
+      "  evals judge [--target <t>] [--since <YYYY-MM-DD> | --stale] [--max-items <n>]  judge the week's sample of real tasks (rated ones, up to 5 per target), then those whose rubric changed since (--stale: only these); costs money, capped at $5 and 40 new items (or --max-items) a call",
+      "  evals self [--since <ISO or Nd>] [--json]  how the evals team does: proposals confirmed, judge agreement, findings made cases, spend per week",
+      "  evals report <target> --kind <k> [--task <id>]... [--expected <text>] <what>  report something that looked wrong (kind: bug, bad-decision, suspicious, regression, other);",
+      "      a bug, bad-decision or regression (or a second report on the target in a week) starts an investigation, about $3 (needs `serve` on this database)",
+      "  evals reports [--target <t>] [--status open|investigating|closed] [--json]  the reports, newest first, with verdicts",
+      "  evals labelling [--state <s>] [--json]  judged items and their automatic labelling: queued, working, labelled, needs_human or failed",
+      "  evals labelling on|off [--max-running <n>] [--daily-usd <x>] [--task-usd <y>]  the labelling switch and its limits",
+      "  evals labelling run <task_id>:<rubric> [--trial] [--agent <id>]  label one item now and print the task id (needs `serve` on this database); --trial records nothing",
+      "  gate explain <agent> '<term>'           evaluate an action against the current rules, read-only",
+      "       [--fact <f>]… [--json]             (--fact: a decision fact such as tainted or thread_hops(3))",
+      "  gate trace <decision-id> [--json]       the stored proof of a gate decision, as layers and a tree",
+      "  cancel <thread>                         stop a thread: its queued and running messages never commit",
+      "  external add|list|remove [<name>]       outside Claude sessions that hand agents tasks",
+      "           [--port <n>] [--save]          (add prints the token and the claude mcp add command;",
+      "                                          --save writes it to data/externals/<name>.token instead)",
+      "  external grant|revoke <name>            let it approve and reject actions in its own tasks",
+      "           [add ... --can-approve]        (or grant it while adding)",
+      "  external trust-answers|untrust-answers <name>",
+      "                                          let its relayed answers to questions reach the agent at",
+      "                                          once, with no Confirm on the page (ADR 0146)",
+      "  external hook <name> [--port <n>]       print the Stop hook that wakes a Claude session on",
+      "                                          notices of what it follows (for ~/.claude/settings.json)",
+      "  wait-notices <name> [--port <n>]        that hook's command: wait for this session's notices,",
+      "                                          print them to stderr and exit 2 (reads the hook's stdin)",
+      "  mcp-stdio <name> [--port <n>]           the task tools over stdio as external:<name>, for",
+      "                                          Claude Desktop (reads data/externals/<name>.token)",
+      "  worktrees [--json]                      what the worktree and branch sweep would do now",
+      "  worktrees --prune                       run one sweep now (refuses while the server runs)",
+      "  worktrees --report                      print what the last sweep did",
+      "  worktrees --restore <name>              put back a branch a sweep removed (kept 30 days)",
+      "",
+      "options:",
+      "  --db <path>       SQLite file (default data/agents.db)",
+      "  --agents <dir>    agent folders (default agents/)",
+      "  --parallel <n>    turns running at once, never two of one instance (default 4)",
+      "  --stall-minutes <n>",
+      "                    for run and serve: a task whose message waits unclaimed or runs without",
+      "                    progress this long is resumed once, then failed (default 20, 0 = off)",
+      "  --run-approval-usd <n>",
+      "                    for run and serve: a workflow run above this needs an approval (default 10)",
+      "  --workflow-tool <ids or *>",
+      "                    for run and serve: these agents may try the workflow tool (default none)",
+      "  --trace-max-mb <n>, --trace-max-days <n>",
+      "                    how much of the gate's decision traces to keep, by size or age,",
+      "                    whichever is reached first (default 200 MB, 30 days; audit rows stay)",
+      "  --models <path>   models, chains and routers (default config/models.json)",
+      "  --memory <dir>    for run, serve and memory: where agents' notes live (default data/memory)",
+      "  --since <time>    for evals scorecard: only tasks created since an ISO date or Nd (7d = a week)",
+      "  --suite <s>, --trials <k>, --budget <usd>",
+      "                    for evals run: regression (default), capability or holdout; trials per case",
+      "                    instead of each case's own; the most the run may spend (default 5)",
+      "  --rubric <r>      for evals calibration: only that rubric's judges"
+    ]
+  },
+  "answer --help": {
+    "code": 0,
+    "out": [
+      "usage: pnpm cli answer <id> \"<text>\"                    answer one (an exact option, or free text)"
+    ]
+  },
+  "approvals --help": {
+    "code": 0,
+    "out": [
+      "usage: pnpm cli approvals [<id>]                        list actions waiting for your approval, or show one whole"
+    ]
+  },
+  "approve --help": {
+    "code": 0,
+    "out": [
+      "usage: pnpm cli approve <id>                            approve one; the agent is told to retry"
+    ]
+  },
+  "cancel --help": {
+    "code": 0,
+    "out": "<as --help>"
+  },
+  "evals --help": {
+    "code": 0,
+    "out": [
+      "usage: pnpm cli evals scorecard [<target>]              scorecards of agents and teams: success, rating, policy, weeks, versions",
+      "      [--since <ISO or Nd>] [--json]    (target: an agent id or team:<id>; none = all)",
+      "  evals run <target> [--suite <s>]      run a target's cases as real tasks; prints the run id at once,",
+      "      [--trials <k>] [--budget <usd>]   then waits for the grades (needs `serve` on this database)",
+      "  evals runs [<target>] [--json]        runs, newest first",
+      "  evals show <run_id> [--json]          one run: cases by trials, verdicts, reasons, pass@1, pass^k, policy and denials",
+      "  evals label <task_id> <rubric> pass|fail   your label of a judged task; prints its split (train, dev or test)",
+      "  evals calibration [--rubric <r>] [--json]  each judge against the labels: n, TPR, TNR, kappa and the calibrated flag",
+      "  evals judge [--target <t>] [--since <YYYY-MM-DD> | --stale] [--max-items <n>]  judge the week's sample of real tasks (rated ones, up to 5 per target), then those whose rubric changed since (--stale: only these); costs money, capped at $5 and 40 new items (or --max-items) a call",
+      "  evals self [--since <ISO or Nd>] [--json]  how the evals team does: proposals confirmed, judge agreement, findings made cases, spend per week",
+      "  evals report <target> --kind <k> [--task <id>]... [--expected <text>] <what>  report something that looked wrong (kind: bug, bad-decision, suspicious, regression, other);",
+      "      a bug, bad-decision or regression (or a second report on the target in a week) starts an investigation, about $3 (needs `serve` on this database)",
+      "  evals reports [--target <t>] [--status open|investigating|closed] [--json]  the reports, newest first, with verdicts",
+      "  evals labelling [--state <s>] [--json]  judged items and their automatic labelling: queued, working, labelled, needs_human or failed",
+      "  evals labelling on|off [--max-running <n>] [--daily-usd <x>] [--task-usd <y>]  the labelling switch and its limits",
+      "  evals labelling run <task_id>:<rubric> [--trial] [--agent <id>]  label one item now and print the task id (needs `serve` on this database); --trial records nothing"
+    ]
+  },
+  "external --help": {
+    "code": 0,
+    "out": "<as --help>"
+  },
+  "feedback --help": {
+    "code": 0,
+    "out": [
+      "usage: pnpm cli feedback [<task_id>] [--json]           feedback on task results: rating, status, outcome",
+      "  feedback reactions status|on|off        rate tasks from your reactions in a Claude session (off by default)",
+      "      reactions cap <n>                   most reads a day (default 40)",
+      "      reactions model haiku|sonnet        which model reads them (default haiku)",
+      "      reactions dry-run <file>...         read past transcripts with the real reader and print what it would rate (--model, --db; writes nothing)",
+      "  feedback confirm <fb_id>                make a rating read from a reaction your own"
+    ]
+  },
+  "gate --help": {
+    "code": 0,
+    "out": "<as --help>"
+  },
+  "log --help": {
+    "code": 0,
+    "out": "<as --help>"
+  },
+  "mcp-stdio --help": {
+    "code": 0,
+    "out": "<as --help>"
+  },
+  "memory --help": {
+    "code": 0,
+    "out": [
+      "usage: pnpm cli memory [<agent>] [--json]               agents' notes: a count line per agent, or one agent's",
+      "                                          role and project topics (--json: the API view)",
+      "  memory --projects [--json]              every agent's notes by project, with the human's Claude",
+      "                                          notes next to them (--json: GET /api/memory)",
+      "  memory --claude [<path>] [--json]       the human's Claude Code notes for a repo (default: the",
+      "                                          current directory), read-only (--json: GET /api/memory/claude)",
+      "  memory import [--agent <id>] [--dry-run]",
+      "                                          move the old agents/<id>/memory/MEMORY.md into scoped",
+      "                                          imported topics, then delete it (--dry-run: only print)",
+      "  memory move-worktrees [--dry-run] [--agent <id>] [--only <x>]... [--skip <x>]...",
+      "                                          move project notes kept under a git worktree's path into",
+      "                                          its repo's folder, after a backup; <x> is an agent, a",
+      "                                          folder name, agent/folder or the worktree path. Stop the",
+      "                                          server first; run --dry-run before",
+      "  memory changes [--all] [--json]         edits and deletes outside sessions proposed, waiting for you",
+      "                                          (--all: decided ones too)",
+      "  memory confirm <id>                     apply one proposed change to the note, once",
+      "  memory reject <id> [--reason <text>]    drop one proposed change"
+    ]
+  },
+  "models --help": {
+    "code": 0,
+    "out": "<as --help>"
+  },
+  "plan --help": {
+    "code": 0,
+    "out": [
+      "usage: pnpm cli plan <task_id> [--json]                 an adaptive run's plan: steps, status, agents, revisions"
+    ]
+  },
+  "plugins --help": {
+    "code": 0,
+    "out": [
+      "usage: pnpm cli plugins [--json]                        projects whose agents this server loads (trust, agents, errors)",
+      "  plugins add <repo> [--workspace <dir>]  register a git repo under ~ with .agentbus/plugin.md (untrusted)",
+      "  plugins remove <id> [--force]           forget it; with open tasks it refuses, --force cancels them",
+      "  plugins enable|disable <id>             load or stop loading its agents",
+      "  plugins trust|untrust <id>              pin the hash of its agent.ts code, or forget it (CLI only)",
+      "  plugins validate <repo|id> [--json]     what loading it says, without registering",
+      "  plugins format [--json]                 how to write a plugin: layout, manifest, load errors, limits, rule catalogue",
+      "  plugins scaffold <repo> --id <id> [<agent>...]  write the starting files into <repo>/.agentbus (never overwrites)"
+    ]
+  },
+  "questions --help": {
+    "code": 0,
+    "out": [
+      "usage: pnpm cli questions                               list questions agents asked you"
+    ]
+  },
+  "reject --help": {
+    "code": 0,
+    "out": [
+      "usage: pnpm cli reject <id> [--reason <text>]           reject one; the agent is told why"
+    ]
+  },
+  "run --help": {
+    "code": 0,
+    "out": "<as --help>"
+  },
+  "send --help": {
+    "code": 0,
+    "out": "<as --help>"
+  },
+  "serve --help": {
+    "code": 0,
+    "out": "<as --help>"
+  },
+  "shapes --help": {
+    "code": 0,
+    "out": [
+      "usage: pnpm cli shapes list [--all] [--json]            workflow shapes, active ones unless --all (being built: nothing runs them yet)",
+      "  shapes show <ref> [--version <n>] [--json]  one shape: its texts, versions and graph",
+      "  shapes export <ref> [--version <n>]     the JSON that import reads",
+      "  shapes import <file> [--scope <s>]      a new persistent shape of yours (scope global)",
+      "      import <file> --change <ref> [--version <n>]  its next version, based on <n> (default: the latest)",
+      "  shapes archive|restore <ref>            take a shape out of use, or back in",
+      "  shapes defaults [--json]                the MAORCH defaults and their state",
+      "      defaults on|off [<name>]            switch all of them, or one",
+      "  shapes runs [--task <id>] [--all] [--json]  runs, the 20 newest unless --all; * marks the open ones",
+      "  shapes run <id> [--json]                a run's whole record: revisions, attempts, outputs",
+      "  shapes cancel-run <id> [--reason <text>]  cancel a run and its tasks",
+      "  shapes decide <run> <step> <decision> [<outcome>]  take, again, skip, end or fail a held step",
+      "      decide ... [--item <n>] [--outputs <json>]  one item of a list; outputs the step lacks"
+    ]
+  },
+  "teams --help": {
+    "code": 0,
+    "out": "<as --help>"
+  },
+  "wait-notices --help": {
+    "code": 0,
+    "out": "<as --help>"
+  },
+  "workflows --help": {
+    "code": 0,
+    "out": [
+      "usage: pnpm cli workflows [--json]                      workflow folders (owner, files), who attaches them, errors"
+    ]
+  },
+  "worktrees --help": {
+    "code": 0,
+    "out": "<as --help>"
+  }
+}

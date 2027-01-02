@@ -8,21 +8,26 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import type { Hono } from "hono";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { waitNoticesCommand } from "../src/adapters/cli/notices-command.ts";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { waitNoticesCommand } from "../src/adapters/in/cli/subscription/notices-command.ts";
 import {
   LOG_MAX_BYTES,
   logFile,
   logWaiter,
-} from "../src/adapters/cli/notices-log.ts";
-import { pidFile } from "../src/adapters/cli/notices-pids.ts";
-import { createApp } from "../src/adapters/http/app.ts";
-import { systemIds } from "../src/adapters/system/ids.ts";
-import { subscribe } from "../src/core/app/notices.ts";
-import type { Subscriber } from "../src/ports/store/subscription.ts";
+} from "../src/adapters/in/cli/subscription/notices-log.ts";
+import {
+  pidFile,
+  takeOver,
+} from "../src/adapters/in/cli/subscription/notices-pids.ts";
+import { systemIds } from "../src/adapters/out/system/ids.ts";
+import type { Subscriber } from "../src/core/subscription/domain/model/subscription.ts";
 import { systemClock } from "./clock.ts";
 import { Harness, text } from "./harness.ts";
 import { prolog } from "./prolog.ts";
+import { createApp } from "./support/app.ts";
+import { addExternal } from "./support/externals.ts";
+import { moveTask, seedTask } from "./support/seed-task.ts";
+import { subscribe } from "./support/subscriptions.ts";
 
 const A: Subscriber = { caller: "external:term", session: "sess-a" };
 const STDIN = '{"session_id":"sess-a","hook_event_name":"Stop"}';
@@ -46,7 +51,7 @@ beforeEach(() => {
     taskPollMs: 10,
     ...prolog(agentsDir),
   });
-  token = h.store.externals.add("term").token;
+  token = addExternal(h.store.externals, "term").token;
 });
 afterEach(() => h.cleanup());
 
@@ -59,15 +64,15 @@ const fetchVia: typeof fetch = async (url, init) =>
 
 /** A followed task whose last notice wakes the session. */
 const followWithWakingNotice = () => {
-  h.store.tasks.create({
+  seedTask(h.store.tasks, {
     id: "t_1",
     agent: "writer",
     requestedBy: "external:term",
     input: "Draft.",
   });
   subscribe(h.store, A, "task:t_1");
-  h.store.tasks.setState("t_1", "working");
-  h.store.tasks.setState("t_1", "input-required", { question: "Tone?" });
+  moveTask(h.store.tasks, "t_1", "working");
+  moveTask(h.store.tasks, "t_1", "input-required", { question: "Tone?" });
 };
 
 const run = (fetchImpl: typeof fetch = fetchVia) => {
@@ -127,6 +132,71 @@ describe("the waiter keeps waiting through a flaky server (ADR 0140)", () => {
     expect(retries).toHaveLength(2);
     expect(retries[0]).toMatch(/ retry http 503$/);
     expect(retries[1]).toMatch(/ retry error$/);
+  });
+
+  /** What `fetch` throws when nothing listens. */
+  const refused = () =>
+    new TypeError("fetch failed", {
+      cause: Object.assign(new Error("x"), { code: "ECONNREFUSED" }),
+    });
+
+  it("logs a refused connection's code on retry", async () => {
+    saveToken();
+    followWithWakingNotice();
+    let calls = 0;
+    const { code } = run(async (url, init) => {
+      calls += 1;
+      if (calls === 1) throw refused();
+      return fetchVia(url, init);
+    });
+    expect(await code).toBe(2);
+    expect(logLines().filter((l) => / retry /.test(l))).toEqual([
+      expect.stringMatching(/ retry ECONNREFUSED$/),
+    ]);
+  });
+
+  it("logs a refused connection's code on a failed claim", async () => {
+    saveToken();
+    followWithWakingNotice();
+    const transcript = join(h.root, "transcript.jsonl");
+    const line = (type: string, block: object) =>
+      JSON.stringify({ type, message: { content: [block] } });
+    writeFileSync(
+      transcript,
+      `${line("assistant", {
+        type: "tool_use",
+        id: "u1",
+        name: "mcp__agentbus__subscribe",
+        input: { target: "task:t_1" },
+      })}\n${line("user", { type: "tool_result", tool_use_id: "u1", content: "ok" })}\n`,
+    );
+    const code = waitNoticesCommand("term", 7777, {
+      err: () => {},
+      fetch: async (url, init) => {
+        if (init?.method === "POST") throw refused();
+        return fetchVia(url, init);
+      },
+      root: h.root,
+      stdin: JSON.stringify({
+        session_id: "sess-a",
+        hook_event_name: "Stop",
+        transcript_path: transcript,
+      }),
+      retryMs: 1,
+    });
+    expect(await code).toBe(2);
+    expect(logLines().filter((l) => / claim /.test(l))).toEqual([
+      expect.stringMatching(/ claim fail ECONNREFUSED$/),
+    ]);
+  });
+
+  it("logs why a token cannot be read, unless it is missing, and exits 0", async () => {
+    mkdirSync(join(h.root, "data", "externals", "term.token"), {
+      recursive: true,
+    });
+    const { code } = run();
+    expect(await code).toBe(0);
+    expect(logLines()).toEqual([expect.stringMatching(/ end token EISDIR$/)]);
   });
 
   it("retries after a 5xx and still wakes the session", async () => {
@@ -264,6 +334,28 @@ describe("the waiter's pid files (ADR 0140)", () => {
     }
   });
 
+  it("keeps the pid file of a live waiter that belongs to another user", () => {
+    const other = fakeWaiter();
+    // `kill(pid, 0)` on another user's process fails with EPERM; nothing is
+    // really signalled while the spy is in place.
+    const kill = vi.spyOn(process, "kill").mockImplementation((pid, signal) => {
+      if (pid === other.pid && signal === 0) {
+        throw Object.assign(new Error("kill EPERM"), { code: "EPERM" });
+      }
+      return true;
+    });
+    try {
+      mkdirSync(join(h.root, "data", "notices"), { recursive: true });
+      const theirs = join(h.root, pidFile("sess-other"));
+      writeFileSync(theirs, `${other.pid}\n`);
+      takeOver(h.root, "sess-a")();
+      expect(existsSync(theirs)).toBe(true);
+    } finally {
+      kill.mockRestore();
+      other.kill("SIGKILL");
+    }
+  });
+
   it("sweeps the pid file of a dead process at start", async () => {
     saveToken();
     followWithWakingNotice();
@@ -275,5 +367,63 @@ describe("the waiter's pid files (ADR 0140)", () => {
     const { code } = run();
     expect(await code).toBe(2);
     expect(existsSync(stale)).toBe(false);
+  });
+});
+
+describe("a wake the session never showed is told again (ADR 0174)", () => {
+  const transcript = () => join(h.root, "transcript.jsonl");
+  const runWith = (event: string, fetchImpl: typeof fetch = fetchVia) => {
+    const errs: string[] = [];
+    const code = waitNoticesCommand("term", 7777, {
+      err: (t) => errs.push(t),
+      fetch: fetchImpl,
+      root: h.root,
+      stdin: JSON.stringify({
+        session_id: "sess-a",
+        hook_event_name: event,
+        transcript_path: transcript(),
+      }),
+      retryMs: 1,
+      deadlineMs: 200,
+    });
+    return { errs, code };
+  };
+  /** A server with nothing new: the poll returns at once. */
+  const quiet: typeof fetch = async () =>
+    Response.json({ subscribed: true, notices: [] });
+
+  beforeEach(() => {
+    saveToken();
+    followWithWakingNotice();
+    writeFileSync(transcript(), '{"type":"user"}\n');
+  });
+
+  it("wakes again with the lost notices when the transcript does not show the wake", async () => {
+    const first = runWith("Stop");
+    expect(await first.code).toBe(2);
+    expect(first.errs.join("\n")).toContain("Tone?");
+    // The woken turn never ran: the session comes back with no trace of it.
+    const second = runWith("SessionStart", quiet);
+    expect(await second.code).toBe(2);
+    expect(second.errs.join("\n")).toContain("Tone?");
+    expect(logLines().some((l) => / replay \d+$/.test(l))).toBe(true);
+  });
+
+  it("replays a lost wake once, not on every start", async () => {
+    expect(await runWith("Stop").code).toBe(2);
+    expect(await runWith("SessionStart", quiet).code).toBe(2);
+    expect(await runWith("SessionStart", quiet).code).toBe(0);
+  });
+
+  it("does not replay a wake the transcript shows", async () => {
+    const first = runWith("Stop");
+    expect(await first.code).toBe(2);
+    writeFileSync(
+      transcript(),
+      `{"type":"user"}\n${JSON.stringify({ type: "attachment", content: first.errs[0] })}\n`,
+    );
+    const second = runWith("Stop", quiet);
+    expect(await second.code).toBe(0);
+    expect(second.errs).toEqual([]);
   });
 });

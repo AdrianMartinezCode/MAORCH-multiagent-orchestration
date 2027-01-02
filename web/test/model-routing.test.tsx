@@ -72,6 +72,7 @@ const details = (model: string): Details => ({
   live: [],
   approvals: [],
   instances: [],
+  instancesTotal: 0,
   turns: [],
 });
 

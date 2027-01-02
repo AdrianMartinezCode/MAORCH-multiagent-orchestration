@@ -1,21 +1,29 @@
 // A turn that ends a task dismisses what waits on the human (ADR 0093).
+
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { FsAgent as Agent } from "../src/adapters/definitions/agents.ts";
-import { createApp } from "../src/adapters/http/app.ts";
-import { EventBus } from "../src/adapters/memory/event-bus.ts";
-import { systemIds } from "../src/adapters/system/ids.ts";
-import { commitTurn, type TurnCommit } from "../src/core/app/commit.ts";
-import type { TaskOp } from "../src/core/app/tasks.ts";
-import { modelTools, TOOL_SPECS } from "../src/core/app/tools.ts";
-import { TurnRegistry } from "../src/core/app/turns.ts";
-import type { LiveEvent } from "../src/core/domain/events.ts";
+import { FsAgentFolderReader as Agent } from "../src/adapters/out/definitions/fs-agent-folder.reader.ts";
+import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
+import { systemIds } from "../src/adapters/out/system/ids.ts";
+import type { TurnCommit } from "../src/core/engine/commit-turn/commit-turn.command.ts";
+import { OpenTurnRegistry } from "../src/core/engine/open-turn.registry.ts";
+import {
+  modelTools,
+  TOOL_SPECS,
+} from "../src/core/engine/tool-call/bus-tools.ts";
+import type { LiveEvent } from "../src/core/shared/live-event.ts";
+import type { TaskChange } from "../src/core/task/domain/model/task-change.ts";
 import { systemClock } from "./clock.ts";
 import { Harness } from "./harness.ts";
 import { prolog } from "./prolog.ts";
+import { createApp } from "./support/app.ts";
+import { enqueue } from "./support/messages.ts";
+import { resolveApproval } from "./support/seed-approval.ts";
+import { moveTask } from "./support/seed-task.ts";
+import { commitTurn, taskPorts } from "./support/tasks.ts";
 import { pendingApproval, pendingQuestion, waitingTask } from "./waits.ts";
 
 let h: Harness;
@@ -40,7 +48,7 @@ const answered = () =>
 
 /** A really claimed message in `task:t_a`, for `commitTurn` to complete. */
 function claim(to: string) {
-  h.store.enqueue({
+  enqueue(h.store, {
     thread: "task:t_a",
     from: "agent-t_p",
     to,
@@ -58,12 +66,13 @@ function commit(agent: string, extra: Partial<TurnCommit> = {}) {
   commitTurn(
     h.store,
     { trigger, agent, output: "", toolCalls: [], outgoing: [], ...extra },
+    taskPorts(h.store, bus),
     bus,
   );
   return trigger;
 }
 
-const giveUp: TaskOp = {
+const giveUp: TaskChange = {
   op: "update",
   taskId: "t_a",
   state: "failed",
@@ -72,7 +81,7 @@ const giveUp: TaskOp = {
 
 function granted(thread: string) {
   const a = pendingApproval(h.store, thread, "granter");
-  h.store.approvals.decide(a.id, true);
+  resolveApproval(h.store.approvals, a.id, true);
   return a;
 }
 
@@ -153,7 +162,7 @@ describe("a task whose thread went quiet", () => {
   it("voids its grants and cancels what still runs below it", () => {
     waitingTask(h.store, "t_a", "external:term");
     waitingTask(h.store, "t_b", "agent-t_a", "t_a");
-    h.store.tasks.setState("t_b", "completed");
+    moveTask(h.store.tasks, "t_b", "completed");
     waitingTask(h.store, "t_c", "agent-t_b", "t_b");
     const a = granted("task:t_a");
 
@@ -175,7 +184,7 @@ describe("agents' own tools", () => {
       join(dir, "agent.md"),
       "---\nroute: claude-code\nworkspace: repo\n---\nCode.\n",
     );
-    const turns = new TurnRegistry(systemIds);
+    const turns = new OpenTurnRegistry(systemIds);
     const app = createApp({
       ids: systemIds,
       clock: systemClock,

@@ -2,17 +2,20 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { FsAgent as Agent } from "../src/adapters/definitions/agents.ts";
-import { createApp } from "../src/adapters/http/app.ts";
-import { EventBus } from "../src/adapters/memory/event-bus.ts";
-import { systemIds } from "../src/adapters/system/ids.ts";
-import { decideApproval } from "../src/core/app/approvals.ts";
-import { TurnRegistry } from "../src/core/app/turns.ts";
-import type { LiveEvent } from "../src/core/domain/events.ts";
+import { FsAgentFolderReader as Agent } from "../src/adapters/out/definitions/fs-agent-folder.reader.ts";
+import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
+import { systemIds } from "../src/adapters/out/system/ids.ts";
+import { OpenTurnRegistry } from "../src/core/engine/open-turn.registry.ts";
+import type { LiveEvent } from "../src/core/shared/live-event.ts";
 import { systemClock } from "./clock.ts";
 import { Harness, lastToolResult, send, text } from "./harness.ts";
 import { prolog, rulesWithFirst } from "./prolog.ts";
 import { readUntil } from "./sse-reader.ts";
+import { createApp } from "./support/app.ts";
+import { enqueue } from "./support/messages.ts";
+import { dismissApprovals } from "./support/seed-approval.ts";
+import { seedTask } from "./support/seed-task.ts";
+import { decideApproval, taskPorts } from "./support/tasks.ts";
 
 // One rules folder for this file: `git status` and sends to writer ask.
 const RULES = rulesWithFirst(
@@ -32,10 +35,12 @@ beforeEach(() => {
 afterEach(() => h.cleanup());
 
 const audits = () =>
-  h.store.log().flatMap((r) => (r.type === "audit" ? [r.entry] : []));
+  h.store.logReader
+    .read()
+    .flatMap((r) => (r.type === "audit" ? [r.entry] : []));
 const queuedTo = (agent: string) =>
-  h.store
-    .log()
+  h.store.logReader
+    .read()
     .flatMap((r) =>
       r.type === "message" &&
       r.message.to === agent &&
@@ -78,7 +83,7 @@ describe("approvals in native turns", () => {
 
     const id = pending?.id as string;
     const { message } = decideApproval(
-      { store: h.store, events: bus },
+      { store: h.store, tasks: taskPorts(h.store, bus), events: bus },
       id,
       true,
     );
@@ -127,6 +132,95 @@ describe("approvals in native turns", () => {
   });
 });
 
+describe("two tasks that ask for the same action (ADR 0191)", () => {
+  /** Two tasks of the planner, each held at its own send to the writer. */
+  async function twoAsks() {
+    const { runner } = h.setup(
+      {
+        planner: (req) =>
+          lastToolResult(req.messages)
+            ? [text("Waiting for approval.")]
+            : [
+                send(
+                  "writer",
+                  `from call ${h.store.approvals.pending().length}`,
+                ),
+              ],
+        writer: () => [text("got it")],
+      },
+      { rulesDir: RULES, events: bus },
+    );
+    for (const id of ["t_a", "t_b"]) {
+      const { thread } = seedTask(h.store.tasks, {
+        id,
+        agent: "planner",
+        requestedBy: "human",
+        input: "work",
+      });
+      enqueue(h.store, {
+        thread,
+        from: "human",
+        to: "planner",
+        kind: "task",
+        body: "work",
+        hops: 0,
+      });
+      await runner.runOnce();
+    }
+    return h.store.approvals.pending();
+  }
+  const task = (id: string) => h.store.tasks.get(id);
+  const queuedIn = (id: string) =>
+    h.store
+      .threadMessages(`task:${id}`)
+      .filter((m) => m.to === "planner" && m.status === "queued")
+      .map((m) => m.body);
+
+  it("neither completes while it waits, and the human sees what each one asks", async () => {
+    const pending = await twoAsks();
+    for (const id of ["t_a", "t_b"]) {
+      expect(task(id)?.state).toBe("working");
+      expect(task(id)?.result).toBeUndefined();
+    }
+    expect(pending.map((a) => [a.thread, a.args.body])).toEqual([
+      ["task:t_a", "from call 0"],
+      ["task:t_b", "from call 1"],
+    ]);
+    expect(events.filter((e) => e.type === "approval_requested")).toHaveLength(
+      2,
+    );
+  });
+
+  it("each is woken by its own decision, approved or rejected", async () => {
+    const [a, b] = await twoAsks();
+    decideApproval(
+      { store: h.store, tasks: taskPorts(h.store) },
+      a?.id as string,
+      true,
+    );
+    expect(queuedIn("t_a")).toEqual([
+      `Approved: send_message to writer (request ${a?.id}). Retry it now.`,
+    ]);
+    expect(queuedIn("t_b")).toEqual([]);
+    expect(h.store.approvals.pending().map((p) => p.id)).toEqual([b?.id]);
+
+    decideApproval(
+      { store: h.store, tasks: taskPorts(h.store) },
+      b?.id as string,
+      false,
+    );
+    expect(queuedIn("t_b")).toEqual([
+      `Rejected: send_message to writer (request ${b?.id}). Do not retry it.`,
+    ]);
+  });
+
+  it("cancelling one leaves the other's request waiting", async () => {
+    const [, b] = await twoAsks();
+    dismissApprovals(h.store.approvals, "task:t_a", "canceled");
+    expect(h.store.approvals.pending().map((p) => p.id)).toEqual([b?.id]);
+  });
+});
+
 describe("approvals through POST /gate", () => {
   let app: Hono;
   let token: string;
@@ -139,7 +233,7 @@ describe("approvals through POST /gate", () => {
       join(dir, "agent.md"),
       "---\nroute: claude-code\nworkspace: repo\nbash: [ls, git status]\n---\nCode.\n",
     );
-    const turns = new TurnRegistry(systemIds);
+    const turns = new OpenTurnRegistry(systemIds);
     app = createApp({
       ids: systemIds,
       clock: systemClock,
@@ -154,7 +248,7 @@ describe("approvals through POST /gate", () => {
         granted: (a, k) => h.store.approvals.grantFor(a, k) !== null,
       }),
     });
-    const message = h.store.enqueue({
+    const message = enqueue(h.store, {
       thread: "t9",
       from: "planner",
       to: "coder",
@@ -269,7 +363,7 @@ describe("approvals through POST /gate", () => {
       granted: () => true,
     });
     await expect(
-      gate({
+      gate.decide({
         agent: "coder",
         action: { kind: "tool", tool: "Bash", input: { command: "lsof" } },
         spec: new Agent({ dir: join(h.root, "agents", "coder") }).load(),

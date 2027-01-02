@@ -2,29 +2,41 @@
 // interceptor chain, ADR 0128): agents, two teams, an adaptive workflow,
 // seeded tasks and a triaged feedback, with a scripted gate that records
 // every input it sees.
+
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { FsAgent as Agent } from "../../src/adapters/definitions/agents.ts";
-import { fsDefinitions } from "../../src/adapters/definitions/definitions.ts";
-import { decideToolUse } from "../../src/adapters/http/gate-route.ts";
-import { SqliteStore } from "../../src/adapters/sqlite/sqlite-store.ts";
-import { systemIds } from "../../src/adapters/system/ids.ts";
-import {
-  type ActContext,
-  runTool,
-  type ToolOutcome,
-} from "../../src/core/app/act.ts";
-import { newEffectSink } from "../../src/core/app/chain/run.ts";
-import type { TaskServiceDeps } from "../../src/core/app/task-service.ts";
-import { TurnRegistry } from "../../src/core/app/turns.ts";
-import type { Envelope, GateResult } from "../../src/core/domain/types.ts";
-import type { Feedback } from "../../src/features/feedback/ports/store.ts";
-import type { EventPublisher } from "../../src/ports/events.ts";
-import type { Gate, GateInput } from "../../src/ports/gate.ts";
-import type { AuditEntry } from "../../src/ports/store/audit.ts";
+import { toPreToolUseReply } from "../../src/adapters/out/claude/pre-tool-use.mapper.ts";
+import { FsAgentFolderReader as Agent } from "../../src/adapters/out/definitions/fs-agent-folder.reader.ts";
+import { RegistryToolOfferReader } from "../../src/adapters/out/registry/registry-tool-offer.reader.ts";
+import { SqliteDatabase } from "../../src/adapters/out/sqlite/sqlite-database.ts";
+import { systemIds } from "../../src/adapters/out/system/ids.ts";
+import { DecideToolUseCommand } from "../../src/core/engine/decide-tool-use/decide-tool-use.command.ts";
+import { OpenTurnRegistry } from "../../src/core/engine/open-turn.registry.ts";
+import type { ToolOutcome } from "../../src/core/engine/tool-call/interceptor.ts";
+import { runTool } from "../../src/core/engine/tool-call/run-tool.ts";
+import { newEffectSink } from "../../src/core/engine/tool-call/tool-call-chain.ts";
+import type { ToolCallContext } from "../../src/core/engine/tool-call/tool-call-context.ts";
+import type { AuditEntry } from "../../src/core/gate/domain/model/audit-entry.ts";
+import type { GateInput } from "../../src/core/gate/domain/model/gate-input.ts";
+import type { GateResult } from "../../src/core/gate/domain/model/gate-result.ts";
+import type { ActionPolicy } from "../../src/core/gate/ports/out/action.policy.ts";
+import type { Message } from "../../src/core/message/domain/model/message.ts";
+import type { EventPublisher } from "../../src/core/shared/event.publisher.ts";
+import type { Feedback } from "../../src/features/feedback/domain/model/feedback.ts";
 import { systemClock } from "../clock.ts";
 import { hostPorts } from "../ports.ts";
+import { fsProject, projectDeps, type TestProject } from "../support/agents.ts";
+import { enqueue } from "../support/messages.ts";
+import { moveTask, seedTask } from "../support/seed-task.ts";
+import {
+  approvalApi,
+  featuresApi,
+  taskApi,
+  taskPorts,
+  withTasks,
+} from "../support/tasks.ts";
+import { withToolUse } from "../support/tool-calls.ts";
 
 /** Seeded task ids: not 8 hex, so they never look like generated ones. */
 export const T = {
@@ -51,15 +63,15 @@ export type Call = {
   outcome: ToolOutcome;
   gateInputs: GateInput[];
   audit: AuditEntry[];
-  ctx: ActContext;
+  ctx: ToolCallContext;
 };
 
 export class World {
   readonly root = mkdtempSync(join(tmpdir(), "chain-test-"));
   readonly agentsDir = join(this.root, "agents");
   readonly memoryRoot = join(this.root, "data", "memory");
-  readonly store = new SqliteStore(join(this.root, "agents.db"));
-  readonly triggers: Envelope[] = [];
+  readonly store = new SqliteDatabase(join(this.root, "agents.db"));
+  readonly triggers: Message[] = [];
   feedback!: Feedback;
 
   constructor() {
@@ -104,7 +116,7 @@ export class World {
       input: string,
       parentTaskId?: string,
     ) =>
-      tasks.create({
+      seedTask(tasks, {
         id,
         agent,
         requestedBy,
@@ -115,22 +127,22 @@ export class World {
         }),
       });
     make(T.lead, "lead", "human", "Workflow: x\n\nAdd a health endpoint");
-    tasks.setState(T.lead, "working");
+    moveTask(tasks, T.lead, "working");
     make(T.rated, "writer", "human", "Write the README");
-    tasks.setState(T.rated, "working");
-    tasks.setState(T.rated, "completed", { result: "README written" });
+    moveTask(tasks, T.rated, "working");
+    moveTask(tasks, T.rated, "completed", { result: "README written" });
     make(T.triage, "lead", "human", "Triage feedback");
-    tasks.setState(T.triage, "working");
+    moveTask(tasks, T.triage, "working");
     make(T.child, "writer", "lead", "Draft the docs", T.lead);
-    tasks.setState(T.child, "working");
-    tasks.setState(T.child, "input-required", { question: "Which file?" });
+    moveTask(tasks, T.child, "working");
+    moveTask(tasks, T.child, "input-required", { question: "Which file?" });
     make(T.open, "writer", "lead", "Proofread", T.lead);
-    tasks.setState(T.open, "working");
+    moveTask(tasks, T.open, "working");
     make(T.done, "writer", "lead", "Old job", T.lead);
-    tasks.setState(T.done, "working");
-    tasks.setState(T.done, "completed", { result: "done" });
+    moveTask(tasks, T.done, "working");
+    moveTask(tasks, T.done, "completed", { result: "done" });
     make(T.other, "builder", "human", "Someone else's work");
-    tasks.setState(T.other, "working");
+    moveTask(tasks, T.other, "working");
     const fb = this.store.feedback.upsert({
       taskId: T.rated,
       agent: "writer",
@@ -145,8 +157,8 @@ export class World {
   }
 
   /** A message to `agent` in `thread`, as the turn's trigger. */
-  trigger(thread = "t1", agent = "lead"): Envelope {
-    const msg = this.store.enqueue({
+  trigger(thread = "t1", agent = "lead"): Message {
+    const msg = enqueue(this.store, {
       thread,
       from: "human",
       to: agent,
@@ -161,8 +173,13 @@ export class World {
   /** A fresh context for one call; the gate answers `result` and records its input. */
   context(
     result: GateResult,
-    opts: { thread?: string; agent?: string; trigger?: Envelope } = {},
-  ): { ctx: ActContext; gateInputs: GateInput[]; audit: AuditEntry[] } {
+    opts: { thread?: string; agent?: string; trigger?: Message } = {},
+  ): {
+    ctx: ToolCallContext;
+    project: TestProject;
+    gateInputs: GateInput[];
+    audit: AuditEntry[];
+  } {
     const id = opts.agent ?? "lead";
     const agent = new Agent({
       dir: join(this.agentsDir, id),
@@ -171,27 +188,39 @@ export class World {
     const trigger = opts.trigger ?? this.trigger(opts.thread, id);
     const gateInputs: GateInput[] = [];
     const audit: AuditEntry[] = [];
-    const gate: Gate = async (input) => {
-      gateInputs.push(input);
-      return result;
+    const gate: ActionPolicy = {
+      decide: async (input) => {
+        gateInputs.push(input);
+        return result;
+      },
     };
-    const ctx: ActContext = {
+    const project = fsProject(this.agentsDir);
+    const ctx: ToolCallContext = {
       trigger,
       spec: agent.load(),
       agent,
       gate,
       thread: { id: trigger.thread, hops: trigger.hops, turns: 0 },
-      workspace: hostPorts.workspace,
-      definitions: fsDefinitions(this.agentsDir),
+      features: featuresApi({ store: this.store, project }),
+      ...projectDeps(project),
+      tasks: taskApi({
+        store: this.store,
+        gate,
+        project,
+        clock: systemClock,
+        ...hostPorts,
+      }),
       ids: systemIds,
       clock: systemClock,
-      approvals: { store: this.store, actionKey: hostPorts.actionKey },
+      // Every opt-in tool, so that each tool has its row in the chain's tests.
+      toolOffers: new RegistryToolOfferReader(this.store, () => true),
+      approvals: approvalApi({ store: this.store }),
       audit: (e) => audit.push(e),
       outgoing: [],
       questions: [],
       taskOps: [],
     };
-    return { ctx, gateInputs, audit };
+    return { ctx, project, gateInputs, audit };
   }
 
   /** One `runTool` call with a fresh context. */
@@ -199,7 +228,7 @@ export class World {
     name: string,
     args: Record<string, unknown>,
     result: GateResult = ALLOW,
-    opts: { thread?: string; agent?: string; trigger?: Envelope } = {},
+    opts: { thread?: string; agent?: string; trigger?: Message } = {},
   ): Promise<Call> {
     const { ctx, gateInputs, audit } = this.context(result, opts);
     const outcome = await runTool({ id: "c1", name, args }, ctx);
@@ -207,8 +236,8 @@ export class World {
   }
 
   /** The store, with every audit row also copied into `rows`. */
-  auditedStore(rows: AuditEntry[]): SqliteStore {
-    const store = Object.create(this.store) as SqliteStore;
+  auditedStore(rows: AuditEntry[]): SqliteDatabase {
+    const store = Object.create(this.store) as SqliteDatabase;
     store.audit = (e) => {
       rows.push(e);
       this.store.audit(e);
@@ -217,11 +246,16 @@ export class World {
   }
 
   /** A gate that answers `result` and records its inputs. */
-  scriptedGate(result: GateResult): { gate: Gate; gateInputs: GateInput[] } {
+  scriptedGate(result: GateResult): {
+    gate: ActionPolicy;
+    gateInputs: GateInput[];
+  } {
     const gateInputs: GateInput[] = [];
-    const gate: Gate = async (input) => {
-      gateInputs.push(input);
-      return result;
+    const gate: ActionPolicy = {
+      decide: async (input) => {
+        gateInputs.push(input);
+        return result;
+      },
     };
     return { gate, gateInputs };
   }
@@ -236,7 +270,7 @@ export class World {
     const { gate, gateInputs } = this.scriptedGate(result);
     const audit: AuditEntry[] = [];
     const events: unknown[] = [];
-    const turn = new TurnRegistry(systemIds).open({
+    const turn = new OpenTurnRegistry(systemIds).open({
       agent: new Agent({
         dir: join(this.agentsDir, "lead"),
         memoryRoot: this.memoryRoot,
@@ -244,22 +278,23 @@ export class World {
       message: this.trigger("t1"),
       workdir: this.root,
     });
-    const deps = {
-      store: this.auditedStore(audit),
-      gate,
-      actionKey: hostPorts.actionKey,
-      events: {
-        emit: (e: unknown) => events.push(e),
-      } as unknown as EventPublisher,
+    const publisher: EventPublisher = {
+      publish: (e) => {
+        events.push(e);
+      },
     };
+    const { decideToolUse } = withToolUse({
+      store: this.auditedStore(audit),
+      tasks: taskPorts(this.store),
+      gate,
+      approvals: approvalApi({ store: this.store, events: publisher }),
+      events: publisher,
+    });
     const effects = newEffectSink();
-    const reply = await decideToolUse(
-      deps,
-      turn,
-      { tool, input, id: "tu1" },
-      path,
-      effects,
+    const decided = await decideToolUse.execute(
+      new DecideToolUseCommand(turn, { tool, input, id: "tu1" }, path, effects),
     );
+    const reply = toPreToolUseReply(decided);
     return { reply, gateInputs, audit, turn, events, effects };
   }
 
@@ -267,15 +302,17 @@ export class World {
   taskDeps(result: GateResult) {
     const { gate, gateInputs } = this.scriptedGate(result);
     const audit: AuditEntry[] = [];
-    const deps: TaskServiceDeps = {
+    const store = this.auditedStore(audit);
+    const project = fsProject(this.agentsDir);
+    const deps = withTasks({
       clock: systemClock,
       ids: systemIds,
-      store: this.auditedStore(audit),
+      store,
       gate,
       workspace: hostPorts.workspace,
-      definitions: fsDefinitions(this.agentsDir),
-    };
-    return { deps, gateInputs, audit };
+      project,
+    });
+    return { deps, project, gateInputs, audit };
   }
 
   cleanup() {

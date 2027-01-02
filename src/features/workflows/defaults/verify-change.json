@@ -1,0 +1,230 @@
+{
+  "shape": {
+    "name": "verify-change",
+    "title": "A change checked until it passes",
+    "description": "The builder makes the change, the verifier runs the repo's checks and the reviewer judges it against the criteria; a fail goes back to the builder, which runs at most 3 times, and then your caller decides. A check that could not run is yours to decide. Nothing is merged or pushed.",
+    "when_to_use": "A change whose acceptance criteria are already clear (an approved spec, or criteria your caller gave), to be checked until it passes.",
+    "not_for": "A change with no clear criteria yet (use dev-change, which writes and approves a spec first). A small fix that one review covers (use quick-change).",
+    "start": "make",
+    "limits": { "budget_usd": 8 },
+    "parameters": [
+      {
+        "name": "request",
+        "type": "text",
+        "description": "The change to make, or the approved spec.",
+        "required": true
+      },
+      {
+        "name": "criteria",
+        "type": "text",
+        "description": "What the change must do, one checkable line each (an input and the result it gives), numbered, at most 8. Criteria that cannot be written so are a question for the caller before the start. That the checks pass and no test is weakened is added by itself.",
+        "required": true
+      },
+      {
+        "name": "base",
+        "type": "text",
+        "description": "The branch the change will be merged into.",
+        "required": false,
+        "default": "main"
+      },
+      {
+        "name": "reviews",
+        "type": "list",
+        "description": "One focus per review, at most 2. Give 2 for a risky change: secrets or permissions, deleting or publishing data, the gate's rules, database schema changes, concurrency in the queue or the dispatcher.",
+        "required": false,
+        "default": ["correctness against the criteria"],
+        "min_items": 1
+      }
+    ],
+    "documents": [
+      {
+        "name": "standing-criteria",
+        "text": { "$file": "verify-change/standing-criteria.md" }
+      }
+    ],
+    "nodes": [
+      {
+        "id": "make",
+        "kind": "agent",
+        "agent": "builder",
+        "instructions": { "$file": "verify-change/make.md" },
+        "inputs": [
+          { "node": "make", "output": "branch", "optional": true },
+          { "node": "run_checks", "output": "findings", "optional": true },
+          { "node": "review", "output": "results", "optional": true },
+          { "node": "unchecked", "output": "note", "optional": true }
+        ],
+        "outcomes": ["made"],
+        "outputs": [
+          { "name": "branch", "type": "text" },
+          { "name": "done", "type": "text" },
+          { "name": "evidence", "type": "text" }
+        ],
+        "documents": ["standing-criteria"],
+        "max_runs": 3,
+        "tags": ["writes"]
+      },
+      {
+        "id": "run_checks",
+        "kind": "agent",
+        "agent": "verifier",
+        "instructions": { "$file": "verify-change/run-checks.md" },
+        "inputs": [{ "node": "make", "output": "branch" }],
+        "outcomes": ["pass", "fail", "not_checked"],
+        "outputs": [{ "name": "findings", "type": "list" }],
+        "documents": ["standing-criteria"],
+        "tags": ["checks"]
+      },
+      {
+        "id": "unchecked",
+        "kind": "agent",
+        "agent": "$owner",
+        "instructions": { "$file": "verify-change/unchecked.md" },
+        "inputs": [
+          { "node": "make", "output": "branch" },
+          { "node": "run_checks", "output": "findings" }
+        ],
+        "outcomes": ["accept", "fail", "stop"],
+        "outputs": [{ "name": "note", "type": "text" }]
+      },
+      {
+        "id": "review",
+        "kind": "agent",
+        "agent": "reviewer",
+        "instructions": { "$file": "verify-change/review.md" },
+        "inputs": [{ "node": "make", "output": "branch" }],
+        "outcomes": ["pass", "fail"],
+        "outputs": [{ "name": "findings", "type": "list" }],
+        "documents": ["standing-criteria"],
+        "for_each": {
+          "over": { "parameter": "reviews" },
+          "max": 2,
+          "at_once": 2
+        },
+        "tags": ["checks"]
+      },
+      {
+        "id": "decide",
+        "kind": "human",
+        "join": "some",
+        "instructions": { "$file": "verify-change/decide.md" },
+        "inputs": [
+          { "node": "make", "output": "branch" },
+          { "node": "run_checks", "output": "findings", "optional": true },
+          { "node": "review", "output": "results", "optional": true },
+          { "node": "unchecked", "output": "note", "optional": true }
+        ],
+        "outcomes": ["accept", "stop"]
+      },
+      {
+        "id": "passed",
+        "kind": "end",
+        "name": "passed",
+        "result": "success",
+        "outputs": [
+          { "name": "branch", "node": "make", "output": "branch" },
+          { "name": "done", "node": "make", "output": "done" },
+          { "name": "evidence", "node": "make", "output": "evidence" },
+          { "name": "checks", "node": "run_checks", "output": "findings" },
+          { "name": "review", "node": "review", "output": "results" },
+          { "name": "left_out", "node": "review", "output": "left_out" },
+          {
+            "name": "unchecked",
+            "node": "unchecked",
+            "output": "note",
+            "optional": true
+          }
+        ]
+      },
+      {
+        "id": "accepted",
+        "kind": "end",
+        "name": "accepted",
+        "result": "success",
+        "outputs": [
+          { "name": "branch", "node": "make", "output": "branch" },
+          {
+            "name": "checks",
+            "node": "run_checks",
+            "output": "findings",
+            "optional": true
+          },
+          {
+            "name": "review",
+            "node": "review",
+            "output": "results",
+            "optional": true
+          },
+          {
+            "name": "left_out",
+            "node": "review",
+            "output": "left_out",
+            "optional": true
+          },
+          {
+            "name": "unchecked",
+            "node": "unchecked",
+            "output": "note",
+            "optional": true
+          },
+          { "name": "decision", "node": "decide", "output": "text" }
+        ]
+      },
+      {
+        "id": "stopped",
+        "kind": "end",
+        "name": "stopped",
+        "result": "stopped",
+        "outputs": [
+          { "name": "branch", "node": "make", "output": "branch" },
+          {
+            "name": "checks",
+            "node": "run_checks",
+            "output": "findings",
+            "optional": true
+          },
+          {
+            "name": "review",
+            "node": "review",
+            "output": "results",
+            "optional": true
+          },
+          {
+            "name": "left_out",
+            "node": "review",
+            "output": "left_out",
+            "optional": true
+          },
+          {
+            "name": "unchecked",
+            "node": "unchecked",
+            "output": "note",
+            "optional": true
+          },
+          {
+            "name": "decision",
+            "node": "decide",
+            "output": "text",
+            "optional": true
+          }
+        ]
+      }
+    ],
+    "edges": [
+      { "from": "make", "to": "run_checks", "on": "made" },
+      { "from": "run_checks", "to": "review", "on": "pass" },
+      { "from": "run_checks", "to": "make", "on": "fail", "max_times": 2 },
+      { "from": "run_checks", "to": "decide", "on": "exhausted" },
+      { "from": "run_checks", "to": "unchecked", "on": "not_checked" },
+      { "from": "unchecked", "to": "review", "on": "accept" },
+      { "from": "unchecked", "to": "make", "on": "fail", "max_times": 2 },
+      { "from": "unchecked", "to": "decide", "on": "exhausted" },
+      { "from": "unchecked", "to": "stopped", "on": "stop" },
+      { "from": "review", "to": "passed", "on": "pass" },
+      { "from": "review", "to": "make", "on": "fail", "max_times": 2 },
+      { "from": "review", "to": "decide", "on": "exhausted" },
+      { "from": "decide", "to": "accepted", "on": "accept" },
+      { "from": "decide", "to": "stopped", "on": "stop" }
+    ]
+  }
+}

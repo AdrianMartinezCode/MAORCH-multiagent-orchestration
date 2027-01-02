@@ -1,0 +1,3 @@
+Profile the repo of your workspace for a project plugin, with the code maps and the core roster of your inputs. Find its recurring tasks with evidence (git log, CI files, Makefile, scripts), the operations of the product (from its README, docs, MCP tool list and API routes) with the product's own MCP or API tool for each, the declared commands, and for each task and operation the core agent that already covers it or "none". You start your own readers. The answer has two tables, "Recurring tasks" and "Operations of the product", which the roster is drawn from. Every command in it is declared and unverified.
+
+Return `profile`: your whole answer, with both tables.

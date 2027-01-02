@@ -1131,7 +1131,8 @@
       {
         "op": "cancel",
         "taskId": "t_open0001",
-        "by": "lead"
+        "by": "lead",
+        "thread": "task:t_lead0001"
       }
     ],
     "gateCalls": 1
@@ -1461,12 +1462,28 @@
       "gate": "test/0",
       "thread": "task:t_triage01"
     },
-    "content": "error: unknown tool 'give_feedback'",
-    "audit": [],
+    "content": "error: task t_rated001 is not a subtask of your task t_triage01; rate only the subtasks you asked for",
+    "decision": {
+      "decision": "allow",
+      "rule": "test/0"
+    },
+    "audit": [
+      {
+        "agent": "lead",
+        "action": "rate_task",
+        "args": {
+          "taskId": "t_rated001",
+          "rating": "good"
+        },
+        "decision": "allow",
+        "rule": "test/0",
+        "messageId": "<msg48>"
+      }
+    ],
     "outgoing": [],
     "questions": [],
     "taskOps": [],
-    "gateCalls": 0
+    "gateCalls": 1
   },
   {
     "call": {

@@ -4,19 +4,18 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { desktopEntry } from "../src/adapters/cli/commands.ts";
-import { createApp } from "../src/adapters/http/app.ts";
-import { externalTools } from "../src/adapters/mcp/external.ts";
-import {
-  NOTICE_TOOLS,
-  noticeInstructions,
-} from "../src/adapters/mcp/external-notices.ts";
-import { runStdioBridge } from "../src/adapters/mcp/stdio-bridge.ts";
-import { systemIds } from "../src/adapters/system/ids.ts";
-import { APPROVAL_TOOL_DEFS } from "../src/features/approvals/adapters/mcp.ts";
+import { desktopEntry } from "../src/adapters/in/cli/external-caller/add-external-caller.cli.ts";
+import { APPROVALS_EXTERNAL } from "../src/adapters/in/mcp/approval/approval.tools.ts";
+import { externalTools } from "../src/adapters/in/mcp/external.ts";
+import { runStdioBridge } from "../src/adapters/in/mcp/stdio-bridge.ts";
+import { noticeInstructions } from "../src/adapters/in/mcp/subscription/notice-instructions.ts";
+import { NOTICE_TOOLS } from "../src/adapters/in/mcp/subscription/subscription.tools.ts";
+import { systemIds } from "../src/adapters/out/system/ids.ts";
 import { systemClock } from "./clock.ts";
 import { Harness, text } from "./harness.ts";
 import { prolog } from "./prolog.ts";
+import { createApp } from "./support/app.ts";
+import { addExternal, trustExternal } from "./support/externals.ts";
 
 const BASE = "http://127.0.0.1:7777";
 let h: Harness;
@@ -75,13 +74,18 @@ describe("stdio bridge (ADR 0072)", () => {
   });
 
   it("lists the external task tools and forwards calls as the caller", async () => {
-    const { token } = h.store.externals.add("desk");
+    const { token } = addExternal(h.store.externals, "desk");
     const client = await bridged(token);
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name)).toEqual(
-      [...externalTools(), ...NOTICE_TOOLS, ...APPROVAL_TOOL_DEFS].map(
-        (t) => t.name,
-      ),
+      [
+        ...externalTools(),
+        ...NOTICE_TOOLS,
+        ...APPROVALS_EXTERNAL.tools,
+        // The granted tools of other features follow (ADR 0134, 0162).
+        { name: "run_eval" },
+        { name: "judge_sample" },
+      ].map((t) => t.name),
     );
     // Every feature's tools, not the tasks part only (ADR 0141).
     expect(tools.map((t) => t.name)).toEqual(
@@ -102,7 +106,7 @@ describe("stdio bridge (ADR 0072)", () => {
   });
 
   it("forwards give_feedback and list_feedback, which the task tools did not cover (ADR 0141)", async () => {
-    const { token } = h.store.externals.add("desk");
+    const { token } = addExternal(h.store.externals, "desk");
     const client = await bridged(token);
     const created = JSON.parse(
       body(
@@ -134,7 +138,7 @@ describe("stdio bridge (ADR 0072)", () => {
   });
 
   it("sends its Claude session, so the session follows what it creates (ADR 0118)", async () => {
-    const { token } = h.store.externals.add("desk");
+    const { token } = addExternal(h.store.externals, "desk");
     const client = await bridged(token, undefined, "sess-1");
     expect(client.getInstructions()).toMatch(/session sess-1/);
     const created = JSON.parse(
@@ -151,26 +155,21 @@ describe("stdio bridge (ADR 0072)", () => {
     ]);
   });
 
-  it("tells a trusted caller its relays reach the agent at once (ADR 0147)", async () => {
-    const { token } = h.store.externals.add("desk");
-    h.store.externals.setTrustAnswers("desk", true);
-    const client = await bridged(token);
-    expect(client.getInstructions()).toContain("reaches the agent at once");
-    expect(client.getInstructions()).not.toContain(
-      "they confirm it on the page",
-    );
+  it("tells a trusted caller its relays reach the agent at once (ADR 0223)", async () => {
+    const { token } = addExternal(h.store.externals, "desk");
+    trustExternal(h.store, "desk", true);
+    const text = (await bridged(token)).getInstructions();
+    expect(text).toContain("reaches the agent at once");
+    expect(text).not.toContain("they confirm it on the page");
   });
 
-  it("starts with the static untrusted text when the server cannot be reached (ADR 0147)", async () => {
-    const { token } = h.store.externals.add("desk");
-    h.store.externals.setTrustAnswers("desk", true);
-    const client = await bridged(
-      token,
-      async () => {
-        throw new TypeError("fetch failed");
-      },
-      "sess-1",
-    );
+  it("starts with the untrusted text when the server cannot be reached (ADR 0223)", async () => {
+    const { token } = addExternal(h.store.externals, "desk");
+    trustExternal(h.store, "desk", true);
+    const down = async () => {
+      throw new TypeError("fetch failed");
+    };
+    const client = await bridged(token, down, "sess-1");
     expect(client.getInstructions()).toBe(noticeInstructions("sess-1"));
   });
 
@@ -185,6 +184,14 @@ describe("stdio bridge (ADR 0072)", () => {
     });
     const r2 = await down.callTool({ name: "list_agents", arguments: {} });
     expect(body(r2)).toMatch(/not reachable at http:\/\/127\.0\.0\.1:7777/);
+  });
+
+  it("tells a refused caller to add the token again with --save", async () => {
+    const refused = await bridged("wrong");
+    const r = await refused.callTool({ name: "list_agents", arguments: {} });
+    expect(body(r)).toBe(
+      "the agent server refused this caller's token; add it again with `pnpm cli external add <name> --save`",
+    );
   });
 
   it("builds the Claude Desktop entry that starts it inside WSL", () => {

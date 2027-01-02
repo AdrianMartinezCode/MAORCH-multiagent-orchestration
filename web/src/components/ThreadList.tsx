@@ -1,6 +1,7 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { elapsed, money } from "../format.ts";
-import type { UiState } from "../model.ts";
+import { LOG_LIMIT, type UiState } from "../model.ts";
+import { pluginOfAgent } from "../plugins.ts";
 import { statusOf } from "../status.ts";
 import { plainTitle, threadMarks } from "../thread.ts";
 import {
@@ -17,6 +18,7 @@ import {
   sortEntries,
 } from "../thread-list.ts";
 import type { ThreadSummary } from "../wire.ts";
+import { OriginChip } from "./OriginChip.tsx";
 import { Avatar } from "./ui.tsx";
 import { WorkflowChip } from "./WorkflowChip.tsx";
 
@@ -41,8 +43,34 @@ const SORTS: { id: ListSort; label: string }[] = [
   { id: "started", label: "Started" },
 ];
 
+/** Renders again every second while `on` and the page is visible. */
+function useTick(on: boolean) {
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    if (!on) return;
+    let timer: ReturnType<typeof setInterval> | undefined;
+    const tick = () => setTick((n) => n + 1);
+    const sync = () => {
+      clearInterval(timer);
+      if (document.visibilityState === "hidden") return;
+      tick();
+      timer = setInterval(tick, 1000);
+    };
+    sync();
+    document.addEventListener("visibilitychange", sync);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", sync);
+    };
+  }, [on]);
+}
+
 /** Who works on the thread now and for how long, or who answered last and when. */
-function activity(state: UiState, e: ListEntry, now: number): string {
+function activity(
+  state: UiState,
+  e: ListEntry,
+  now: number,
+): { agent?: string; rest: string } {
   const t = e.thread;
   // The word is the status map's word for the thread's state, the same one the
   // header and the People tab read.
@@ -53,10 +81,15 @@ function activity(state: UiState, e: ListEntry, now: number): string {
       .sort((a, b) => (a.createdAt < b.createdAt ? -1 : 1));
     const agent = mine[0]?.to ?? t.activeAgents[0] ?? t.lastAgent;
     const since = mine[0]?.createdAt ?? t.lastAt;
-    return `${agent ? `${agent} ${word}` : "working"} · ${elapsed(since, now)}`;
+    return agent
+      ? { agent, rest: ` ${word} · ${elapsed(since, now)}` }
+      : { rest: `working · ${elapsed(since, now)}` };
   }
-  if (!t.lastAgent) return e.needsYou > 0 ? word : "no reply yet";
-  return `${t.lastAgent} · ${word} · ${elapsed(t.lastAt, now)}`;
+  if (!t.lastAgent) return { rest: e.needsYou > 0 ? word : "no reply yet" };
+  return {
+    agent: t.lastAgent,
+    rest: ` · ${word} · ${elapsed(t.lastAt, now)}`,
+  };
 }
 
 function Row({
@@ -83,6 +116,10 @@ function Row({
       t.activeAgents[0])
     : undefined;
   const who = agent ?? t.lastAgent;
+  const last = activity(state, e, now);
+  const lastPlugin = last.agent
+    ? pluginOfAgent(last.agent, state.agents)
+    : undefined;
   return (
     <li>
       <button
@@ -116,7 +153,7 @@ function Row({
           )}
           {t.root !== "human" && (
             <span className="mark neutral tone-neutral">
-              {`from ${t.root.replace(/^source:/, "")}`}
+              {`from ${t.root.replace(/^(source|schedule):/, "")}`}
             </span>
           )}
           {t.workflow && <WorkflowChip workflow={t.workflow} step={t.step} />}
@@ -126,7 +163,16 @@ function Row({
             </span>
           )}
           {who && <Avatar id={who} />}
-          <span className="who">{activity(state, e, now)}</span>
+          <span className="who">
+            {last.agent}
+            {lastPlugin && (
+              <>
+                {" "}
+                <OriginChip plugin={lastPlugin} />
+              </>
+            )}
+            {last.rest}
+          </span>
         </span>
       </button>
     </li>
@@ -142,12 +188,15 @@ export function ThreadList({
   threads,
   selected,
   onSelect,
-  now = Date.now(),
+  now: fixed,
 }: Props) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<ListFilter>("all");
   const [sort, setSort] = useState<ListSort>("latest");
   const entries = useMemo(() => listEntries(state, threads), [state, threads]);
+  // A running turn may send no events: its elapsed time still has to count.
+  useTick(entries.some((e) => e.running));
+  const now = fixed ?? Date.now();
   const counts = filterCounts(entries);
   const shown = sortEntries(
     searchEntries(filterEntries(entries, filter), query),
@@ -206,7 +255,16 @@ export function ThreadList({
         ) : shown.length === 0 ? (
           <div className="empty">
             {query.trim() !== "" ? (
-              <p>No threads match “{query.trim()}”.</p>
+              <>
+                <p>No threads match “{query.trim()}”.</p>
+                {state.cut && (
+                  <p>
+                    Agent names are searched only in the newest{" "}
+                    {LOG_LIMIT.toLocaleString("en-US")} log rows and in the open
+                    thread.
+                  </p>
+                )}
+              </>
             ) : (
               <>
                 <p>No {word} threads in the last 30 days.</p>

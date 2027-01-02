@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { parseLine } from "../src/adapters/claude/stream.ts";
+import { parseLine } from "../src/adapters/out/claude/stream.ts";
 
 // Real output of `claude -p --output-format stream-json --verbose` (2.1.333) from
 // the E3 probe, with local paths replaced and thinking blocks removed.
@@ -47,6 +47,36 @@ describe("parseLine on real output", () => {
 });
 
 describe("parseLine edge cases", () => {
+  it("reads a result that stopped on a refusal as a failure (ADR 0178)", () => {
+    expect(
+      parseLine(
+        '{"type":"result","subtype":"success","is_error":false,"stop_reason":"refusal","result":"","session_id":"s"}',
+      ),
+    ).toMatchObject({ kind: "result", success: false, reason: "refusal" });
+  });
+
+  it("reads why the model refused when no other model took over (ADR 0178)", () => {
+    const line = (extra: object) =>
+      parseLine(
+        JSON.stringify({
+          type: "system",
+          subtype: "model_refusal_no_fallback",
+          original_model: "claude-opus-5-6",
+          ...extra,
+        }),
+      );
+    expect(
+      line({ api_refusal_category: "cyber", api_refusal_explanation: "Why." }),
+    ).toEqual({
+      kind: "refused",
+      notice: "claude-opus-5-6 refused the request (cyber): Why.",
+    });
+    expect(line({ api_refusal_category: null })).toEqual({
+      kind: "refused",
+      notice: "claude-opus-5-6 refused the request",
+    });
+  });
+
   it("reads an error result with its errors", () => {
     expect(
       parseLine(

@@ -2,15 +2,27 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import type { FakeScript } from "../src/adapters/fake/fake-model.ts";
-import { createApp } from "../src/adapters/http/app.ts";
-import { systemIds } from "../src/adapters/system/ids.ts";
-import { feedSince, milestoneLine } from "../src/core/app/task-feed.ts";
-import type { Task } from "../src/ports/store/task.ts";
+import type { FakeScript } from "../src/adapters/out/fake/fake-model.ts";
+import { systemIds } from "../src/adapters/out/system/ids.ts";
+import type { Caller } from "../src/core/shared/caller.ts";
+import { ReadTaskFeedQuery } from "../src/core/task/queries/read-task-feed/read-task-feed.query.ts";
+import { ReadTaskFeedUseCase } from "../src/core/task/queries/read-task-feed/read-task-feed.use-case.ts";
+import type { Repositories } from "../src/main/repositories.ts";
+import { addExternal } from "./support/externals.ts";
+import { moveTask, seedTask } from "./support/seed-task.ts";
+
+const feedSince = (store: Repositories, caller: Caller, cursor: number) =>
+  new ReadTaskFeedUseCase(store.tasks).execute(
+    new ReadTaskFeedQuery(caller, cursor),
+  );
+
+import type { Task } from "../src/core/task/domain/model/task.ts";
+import { milestoneLine } from "../src/core/task/domain/model/task-milestone.ts";
 import { systemClock } from "./clock.ts";
 import { Harness, text } from "./harness.ts";
 import { prolog } from "./prolog.ts";
 import { readUntil } from "./sse-reader.ts";
+import { createApp } from "./support/app.ts";
 
 const PORT = 7777;
 const BASE = `http://127.0.0.1:${PORT}`;
@@ -81,6 +93,45 @@ describe("task routes (ADR 0070)", () => {
     expect(threads.find((t) => t.id === `task:${id}`)?.title).toBe("Draft.");
   });
 
+  it("shows a given budget_usd as requested_budget_usd, and only then", async () => {
+    setup();
+    const create = async (body: object) =>
+      (await (await post("/api/tasks", body)).json()) as Task;
+    const read = async (path: string) =>
+      (await app.request(`${BASE}${path}`, { headers: auth })).json();
+    const set = await create({ agent: "writer", input: "a", budget_usd: 0.01 });
+    const plain = await create({ agent: "writer", input: "b" });
+    const one = (await read(`/api/tasks/${set.id}`)) as { task: Task };
+    const list = (await read("/api/tasks")) as Task[];
+    const listed = list.find((t) => t.id === set.id);
+    for (const task of [set, one.task, listed]) {
+      expect(task).toMatchObject({
+        budgetUsd: 0.01,
+        requested_budget_usd: 0.01,
+      });
+      expect(task).not.toHaveProperty("requestedBudgetUsd");
+    }
+    expect(plain).not.toHaveProperty("requested_budget_usd");
+    expect(plain).not.toHaveProperty("requestedBudgetUsd");
+  });
+
+  it.each(["1", 0, -1, null])(
+    "refuses budget_usd = %j and creates no task",
+    async (budget_usd) => {
+      setup();
+      const res = await post("/api/tasks", {
+        agent: "writer",
+        input: "x",
+        budget_usd,
+      });
+      expect(res.status).toBe(400);
+      expect(await res.json()).toEqual({
+        error: "budget_usd must be a positive number",
+      });
+      expect(h.store.tasks.list()).toEqual([]);
+    },
+  );
+
   it("lets the human task any agent (human_any/0), and refuses bad requests", async () => {
     setup();
     expect(
@@ -95,6 +146,30 @@ describe("task routes (ADR 0070)", () => {
     expect(
       (await app.request(`${BASE}/api/tasks`, { headers: {} })).status,
     ).toBe(401);
+  });
+
+  it("lists every unfinished task, however old, plus the newest finished ones", async () => {
+    setup();
+    const make = (input: string) =>
+      seedTask(h.store.tasks, { agent: "writer", requestedBy: "human", input })
+        .id;
+    const done = (input: string) => {
+      const id = make(input);
+      moveTask(h.store.tasks, id, "canceled");
+      return id;
+    };
+    const oldOpen = make("open");
+    done("oldest finished");
+    const second = done("second");
+    const waiting = make("waiting");
+    moveTask(h.store.tasks, waiting, "working");
+    moveTask(h.store.tasks, waiting, "input-required");
+    const newest = done("newest");
+    const res = await app.request(`${BASE}/api/tasks?limit=2`, {
+      headers: auth,
+    });
+    const list = (await res.json()) as Task[];
+    expect(list.map((t) => t.id)).toEqual([newest, waiting, second, oldOpen]);
   });
 
   it("cancels a task", async () => {
@@ -133,22 +208,66 @@ describe("task routes (ADR 0070)", () => {
   });
 });
 
+describe("a reply names the question it answers", () => {
+  /** A task of writer's; `ask` puts a question and gives its event's seq. */
+  const asking = async () => {
+    setup();
+    const { id } = (await (
+      await post("/api/tasks", { agent: "writer", input: "Draft." })
+    ).json()) as { id: string };
+    const events = () => h.store.tasks.events(id, 0, 100);
+    const ask = (question: string) => {
+      moveTask(h.store.tasks, id, "working");
+      moveTask(h.store.tasks, id, "input-required", { question });
+      return events().findLast((e) => e.type === "task.state")?.seq;
+    };
+    const reply = (asked: number | undefined) =>
+      post(`/api/tasks/${id}/reply`, { message: "Engineers.", asked });
+    return { id, events, ask, reply };
+  };
+
+  it("answers 409 to an older question and applies only the latest one's reply", async () => {
+    const { id, events, ask, reply } = await asking();
+    const older = ask("Which audience?");
+    const latest = ask("Which length?");
+    const before = events();
+    const stale = await reply(older);
+    expect(stale.status).toBe(409);
+    expect(await stale.json()).toHaveProperty("error");
+    expect(events()).toEqual(before);
+    expect(h.store.tasks.get(id)?.state).toBe("input-required");
+    expect((await reply(latest)).status).toBe(200);
+    expect(h.store.tasks.get(id)?.state).not.toBe("input-required");
+  });
+
+  it("answers 409 when the task no longer waits for an answer", async () => {
+    const { id, events, ask, reply } = await asking();
+    const seq = ask("Which audience?");
+    moveTask(h.store.tasks, id, "working");
+    const before = events();
+    const res = await reply(seq);
+    expect(res.status).toBe(409);
+    expect(await res.json()).toHaveProperty("error");
+    expect(events()).toEqual(before);
+  });
+});
+
 describe("external milestone feed (ADR 0070)", () => {
   it("gives one line per milestone, only for the caller's own tasks", async () => {
     const { runner } = setup();
     const start = h.store.tasks.latestCursor();
     await post("/api/tasks", { agent: "writer", input: "Human's task." });
-    const mine = h.store.tasks.create({
+    const mine = seedTask(h.store.tasks, {
       agent: "writer",
       requestedBy: "external:term",
       input: "Write\nthe intro.",
     });
-    h.store.tasks.setState(mine.id, "working");
+    moveTask(h.store.tasks, mine.id, "working");
     h.store.tasks.append(mine.id, "subagent.started", {
       subagent: "research-worker",
       description: "Sources on X",
     });
-    h.store.tasks.setState(mine.id, "input-required", {
+    moveTask(h.store.tasks, mine.id, "input-required", {
       question: "Which audience?",
     });
     const feed = feedSince(h.store, "external:term", start);
@@ -164,7 +283,7 @@ describe("external milestone feed (ADR 0070)", () => {
 
   it("hides tool calls and run boundaries", () => {
     setup();
-    const t = h.store.tasks.create({
+    const t = seedTask(h.store.tasks, {
       agent: "writer",
       requestedBy: "human",
       input: "x",
@@ -176,7 +295,7 @@ describe("external milestone feed (ADR 0070)", () => {
 
   it("streams lines from now on to a caller with its token, and refuses others", async () => {
     setup();
-    const { token } = h.store.externals.add("term");
+    const { token } = addExternal(h.store.externals, "term");
     expect(
       (await app.request(`${BASE}/external/stream`, { headers: auth })).status,
     ).toBe(401);
@@ -186,7 +305,7 @@ describe("external milestone feed (ADR 0070)", () => {
     expect(res.headers.get("content-type")).toMatch(/text\/plain/);
     const reader = res.body?.getReader();
     if (!reader) throw new Error("no body");
-    const t = h.store.tasks.create({
+    const t = seedTask(h.store.tasks, {
       agent: "writer",
       requestedBy: "external:term",
       input: "Go.",

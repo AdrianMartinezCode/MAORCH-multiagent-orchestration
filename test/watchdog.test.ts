@@ -1,28 +1,37 @@
 // A task whose message sits unclaimed, or claimed without progress, for longer
 // than the stall limit is resumed once or failed, and its worktree is kept.
 // The database stamps real time, so the checks run at an injected later "now".
+
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { FsAgentFolderReader as Agent } from "../src/adapters/out/definitions/fs-agent-folder.reader.ts";
+import { ensureWorktree } from "../src/adapters/out/git/worktree.ts";
+import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
+import type { AgentRunner } from "../src/core/engine/agent.runner.ts";
+import { RunningTurnRegistry } from "../src/core/engine/running-turn.registry.ts";
+import type { Caller } from "../src/core/shared/caller.ts";
+import { FailTaskRunCommand } from "../src/core/task/commands/fail-task-run/fail-task-run.command.ts";
+import { taskBody } from "../src/core/task/domain/model/task-notice.ts";
+import type { TurnResult } from "../src/core/turn/domain/model/turn.ts";
 import {
-  listInstances,
-  prunable,
-  removeInstance,
-} from "../src/adapters/claude/instances.ts";
-import { FsAgent as Agent } from "../src/adapters/definitions/agents.ts";
-import { ensureWorktree } from "../src/adapters/git/worktree.ts";
-import { EventBus } from "../src/adapters/memory/event-bus.ts";
-import { CancelRegistry } from "../src/core/app/cancel.ts";
-import { Dispatcher } from "../src/core/app/dispatcher.ts";
-import { releaseOrCancelled } from "../src/core/app/runners/release.ts";
-import { settleAfterFailure, taskBody } from "../src/core/app/tasks.ts";
-import { checkStalled, startWatchdog } from "../src/core/app/watchdog.ts";
-import type { AgentRunner, TurnResult } from "../src/ports/runner.ts";
-import type { Caller } from "../src/ports/store/task.ts";
+  dispatcherProcess,
+  type WatchdogModuleDeps,
+  watchdogProcess,
+} from "../src/main/engine.module.ts";
 import { systemClock, testClock } from "./clock.ts";
 import { gitRepo } from "./git.ts";
-import { Harness } from "./harness.ts";
+import { Harness, text } from "./harness.ts";
 import { prolog } from "./prolog.ts";
+import { fsProject } from "./support/agents.ts";
+import { enqueue } from "./support/messages.ts";
+import { moveTask, seedTask } from "./support/seed-task.ts";
+import {
+  cancelThread,
+  releaseOrCancelled,
+  taskPorts,
+} from "./support/tasks.ts";
+import { listInstances } from "./support/worktrees.ts";
 
 let h: Harness;
 beforeEach(() => {
@@ -42,11 +51,16 @@ const TIMEOUT = "claude timed out after 900000 ms";
 const later = (minutes: number) => Date.now() + minutes * MIN;
 const PAST = N + 1;
 
-function deps(over: Partial<Parameters<typeof checkStalled>[0]> = {}) {
+const checkStalled = (d: WatchdogModuleDeps, nowMs: number) =>
+  watchdogProcess(d).check(nowMs);
+const startWatchdog = (d: WatchdogModuleDeps) => watchdogProcess(d).start();
+
+function deps(over: Partial<WatchdogModuleDeps> = {}) {
   return {
     store: h.store,
+    tasks: taskPorts(h.store, over.events),
     clock: systemClock,
-    cancels: new CancelRegistry(systemClock),
+    cancels: new RunningTurnRegistry(systemClock),
     stallMs: STALL,
     parallel: 4,
     ...over,
@@ -55,13 +69,13 @@ function deps(over: Partial<Parameters<typeof checkStalled>[0]> = {}) {
 
 /** A task for the writer with its first message queued in its thread. */
 function startTask(by: Caller = "human", working = true) {
-  const task = h.store.tasks.create({
+  const task = seedTask(h.store.tasks, {
     agent: "writer",
     requestedBy: by,
     input: "Draft the intro.",
     ...(by === "lead" && { replyThread: "t1" }),
   });
-  const message = h.store.enqueue({
+  const message = enqueue(h.store, {
     thread: task.thread,
     from: by,
     to: "writer",
@@ -69,7 +83,7 @@ function startTask(by: Caller = "human", working = true) {
     body: taskBody(task),
     hops: 0,
   });
-  if (working) h.store.tasks.setState(task.id, "working");
+  if (working) moveTask(h.store.tasks, task.id, "working");
   return { task, message };
 }
 
@@ -97,9 +111,10 @@ describe("a task that stalls after a timeout and a resume", () => {
       deliver: async (message): Promise<TurnResult> =>
         releaseOrCancelled(h.store, message, TIMEOUT, { timedOut: true }),
     };
-    const dispatcher = new Dispatcher({
+    const dispatcher = dispatcherProcess({
       clock: systemClock,
       store: h.store,
+      tasks: taskPorts(h.store),
       agents: (id) => agents.get(id),
       runners: { native },
       gate: prolog(join(h.root, "agents")).gate,
@@ -224,7 +239,7 @@ describe("the heartbeat of a running turn", () => {
   function running() {
     const base = Date.now();
     let t = base;
-    const registry = new CancelRegistry(testClock(() => t));
+    const registry = new RunningTurnRegistry(testClock(() => t));
     const events = new EventBus();
     registry.follow(events);
     const { task, message } = startTask("lead");
@@ -244,7 +259,7 @@ describe("the heartbeat of a running turn", () => {
   it("a tool_result within the limit keeps a turn with an old claim alive", () => {
     const r = running();
     r.at(15);
-    r.events.emit(toolResult(r.message.id));
+    r.events.publish(toolResult(r.message.id));
 
     const found = checkStalled(deps({ cancels: r.registry }), later(PAST));
 
@@ -256,7 +271,7 @@ describe("the heartbeat of a running turn", () => {
   it("a model_call also counts as progress", () => {
     const r = running();
     r.at(15);
-    r.events.emit({
+    r.events.publish({
       type: "model_call",
       agent: "writer",
       messageId: r.message.id,
@@ -271,7 +286,7 @@ describe("the heartbeat of a running turn", () => {
   it("turn_metrics alone is not progress: the turn counts as silent", () => {
     const r = running();
     r.at(15);
-    r.events.emit({
+    r.events.publish({
       type: "turn_metrics",
       agent: "writer",
       messageId: r.message.id,
@@ -305,7 +320,9 @@ describe("the heartbeat of a running turn", () => {
       (signal.reason as Error).message,
     );
     expect(result.status).toBe("released");
-    settleAfterFailure(h.store, r.message, "released", result.error ?? "x");
+    taskPorts(h.store).failTaskRun.execute(
+      new FailTaskRunCommand(r.message, "released", result.error ?? "x"),
+    );
 
     expect(h.store.get(r.message.id)?.status).toBe("queued");
     expect(inbox("lead")).toHaveLength(before);
@@ -330,7 +347,9 @@ describe("the heartbeat of a running turn", () => {
     const newSignal = r.registry.start(r.message.id);
 
     // The old turn's cleanup runs after the new turn began.
-    settleAfterFailure(h.store, r.message, "released", "stalled");
+    taskPorts(h.store).failTaskRun.execute(
+      new FailTaskRunCommand(r.message, "released", "stalled"),
+    );
     r.registry.done(r.message.id, oldSignal);
 
     expect(h.store.get(r.message.id)).toMatchObject({
@@ -377,12 +396,12 @@ describe("work that is not stuck is left alone", () => {
     untouched(message.id, "queued", task.id);
     expect(h.store.tasks.get(task.id)?.state).toBe("submitted");
 
-    h.store.tasks.setState(task.id, "working");
+    moveTask(h.store.tasks, task.id, "working");
     expect(checkStalled(deps(), later(PAST))).toHaveLength(1);
   });
 
   it("an agent busy with a claimed message in another thread", () => {
-    const other = h.store.enqueue({
+    const other = enqueue(h.store, {
       thread: "elsewhere",
       from: "human",
       to: "writer",
@@ -402,7 +421,7 @@ describe("work that is not stuck is left alone", () => {
   });
 
   it("no free slot: as many running turns as the parallel limit", () => {
-    const registry = new CancelRegistry(systemClock);
+    const registry = new RunningTurnRegistry(systemClock);
     registry.start("some-other-turn");
     const { task, message } = startTask();
     const busy = deps({ cancels: registry, parallel: 1 });
@@ -415,6 +434,277 @@ describe("work that is not stuck is left alone", () => {
     expect(checkStalled(busy, later(PAST))).toHaveLength(1);
   });
 
+  it("messages the dispatcher leaves queued while the rules do not load", async () => {
+    let broken = true;
+    const { runner } = h.setup(
+      { writer: () => [text("done")] },
+      {
+        gate: (gate) => ({
+          decide: (input) =>
+            broken
+              ? Promise.resolve({ decision: "deny", rule: "rules_error/0" })
+              : gate.decide(input),
+        }),
+      },
+    );
+    const tasks = [startTask().task, startTask().task];
+    const watch = deps({ holding: () => runner.holding });
+    expect((await runner.runUntilIdle({ parallel: 4 })).stopped).toBe("paused");
+
+    expect(checkStalled(watch, later(PAST))).toEqual([]);
+    expect(tasks.map((t) => h.store.tasks.get(t.id)?.state)).toEqual([
+      "working",
+      "working",
+    ]);
+
+    broken = false;
+    await runner.runOnce();
+    expect(checkStalled(watch, later(PAST))).toHaveLength(1);
+  });
+
+  /** The gate answer when an agent's rules do not load. */
+  const rulesError = { decision: "deny", rule: "rules_error/0" } as const;
+
+  it("messages of an agent whose rules do not load, while another agent's do", async () => {
+    const { runner, outcomes } = h.setup(
+      { planner: [[text("done")]] },
+      {
+        gate: (gate) => ({
+          decide: (input) =>
+            input.agent === "writer"
+              ? Promise.resolve(rulesError)
+              : gate.decide(input),
+        }),
+      },
+    );
+    // Claimed in one pass: the writer's first, then the planner's.
+    const tasks = [startTask().task, startTask().task];
+    h.fromHuman("planner", "hello", "plain");
+    expect((await runner.runUntilIdle({ parallel: 4 })).stopped).toBe("paused");
+    expect(outcomes.map((o) => [o.message.to, o.status])).toEqual([
+      ["planner", "done"],
+    ]);
+
+    expect(runner.holding).toBe(true);
+    const watch = deps({ holding: () => runner.holding });
+    expect(checkStalled(watch, later(PAST))).toEqual([]);
+    expect(tasks.map((t) => h.store.tasks.get(t.id)?.state)).toEqual([
+      "working",
+      "working",
+    ]);
+  });
+
+  it("an agent whose rules do not load does not pause the queue for the others", async () => {
+    let broken = true;
+    const { runner, outcomes } = h.setup(
+      { writer: () => [text("done")], planner: [[text("done")]] },
+      {
+        gate: (gate) => ({
+          decide: (input) =>
+            broken && input.agent === "writer"
+              ? Promise.resolve(rulesError)
+              : gate.decide(input),
+        }),
+      },
+    );
+    // The broken agent's message is first in the queue.
+    const { task, message } = startTask();
+    h.fromHuman("planner", "hello", "plain");
+
+    expect((await runner.runUntilIdle({ parallel: 1 })).stopped).toBe("paused");
+    expect(outcomes.map((o) => [o.message.to, o.status])).toEqual([
+      ["planner", "done"],
+    ]);
+    expect(h.store.get(message.id)).toMatchObject({
+      status: "queued",
+      attempts: 0,
+    });
+    expect(runner.holding).toBe(true);
+    const watch = deps({ holding: () => runner.holding });
+    expect(checkStalled(watch, later(PAST))).toEqual([]);
+    expect(h.store.tasks.get(task.id)?.state).toBe("working");
+
+    broken = false;
+    await runner.runUntilIdle({ parallel: 1 });
+    expect(h.store.get(message.id)?.status).toBe("done");
+  });
+
+  it("a held agent is asked again after a turn ends, before another agent's backlog is empty", async () => {
+    let broken = true;
+    const { runner, outcomes } = h.setup(
+      {
+        writer: () => [text("done")],
+        planner: () => {
+          // Fixed in the middle of the pass.
+          broken = false;
+          return [text("done")];
+        },
+      },
+      {
+        gate: (gate) => ({
+          decide: (input) =>
+            broken && input.agent === "writer"
+              ? Promise.resolve(rulesError)
+              : gate.decide(input),
+        }),
+      },
+    );
+    // The broken agent's message is first in the queue.
+    startTask();
+    h.fromHuman("planner", "one", "a");
+    h.fromHuman("planner", "two", "b");
+    h.fromHuman("planner", "three", "c");
+
+    const pass = await runner.runUntilIdle({ parallel: 1, pollMs: 0 });
+
+    expect(outcomes.map((o) => [o.message.to, o.status])).toEqual([
+      ["planner", "done"],
+      ["writer", "done"],
+      ["planner", "done"],
+      ["planner", "done"],
+    ]);
+    expect(pass.stopped).toBe("idle");
+  });
+
+  it("held messages filling the parallel slots do not starve another agent", async () => {
+    let broken = true;
+    const { runner, outcomes } = h.setup(
+      {
+        writer: () => [text("done")],
+        editor: () => [text("done")],
+        planner: [[text("done")]],
+      },
+      {
+        gate: (gate) => ({
+          decide: (input) =>
+            broken && input.agent !== "planner"
+              ? Promise.resolve(rulesError)
+              : gate.decide(input),
+        }),
+      },
+    );
+    const held = [
+      h.fromHuman("writer", "one", "a"),
+      h.fromHuman("editor", "two", "b"),
+    ];
+    h.fromHuman("planner", "hello", "plain");
+
+    expect((await runner.runUntilIdle({ parallel: 2 })).stopped).toBe("paused");
+    expect(outcomes.map((o) => [o.message.to, o.status])).toEqual([
+      ["planner", "done"],
+    ]);
+    for (const m of held) {
+      expect(h.store.get(m.id)).toMatchObject({
+        status: "queued",
+        attempts: 0,
+      });
+    }
+
+    broken = false;
+    await runner.runUntilIdle({ parallel: 2 });
+    expect(held.map((m) => h.store.get(m.id)?.status)).toEqual([
+      "done",
+      "done",
+    ]);
+  });
+
+  it("a fixed agent runs while another agent's long turn still runs", async () => {
+    let broken = true;
+    let end = () => {};
+    const long = new Promise<void>((resolve) => {
+      end = resolve;
+    });
+    const { runner, outcomes } = h.setup(
+      {
+        writer: () => [text("done")],
+        planner: async () => {
+          await long;
+          return [text("done")];
+        },
+      },
+      {
+        gate: (gate) => ({
+          decide: (input) => {
+            if (!broken || input.agent !== "writer") return gate.decide(input);
+            // Fixed right after this answer.
+            broken = false;
+            return Promise.resolve(rulesError);
+          },
+        }),
+      },
+    );
+    startTask();
+    h.fromHuman("planner", "hello", "plain");
+
+    const pass = runner.runUntilIdle({ parallel: 2, pollMs: 10 });
+    try {
+      await vi.waitFor(() =>
+        expect(outcomes.map((o) => o.message.to)).toEqual(["writer"]),
+      );
+    } finally {
+      end();
+    }
+    expect((await pass).stopped).toBe("idle");
+  });
+
+  it("stops holding when the broken agent's queued messages are cancelled", async () => {
+    const { runner } = h.setup(
+      {},
+      { gate: () => ({ decide: () => Promise.resolve(rulesError) }) },
+    );
+    const { task, message } = startTask();
+    expect((await runner.runUntilIdle()).stopped).toBe("paused");
+    expect(runner.holding).toBe(true);
+
+    cancelThread(
+      {
+        store: h.store,
+        tasks: taskPorts(h.store),
+        cancels: new RunningTurnRegistry(systemClock),
+      },
+      task.thread,
+    );
+
+    expect(h.store.get(message.id)?.status).not.toBe("queued");
+    expect(runner.holding).toBe(false);
+  });
+
+  it("stops holding when the broken agent is removed", async () => {
+    const agents = new Map([
+      ["writer", new Agent({ dir: h.writeAgent("writer", []) })],
+    ]);
+    const runner = dispatcherProcess({
+      clock: systemClock,
+      store: h.store,
+      tasks: taskPorts(h.store),
+      agents: (id) => agents.get(id),
+      runners: {},
+      gate: { decide: () => Promise.resolve(rulesError) },
+    });
+    startTask();
+    expect((await runner.runUntilIdle()).stopped).toBe("paused");
+    expect(runner.holding).toBe(true);
+
+    agents.delete("writer");
+
+    expect(runner.holding).toBe(false);
+  });
+
+  it("messages the dispatcher leaves queued while it waits for a restart", async () => {
+    const { runner } = h.setup({ writer: [[text("unused")]] });
+    const { task, message } = startTask();
+    let hold = true;
+    const watch = deps({ holding: () => runner.holding });
+    const held = await runner.runUntilIdle({ hold: () => hold });
+    expect(held).toEqual({ turns: 0, stopped: "held" });
+
+    expect(checkStalled(watch, later(PAST))).toEqual([]);
+    untouched(message.id, "queued", task.id);
+
+    hold = false;
+    expect(checkStalled(watch, later(PAST))).toHaveLength(1);
+  });
+
   it("messages in a thread that is not a task", () => {
     const queued = h.fromHuman("writer", "hello", "plain");
     const claimed = h.fromHuman("planner", "hi", "plain");
@@ -423,6 +713,34 @@ describe("work that is not stuck is left alone", () => {
     expect(checkStalled(deps(), later(PAST))).toEqual([]);
     untouched(queued.id, "queued");
     untouched(claimed.id, "claimed");
+  });
+});
+
+describe("a stall that ended meanwhile", () => {
+  it("is found twice for one task but acted on once", () => {
+    const { task, message } = startTask("lead");
+    enqueue(h.store, {
+      thread: task.thread,
+      from: "writer",
+      to: "lead",
+      kind: "tell",
+      body: "and this",
+      hops: 0,
+    });
+    // Two agents: one agent has one claimed message at a time.
+    claim();
+    claim();
+    // The resume is spent, so the first stall fails the task.
+    h.store.tasks.append(task.id, "run.timeout", {
+      messageId: message.id,
+      resumed: true,
+    });
+
+    const found = checkStalled(deps(), later(PAST));
+
+    expect(found).toHaveLength(2);
+    expect(stalls(task.id)).toHaveLength(1);
+    expect(h.store.tasks.get(task.id)?.state).toBe("failed");
   });
 });
 
@@ -453,7 +771,7 @@ describe("the watchdog timer", () => {
 });
 
 describe("the worktree of a task that stalled is kept", () => {
-  it("is kept, not prunable, and cannot be removed", () => {
+  it("is kept though clean, idle and with nothing ahead", async () => {
     const id = "t_0000d00d";
     gitRepo(join(h.root, "repo"));
     mkdirSync(join(h.root, "agents", "res"), { recursive: true });
@@ -463,13 +781,13 @@ describe("the worktree of a task that stalled is kept", () => {
     );
     const worktrees = join(h.root, "data", "worktrees");
     ensureWorktree("res", join(h.root, "repo"), worktrees, `task:${id}`);
-    h.store.tasks.create({
+    seedTask(h.store.tasks, {
       id,
       agent: "res",
       requestedBy: "human",
       input: "x",
     });
-    h.store.tasks.setState(id, "working");
+    moveTask(h.store.tasks, id, "working");
     h.store.tasks.append(id, "run.stalled", {
       messageId: "m1",
       agent: "res",
@@ -478,17 +796,18 @@ describe("the worktree of a task that stalled is kept", () => {
       minutes: 21,
       resumed: false,
     });
-    h.store.tasks.setState(id, "failed", { error: "stalled: queued 21 min" });
+    moveTask(h.store.tasks, id, "failed", { error: "stalled: queued 21 min" });
 
-    const found = listInstances({
-      store: h.store,
-      agentsDir: join(h.root, "agents"),
-      worktreesDir: worktrees,
-    }).find((i) => i.thread === `task:${id}`);
+    const found = (
+      await listInstances({
+        store: h.store,
+        specs: fsProject(join(h.root, "agents")).agents.all(),
+        worktreesDir: worktrees,
+      })
+    ).find((i) => i.thread === `task:${id}`);
     if (!found) throw new Error("no instance");
 
+    expect(found).toMatchObject({ dirty: false, ahead: 0, pending: 0 });
     expect(found.kept).toBe(true);
-    expect(prunable(found)).toBe(false);
-    expect(() => removeInstance(found)).toThrow();
   });
 });

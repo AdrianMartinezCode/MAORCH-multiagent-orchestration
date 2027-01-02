@@ -1,0 +1,276 @@
+import { Hono } from "hono";
+import type { DecideToolUsePort } from "../../../core/engine/decide-tool-use/decide-tool-use.port.ts";
+import type {
+  ApprovalUseCases,
+  EntityDeps,
+  ThreadContextReads,
+} from "../../../core/engine/entity-use-cases.ts";
+import type { ListTurnToolsPort } from "../../../core/engine/list-turn-tools/list-turn-tools.port.ts";
+import type { OpenTurnRegistry } from "../../../core/engine/open-turn.registry.ts";
+import type { RefuseToolUsePort } from "../../../core/engine/refuse-tool-use/refuse-tool-use.port.ts";
+import type { RunToolCallPort } from "../../../core/engine/run-tool-call/run-tool-call.port.ts";
+import type { AuthenticateExternalCallerPort } from "../../../core/external-caller/ports/in/authenticate-external-caller.port.ts";
+import type { PostHumanMessagePort } from "../../../core/message/ports/in/post-human-message.port.ts";
+import type { PostWebhookMessagePort } from "../../../core/message/ports/in/post-webhook-message.port.ts";
+import type { GetMetricsPort } from "../../../core/metrics/ports/in/get-metrics.port.ts";
+import type { ListMetricsTurnsPort } from "../../../core/metrics/ports/in/list-metrics-turns.port.ts";
+import type { FindModelKindPort } from "../../../core/model/ports/in/find-model-kind.port.ts";
+import type { GetModelCatalogPort } from "../../../core/model/ports/in/get-model-catalog.port.ts";
+import type { Webhook } from "../../../core/schedule/domain/model/event-sources.ts";
+import type { Clock } from "../../../core/shared/clock.ts";
+import type { DbTableReader } from "../../../core/shared/db-table.reader.ts";
+import type { EventPublisher } from "../../../core/shared/event.publisher.ts";
+import type { EventSubscriber } from "../../../core/shared/event.subscriber.ts";
+import type { IdGenerator } from "../../../core/shared/id.generator.ts";
+import { isSessionId } from "../../../core/subscription/domain/model/subscription.ts";
+import type { ListTurnStepsPort } from "../../../core/turn/ports/in/list-turn-steps.port.ts";
+import { adapterRegistry } from "../../../features/adapter-registry.ts";
+import type {
+  FeatureDeps,
+  FeatureSubscriptions,
+  FeatureWorkflowViews,
+} from "../../../features/feature-deps.ts";
+import type { FeatureUseCases } from "../../../features/types.ts";
+import { handleExternal } from "../mcp/external.ts";
+import type { NoticePorts } from "../mcp/subscription/subscription.tools.ts";
+import { handleAgentbus } from "../mcp/turn/server.ts";
+import { type AgentRoutesDeps, agentRoutes } from "./agent/agent.routes.ts";
+import { bearer, externalCaller, localAccess } from "./auth.ts";
+import { dbRoutes } from "./db-route.ts";
+import { mapErrors } from "./error.mapper.ts";
+import { type GatePorts, gateRoutes } from "./gate/gate.routes.ts";
+import { cancelThreadRoute } from "./message/cancel-thread.route.ts";
+import {
+  postMessageRoute,
+  postWebhookMessageRoute,
+  type ThreadPorts,
+  threadRoutes,
+} from "./message/message.routes.ts";
+import { getMetricsRoute } from "./metrics/get-metrics.route.ts";
+import { listMetricsTurnsRoute } from "./metrics/list-metrics-turns.route.ts";
+import { getModelCatalogRoute } from "./model/get-model-catalog.route.ts";
+import { slowRequests } from "./slow-request.ts";
+import { liveEvents } from "./sse.ts";
+import {
+  type SubscriptionRoutePorts,
+  subscriptionRoutes,
+} from "./subscription/subscription.routes.ts";
+import { decideAntigravityToolUseRoute } from "./turn/decide-antigravity-tool-use.route.ts";
+import { decideToolUseRoute } from "./turn/decide-tool-use.route.ts";
+import { webRoutes } from "./web.ts";
+
+export type AppDeps = {
+  /** The raw tables of the database tab, the one read with no use case. */
+  tables: DbTableReader;
+  /** The use cases of the features. */
+  features: FeatureUseCases;
+  workflowViews: FeatureWorkflowViews;
+  /** What the entry points ask about messages and threads, built in `main/`. */
+  messages: ThreadPorts & {
+    postHumanMessage: PostHumanMessagePort;
+    postWebhookMessage: PostWebhookMessagePort;
+  };
+  /** The features' task ports, and the thread an agentbus turn's call is in. */
+  tasks: FeatureDeps["tasks"] & ThreadContextReads;
+  agentsDir: string;
+  token: string;
+  port: number;
+  /** The page and the API need no token from local requests (ADR 0083). */
+  noAuth?: boolean;
+  events: EventPublisher & EventSubscriber;
+  /** Claude Code turns in progress; `/gate` and `/mcp` accept only their tokens. */
+  turns: OpenTurnRegistry;
+  /** What `POST /gate` and `/gate/antigravity` ask. */
+  decideToolUse: DecideToolUsePort;
+  /** Audits the calls `/gate/antigravity` denies before the rules. */
+  refuseToolUse: RefuseToolUsePort;
+  /** What a tool call of `/mcp` runs on. */
+  runToolCall: RunToolCallPort;
+  /** Which tools `/mcp` lists for a turn. */
+  listTurnTools: ListTurnToolsPort;
+  /** The use cases about approvals, built in `main/`. */
+  approvals: ApprovalUseCases;
+  /** Checks an outside caller's token, for its own routes (ADR 0066). */
+  authenticateExternalCaller: AuthenticateExternalCallerPort;
+  /** What outside sessions follow and are told (ADR 0118). */
+  subscriptions: FeatureSubscriptions & NoticePorts & SubscriptionRoutePorts;
+  /** Times the task and notice waits. */
+  clock: Clock;
+  /** Makes thread, task and turn ids, and checks tokens. */
+  ids: IdGenerator;
+  /** The queries of the agents and teams pages, built in `main/`. */
+  agentPages: Omit<AgentRoutesDeps, "listTurnSteps">;
+  listTurnSteps: ListTurnStepsPort;
+  /** Turns and cost rolled up, and turn by turn, built in `main/`. */
+  metrics: {
+    getMetrics: GetMetricsPort;
+    listMetricsTurns: ListMetricsTurnsPort;
+  };
+  /** Webhook sources from `config/events.json` (ADR 0038); none by default. */
+  webhooks?: Map<string, Webhook>;
+  /** The built page; `dist/web` by default (ADR 0041). */
+  webDir?: string;
+  /** Models, chains and routers with their health (ADR 0062). */
+  models?: {
+    getModelCatalog: GetModelCatalogPort;
+    findModelKind: FindModelKindPort;
+  };
+  /** How often task streams poll the store; tests make it short (ADR 0070). */
+  taskPollMs?: number;
+  /** Where agents' notes live; default `data/memory` under the process root (ADR 0125). */
+  memoryRoot?: string;
+  /** The gate's decisions, rules and trace settings (ADR 0153), built in `main/`. */
+  gateQueries: GatePorts;
+  /** Where the slow request warning goes; stderr by default. */
+  warn?: (line: string) => void;
+  /** Milliseconds after which a request is slow; 1000 by default, tests make it short. */
+  slowRequestMs?: number;
+} & EntityDeps;
+
+/**
+ * Paths that check their own token instead of the page token: per-turn
+ * tokens for Claude Code turns (ADR 0021), an outside caller's for
+ * `/mcp/external` (ADR 0066).
+ */
+const TURN_PATHS = [
+  "/gate",
+  "/gate/antigravity",
+  "/mcp",
+  "/mcp/external",
+  "/external/stream",
+  "/external/notices",
+  "/external/subscriptions",
+  "/external/reactions",
+];
+
+/** The HTTP API. Pure Hono: tests call `app.request()` without opening a port. */
+export function createApp(deps: AppDeps): Hono {
+  const { agentsDir, memoryRoot } = deps;
+  const entities: EntityDeps = {
+    agents: deps.agents,
+    listPlugins: deps.listPlugins,
+    readWorkflow: deps.readWorkflow,
+    projectRoot: deps.projectRoot,
+    agentsDir,
+  };
+  const withMemory = memoryRoot !== undefined ? { memoryRoot } : {};
+  const { events, turns } = deps;
+  const app = new Hono();
+  mapErrors(app);
+  app.use(
+    "*",
+    slowRequests({
+      ...(deps.warn && { warn: deps.warn }),
+      ...(deps.slowRequestMs !== undefined && {
+        thresholdMs: deps.slowRequestMs,
+      }),
+    }),
+  );
+  app.use(
+    "*",
+    localAccess({
+      ...deps,
+      turnPaths: TURN_PATHS,
+      ownAuthPrefixes: ["/hooks/"],
+    }),
+  );
+
+  webRoutes(app, deps.webDir);
+
+  agentRoutes(app, { ...deps.agentPages, listTurnSteps: deps.listTurnSteps });
+
+  getModelCatalogRoute(app, deps.models ?? {});
+
+  postMessageRoute(app, deps.messages.postHumanMessage);
+
+  app.get("/api/events", (c) => liveEvents(c, events));
+
+  cancelThreadRoute(app, {
+    readThreadMessages: deps.messages.readThreadMessages,
+    cancelThread: deps.tasks.cancelThread,
+  });
+  threadRoutes(app, deps.messages, deps.workflowViews.listThreadWorkflows);
+  getMetricsRoute(app, deps.metrics.getMetrics, deps.clock);
+  listMetricsTurnsRoute(app, deps.metrics.listMetricsTurns, deps.clock);
+  gateRoutes(app, deps.gateQueries);
+  subscriptionRoutes(app, {
+    authenticateExternalCaller: deps.authenticateExternalCaller,
+    subscriptions: deps.subscriptions,
+    tasks: deps.tasks,
+    ...(deps.taskPollMs !== undefined && { pollMs: deps.taskPollMs }),
+  });
+  // Each feature's routes, with the task use cases' deps (ADR 0128); the
+  // tasks feature's come first (ADR 0138).
+  for (const { mount } of adapterRegistry.routes) {
+    mount(
+      app,
+      {
+        features: deps.features,
+        tasks: deps.tasks,
+        approvals: deps.approvals,
+        workflowViews: deps.workflowViews,
+        subscriptions: deps.subscriptions,
+        authenticateExternalCaller: deps.authenticateExternalCaller,
+        ...entities,
+        clock: deps.clock,
+        events,
+        ...(deps.taskPollMs !== undefined && { pollMs: deps.taskPollMs }),
+      },
+      { agentsDir, ...withMemory },
+    );
+  }
+  dbRoutes(app, { tables: deps.tables });
+  postWebhookMessageRoute(app, {
+    postWebhookMessage: deps.messages.postWebhookMessage,
+    ids: deps.ids,
+    webhooks: deps.webhooks ?? new Map(),
+  });
+
+  const { decideToolUse, refuseToolUse } = deps;
+  decideToolUseRoute(app, { turns, decideToolUse });
+  decideAntigravityToolUseRoute(app, { turns, decideToolUse, refuseToolUse });
+
+  app.all("/mcp", async (c) => {
+    const turn = turns.get(bearer(c));
+    if (!turn) return c.json({ error: "missing or bad turn token" }, 401);
+    // agy opens an event stream with GET. Ours is stateless and closes it, and
+    // agy then drops the server after a few retries; 405 says there is none.
+    if (c.req.method === "GET" && turn.agent.load().route === "antigravity") {
+      return c.body(null, 405, { Allow: "POST" });
+    }
+    return handleAgentbus(c.req.raw, turn, {
+      runToolCall: deps.runToolCall,
+      tasks: deps.tasks,
+      listTurnTools: deps.listTurnTools,
+    });
+  });
+
+  app.all("/mcp/external", async (c) => {
+    const external = externalCaller(c, deps.authenticateExternalCaller);
+    if (!external) return c.json({ error: "missing or bad token" }, 401);
+    // The Claude session behind the call, so notices reach only it (ADR 0118).
+    const session = c.req.header("x-agentbus-session") ?? "";
+    if (session && !isSessionId(session)) {
+      return c.json({ error: "bad x-agentbus-session" }, 400);
+    }
+    return handleExternal(
+      c.req.raw,
+      `external:${external.name}`,
+      {
+        features: deps.features,
+        tasks: deps.tasks,
+        approvals: deps.approvals,
+        workflowViews: deps.workflowViews,
+        subscriptions: deps.subscriptions,
+        authenticateExternalCaller: deps.authenticateExternalCaller,
+        ...entities,
+        clock: deps.clock,
+        events,
+        ...withMemory,
+      },
+      session,
+    );
+  });
+
+  return app;
+}

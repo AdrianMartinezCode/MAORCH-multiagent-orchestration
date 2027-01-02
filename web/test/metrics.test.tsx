@@ -231,6 +231,7 @@ describe("the details panel", () => {
     live: [{ messageId: "m9", agent: "coder", thread: "t9", metrics: claude }],
     approvals: [],
     instances: [],
+    instancesTotal: 0,
     turns: [
       {
         messageId: "m1",
@@ -239,7 +240,7 @@ describe("the details panel", () => {
         trigger: "Run it",
         output: "",
         at: "2026-12-01T10:00:00.000Z",
-        steps: [],
+        stepCount: 0,
         audit: [],
         metrics: claude,
       },
@@ -250,7 +251,7 @@ describe("the details panel", () => {
         trigger: "Old turn",
         output: "",
         at: "2026-12-01T09:00:00.000Z",
-        steps: [],
+        stepCount: 0,
         audit: [],
       },
     ],
@@ -258,7 +259,12 @@ describe("the details panel", () => {
   const open = async (live?: Parameters<typeof AgentDetails>[0]["live"]) => {
     vi.stubGlobal("fetch", async () => new Response(JSON.stringify(details)));
     render(
-      <AgentDetails id="coder" onClose={() => {}} {...(live && { live })} />,
+      <AgentDetails
+        id="coder"
+        tab="activity"
+        onClose={() => {}}
+        {...(live && { live })}
+      />,
     );
     const dialog = await screen.findByRole("dialog", { name: "Agent coder" });
     return (name: string) =>

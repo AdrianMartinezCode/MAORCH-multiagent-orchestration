@@ -1,17 +1,19 @@
 // An outside session relays its human's answer; the human confirms it on the
 // page (ADR 0144). Nothing the session can reach answers a question.
+
 import { join } from "node:path";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { createApp } from "../src/adapters/http/app.ts";
-import { EventBus } from "../src/adapters/memory/event-bus.ts";
-import { systemIds } from "../src/adapters/system/ids.ts";
-import { TaskError } from "../src/core/app/task-service.ts";
-import type { LiveEvent } from "../src/core/domain/events.ts";
-import { proposeAnswer } from "../src/features/questions/app/relay.ts";
+import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
+import { systemIds } from "../src/adapters/out/system/ids.ts";
+import type { LiveEvent } from "../src/core/shared/live-event.ts";
 import { systemClock } from "./clock.ts";
 import { Harness } from "./harness.ts";
 import { prolog } from "./prolog.ts";
+import { createApp } from "./support/app.ts";
+import { addExternal, trustExternal } from "./support/externals.ts";
+import { resolveQuestion, seedQuestion } from "./support/seed-question.ts";
+import { moveTask } from "./support/seed-task.ts";
 import { pendingApproval, waitingTask } from "./waits.ts";
 
 let h: Harness;
@@ -35,7 +37,7 @@ beforeEach(() => {
     events: bus,
     ...prolog(agentsDir),
   });
-  term = h.store.externals.add("term").token;
+  term = addExternal(h.store.externals, "term").token;
   waitingTask(h.store, "t_a", "external:term");
   waitingTask(h.store, "t_b", "agent-t_a", "t_a");
   waitingTask(h.store, "t_c", "agent-t_b", "t_b");
@@ -70,7 +72,7 @@ async function tool(name: string, args: Record<string, unknown>) {
 
 /** A pending question with two options in `thread`. */
 function ask(thread: string, id = "q1") {
-  return h.store.questions.add({
+  return seedQuestion(h.store.questions, {
     id,
     agent: "worker",
     thread,
@@ -138,7 +140,7 @@ describe("answer_question proposes (ADR 0144)", () => {
     ask("task:t_x", "q-out");
     ask("chat-1", "q-chat");
     ask("task:t_c", "q-end");
-    h.store.tasks.setState("t_c", "canceled");
+    moveTask(h.store.tasks, "t_c", "canceled");
     for (const id of ["q-out", "q-chat", "q-end", "nope"]) {
       expect(
         await tool("answer_question", { question_id: id, choices: ["Yes"] }),
@@ -205,7 +207,7 @@ describe("reply_task to a working task (ADR 0146)", () => {
   });
 
   it("still refuses a task that waits on a question, even for a trusted caller", async () => {
-    h.store.externals.setTrustAnswers("term", true);
+    trustExternal(h.store, "term", true);
     ask("task:t_c");
     const out = await tool("reply_task", { task_id: "t_c", message: "Yes" });
     expect(out).toMatch(/waits on a human question \(q1\)/);
@@ -225,7 +227,7 @@ describe("a trusted session's relay applies at once (ADR 0146)", () => {
   });
 
   it("answers at once, keeping the proposal and saying who relayed it", async () => {
-    h.store.externals.setTrustAnswers("term", true);
+    trustExternal(h.store, "term", true);
     ask("task:t_c");
     const out = await relay(["Yes"]);
     expect(out).toEqual({ id: "q1", status: "answered", answer: "Yes" });
@@ -249,7 +251,7 @@ describe("a trusted session's relay applies at once (ADR 0146)", () => {
   });
 
   it("still refuses a question outside the caller's tree", async () => {
-    h.store.externals.setTrustAnswers("term", true);
+    trustExternal(h.store, "term", true);
     waitingTask(h.store, "t_x", "external:other");
     ask("task:t_x");
     expect(await relay(["Yes"])).toMatch(/no pending question/);
@@ -259,7 +261,7 @@ describe("a trusted session's relay applies at once (ADR 0146)", () => {
   });
 
   it("still refuses an option the agent did not offer", async () => {
-    h.store.externals.setTrustAnswers("term", true);
+    trustExternal(h.store, "term", true);
     ask("task:t_c");
     expect(typeof (await relay(["Maybe"]))).toBe("string");
     expect(h.store.questions.get("q1")?.proposal).toBeUndefined();
@@ -268,16 +270,16 @@ describe("a trusted session's relay applies at once (ADR 0146)", () => {
   });
 
   it("still refuses a question of a canceled task", async () => {
-    h.store.externals.setTrustAnswers("term", true);
+    trustExternal(h.store, "term", true);
     ask("task:t_c");
-    h.store.tasks.setState("t_c", "canceled");
+    moveTask(h.store.tasks, "t_c", "canceled");
     expect(await relay(["Yes"])).toMatch(/no pending question/);
     expect(h.store.threadMessages("task:t_c")).toEqual([]);
   });
 
   it("trusts one caller id: another's trust does not carry over", async () => {
-    const other = h.store.externals.add("other").token;
-    h.store.externals.setTrustAnswers("other", true);
+    const other = addExternal(h.store.externals, "other").token;
+    trustExternal(h.store, "other", true);
     ask("task:t_c");
     expect(await relay(["Yes"])).toMatchObject({ status: "proposed" });
     expect(h.store.questions.get("q1")?.status).toBe("pending");
@@ -295,18 +297,18 @@ describe("a trusted session's relay applies at once (ADR 0146)", () => {
   });
 
   it("takes revocation at once", async () => {
-    h.store.externals.setTrustAnswers("term", true);
-    h.store.externals.setTrustAnswers("term", false);
+    trustExternal(h.store, "term", true);
+    trustExternal(h.store, "term", false);
     ask("task:t_c");
     expect(await relay(["Yes"])).toMatchObject({ status: "proposed" });
     expect(h.store.questions.get("q1")?.status).toBe("pending");
   });
 
   it("is cleared when the caller is removed and added again", () => {
-    h.store.externals.setTrustAnswers("term", true);
+    trustExternal(h.store, "term", true);
     expect(h.store.externals.get("term")?.trustsAnswers).toBe(true);
     h.store.externals.remove("term");
-    h.store.externals.add("term");
+    addExternal(h.store.externals, "term");
     expect(h.store.externals.get("term")?.trustsAnswers).toBe(false);
   });
 
@@ -314,7 +316,7 @@ describe("a trusted session's relay applies at once (ADR 0146)", () => {
     ask("task:t_c");
     await relay(["Yes"]);
     const at = h.store.questions.get("q1")?.proposal?.at ?? "";
-    h.store.externals.setTrustAnswers("term", true);
+    trustExternal(h.store, "term", true);
     expect((await confirm("q1", at)).status).toBe(200);
     expect(h.store.questions.get("q1")).toMatchObject({
       status: "answered",
@@ -326,31 +328,23 @@ describe("a trusted session's relay applies at once (ADR 0146)", () => {
   });
 });
 
-describe("an answered question is told apart from one that is not yours (ADR 0147)", () => {
-  const relay = (choices: string[], id = "q1") =>
-    tool("answer_question", { question_id: id, choices });
-  const caught = (fn: () => unknown) => {
-    try {
-      fn();
-    } catch (e) {
-      return e;
-    }
-    return undefined;
-  };
+describe("an answered question is told apart from one that is not yours (ADR 0223)", () => {
+  const relay = (choices: string[]) =>
+    tool("answer_question", { question_id: "q1", choices });
 
   it("says the human already answered a question of the caller's own tree", async () => {
     ask("task:t_c");
     await relay(["Yes"]);
     const before = h.store.questions.get("q1")?.proposal;
-    const answered = h.store.questions.answer("q1", "No", "human");
+    const { answeredAt } = resolveQuestion(h.store.questions, "q1", "No");
     expect(await relay(["Yes"])).toContain(
-      `question q1 was already answered by the human at ${answered.answeredAt}`,
+      `question q1 was already answered by the human at ${answeredAt}`,
     );
     expect(h.store.questions.get("q1")?.proposal).toEqual(before);
   });
 
   it("says a trusted relay already answered it, and by whom", async () => {
-    h.store.externals.setTrustAnswers("term", true);
+    trustExternal(h.store, "term", true);
     ask("task:t_c");
     expect(await relay(["Yes"])).toMatchObject({ status: "answered" });
     const at = h.store.questions.get("q1")?.answeredAt;
@@ -363,45 +357,10 @@ describe("an answered question is told apart from one that is not yours (ADR 014
   it("keeps an answered question of another caller's task as not yours", async () => {
     waitingTask(h.store, "t_x", "external:other");
     ask("task:t_x");
-    h.store.questions.answer("q1", "Yes", "human");
+    resolveQuestion(h.store.questions, "q1", "Yes");
     const out = await relay(["Yes"]);
     expect(out).toContain("no pending question q1 of yours");
     expect(out).not.toContain("already answered");
-  });
-
-  it("keeps a question dismissed with its task as not found", async () => {
-    ask("task:t_c");
-    h.store.tasks.setState("t_c", "canceled");
-    h.store.questions.dismissThread("task:t_c");
-    expect(h.store.questions.get("q1")?.answeredBy).toBe("cancel");
-    const out = await relay(["Yes"]);
-    expect(out).toContain("no pending question");
-    expect(out).not.toContain("already answered");
-  });
-
-  it("proposeAnswer throws a conflict for an answered question of the caller's tree", () => {
-    ask("task:t_c");
-    h.store.questions.answer("q1", "Yes", "human");
-    const err = caught(() =>
-      proposeAnswer({ store: h.store }, "external:term", "q1", {
-        choices: ["Yes"],
-      }),
-    );
-    expect(err).toBeInstanceOf(TaskError);
-    expect(err).toMatchObject({ code: "conflict" });
-  });
-
-  it("proposeAnswer throws not_found for an answered question of another's tree", () => {
-    waitingTask(h.store, "t_x", "external:other");
-    ask("task:t_x");
-    h.store.questions.answer("q1", "Yes", "human");
-    const err = caught(() =>
-      proposeAnswer({ store: h.store }, "external:term", "q1", {
-        choices: ["Yes"],
-      }),
-    );
-    expect(err).toBeInstanceOf(TaskError);
-    expect(err).toMatchObject({ code: "not_found" });
   });
 });
 

@@ -1,19 +1,32 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { FakeModel, type FakeScript } from "../src/adapters/fake/fake-model.ts";
-import { SqliteStore } from "../src/adapters/sqlite/sqlite-store.ts";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  FakeModel,
+  type FakeScript,
+} from "../src/adapters/out/fake/fake-model.ts";
+import { ensureWorktree } from "../src/adapters/out/git/worktree.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
+import type { TurnOutcome } from "../src/core/turn/domain/model/turn.ts";
 import { type Stack, startStack } from "../src/main/stack.ts";
-import type { TurnOutcome } from "../src/ports/runner.ts";
 import { gitRepo } from "./git.ts";
 import { lastToolResult } from "./harness.ts";
 import { RULES_DIR } from "./prolog.ts";
+import { enqueue } from "./support/messages.ts";
+import { seedTask } from "./support/seed-task.ts";
 
 const FAKE = join(import.meta.dirname, "fixtures", "fake-claude.mjs");
 
 let root: string;
-let store: SqliteStore;
+let store: SqliteDatabase;
 let stack: Stack | undefined;
 
 beforeEach(() => {
@@ -32,7 +45,7 @@ beforeEach(() => {
       `---\n${md}\n---\nPrompt.\n`,
     );
   }
-  store = new SqliteStore(join(root, "data", "agents.db"));
+  store = new SqliteDatabase(join(root, "data", "agents.db"));
 });
 
 afterEach(async () => {
@@ -42,6 +55,95 @@ afterEach(async () => {
 });
 
 describe("startStack (serve wiring)", () => {
+  it("claims with the kinds and task limits the agent files have now", async () => {
+    const file = join(root, "agents", "coder", "agent.md");
+    const original = readFileSync(file, "utf8");
+    const claim = vi.spyOn(store, "claimNext");
+    stack = await startStack({
+      store,
+      agentsDir: join(root, "agents"),
+      rulesDir: RULES_DIR,
+      port: 0,
+      models: { get: () => new FakeModel([]) },
+    });
+
+    await stack.dispatcher.runUntilIdle();
+    expect(claim.mock.lastCall?.[1]).toMatchObject({
+      instantiated: [],
+      taskLimits: {},
+    });
+
+    writeFileSync(
+      file,
+      original.replace(
+        "---\n",
+        "---\nkind: instantiated\nmax_concurrent_tasks: 2\n",
+      ),
+    );
+    await stack.dispatcher.runUntilIdle();
+    expect(claim.mock.lastCall?.[1]).toMatchObject({
+      instantiated: ["coder"],
+      taskLimits: { coder: 2 },
+    });
+  });
+
+  it("names the task's branch when its turn times out twice", async () => {
+    const worktrees = join(root, "data", "worktrees");
+    const task = seedTask(store.tasks, {
+      agent: "coder",
+      requestedBy: "human",
+      input: "fix a.txt",
+    });
+    execFileSync(
+      "git",
+      [
+        "-c",
+        "user.email=t@t",
+        "-c",
+        "user.name=t",
+        "commit",
+        "-qm",
+        "half done",
+        "--allow-empty",
+      ],
+      {
+        cwd: ensureWorktree("coder", join(root, "data", "sandbox"), worktrees),
+        stdio: "pipe",
+      },
+    );
+    stack = await startStack({
+      store,
+      agentsDir: join(root, "agents"),
+      rulesDir: RULES_DIR,
+      port: 0,
+      models: { get: () => new FakeModel([]) },
+      claude: {
+        bin: FAKE,
+        env: {
+          ...process.env,
+          FAKE_CLAUDE: JSON.stringify({ steps: [{ sleep: 60_000 }] }),
+        },
+        timeoutMs: 1_000,
+      },
+    });
+    enqueue(store, {
+      thread: task.thread,
+      from: "human",
+      to: "coder",
+      kind: "task",
+      body: "fix a.txt",
+      hops: 0,
+    });
+
+    await stack.dispatcher.runUntilIdle();
+
+    const error = store.tasks.get(task.id)?.error;
+    expect(error).toMatch(/^timed out twice: /);
+    expect(error).toMatch(
+      /\nBranch agent\/coder has 1 commit its base does not have:\n- \w+ half done$/,
+    );
+  });
+
   it("runs planner → coder (fake claude via /gate and /mcp) → planner end to end", async () => {
     const worktree = join(root, "data", "worktrees", "coder");
     const planner = new FakeModel([
@@ -55,7 +157,7 @@ describe("startStack (serve wiring)", () => {
       agentsDir: join(root, "agents"),
       rulesDir: RULES_DIR,
       port: 0,
-      models: () => planner,
+      models: { get: () => planner },
       onTurn: (o) => outcomes.push(o),
       claude: {
         bin: FAKE,
@@ -95,7 +197,7 @@ describe("startStack (serve wiring)", () => {
       }),
     );
 
-    store.enqueue({
+    enqueue(store, {
       thread: "t1",
       from: "human",
       to: "planner",
@@ -111,7 +213,7 @@ describe("startStack (serve wiring)", () => {
       ["coder", "done"],
       ["planner", "done"],
     ]);
-    const log = store.log({ thread: "t1" });
+    const log = store.logReader.read({ thread: "t1" });
     const messages = log.flatMap((r) =>
       r.type === "message" ? [[r.message.from, r.message.to]] : [],
     );
@@ -129,7 +231,7 @@ describe("startStack (serve wiring)", () => {
         ["tool:Bash", "deny"],
       ]),
     );
-    expect(store.getSession("coder", "t1")).toBeTruthy();
+    expect(store.sessions.find("coder", "t1")).toBeTruthy();
   });
 
   it("decides with the Prolog rules: a denied send names can_message/2", async () => {
@@ -138,13 +240,15 @@ describe("startStack (serve wiring)", () => {
       agentsDir: join(root, "agents"),
       rulesDir: RULES_DIR,
       port: 0,
-      models: () =>
-        new FakeModel([
-          [FakeModel.toolCall("send_message", { to: "writer", body: "x" })],
-          [FakeModel.text("Could not.")],
-        ]),
+      models: {
+        get: () =>
+          new FakeModel([
+            [FakeModel.toolCall("send_message", { to: "writer", body: "x" })],
+            [FakeModel.text("Could not.")],
+          ]),
+      },
     });
-    store.enqueue({
+    enqueue(store, {
       thread: "t3",
       from: "human",
       to: "planner",
@@ -153,8 +257,8 @@ describe("startStack (serve wiring)", () => {
       hops: 0,
     });
     await stack.dispatcher.runOnce();
-    const audits = store
-      .log({ thread: "t3" })
+    const audits = store.logReader
+      .read({ thread: "t3" })
       .flatMap((r) => (r.type === "audit" ? [r.entry] : []));
     expect(audits).toContainEqual(
       expect.objectContaining({ decision: "deny", rule: "can_message/2" }),
@@ -181,7 +285,7 @@ describe("startStack (serve wiring)", () => {
       port: 0,
       env: { CI_SECRET: "s3cret" },
       warn: (line) => warnings.push(line),
-      models: () => new FakeModel([[FakeModel.text("seen")]]),
+      models: { get: () => new FakeModel([[FakeModel.text("seen")]]) },
     });
     expect(warnings).toEqual([
       expect.stringContaining(
@@ -220,7 +324,7 @@ describe("startStack (serve wiring)", () => {
       rulesDir: RULES_DIR,
       port: 0,
       env: { S: "s3cret" },
-      models: () => new FakeModel(planner),
+      models: { get: () => new FakeModel(planner) },
     });
     const base = `http://127.0.0.1:${stack.port}`;
     const page = {
@@ -235,8 +339,8 @@ describe("startStack (serve wiring)", () => {
     await stack.dispatcher.runOnce();
 
     const toCoder = () =>
-      store
-        .log()
+      store.logReader
+        .read()
         .filter((r) => r.type === "message" && r.message.to === "coder");
     const pending = (await (
       await fetch(`${base}/api/approvals`, { headers: page })
@@ -259,10 +363,94 @@ describe("startStack (serve wiring)", () => {
     });
     await stack.dispatcher.runOnce(); // planner gets "Approved" and retries
     expect(toCoder()).toHaveLength(1);
-    const audits = store
-      .log()
+    const audits = store.logReader
+      .read()
       .flatMap((r) => (r.type === "audit" ? [r.entry.rule] : []));
     expect(audits).toEqual(["tainted_thread/1", "approved/0"]);
+  });
+
+  it.each([
+    ["send_message", { to: "coder", body: "fix CI" }],
+    ["create_task", { agent: "coder", input: "fix CI" }],
+  ])("queues %s to Claude in a schedule thread", async (tool, args) => {
+    writeFileSync(
+      join(root, "agents", "coder", "agent.md"),
+      "---\nroute: claude-code\nworkspace: data/sandbox\ncan_message: [planner]\naccepts_tasks_from: [planner]\n---\nPrompt.\n",
+    );
+    mkdirSync(join(root, "config"));
+    writeFileSync(
+      join(root, "config", "events.json"),
+      JSON.stringify({
+        schedules: { tick: { to: "planner", every: "1m", body: "tick" } },
+      }),
+    );
+    const planner: FakeScript = (req) =>
+      lastToolResult(req.messages)
+        ? [FakeModel.text("done")]
+        : [FakeModel.toolCall(tool, args)];
+    stack = await startStack({
+      store,
+      agentsDir: join(root, "agents"),
+      rulesDir: RULES_DIR,
+      port: 0,
+      models: { get: () => new FakeModel(planner) },
+    });
+    const now = new Date();
+    stack.fireSchedules(now);
+    expect(stack.fireSchedules(new Date(now.getTime() + 60_000))).toBe(1);
+    await stack.dispatcher.runOnce();
+
+    const pending = await fetch(
+      `http://127.0.0.1:${stack.port}/api/approvals`,
+      { headers: { authorization: `Bearer ${stack.token}` } },
+    );
+    expect(await pending.json()).toEqual([]);
+    const toCoder = store.logReader
+      .read()
+      .flatMap((r) =>
+        r.type === "message" && r.message.to === "coder" ? [r.message] : [],
+      );
+    expect(toCoder).toHaveLength(1);
+    expect(store.get(toCoder[0]?.id as string)?.status).toBe("queued");
+  });
+
+  it("taints a webhook's thread and not that of a schedule with its name", async () => {
+    mkdirSync(join(root, "config"));
+    writeFileSync(
+      join(root, "config", "events.json"),
+      JSON.stringify({
+        webhooks: { ci: { to: "planner", secretEnv: "S" } },
+        schedules: { ci: { to: "planner", every: "1m", body: "tick" } },
+      }),
+    );
+    stack = await startStack({
+      store,
+      agentsDir: join(root, "agents"),
+      rulesDir: RULES_DIR,
+      port: 0,
+      env: { S: "s3cret" },
+      models: { get: () => new FakeModel([[FakeModel.text("seen")]]) },
+    });
+    await fetch(`http://127.0.0.1:${stack.port}/hooks/ci`, {
+      method: "POST",
+      headers: { authorization: "Bearer s3cret" },
+      body: "CI failed",
+    });
+    const now = new Date();
+    stack.fireSchedules(now);
+    stack.fireSchedules(new Date(now.getTime() + 60_000));
+
+    const tainted = store.logReader
+      .read()
+      .flatMap((r) =>
+        r.type === "message"
+          ? [[r.message.from, store.threadTainted(r.message.thread)]]
+          : [],
+      );
+    expect(tainted).toEqual([
+      ["source:ci", true],
+      ["schedule:ci", false],
+    ]);
   });
 
   it("finds an agent folder added while it runs", async () => {
@@ -271,14 +459,14 @@ describe("startStack (serve wiring)", () => {
       agentsDir: join(root, "agents"),
       rulesDir: RULES_DIR,
       port: 0,
-      models: () => new FakeModel([[FakeModel.text("Hi.")]]),
+      models: { get: () => new FakeModel([[FakeModel.text("Hi.")]]) },
     });
     mkdirSync(join(root, "agents", "helper"));
     writeFileSync(
       join(root, "agents", "helper", "agent.md"),
       "---\nmodel: default\n---\nPrompt.\n",
     );
-    const msg = store.enqueue({
+    const msg = enqueue(store, {
       thread: "t2",
       from: "human",
       to: "helper",

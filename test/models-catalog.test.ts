@@ -2,17 +2,21 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { models as modelsCommand } from "../src/adapters/cli/models-command.ts";
-import { FsAgent as Agent } from "../src/adapters/definitions/agents.ts";
-import { fsDefinitions } from "../src/adapters/definitions/definitions.ts";
-import { ModelCatalog } from "../src/core/app/models/catalog.ts";
-import { ChainModel } from "../src/core/app/models/chain.ts";
-import { RouterModel } from "../src/core/app/models/router.ts";
-import { parseModelsConfig } from "../src/core/domain/models/config.ts";
-import type { TurnEvent } from "../src/core/domain/types.ts";
-import type { ModelAdapter } from "../src/ports/model.ts";
-import type { ModelFactory, ModelSpec } from "../src/ports/models.ts";
+import { listModelsCli } from "../src/adapters/in/cli/model/list-models.cli.ts";
+import { FsAgentFolderReader as Agent } from "../src/adapters/out/definitions/fs-agent-folder.reader.ts";
+import { CatalogModelGatewayFactory } from "../src/adapters/out/models/catalog-model-gateway.factory.ts";
+import { ChainModelGateway } from "../src/adapters/out/models/chain-model.gateway.ts";
+import type {
+  ModelFactory,
+  ModelSpec,
+} from "../src/adapters/out/models/model.factory.ts";
+import { RouterModelGateway } from "../src/adapters/out/models/router-model.gateway.ts";
+import type { ModelEvent } from "../src/core/model/domain/model/model-call.ts";
+import { parseModelsConfig } from "../src/core/model/domain/model/models-config.ts";
+import type { ModelGateway } from "../src/core/model/ports/out/model.gateway.ts";
+import { modelCatalogOf, modelUsageModule } from "../src/main/model.module.ts";
 import { systemClock } from "./clock.ts";
+import { fsProject, projectDeps } from "./support/agents.ts";
 
 const config = parseModelsConfig(
   {
@@ -38,10 +42,10 @@ const config = parseModelsConfig(
 );
 
 /** A model that always fails with a connection error, standing in for a down server. */
-class DownModel implements ModelAdapter {
+class DownModel implements ModelGateway {
   constructor(readonly id: string) {}
   // biome-ignore lint/correctness/useYield: always throws
-  async *complete(): AsyncIterable<TurnEvent> {
+  async *complete(): AsyncIterable<ModelEvent> {
     throw Object.assign(new Error("Connection error."), { status: 503 });
   }
   cost(): number {
@@ -61,10 +65,10 @@ function fakeFactory() {
   return { factory, specs };
 }
 
-describe("ModelCatalog", () => {
+describe("CatalogModelGatewayFactory", () => {
   it("asks the factory for each model with its resolved settings", () => {
     const { factory, specs } = fakeFactory();
-    const c = new ModelCatalog(
+    const c = new CatalogModelGatewayFactory(
       config,
       systemClock,
       { GROQ_API_KEY: "k" },
@@ -87,16 +91,16 @@ describe("ModelCatalog", () => {
   });
 
   it("builds the right adapter for each kind of name, once", () => {
-    const c = new ModelCatalog(
+    const c = new CatalogModelGatewayFactory(
       config,
       systemClock,
       { GROQ_API_KEY: "k" },
       fakeFactory().factory,
     );
     expect(c.get("g")).toBeInstanceOf(DownModel);
-    expect(c.get("free")).toBeInstanceOf(ChainModel);
-    expect(c.get("r")).toBeInstanceOf(RouterModel);
-    expect(c.get("g > o")).toBeInstanceOf(ChainModel);
+    expect(c.get("free")).toBeInstanceOf(ChainModelGateway);
+    expect(c.get("r")).toBeInstanceOf(RouterModelGateway);
+    expect(c.get("g > o")).toBeInstanceOf(ChainModelGateway);
     expect(c.get("free")).toBe(c.get("free"));
     expect(c.kind("g > o")).toBe("inline");
     expect(c.kind("g > nope")).toBeUndefined();
@@ -106,11 +110,16 @@ describe("ModelCatalog", () => {
   });
 
   it("a fixed model needs its key; a chain skips the model without one", async () => {
-    const c = new ModelCatalog(config, systemClock, {}, fakeFactory().factory);
+    const c = new CatalogModelGatewayFactory(
+      config,
+      systemClock,
+      {},
+      fakeFactory().factory,
+    );
     expect(() => c.get("g")).toThrow(/GROQ_API_KEY is not set/);
     // The chain tries g (no key: 401, cooled down) then o, which refuses connections.
     const chain = c.get("g > o");
-    const events: TurnEvent[] = [];
+    const events: ModelEvent[] = [];
     await expect(async () => {
       for await (const e of chain.complete({
         model: "x",
@@ -122,8 +131,63 @@ describe("ModelCatalog", () => {
     expect(c.health.snapshot().g?.lastReason).toBe("auth");
   });
 
+  it("treats an empty base URL variable as unset", () => {
+    const { factory, specs } = fakeFactory();
+    const local = parseModelsConfig(
+      { models: { l: { provider: "ollama", model: "qwen3:8b" } } },
+      "test",
+    );
+    new CatalogModelGatewayFactory(
+      local,
+      systemClock,
+      { OLLAMA_BASE_URL: "" },
+      factory,
+    ).get("l");
+    expect(specs[0]?.baseURL).toBe("http://127.0.0.1:11434/v1");
+  });
+
+  it.each([
+    ["unset", {}],
+    ["empty", { THE_VAR: "" }],
+  ])(
+    "refuses a model whose only base URL variable is %s, naming it",
+    (_, env) => {
+      const { factory, specs } = fakeFactory();
+      const envOnly = parseModelsConfig(
+        {
+          providers: { p: { baseURLEnv: "THE_VAR" } },
+          models: { m: { provider: "p", model: "x" } },
+        },
+        "test",
+      );
+      const c = new CatalogModelGatewayFactory(
+        envOnly,
+        systemClock,
+        env,
+        factory,
+      );
+      expect(() => c.get("m")).toThrow(/THE_VAR is not set/);
+      expect(specs).toEqual([]);
+    },
+  );
+
+  it("treats a model's empty base URL as unset", () => {
+    const { factory, specs } = fakeFactory();
+    const blank = {
+      ...config,
+      models: { h: { provider: "groq", model: "llama", baseURL: "" } },
+    };
+    new CatalogModelGatewayFactory(
+      blank,
+      systemClock,
+      { GROQ_API_KEY: "k" },
+      factory,
+    ).get("h");
+    expect(specs[0]?.baseURL).toBe("https://example.invalid/v1");
+  });
+
   it("views the catalog without keys", () => {
-    const view = new ModelCatalog(
+    const view = new CatalogModelGatewayFactory(
       config,
       systemClock,
       { GROQ_API_KEY: "secret-key" },
@@ -208,17 +272,16 @@ describe("pnpm cli models", () => {
         );
       }
       const lines: string[] = [];
-      modelsCommand(
-        {
-          store: undefined as never,
-          agentsDir: join(root, "agents"),
-          definitions: fsDefinitions(join(root, "agents")),
-          out: (l) => lines.push(l),
-        },
-        systemClock,
-        file,
-        { GROQ_API_KEY: "secret" },
-      );
+      listModelsCli({
+        ...modelUsageModule({
+          catalog: modelCatalogOf(file, systemClock, {
+            GROQ_API_KEY: "secret",
+          }),
+          listSpecs: projectDeps(fsProject(join(root, "agents"))).agents
+            .listSpecs,
+        }),
+        out: (l) => lines.push(l),
+      });
       const text = lines.join("\n");
       expect(text).not.toContain("secret");
       expect(text).toContain("groq  https://g/v1  (GROQ_API_KEY set)");
@@ -233,5 +296,70 @@ describe("pnpm cli models", () => {
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
+  });
+
+  const AGY =
+    "runner: antigravity-cli\nmodel: gemini-4-hydrogen-low\nworkspace: .";
+  const CLAUDE = "route: claude-code\nworkspace: .\nmodel: sonnet";
+
+  /** The lines `models` prints for a root holding these agents' frontmatter. */
+  const printed = (agents: Record<string, string>) => {
+    const root = mkdtempSync(join(tmpdir(), "models-cli-"));
+    try {
+      const file = join(root, "models.json");
+      writeFileSync(
+        file,
+        JSON.stringify({
+          providers: { groq: { baseURL: "https://g/v1" } },
+          models: { g: { provider: "groq", model: "llama" } },
+          chains: { free: { models: ["g"] } },
+        }),
+      );
+      for (const [id, frontmatter] of Object.entries(agents)) {
+        mkdirSync(join(root, "agents", id), { recursive: true });
+        writeFileSync(
+          join(root, "agents", id, "agent.md"),
+          `---\n${frontmatter}\n---\nP.\n`,
+        );
+      }
+      const lines: string[] = [];
+      listModelsCli({
+        ...modelUsageModule({
+          catalog: modelCatalogOf(file, systemClock, {}),
+          listSpecs: projectDeps(fsProject(join(root, "agents"))).agents
+            .listSpecs,
+        }),
+        out: (l) => lines.push(l),
+      });
+      return lines;
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  };
+
+  it("lists an antigravity-cli agent with its model and runner, beside provider agents, and no claude-cli agent", () => {
+    const lines = printed({
+      a: "model: free",
+      agy: AGY,
+      b: "model: g",
+      "claude-dev": CLAUDE,
+    });
+    expect(lines).toContain("agents:");
+    expect(lines).toContain("  agy  gemini-4-hydrogen-low  (antigravity-cli)");
+    expect(lines).toContain("  a  free  (chain)");
+    expect(lines).toContain("  b  g  (fixed)");
+    expect(lines.join("\n")).not.toContain("claude-dev");
+  });
+
+  it("heads the agents section agents: when the only one listed is an antigravity agent", () => {
+    const without = printed({ "claude-dev": CLAUDE });
+    expect(without).toContain("agents: none use a provider route");
+
+    const lines = printed({ agy: AGY, "claude-dev": CLAUDE });
+    expect(lines).not.toContain("agents: none use a provider route");
+    expect(lines.slice(lines.indexOf("agents:"))).toEqual([
+      "agents:",
+      "  agy  gemini-4-hydrogen-low  (antigravity-cli)",
+    ]);
   });
 });

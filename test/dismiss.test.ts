@@ -1,25 +1,34 @@
 // Ending a task or thread dismisses what waits on the human (ADR 0093).
+
 import { join } from "node:path";
 import Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { cancel } from "../src/adapters/cli/commands.ts";
-import { fsDefinitions } from "../src/adapters/definitions/definitions.ts";
-import { createApp } from "../src/adapters/http/app.ts";
-import { EventBus } from "../src/adapters/memory/event-bus.ts";
-import { openDatabase } from "../src/adapters/sqlite/schema.ts";
-import { SqliteStore } from "../src/adapters/sqlite/sqlite-store.ts";
-import { systemIds } from "../src/adapters/system/ids.ts";
-import { decideApproval } from "../src/core/app/approvals.ts";
-import { cancelThread } from "../src/core/app/cancel.ts";
-import { dismissStale } from "../src/core/app/dismiss.ts";
-import { cancelTask } from "../src/core/app/task-service.ts";
-import { settleAfterFailure } from "../src/core/app/tasks.ts";
-import type { LiveEvent } from "../src/core/domain/events.ts";
-import { answerQuestion } from "../src/features/questions/app/answer.ts";
+import { cancel } from "../src/adapters/in/cli/message/message.commands.ts";
+import { EventBus } from "../src/adapters/out/memory/event-bus.ts";
+import { openDatabase } from "../src/adapters/out/sqlite/schema.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
+import { systemIds } from "../src/adapters/out/system/ids.ts";
+import { DismissAllStaleWaitsCommand } from "../src/core/message/commands/dismiss-all-stale-waits/dismiss-all-stale-waits.command.ts";
+import { AnswerQuestionCommand } from "../src/core/question/commands/answer-question/answer-question.command.ts";
+import type { LiveEvent } from "../src/core/shared/live-event.ts";
+import { CancelTaskCommand } from "../src/core/task/commands/cancel-task/cancel-task.command.ts";
+import { FailTaskRunCommand } from "../src/core/task/commands/fail-task-run/fail-task-run.command.ts";
 import { systemClock } from "./clock.ts";
 import { Harness } from "./harness.ts";
 import { hostPorts } from "./ports.ts";
 import { prolog } from "./prolog.ts";
+import { fsProject, projectDeps } from "./support/agents.ts";
+import { createApp } from "./support/app.ts";
+import { enqueue } from "./support/messages.ts";
+import { resolveApproval } from "./support/seed-approval.ts";
+import { moveTask } from "./support/seed-task.ts";
+import {
+  approvalApi,
+  cancelThread,
+  decideApproval,
+  taskApi,
+  taskPorts,
+} from "./support/tasks.ts";
 import { pendingApproval, pendingQuestion, waitingTask } from "./waits.ts";
 
 let h: Harness;
@@ -50,19 +59,15 @@ describe("dismissal on cancel", () => {
     const q = pendingQuestion(h.store, "task:t_a");
     const agentsDir = join(h.root, "agents");
     h.setup({ planner: [] });
-    await cancelTask(
-      {
-        ids: systemIds,
-        clock: systemClock,
-        store: h.store,
-        definitions: fsDefinitions(agentsDir),
-        workspace: hostPorts.workspace,
-        events: bus,
-        ...prolog(agentsDir),
-      },
-      "external:term",
-      "t_a",
-    );
+    await taskApi({
+      ids: systemIds,
+      clock: systemClock,
+      store: h.store,
+      project: fsProject(agentsDir),
+      workspace: hostPorts.workspace,
+      events: bus,
+      ...prolog(agentsDir),
+    }).cancelTask.execute(new CancelTaskCommand("external:term", "t_a"));
     expect(approval(a.id)).toMatchObject({
       status: "rejected",
       decidedBy: "cancel",
@@ -82,7 +87,10 @@ describe("dismissal on cancel", () => {
   it("reaches subtasks of subtasks", () => {
     tree();
     const a = pendingApproval(h.store, "task:t_c");
-    cancelThread({ store: h.store, events: bus }, "task:t_a");
+    cancelThread(
+      { store: h.store, tasks: taskPorts(h.store, bus) },
+      "task:t_a",
+    );
     expect(approval(a.id)?.status).toBe("rejected");
   });
 
@@ -90,7 +98,10 @@ describe("dismissal on cancel", () => {
     tree();
     const top = pendingApproval(h.store, "task:t_a", "one");
     const deep = pendingApproval(h.store, "task:t_c", "two");
-    const res = cancelThread({ store: h.store, events: bus }, "task:t_a");
+    const res = cancelThread(
+      { store: h.store, tasks: taskPorts(h.store, bus) },
+      "task:t_a",
+    );
     expect(res.dismissed).toBe(2);
     expect(approval(top.id)?.decidedBy).toBe("cancel");
     expect(approval(deep.id)?.decidedBy).toBe("cancel");
@@ -102,24 +113,25 @@ describe("dismissal on cancel", () => {
     const lines: string[] = [];
     const ctx = {
       store: h.store,
-      agentsDir: join(h.root, "agents"),
-      definitions: fsDefinitions(join(h.root, "agents")),
+      tasks: taskPorts(h.store),
+      approvals: approvalApi({ store: h.store }),
+      ...projectDeps(fsProject(join(h.root, "agents"))),
       out: (l: string) => lines.push(l),
     };
-    cancel(ctx, "chat-1");
+    cancel(ctx.tasks.cancelThread, "chat-1", ctx.out);
     expect(approval(a.id)?.status).toBe("rejected");
     expect(lines[0]).toBe(
       "cancelled 0 message(s) and dismissed 1 approval(s) or question(s) in thread chat-1",
     );
-    cancel(ctx, "chat-1");
+    cancel(ctx.tasks.cancelThread, "chat-1", ctx.out);
     expect(lines[1]).toBe("nothing to cancel in thread chat-1");
   });
 
   it("voids an approved, unused grant and keeps who approved it", () => {
     tree();
     const a = pendingApproval(h.store, "task:t_b");
-    h.store.approvals.decide(a.id, true);
-    cancelThread({ store: h.store }, "task:t_a");
+    resolveApproval(h.store.approvals, a.id, true);
+    cancelThread({ store: h.store, tasks: taskPorts(h.store) }, "task:t_a");
     expect(approval(a.id)).toMatchObject({
       status: "rejected",
       decidedBy: "human",
@@ -132,7 +144,7 @@ describe("dismissal on cancel", () => {
     tree();
     const own = pendingApproval(h.store, "task:t_a", "one");
     const deep = pendingApproval(h.store, "task:t_b", "two");
-    const m = h.store.enqueue({
+    const m = enqueue(h.store, {
       thread: "task:t_a",
       from: "external:term",
       to: "agent-t_a",
@@ -141,7 +153,9 @@ describe("dismissal on cancel", () => {
       hops: 0,
     });
     h.store.fail(m.id, "boom");
-    settleAfterFailure(h.store, m, "failed", "boom", bus);
+    taskPorts(h.store, bus).failTaskRun.execute(
+      new FailTaskRunCommand(m, "failed", "boom"),
+    );
     expect(approval(own.id)?.reason).toBe("dismissed: boom");
     expect(approval(deep.id)?.status).toBe("rejected");
     expect(types().filter((t) => t === "approval_decided")).toHaveLength(2);
@@ -151,14 +165,15 @@ describe("dismissal on cancel", () => {
 describe("stale waits of ended tasks", () => {
   function ended() {
     waitingTask(h.store, "t_old", "human");
-    h.store.tasks.setState("t_old", "canceled");
+    moveTask(h.store.tasks, "t_old", "canceled");
   }
 
   it("refuses to decide or answer them, and dismisses them", () => {
     ended();
     const a = pendingApproval(h.store, "task:t_old");
     const q = pendingQuestion(h.store, "task:t_old");
-    expect(() => decideApproval({ store: h.store }, a.id, true)).toThrow(
+    const deps = { store: h.store, tasks: taskPorts(h.store) };
+    expect(() => decideApproval(deps, a.id, true)).toThrow(
       `approval ${a.id} belongs to an ended task (task t_old is canceled); dismissed`,
     );
     expect(approval(a.id)).toMatchObject({
@@ -166,7 +181,9 @@ describe("stale waits of ended tasks", () => {
       decidedBy: "cancel",
     });
     expect(() =>
-      answerQuestion({ store: h.store }, q.id, { text: "x" }),
+      deps.tasks.answerQuestion.execute(
+        new AnswerQuestionCommand(q.id, { text: "x" }),
+      ),
     ).toThrow(/ended task|already answered/);
     expect(h.store.questions.get(q.id)?.answeredBy).toBe("cancel");
     expect(h.store.threadMessages("task:t_old")).toEqual([]);
@@ -207,21 +224,25 @@ describe("stale waits of ended tasks", () => {
     expect(types()).toContain("question_answered");
   });
 
-  it("dismissStale sweeps ended tasks only", () => {
+  it("dismiss-all-stale-waits sweeps ended tasks only", () => {
+    const sweep = () =>
+      taskPorts(h.store).dismissAllStaleWaits.execute(
+        new DismissAllStaleWaitsCommand(),
+      );
     ended();
     waitingTask(h.store, "t_live", "human");
     const old = pendingApproval(h.store, "task:t_old", "one");
     const granted = pendingApproval(h.store, "task:t_old", "two");
-    h.store.approvals.decide(granted.id, true);
+    resolveApproval(h.store.approvals, granted.id, true);
     const live = pendingApproval(h.store, "task:t_live", "three");
     pendingQuestion(h.store, "task:t_old");
-    const swept = dismissStale(h.store);
+    const swept = sweep();
     expect(swept.approvals.map((a) => a.id).sort()).toEqual(
       [old.id, granted.id].sort(),
     );
     expect(swept.questions).toHaveLength(1);
     expect(approval(live.id)?.status).toBe("pending");
-    expect(dismissStale(h.store).approvals).toEqual([]);
+    expect(sweep().approvals).toEqual([]);
   });
 });
 
@@ -243,7 +264,7 @@ describe("schema v12", () => {
     );
     db.pragma("user_version = 11");
     db.close();
-    const store = new SqliteStore(path);
+    const store = new SqliteDatabase(path);
     expect(store.externals.get("old")?.canApprove).toBe(false);
     expect(store.externals.get("old")?.trustsAnswers).toBe(false);
     expect(store.approvals.get("a1")?.decidedBy).toBe("human");

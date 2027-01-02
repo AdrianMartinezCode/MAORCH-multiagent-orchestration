@@ -20,7 +20,7 @@ workflows/dev-change/
 
 ## Kinds
 
-`kind:` in `WORKFLOW.md` says how the workflow is run: `sequence` (the default: files read in order, as above), `verification-loop` (a maker and verifiers, repeated until it passes or a limit is hit) or `adaptive` (a planner sizes a plan to the task). A kind may add keys to `WORKFLOW.md` and to its files, checks them at load, adds a note to the router, and has its own panel on the page. A kind may also say where an open run is for the step chip (`verify 2/3`, `build 3/5`, [ADR 0123](../decisions/0123-kind-run-steps.md)). A kind is a file in `src/core/domain/workflows/kinds/` and a panel in `web/src/components/workflow-kinds/` ([ADR 0122](../decisions/0122-workflow-kinds.md)).
+`kind:` in `WORKFLOW.md` says how the workflow is run: `sequence` (the default: files read in order, as above), `verification-loop` (a maker and verifiers, repeated until it passes or a limit is hit) or `adaptive` (a planner sizes a plan to the task). A kind may add keys to `WORKFLOW.md` and to its files, checks them at load, adds a note to the router, and has its own panel on the page. A kind may also say where an open run is for the step chip (`verify 2/3`, `build 3/5`, [ADR 0123](../decisions/0123-kind-run-steps.md)). A kind is a file in `src/core/workflow/domain/model/kinds/` and a panel in `web/src/components/workflow-kinds/` ([ADR 0122](../decisions/0122-workflow-kinds.md)).
 
 ## Where they live
 
@@ -64,6 +64,8 @@ Root files come first, then groups by folder path; inside a group by `order` (mi
 
 A step is a `create_task` whose input begins `Workflow: <name>, file: <path>`. `gate: human` means `update_task` with `input-required` when there is a caller, `ask_human` when not. Nothing enforces order or gates yet.
 
+A run, as the Workflows view counts it, is a task whose input begins `Workflow: <name>`, without its steps (subtasks with the same header). When the lead's own task names the workflow only in its body (a request in prose), that task is the run of the steps below it, and the run stays open while it is.
+
 ## Examples
 
 - `dev-change` (`workflows/dev-change/`): shared, attached by team `dev`. A sequence: files with `next:` and `gate: human`, each handed to an agent as a task.
@@ -88,11 +90,55 @@ A step is a `create_task` whose input begins `Workflow: <name>, file: <path>`. `
 Read a file with read_workflow("server-health", "<path>").
 ```
 
+## Bug hunt
+
+`bug-hunt` (`workflows/bug-hunt/`) is a sequence of eight steps run by `bughunt-lead` of team `bughunt`: scope, map, crawl, validate, rank, fix, review, finish. A find-only hunt ends at rank. [How to ask for one](teams.md#hunting-the-bugs-of-a-repo), with an example of each kind, is in the teams guide; why it is built this way is [ADR 0199](../decisions/0199-bug-hunt-team.md). What the first runs showed, a fix run included, is in [first runs](../plan/bug-hunt/first-run.md).
+
+**It asks** for the scope and budget in `scope` and for the bugs to fix in `rank`, each only when the task does not say. Say "find only" or what to fix: a hunt waiting at `rank` holds up the next one. **It returns** a ranked, validated bug list, and after fixes a local branch to merge.
+
+**What it costs.** These are estimates, to agree as the task's budget:
+
+| Size | Areas | Find | Fix |
+|---|---|---|---|
+| Small | 1 to 3 | $15 | $15, at most 2 packages of fixes |
+| Medium | 4 to 6 | $30 | $24, at most 3 packages; $15 of it in the same task |
+| Large | 7 or 8 | $45 | $30, at most 4 packages, in a second task |
+
+Find plus fix in one task is at most $45: a medium hunt fixes what fits below that and leaves the rest to a follow-up task. The lead keeps to the budget on its own; the gate enforces only the $50 ceiling of its task. A hunt also stops at 20 subtasks, which a medium hunt at its maximums would pass: the lead fixes what fits and ends the report with the follow-up task. A repo with more than 8 areas needs a second hunt.
+
+**Limits.**
+
+- **Hunt only repos you trust.** A hunt runs the repo's own install scripts and tests on this machine.
+- Tests run for Node (pnpm and npm), Python, Go, Cargo and `make test`. In another language findings are confirmed by reading the code, the report says so, and nothing is fixed.
+- Node dependencies install with `pnpm install --frozen-lockfile` or `npm ci`, so the repo needs the matching lockfile.
+- A Python repo works best with `uv` (`uv run pytest`). Without it only `builder` may install packages, so when its dependencies are not already on the machine the tests cannot run: findings are confirmed by reading the code and nothing is fixed.
+- Tests that already fail are listed to the agents that fix and check, and do not count against a fix.
+- A commit hook is never skipped. A hook that runs the tests refuses every fix while a test already fails, unless that test is one of the bugs picked: the fixes then stay uncommitted in the builder's worktree, and the report says where.
+- The page of another repo is opened with `npm run dev`, `npm start` or a URL the task gives. Otherwise its UI is read as source and reported as not opened. npm refuses a repo whose `package.json` requires another package manager in `devEngines`: give a URL.
+- The hunt covers the last commit, not uncommitted work.
+- It leaves worktrees and branches behind. `pnpm cli worktrees` shows what a [sweep](claude-code-agents.md#sweeping-worktrees-and-branches) would do with them, without changing anything. A sweep also pushes an unpushed fix branch and opens a draft pull request for it, once its grace period has passed.
+
 ## See what is there
 
 `pnpm cli workflows [--json]` lists every workflow folder with its owner, file and sub-workflow counts, who attaches it, load errors, and `workflows:` names that resolve nowhere. The text output names a kind other than `sequence` after the workflow's name: `verify-change (verification loop)`, `adaptive-change (adaptive)`; `--json` carries `kind` on every row that loads.
 
 The server gives the page the same listing: `GET /api/workflows` (rows with `errors` of their own) and `GET /api/workflows/:name`, which adds the folder, the `WORKFLOW.md` body and `steps`: the files at the root of the workflow (not groups, not sub-workflows) in router order, each with `id` (file name), `title` (its description) and, when set, `order`, `agent`, `gate` and `next`. A workflow that fails to load answers with its errors and no steps; an unknown name is a 404 ([ADR 0115](../decisions/0115-thread-summary-and-workflows-api.md)).
+
+## Workflow shapes (being built)
+
+A shape is a workflow as a graph, stored in the database. This is being built: only the agents that `--workflow-tool <ids or *>` names get the tool `workflow`, which runs shapes, and a block about it in their prompt. The workflows on the rest of this page are the ones that the others run ([plan](../plan/workflow-graphs/README.md)).
+
+- CLI: `pnpm cli shapes list [--all]`, `show <ref>`, `export <ref>`, `import <file> [--scope <s>]` or `--change <ref> [--version <n>]`, `archive <ref>`, `restore <ref>`, `defaults [on|off [<name>]]`. It opens the database itself, and may be used while the server runs.
+- `<ref>` is an id, or a name that fits one shape; `global:<name>` means the global one.
+- Routes: `GET /api/workflow-shapes?status=` (`active` by default, `all`), `GET /api/workflow-shapes/:ref?version=`, `POST /api/workflow-shapes` (`shape`, `scope?`), `PUT /api/workflow-shapes/:ref` (`version`, `shape`), `POST /api/workflow-shapes/:ref/archive` and `/restore`, `GET` and `POST /api/workflow-shapes/defaults` (`on`, `name?`). A refusal is a 400 with `problems: [{at, problem}]`, a stale version a 409.
+
+### Runs
+
+The record of what was executed, also for a shape that has expired.
+
+- CLI: `pnpm cli shapes runs [--task <id>] [--all] [--json]` lists the 20 newest runs, `*` on the open ones. `shapes run <id> [--json]` prints one whole: every revision with its graph, every attempt, every output and error, nothing cut. Control characters in it are written out.
+- `shapes cancel-run <id> [--reason <text>]` cancels a run and its tasks. `shapes decide <run> <step> take|again|skip|end|fail [<outcome>] [--item <n>] [--outputs <json>]` decides on a held step; `<outcome>` goes with `take`. Your decision is also the approval that the step may need.
+- Routes: `GET /api/workflow-runs?task=&limit=` (20 by default), `GET /api/workflow-runs/:id`, `POST /api/workflow-runs/:id/cancel` (`reason?`), `POST /api/workflow-runs/:id/decide` (`node`, `item?`, `decision`, `on` and `outputs?` with `take`). The types are in `src/contract/runs.ts`. An unknown run is a 404, a refused decision a 400. The page does not use them yet.
 
 ## Verification loops
 

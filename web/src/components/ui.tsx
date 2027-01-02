@@ -2,11 +2,13 @@ import {
   ArrowDown,
   ArrowLeft,
   Bell,
+  BookOpen,
   Bot,
   ChartColumn,
   ChevronDown,
   ChevronRight,
   Database,
+  FlaskConical,
   GitBranch,
   ListChecks,
   Lock,
@@ -14,9 +16,11 @@ import {
   MessagesSquare,
   PanelRightClose,
   PanelRightOpen,
+  Plug,
   Repeat2,
   TriangleAlert,
 } from "lucide-react";
+import type { MouseEvent } from "react";
 import { statusOf } from "../status.ts";
 import { hue } from "../thread.ts";
 
@@ -38,14 +42,27 @@ export const Icon = {
   Tasks: ListChecks,
   Workflows: GitBranch,
   Agents: Bot,
+  Memory: BookOpen,
   Metrics: ChartColumn,
+  Evals: FlaskConical,
   Database,
   Gate: Lock,
   Loop: Repeat2,
+  Plugin: Plug,
   Alert: TriangleAlert,
 } as const;
 
 /** An agent's initial in a coloured circle; decorative, the name is always next to it. */
+/**
+ * For a card that decides something: the second click of a double-click lands
+ * on whatever slid into the first one's place, so its buttons ignore it.
+ */
+export function ignoreDoubleClick(e: MouseEvent) {
+  if (e.detail < 2 || !(e.target as Element).closest("button")) return;
+  e.preventDefault();
+  e.stopPropagation();
+}
+
 export function Avatar({ id }: { id: string }) {
   const human = id === "human";
   return (
@@ -53,7 +70,9 @@ export function Avatar({ id }: { id: string }) {
       className={`avatar ${human ? "you" : `h${hue(id)}`}`}
       aria-hidden="true"
     >
-      {human ? "Y" : (id.replace(/^source:/, "")[0] ?? "?").toUpperCase()}
+      {human
+        ? "Y"
+        : (id.replace(/^(source|schedule):/, "")[0] ?? "?").toUpperCase()}
     </span>
   );
 }

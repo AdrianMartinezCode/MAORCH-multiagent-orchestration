@@ -1,20 +1,16 @@
 // Records how the six agent task tools (create_task, update_task, reply_task,
 // cancel_task, get_task, list_tasks, ADR 0065, 0067, 0090) behave today, before
-// they move out of src/core/app/tools.ts, src/core/app/chain/core-steps.ts,
-// src/chain/legacy-execute.ts and src/adapters/swipl/facts.ts into a feature module.
+// they move out of src/core/engine/tool-call/bus-tools.ts, src/core/engine/tool-call/core-steps.ts,
+// src/chain/legacy-execute.ts and src/adapters/out/swipl/facts.ts into a feature module.
 // GOLDEN_RECORD=1 rewrites test/features/tasks-golden.json (then run pnpm
 // format); otherwise any difference fails. Every entry point is reached
 // through what stays: runTool, agentToolSpecs, the MCP endpoint, the
-// dispatcher and src/core/app/task-service.ts. Random task ids become `<taskN>`.
+// dispatcher and the use cases of src/core/task. Random task ids become `<taskN>`.
 import { join } from "node:path";
 import { describe, it } from "vitest";
-import { FsAgent as Agent } from "../../src/adapters/definitions/agents.ts";
-import {
-  cancelTask,
-  createTask,
-  replyTask,
-} from "../../src/core/app/task-service.ts";
-import { agentToolSpecs } from "../../src/core/app/tools.ts";
+import { FsAgentFolderReader as Agent } from "../../src/adapters/out/definitions/fs-agent-folder.reader.ts";
+import { agentToolSpecs } from "../../src/core/engine/tool-call/bus-tools.ts";
+import { cancelTask, createTask, replyTask } from "../support/tasks.ts";
 import { golden } from "./golden.ts";
 import {
   type Call,
@@ -318,8 +314,9 @@ describe("tasks golden (before the task tools become a feature module)", () => {
       const parent = w.taskId("Parent");
       out.push(
         await w.turn("native", "mid", `task:${parent}`, [
+          // The capped child first: an uncapped one takes all that is left.
+          create("capped", "Child two"),
           create("leaf", "Child one"),
-          create("leaf", "Child two"),
         ]),
       );
       out.push(
@@ -328,7 +325,7 @@ describe("tasks golden (before the task tools become a feature module)", () => {
         ]),
       );
       out.push(
-        await w.turn("native", "leaf", `task:${w.taskId("Child two")}`, [
+        await w.turn("native", "capped", `task:${w.taskId("Child two")}`, [
           ["update_task", { state: "completed", message: "Done early" }],
         ]),
       );

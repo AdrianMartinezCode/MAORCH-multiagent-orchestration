@@ -1,6 +1,7 @@
 // The real agents and teams of this repo, copied into a git sandbox and run
 // through the stack with a scripted query() (no model): the lead hands its task
 // to `architect` over MCP, as a real run does. Used by acceptance-teams.test.ts.
+
 import { execFileSync } from "node:child_process";
 import { cpSync, mkdirSync, writeFileSync } from "node:fs";
 import { basename, join, resolve, sep } from "node:path";
@@ -8,14 +9,15 @@ import { setTimeout as sleep } from "node:timers/promises";
 import type { Options, SDKMessage } from "@anthropic-ai/claude-agent-sdk";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
-import type { QueryFn } from "../src/adapters/claude/sdk-runner.ts";
-import { SqliteStore } from "../src/adapters/sqlite/sqlite-store.ts";
-import type { AgentId } from "../src/core/domain/types.ts";
+import type { QueryFn } from "../src/adapters/out/claude/claude-sdk.runner.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
+import type { AgentId } from "../src/core/agent/domain/model/agent-id.ts";
 import { startStack } from "../src/main/stack.ts";
+import { addExternal } from "./support/externals.ts";
 
 export type TeamSandbox = {
   port: number;
-  store: SqliteStore;
+  store: SqliteDatabase;
   /** The bearer token of `external:term`. */
   externalToken: string;
   /** Each agent's system prompt addition, one per run that started a session. */
@@ -151,8 +153,8 @@ export async function startTeamSandbox(root: string): Promise<TeamSandbox> {
   git(root, "add", ".");
   git(root, "commit", "-q", "-m", "sandbox");
 
-  const store = new SqliteStore(join(root, "agents.db"));
-  const { token: externalToken } = store.externals.add("term");
+  const store = new SqliteDatabase(join(root, "agents.db"));
+  const { token: externalToken } = addExternal(store.externals, "term");
   const systems = new Map<AgentId, string[]>();
   const stack = await startStack({
     store,

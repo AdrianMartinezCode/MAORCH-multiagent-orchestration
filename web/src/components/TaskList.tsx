@@ -1,14 +1,18 @@
 import { useState } from "react";
 import { money } from "../format.ts";
+import { taskPlugin } from "../plugins.ts";
 import { FILTERS, type Filter, filterCounts, taskTree } from "../task-list.ts";
-import type { Task, TeamView } from "../wire.ts";
+import type { AgentCard, Task, TeamView } from "../wire.ts";
 import { BudgetMeter } from "./BudgetMeter.tsx";
 import { InlineCode } from "./InlineCode.tsx";
+import { OriginChip } from "./OriginChip.tsx";
 import { TaskState, TeamChip } from "./TaskTree.tsx";
 import { WorkflowChip } from "./WorkflowChip.tsx";
 
 type Props = {
   tasks: Task[];
+  /** To tell a plugin's agent from core's: the chip follows the name. */
+  agents?: AgentCard[];
   teams: TeamView[];
   selected: string | null;
   onSelect: (id: string) => void;
@@ -16,7 +20,14 @@ type Props = {
 };
 
 /** The tasks as a tree with state filters (ADR 0113): Open by default, input-required first. */
-export function TaskList({ tasks, teams, selected, onSelect, onNew }: Props) {
+export function TaskList({
+  tasks,
+  agents = [],
+  teams,
+  selected,
+  onSelect,
+  onNew,
+}: Props) {
   const [filter, setFilter] = useState<Filter>("open");
   const counts = filterCounts(tasks);
   const rows = taskTree(tasks, filter);
@@ -68,11 +79,12 @@ export function TaskList({ tasks, teams, selected, onSelect, onNew }: Props) {
         >
           <span className="task-item-head">
             <strong>{t.agent}</strong>
+            <OriginChip plugin={taskPlugin(t, agents, teams)} />
             <TeamChip task={t} teams={teams} />
             {t.workflow && (
               <WorkflowChip workflow={t.workflow} step={t.step} task={t.id} />
             )}
-            <TaskState state={t.state} />
+            <TaskState state={t.state} requestedBy={t.requestedBy} />
           </span>
           <span className="input" title={t.input}>
             <InlineCode text={t.input} />

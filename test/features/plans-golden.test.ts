@@ -12,19 +12,21 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import Database from "better-sqlite3";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, it } from "vitest";
-import { FsAgent as Agent } from "../../src/adapters/definitions/agents.ts";
-import { createApp } from "../../src/adapters/http/app.ts";
-import { SqliteStore } from "../../src/adapters/sqlite/sqlite-store.ts";
-import { systemIds } from "../../src/adapters/system/ids.ts";
-import { runTool } from "../../src/core/app/act.ts";
-import { agentToolSpecs } from "../../src/core/app/tools.ts";
-import { TurnRegistry } from "../../src/core/app/turns.ts";
-import { main, usage } from "../../src/main/cli-main.ts";
-import type { GateInput } from "../../src/ports/gate.ts";
-import type { AuditEntry } from "../../src/ports/store/audit.ts";
+import { usage } from "../../src/adapters/in/cli/usage.ts";
+import { FsAgentFolderReader as Agent } from "../../src/adapters/out/definitions/fs-agent-folder.reader.ts";
+import { SqliteDatabase } from "../../src/adapters/out/sqlite/sqlite-database.ts";
+import { systemIds } from "../../src/adapters/out/system/ids.ts";
+import { OpenTurnRegistry } from "../../src/core/engine/open-turn.registry.ts";
+import { agentToolSpecs } from "../../src/core/engine/tool-call/bus-tools.ts";
+import { runTool } from "../../src/core/engine/tool-call/run-tool.ts";
+import type { AuditEntry } from "../../src/core/gate/domain/model/audit-entry.ts";
+import type { GateInput } from "../../src/core/gate/domain/model/gate-input.ts";
+import { main } from "../../src/main/cli-main.ts";
 import { T, World } from "../chain/world.ts";
 import { systemClock } from "../clock.ts";
 import { prolog } from "../prolog.ts";
+import { createApp } from "../support/app.ts";
+import { moveTask, seedTask } from "../support/seed-task.ts";
 import { golden, Masker } from "./golden.ts";
 
 const BASE = "http://127.0.0.1:7777";
@@ -66,13 +68,13 @@ beforeEach(() => {
     "agents/architect/agent.md",
     "---\nmodel: default\n---\nYou are architect.\n",
   );
-  w.store.tasks.create({
+  seedTask(w.store.tasks, {
     id: BUS,
     agent: "lead",
     requestedBy: "human",
     input: "Workflow: x\n\nAdd a metrics endpoint",
   });
-  w.store.tasks.setState(BUS, "working");
+  moveTask(w.store.tasks, BUS, "working");
 });
 afterEach(() => w.cleanup());
 
@@ -196,9 +198,11 @@ async function native(
   const inputs: GateInput[] = [];
   const ctx = {
     ...r.ctx,
-    gate: async (input: GateInput) => {
-      inputs.push(input);
-      return gate(input);
+    gate: {
+      decide: async (input: GateInput) => {
+        inputs.push(input);
+        return gate.decide(input);
+      },
     },
   };
   const outcome = await runTool({ id: "c1", name, args }, ctx);
@@ -281,7 +285,7 @@ describe("plans golden (before plans become a feature module)", () => {
   });
 
   it("2. the planner plans its caller's run", async () => {
-    w.store.tasks.create({
+    seedTask(w.store.tasks, {
       id: "t_plan0001",
       agent: "planner",
       requestedBy: "lead",
@@ -289,7 +293,7 @@ describe("plans golden (before plans become a feature module)", () => {
       parentTaskId: T.lead,
       replyThread: `task:${T.lead}`,
     });
-    w.store.tasks.setState("t_plan0001", "working");
+    moveTask(w.store.tasks, "t_plan0001", "working");
     const thread = "task:t_plan0001";
     check(
       "native.planner",
@@ -329,7 +333,7 @@ describe("plans golden (before plans become a feature module)", () => {
   it("4. the plan tools on the agentbus path", async () => {
     const audit: AuditEntry[] = [];
     const gateActions: unknown[] = [];
-    const turns = new TurnRegistry(systemIds);
+    const turns = new OpenTurnRegistry(systemIds);
     const rules = prolog(w.agentsDir);
     const hono = createApp({
       ids: systemIds,
@@ -340,9 +344,11 @@ describe("plans golden (before plans become a feature module)", () => {
       port: 7777,
       turns,
       ...rules,
-      gate: async (input) => {
-        gateActions.push(input.action);
-        return rules.gate(input);
+      gate: {
+        decide: async (input) => {
+          gateActions.push(input.action);
+          return rules.gate.decide(input);
+        },
       },
     });
     const connect = async (agent: string, thread: string) => {
@@ -449,7 +455,7 @@ describe("plans golden (before plans become a feature module)", () => {
 
   it("7. the schema: user_version and the plan tables, by name", () => {
     const file = join(w.root, "fresh.db");
-    new SqliteStore(file).close();
+    new SqliteDatabase(file).close();
     const db = new Database(file, { readonly: true });
     try {
       check("schema.userVersion", db.pragma("user_version", { simple: true }));

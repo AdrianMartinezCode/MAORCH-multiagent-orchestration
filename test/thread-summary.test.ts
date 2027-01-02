@@ -2,17 +2,21 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createApp } from "../src/adapters/http/app.ts";
-import { SqliteStore } from "../src/adapters/sqlite/sqlite-store.ts";
-import { systemIds } from "../src/adapters/system/ids.ts";
-import type { Envelope } from "../src/core/domain/types.ts";
+import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
+import { systemIds } from "../src/adapters/out/system/ids.ts";
+import type { Message } from "../src/core/message/domain/model/message.ts";
 import { systemClock } from "./clock.ts";
 import { prolog } from "./prolog.ts";
+import { createApp } from "./support/app.ts";
+import { enqueue } from "./support/messages.ts";
+import { requestApproval, resolveApproval } from "./support/seed-approval.ts";
+import { resolveQuestion, seedQuestion } from "./support/seed-question.ts";
+import { moveTask, seedTask } from "./support/seed-task.ts";
 
-let store: SqliteStore;
+let store: SqliteDatabase;
 
 beforeEach(() => {
-  store = new SqliteStore(":memory:");
+  store = new SqliteDatabase(":memory:");
 });
 
 afterEach(() => {
@@ -26,8 +30,8 @@ const summary = (thread: string) => {
   return found;
 };
 
-const tell = (thread: string, to: string, from = "human"): Envelope =>
-  store.enqueue({ thread, from, to, kind: "tell", body: "Hi", hops: 0 });
+const tell = (thread: string, to: string, from = "human"): Message =>
+  enqueue(store, { thread, from, to, kind: "tell", body: "Hi", hops: 0 });
 
 /** Claims the one queued message to `to` and completes it. */
 const finish = (to: string) => {
@@ -37,23 +41,26 @@ const finish = (to: string) => {
   return claimed;
 };
 
-const turn = (msg: Envelope, agent: string, costUsd?: number) =>
-  store.saveTurn({
-    messageId: msg.id,
-    agent,
-    outputText: "ok",
-    toolCalls: [],
-    metrics: {
-      inputTokens: 1,
-      cachedTokens: 0,
-      outputTokens: 1,
-      durationMs: 5,
-      ...(costUsd !== undefined && { costUsd }),
+const turn = (msg: Message, agent: string, costUsd?: number) =>
+  store.turns.save(
+    {
+      messageId: msg.id,
+      agent,
+      outputText: "ok",
+      toolCalls: [],
+      metrics: {
+        inputTokens: 1,
+        cachedTokens: 0,
+        outputTokens: 1,
+        durationMs: 5,
+        ...(costUsd !== undefined && { costUsd }),
+      },
     },
-  });
+    [],
+  );
 
-const ask = (msg: Envelope, id: string) =>
-  store.questions.add({
+const ask = (msg: Message, id: string) =>
+  seedQuestion(store.questions, {
     id,
     agent: msg.to,
     thread: msg.thread,
@@ -63,8 +70,8 @@ const ask = (msg: Envelope, id: string) =>
     multiple: false,
   });
 
-const approval = (msg: Envelope, key: string) =>
-  store.approvals.request({
+const approval = (msg: Message, key: string) =>
+  requestApproval(store.approvals, {
     agent: msg.to,
     thread: msg.thread,
     messageId: msg.id,
@@ -75,13 +82,13 @@ const approval = (msg: Envelope, key: string) =>
   }).approval;
 
 const taskWithMessage = (opts: { budgetUsd?: number } = {}) => {
-  const task = store.tasks.create({
+  const task = seedTask(store.tasks, {
     agent: "researcher",
     requestedBy: "human",
     input: "Survey queue designs",
     ...opts,
   });
-  const msg = store.enqueue({
+  const msg = enqueue(store, {
     thread: task.thread,
     from: "human",
     to: "researcher",
@@ -207,8 +214,8 @@ describe("thread summary needs you", () => {
     ask(msg, "q2");
     const a1 = approval(msg, "k1");
     approval(msg, "k2");
-    store.questions.answer("q1", "the first");
-    store.approvals.decide(a1.id, true);
+    resolveQuestion(store.questions, "q1", "the first");
+    resolveApproval(store.approvals, a1.id, true);
     expect(summary("t1").needsYou).toBe(2);
   });
 });
@@ -247,16 +254,69 @@ describe("thread summary failed", () => {
   it("is true when the thread's task failed", () => {
     const { task, msg } = taskWithMessage();
     finish("researcher");
-    store.tasks.setState(task.id, "working");
-    store.tasks.setState(task.id, "failed", { error: "gave up" });
+    moveTask(store.tasks, task.id, "working");
+    moveTask(store.tasks, task.id, "failed", { error: "gave up" });
     expect(store.get(msg.id)?.status).toBe("done");
     expect(summary(task.thread).failed).toBe(true);
+  });
+
+  it("is not set by a message the human cancelled", () => {
+    tell("t1", "planner");
+    store.cancelThread("t1", "cancelled by the human");
+    expect(summary("t1").failed).toBe(false);
+  });
+
+  it("stays true with a cancelled message and a real failure", () => {
+    tell("t1", "planner");
+    store.cancelThread("t1", "cancelled by the human");
+    const msg = tell("t1", "writer");
+    store.fail(msg.id, "boom");
+    expect(summary("t1").failed).toBe(true);
   });
 
   it("is false for a healthy thread", () => {
     tell("t1", "planner");
     finish("planner");
     expect(summary("t1").failed).toBe(false);
+  });
+});
+
+describe("thread summary cancelled", () => {
+  const stop = (thread: string) =>
+    store.cancelThread(thread, "cancelled by the human");
+
+  it("is true, and failed false, when a queued message was stopped", () => {
+    tell("t1", "planner");
+    stop("t1");
+    expect(summary("t1")).toMatchObject({ cancelled: true, failed: false });
+  });
+
+  it("is true when another agent's message finished before the stop", () => {
+    tell("t1", "planner");
+    tell("t1", "writer");
+    finish("writer");
+    stop("t1");
+    expect(summary("t1").cancelled).toBe(true);
+  });
+
+  it("is omitted once a message sent after the stop is done, even to another agent", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-01-01T10:00:00.000Z"));
+    tell("t1", "planner");
+    stop("t1");
+    expect(summary("t1").cancelled).toBe(true);
+    vi.setSystemTime(new Date("2026-01-01T10:05:00.000Z"));
+    tell("t1", "writer");
+    finish("writer");
+    expect("cancelled" in summary("t1")).toBe(false);
+  });
+
+  it("leaves failed true when the thread has a real failure as well", () => {
+    const msg = tell("t1", "writer");
+    store.fail(msg.id, "boom");
+    tell("t1", "planner");
+    stop("t1");
+    expect(summary("t1")).toMatchObject({ cancelled: true, failed: true });
   });
 });
 
