@@ -1,8 +1,9 @@
 // `skills show` and `skills versions`.
 
+import { table } from "../../../../../adapters/in/cli/table.ts";
 import type { SkillDetail } from "../../../domain/model/skill-detail.ts";
 import { GetSkillQuery } from "../../../queries/get-skill/get-skill.query.ts";
-import { answer, args, type Ctx, table, textFlag } from "./format.cli.ts";
+import { answer, args, type Ctx, textFlag } from "./format.cli.ts";
 
 /** What became of a version: the published one, a draft, rejected or earlier. */
 function state(detail: SkillDetail, version: number): string {
