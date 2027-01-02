@@ -11,5 +11,12 @@ export class JudgeItemCommand {
     readonly requestedBy: string,
     /** What may still be spent, so the judge task never goes over a run's budget. */
     readonly leftUsd?: number,
+    /** Wait on a judge task that is already open, but start none. */
+    readonly startNone?: boolean,
+    /**
+     * Also read a judge task on the same input that was made since then, ended
+     * and has no row of its own.
+     */
+    readonly endedSince?: string,
   ) {}
 }

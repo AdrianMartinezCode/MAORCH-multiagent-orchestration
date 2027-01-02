@@ -19,6 +19,7 @@ import {
   blobSha,
   splitOf,
 } from "../../../src/features/evals/domain/model/judge.ts";
+import { storedStatus } from "../../../src/features/evals/domain/model/judge-week.ts";
 import type { LabelJob } from "../../../src/features/evals/domain/model/label-job.ts";
 import { evalLabelsModule } from "../../../src/features/evals/eval-labels.module.ts";
 import type { EvalsRepository } from "../../../src/features/evals/ports/out/evals.repository.ts";
@@ -167,6 +168,8 @@ function builtUseCases() {
     deps,
     getEvalItem,
     new IsHeldOutUseCase(deps.findTaskChain, own.evalRuns),
+    // These tools read no weekly judging.
+    { execute: () => storedStatus(null, NOW) },
   );
 }
 

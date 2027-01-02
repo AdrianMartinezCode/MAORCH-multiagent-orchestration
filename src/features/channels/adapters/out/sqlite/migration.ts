@@ -95,7 +95,7 @@ CREATE TRIGGER IF NOT EXISTS channel_reads_not_replaced
 
 /** Idempotent: it may run on a fresh file right after the core schema. */
 export const CHANNELS_MIGRATION: Migration = {
-  version: 35,
+  version: 34,
   up: (db) => {
     db.exec(CHANNELS_SQL);
   },

@@ -5,6 +5,7 @@ import { JudgeSampleUseCase } from "../../../src/features/evals/commands/judge-s
 import type { RealJudgeRow } from "../../../src/features/evals/domain/model/eval-result.ts";
 import type { SampleCandidate } from "../../../src/features/evals/domain/model/judged-item.ts";
 import type { JudgeItemPort } from "../../../src/features/evals/ports/in/judge-item.port.ts";
+import { ListSamplePicksUseCase } from "../../../src/features/evals/queries/list-sample-picks/list-sample-picks.use-case.ts";
 import { anAgentSpec } from "../fakes/an-agent-spec.ts";
 import { FakeClock } from "../fakes/fake-clock.ts";
 import { FakeEvalRuns, FakeRubrics, FakeUseCase, ShortIds } from "./fakes.ts";
@@ -41,10 +42,8 @@ function setup(candidates: SampleCandidate[], rows: RealJudgeRow[] = []) {
     Parameters<FindAgentPort["execute"]>[0],
     ReturnType<FindAgentPort["execute"]>
   >(() => anAgentSpec());
-  const useCase = new JudgeSampleUseCase(
+  const picks = new ListSamplePicksUseCase(
     { candidates: () => candidates, realRows: () => rows },
-    evalRuns,
-    judge,
     new FakeRubrics(),
     {
       all: () => [
@@ -66,6 +65,12 @@ function setup(candidates: SampleCandidate[], rows: RealJudgeRow[] = []) {
       ],
     },
     findAgent,
+  );
+  const useCase = new JudgeSampleUseCase(
+    picks,
+    evalRuns,
+    { realRows: () => [] },
+    judge,
     clock,
     new ShortIds(),
     1,
@@ -111,6 +116,8 @@ describe("JudgeSampleUseCase", () => {
           dimension: "old",
           grader: "judge:clarity@old",
           verdict: "pass",
+          reason: null,
+          createdAt: "2026-12-01T00:00:00.000Z",
         },
       ],
     );

@@ -9,6 +9,13 @@ export const JUDGE_TARGET = "eval-judge";
 export const JUDGE_BUDGET_USD = 0.35;
 /** How long a judge task may run before the runner cancels it. */
 export const DEFAULT_JUDGE_TIMEOUT_MS = 5 * 60 * 1000;
+/**
+ * How the reason of an `unknown` starts when the judge task failed or was never
+ * made: the weekly judging tries those again (ADR 0227).
+ */
+export const JUDGE_TASK_FAILED = "judge task";
+/** The reason of a grade for which no judge task may be started. */
+export const JUDGE_NO_BUDGET = "run budget spent";
 
 export type JudgeGrade = Grade & {
   cached: boolean;
@@ -18,6 +25,11 @@ export type JudgeGrade = Grade & {
   /** The keys of the cache, null when no judge answered or could be asked. */
   judgeModel: string | null;
   resultHash: string | null;
+  /**
+   * Set when the judge task was another call's: who made it, and when it ended
+   * if it had ended before this call (null when it was still open).
+   */
+  heldBy?: { requestedBy: string; endedAt: string | null };
 };
 
 /** The grade of a rubric no file has. */

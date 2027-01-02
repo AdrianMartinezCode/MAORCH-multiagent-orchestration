@@ -147,13 +147,33 @@ pnpm cli evals judge [--target <t>] [--since <YYYY-MM-DD> | --stale] [--max-item
 
 `judge` prints how many were judged, cached and unknown, and what they cost. It spends money, so it stops at a **total of $5 per call** and says it stopped early; each judge task has its own budget of $0.35 (a judge task over its budget gives no verdict). A judge task that was made and did not complete (failed, canceled or timed out) is charged its whole budget, or its recorded cost if that is larger, since a run that ends on its budget or an error records no cost. A judge that reports no cost never reaches that total, so one call also makes at most **40 new judge tasks** (`--max-items <n>` sets another limit, a whole number of 1 or more; cached verdicts do not count) and, with items left, prints `stopped early: 40 new items judged, the limit of one call (--max-items); run it again for the rest` ([ADR 0186](../decisions/0186-judge-item-limit.md)). It needs `pnpm cli serve` running on the same database.
 
-**In parallel.** The sample runs judge tasks at once, up to the server's `--parallel` limit (4 when no server has announced one). The $5 cap still holds: a new judge task starts only while what is spent, plus the whole budget of each task already running, is under the cap. So a cap stops the sample a little earlier than a serial run would, never later. The judge tasks themselves are carried out by the server. An outside session granted the same way as for `run_eval` has the tool `judge_sample(target?, since?)`. It makes at most 40 new judge tasks a call and does not report that it stopped. For the rest, call again once this call's verdicts have landed: a call made while one is still judging judges the same items twice.
+**In parallel.** The sample runs judge tasks at once, up to the server's `--parallel` limit (4 when no server has announced one). The $5 cap still holds: a new judge task starts only while what is spent, plus the whole budget of each task already running, is under the cap. So a cap stops the sample a little earlier than a serial run would, never later. The judge tasks themselves are carried out by the server. An outside session granted the same way as for `run_eval` has the tool `judge_sample(target?, since?)`. It makes at most 40 new judge tasks a call and does not report that it stopped. For the rest, call again once this call's verdicts have landed: a call made while one is still judging waits on the judge tasks that are still open instead of making them again, but each call writes its own rows.
 
 **The cache.** A judge is asked once per task, rubric version, model and result: the key is the grader, the task, the model and a hash of the result. Judging the same result again costs nothing and its row reason starts with `cached:`. Change the result, the rubric file or the model and it is asked again. An `unknown` answer is never cached.
 
 **Unknown.** An answer that is not the JSON of the rubric (for example `PASS`) grades `unknown` with the raw text as the reason; so does a judge task that failed. An `unknown` never counts as a pass or a fail, and is left out of the calibration.
 
 Judge rows of real tasks show on the scorecard as one tile per judge dimension of the profile, with the Wilson interval. A tile counts each task once, at its newest pass or fail verdict of that dimension, also when the task was judged again after a rubric edit or by another judge model. A tile of a judge that is not calibrated says `(uncalibrated)`; so does the dimension in `evals show`.
+
+### Weekly judging
+
+While [automatic labelling](#automatic-labelling) is on, the server judges the real tasks by itself ([ADR 0227](../decisions/0227-evals-weekly-judging.md)). Labelling is its only switch: there is no other setting.
+
+- **What.** The last full ISO week (Monday 00:00 UTC to the next Monday): the same pick as `evals judge`, from the tasks created inside that week, then the pairs that were stale when it ended. Earlier weeks are never caught up, and a week not finished before the next Monday is left as it is.
+- **When.** As soon as the server sees that the last full week is not done (it looks when it starts and every 10 seconds). It judges one item at a time; the next one starts at the next 10-second tick. A restart goes on where it was.
+- **Failures.** An item whose judge task failed or was never made is tried again after the others, 3 tries in all. An `unknown` that the judge answered, or an item that cannot be built, is not retried that week.
+- **Cap.** $5 a week, apart from the $5 of a hand-made call and from the daily cap of labelling. A judge task that did not complete is charged its whole budget. The 40-item limit of one call does not apply. A week that reaches the cap ends with items not done.
+- **Switched off**, no new judge task starts and the week stays not done; switched on again, it goes on.
+
+**What a week costs in all.** About $4 to $5 of judging for about 150 items (a judge task costs $0.024 to $0.045, about $0.03), plus labelling those items at about $0.07 to $0.14 each, under the [daily cap of labelling](#settings).
+
+`pnpm cli evals labelling` shows how far it is:
+
+```text
+judged week 2026-12-21: 148 of 150 done, 0 failed; next starts 2027-01-04T00:00:00.000Z
+```
+
+The line says `judging` while the week is not finished, `stopped at the $5 cap` when the cap ended it, and `no week judged yet` before the first one. `done` counts the items that are not asked again, `failed` those given up after their 3 tries.
 
 ## Labels and the queue
 
@@ -192,6 +212,8 @@ Each row also says where its labels came from: `humanLabels` (yours and a caller
 
 `eval-labeller` can label the judged items for you ([ADR 0180](../decisions/0180-evals-automatic-labelling.md)). It is **off by default**. Each item gets its own task: the agent reads the evidence, never the judge's verdict or the rating, and submits `pass`, `fail` or `unsure`. `unsure` stores no label. Your label always wins over its label. Items of held-out runs are left to you, and they still are in the [label queue](#labels-and-the-queue), as are items that have only an agent label.
 
+While it is on, the server also judges each full week by itself, which feeds it new items ([Weekly judging](#weekly-judging), up to $5 a week).
+
 ### Turn it on and off
 
 ```bash
@@ -201,7 +223,7 @@ pnpm cli evals labelling [--state needs_human] [--json]
 pnpm cli evals labelling run <task_id>:<rubric> [--trial] [--agent <id>]
 ```
 
-`serve` must be running on the database: it looks for work when it starts and every 5 minutes, so `on` takes effect at the next round. `off` stops new items; a task already running ends, and a task that ended without an answer is still retried once. A labelling task that asks a question is canceled at the next round, as nobody can answer it, and counts as ended without an answer. An item whose agent label is of an older rubric version is queued again, and an answer at an older version does not replace a label of the current one.
+`serve` must be running on the database: it looks for work when it starts and every 5 minutes, so `on` takes effect at the next round. `off` stops new items and new weekly judge tasks; a task already running ends, and a task that ended without an answer is still retried once. A labelling task that asks a question is canceled at the next round, as nobody can answer it, and counts as ended without an answer. An item whose agent label is of an older rubric version is queued again, and an answer at an older version does not replace a label of the current one.
 
 `run` labels one item now, whatever the switch and the daily cap say, and prints the task id. It refuses an item that you labelled, a held-out one, and one with a labelling task still working, whatever state the item shows. With `--trial` it makes only the task: nothing is recorded and it is not counted against the cap.
 
@@ -221,7 +243,7 @@ Editing a rubric queues its items again, except those you labelled.
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
-| `enabled` | false | The switch. |
+| `enabled` | false | The switch, of labelling and of the weekly judging. |
 | `maxRunning` | 2 | Labelling tasks at once. |
 | `dailyUsd` | 5 | Cap per UTC day. A running task counts at its full budget; a failed or canceled one at its budget, or its cost if larger. "Spent today" counts the failed and canceled ones the same way, but a running task only at its cost so far. |
 | `taskUsd` | 1 | Budget of one task, never above the agent's `max_budget_usd`. |
@@ -234,7 +256,7 @@ curl -X PUT -H "Authorization: Bearer <token>" -H "Content-Type: application/jso
   -d '{"enabled":true,"dailyUsd":3}' http://127.0.0.1:7777/api/evals/labelling/settings
 ```
 
-- `GET /api/evals/labelling?state=&rubric=&limit=&offset=` answers `{ settings, today: { spentUsd, capUsd }, counts, items }`. `limit` is 50 by default and at most 200. The counts cover the rubric asked for, in every state. `spentUsd` is the cost of today's labelling tasks so far.
+- `GET /api/evals/labelling?state=&rubric=&limit=&offset=` answers `{ settings, today: { spentUsd, capUsd }, counts, judging, items }`. `limit` is 50 by default and at most 200. The counts cover the rubric asked for, in every state. `spentUsd` is the cost of today's labelling tasks so far. `judging` is the [weekly judging](#weekly-judging): `{ week, items, done, failed, finished, capped, nextAt }`, where `week` is the Monday of the week being or last judged, null before the first one.
 - Each item has its state and reason, the labelling task, the attempts, the label and who wrote it, the agent's verdict, rationale and evidence, the cost, the judges' verdicts and the rating. Items that need you and failed ones come first.
 - `PUT /api/evals/labelling/settings` takes any of the four settings and answers all of them. A bad value answers 400 with `field`.
 

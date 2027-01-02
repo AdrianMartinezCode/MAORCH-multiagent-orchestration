@@ -26,6 +26,7 @@ import { AwaitEvalTaskUseCase } from "./commands/await-eval-task/await-eval-task
 import { CancelEvalRunUseCase } from "./commands/cancel-eval-run/cancel-eval-run.use-case.ts";
 import { JudgeItemUseCase } from "./commands/judge-item/judge-item.use-case.ts";
 import { JudgeSampleUseCase } from "./commands/judge-sample/judge-sample.use-case.ts";
+import { JudgeWeekUseCase } from "./commands/judge-week/judge-week.use-case.ts";
 import { RecoverEvalRunsUseCase } from "./commands/recover-eval-runs/recover-eval-runs.use-case.ts";
 import { RunTrialUseCase } from "./commands/run-trial/run-trial.use-case.ts";
 import { EvalRunRegistry } from "./commands/start-eval-run/eval-run.registry.ts";
@@ -36,22 +37,30 @@ import type { CancelEvalRunPort } from "./ports/in/cancel-eval-run.port.ts";
 import type { CountLiveRunsPort } from "./ports/in/count-live-runs.port.ts";
 import type { GetEvalItemPort } from "./ports/in/get-eval-item.port.ts";
 import type { GetEvalRunPort } from "./ports/in/get-eval-run.port.ts";
+import type { GetJudgingStatusPort } from "./ports/in/get-judging-status.port.ts";
 import type { GetTaskTracePort } from "./ports/in/get-task-trace.port.ts";
 import type { IsHeldOutPort } from "./ports/in/is-held-out.port.ts";
 import type { JudgeSamplePort } from "./ports/in/judge-sample.port.ts";
+import type { JudgeWeekPort } from "./ports/in/judge-week.port.ts";
 import type { ListEvalRunsPort } from "./ports/in/list-eval-runs.port.ts";
 import type { RecoverEvalRunsPort } from "./ports/in/recover-eval-runs.port.ts";
 import type { StartEvalRunPort } from "./ports/in/start-eval-run.port.ts";
 import type { EvalRunRepository } from "./ports/out/eval-run.repository.ts";
 import type { EvalTaskReader } from "./ports/out/eval-task.reader.ts";
+import type { JudgeTaskReader } from "./ports/out/judge-task.reader.ts";
+import type { JudgeWeekRepository } from "./ports/out/judge-week.repository.ts";
 import type { JudgedItemReader } from "./ports/out/judged-item.reader.ts";
 import type { LabelRepository } from "./ports/out/label.repository.ts";
+import type { LabelJobRepository } from "./ports/out/label-job.repository.ts";
 import { CountLiveRunsUseCase } from "./queries/count-live-runs/count-live-runs.use-case.ts";
 import { GetEvalItemUseCase } from "./queries/get-eval-item/get-eval-item.use-case.ts";
 import { GetEvalRunUseCase } from "./queries/get-eval-run/get-eval-run.use-case.ts";
+import { GetJudgingStatusUseCase } from "./queries/get-judging-status/get-judging-status.use-case.ts";
 import { GetTaskTraceUseCase } from "./queries/get-task-trace/get-task-trace.use-case.ts";
 import { IsHeldOutUseCase } from "./queries/is-held-out/is-held-out.use-case.ts";
 import { ListEvalRunsUseCase } from "./queries/list-eval-runs/list-eval-runs.use-case.ts";
+import { ListSamplePicksUseCase } from "./queries/list-sample-picks/list-sample-picks.use-case.ts";
+import { ListWeekItemsUseCase } from "./queries/list-week-items/list-week-items.use-case.ts";
 
 /** Suite runs: what their entry points and the server's start ask. */
 export type EvalRunsUseCases = {
@@ -69,6 +78,9 @@ export type EvalJudgingUseCases = {
   getEvalItem: GetEvalItemPort;
   isHeldOut: IsHeldOutPort;
   judgeSample: JudgeSamplePort;
+  /** One instance per process: its "already running" flag is in it. */
+  judgeWeek: JudgeWeekPort;
+  getJudgingStatus: GetJudgingStatusPort;
 };
 
 export type EvalRunsModuleDeps = {
@@ -76,6 +88,9 @@ export type EvalRunsModuleDeps = {
   evalTasks: EvalTaskReader;
   evalLabels: LabelRepository;
   judgedItems: JudgedItemReader;
+  judgeTasks: JudgeTaskReader;
+  judgeWeeks: JudgeWeekRepository;
+  labelJobs: Pick<LabelJobRepository, "settings">;
   findAgent: FindAgentPort;
   listPlugins: ListPluginsPort;
   findTaskChain: FindTaskChainPort;
@@ -128,6 +143,7 @@ export function evalRunsModule(deps: EvalRunsModuleDeps): {
     getEvalItem,
     createTask,
     awaitEvalTask,
+    deps.judgeTasks,
   );
   const runTrial = new RunTrialUseCase(
     evalRuns,
@@ -154,6 +170,17 @@ export function evalRunsModule(deps: EvalRunsModuleDeps): {
     deps.sendMessage,
     deps.unitOfWork,
     deps.events ?? { publish: () => {} },
+  );
+  const listSamplePicks = new ListSamplePicksUseCase(
+    judgedItems,
+    rubrics,
+    new FsProfileRepository(deps.agentsDir),
+    findAgent,
+  );
+  const listWeekItems = new ListWeekItemsUseCase(
+    listSamplePicks,
+    judgedItems,
+    rubrics,
   );
   return {
     runs: {
@@ -191,15 +218,30 @@ export function evalRunsModule(deps: EvalRunsModuleDeps): {
       getEvalItem,
       isHeldOut,
       judgeSample: new JudgeSampleUseCase(
-        judgedItems,
+        listSamplePicks,
         evalRuns,
+        judgedItems,
         judgeItem,
-        rubrics,
-        new FsProfileRepository(deps.agentsDir),
-        findAgent,
         clock,
         ids,
         judgeParallel(parallel),
+      ),
+      judgeWeek: new JudgeWeekUseCase(
+        deps.labelJobs,
+        deps.judgeWeeks,
+        deps.judgeTasks,
+        listWeekItems,
+        judgedItems,
+        judgeItem,
+        evalRuns,
+        clock,
+        ids,
+      ),
+      getJudgingStatus: new GetJudgingStatusUseCase(
+        deps.labelJobs,
+        deps.judgeWeeks,
+        listWeekItems,
+        clock,
       ),
     },
   };

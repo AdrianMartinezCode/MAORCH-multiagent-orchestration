@@ -5,6 +5,7 @@ import { openDatabase } from "../../../src/adapters/out/sqlite/schema.ts";
 import { SqliteDecisionReader } from "../../../src/adapters/out/sqlite/sqlite-decision.reader.ts";
 import { sqliteEvalsRepository } from "../../../src/features/evals/adapters/out/sqlite/evals-repositories.ts";
 import { splitOf } from "../../../src/features/evals/domain/model/judge.ts";
+import { storedStatus } from "../../../src/features/evals/domain/model/judge-week.ts";
 import type { LabelJob } from "../../../src/features/evals/domain/model/label-job.ts";
 import { dispatchable } from "../../../src/features/evals/domain/model/labelling-item.ts";
 import type { EvalsRepository } from "../../../src/features/evals/ports/out/evals.repository.ts";
@@ -70,6 +71,8 @@ const view = (filter?: Filter) => {
           : null,
     } as unknown as Reads[7],
     { now: () => Date.parse(NOW) },
+    // These tests read no weekly judging.
+    { execute: () => storedStatus(null, NOW) },
   ).execute(new ListLabellingItemsQuery(filter));
 };
 
