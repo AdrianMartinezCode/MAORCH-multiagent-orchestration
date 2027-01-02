@@ -48,3 +48,16 @@ An event is published after a post is stored, for the page and for C3.
 ## Not in this epic
 
 The tool, the gate, prompts, runners, the workflow parameter, the page.
+
+## Slices
+
+A builder's turn is stopped after 15 minutes, so the work is cut small. Each slice is on top of the one before.
+
+1. Domain: `channel.ts`, `channel-message.ts`, `mention.ts`, with their tests.
+2. Domain: `pending.ts` and `channel-text.ts`, with the property test, and the move of the `data-block.ts` helper. This is the hardest part.
+3. Port, in-memory fake, migration, SQLite adapter and the contract tests.
+4. The five use cases, the module with its wiring in `src/main/`, and the event.
+
+Then one review of the whole branch against `semantics.md`, and its findings fixed.
+
+Builders run the test files of what they changed, by name, with `test/layers.test.ts`, the typecheck and the lint, and never the full suite. A new migration and feature also change `test/features/store-golden.test.ts`, `test/features/registry.test.ts` and maybe other recorded files: they are recorded again only for the intended change, and the report says which.
