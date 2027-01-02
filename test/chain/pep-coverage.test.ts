@@ -52,6 +52,7 @@ const CALLS: Record<string, [Record<string, unknown>, string]> = {
   get_task: [{ task_id: T.child }, lead],
   list_tasks: [{}, lead],
   read_workflow: [{ workflow: "x" }, lead],
+  workflow: [{ action: "list" }, lead],
   get_plan: [{ workflow: "x" }, lead],
   set_plan: [{ workflow: "x", steps: [{ step: "build" }] }, lead],
   update_plan: [{ workflow: "x", step: "build", status: "done" }, lead],
@@ -151,7 +152,7 @@ async function viaAgentbus(
       ...projectDeps(project),
       ids: hostPorts.ids,
       clock: systemClock,
-      toolOffers: new RegistryToolOfferReader(world.store),
+      toolOffers: new RegistryToolOfferReader(world.store, () => true),
     }),
   };
   const transport = new StreamableHTTPClientTransport(
