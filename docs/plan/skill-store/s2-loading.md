@@ -173,7 +173,7 @@ It sits beside the database, as the plugin registry does, so a sandbox with its 
 
 - **Writing:** with `node:fs/promises`, into `.<setHash>-<random>` beside the target, then a rename. Files get mode 0444.
 - **Two runs at once:** within the process they share one promise per hash. Between processes, the rename fails on a folder that exists, and that folder is checked and used.
-- **Changed by hand:** each `ensure` reads the files and compares content hashes. On a difference it warns, moves the folder aside and writes it again. Otherwise the record of a turn could be false. *Measure:* under 20 ms for `builder`.
+- **Changed by hand:** each `ensure` reads the files and compares content hashes. On a difference it warns, moves the folder aside and writes it again. Otherwise the record of a turn could be false. Measured with a load of 25 on this machine: `builder` (15 files) 18 ms and `ui-designer` (63 files) 171 ms in the middle case, 267 and 635 ms for the first write. The reads stay asynchronous: blocking ones would be faster for that turn and would hold up the whole server.
 - **Sweep:** once per start, after the seed sync, without waiting for it. It deletes sets that no open task has locked and that were not used for 7 days. `ensure` sets the folder's time on each use, which protects turns outside tasks. Temporary folders go after one day.
 - Texts are read from SQLite synchronously, but only when a set is written.
 

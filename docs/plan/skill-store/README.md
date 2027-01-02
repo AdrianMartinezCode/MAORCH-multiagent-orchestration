@@ -1,6 +1,6 @@
 # Plan: one store of skills
 
-- Status: accepted by the human on 2027-01-02 ([ADR 0224](../../decisions/0224-one-store-of-skills.md)). S1 is built, and slices 2a and 2b of S2; how to use it: [guide](../../guides/skills.md). Exact epics and contracts: [epics.md](epics.md); where they differ from this file, they win. Specs: [s1-store.md](s1-store.md), [s2-loading.md](s2-loading.md).
+- Status: accepted by the human on 2027-01-02 ([ADR 0224](../../decisions/0224-one-store-of-skills.md)). S1 is built, and slices 2a to 2c of S2; how to use it: [guide](../../guides/skills.md). Exact epics and contracts: [epics.md](epics.md); where they differ from this file, they win. Specs: [s1-store.md](s1-store.md), [s2-loading.md](s2-loading.md).
 - Changes: [0078](../../decisions/0078-agent-skills.md), [0127](../../decisions/0127-shared-skills-architecture-fit.md), [0155](../../decisions/0155-plugin-skill-names.md).
 
 ## What we have
@@ -89,7 +89,7 @@ In this order; the slices and what collides with other work are in [epics.md](ep
 | # | Epic | Needs | State |
 |---|---|---|---|
 | S1 | The store: versions, checks, seed from today's folders, CLI, read routes | | Built and reviewed |
-| S2 | Core agents load from the store; versions fixed per task, recorded per turn | S1 | Spec done, 2a and 2b built |
+| S2 | Core agents load from the store; versions fixed per task, recorded per turn | S1 | Spec done, 2a to 2c built |
 | S4 | Changes: agentbus tools, `skill-editor`, approvals | S2 | |
 | S5a | Skills tab, read only | S1 | Place agreed with the workflow page: the tab right after Agents, and its scope filter reused when it is on main |
 | S5b | Edit, publish, roll back and archive on the page | S4, S5a | |
