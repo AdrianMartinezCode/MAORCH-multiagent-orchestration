@@ -131,6 +131,32 @@ describe("cli evals labelling", () => {
     expect(out[2]).toBe(`no week judged yet; next starts ${nextAt}`);
   });
 
+  it("says how a finished week was judged, with no cap text when it did not stop at it", async () => {
+    const { week, nextAt } = lastFullWeek(Date.now());
+    withStore((s) =>
+      s.judgeWeeks.add({
+        week,
+        finishedAt: new Date().toISOString(),
+        items: 150,
+        done: 149,
+        failed: 1,
+      }),
+    );
+    const { out } = await cli("evals", "labelling");
+    expect(out[2]).toBe(
+      `judged week ${week}: 149 of 150 done, 1 failed; next starts ${nextAt}`,
+    );
+  });
+
+  it("says that a week is being judged", async () => {
+    const { week, nextAt } = lastFullWeek(Date.now());
+    await cli("evals", "labelling", "on");
+    const { out } = await cli("evals", "labelling");
+    expect(out[2]).toBe(
+      `judging week ${week}: 0 of 0 done, 0 failed; next starts ${nextAt}`,
+    );
+  });
+
   it("refuses a --state that is not one, as a usage error", async () => {
     expect((await cli("evals", "labelling", "--state", "queued")).code).toBe(0);
     const bad = await cli("evals", "labelling", "--state", "nope");
