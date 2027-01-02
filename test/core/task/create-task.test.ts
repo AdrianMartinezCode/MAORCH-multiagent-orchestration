@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { Effort } from "../../../src/core/agent/domain/model/agent-spec.ts";
 import { CreateTaskCommand } from "../../../src/core/task/commands/create-task/create-task.command.ts";
 import { CreateTaskUseCase } from "../../../src/core/task/commands/create-task/create-task.use-case.ts";
 import { InvalidTaskError } from "../../../src/core/task/domain/errors/invalid-task.error.ts";
@@ -51,9 +52,22 @@ function setup(over: { reason?: string; error?: string; deny?: boolean } = {}) {
     },
     { get: (id) => aTask({ id }) },
   );
-  const run = async (input = "do it", budget?: number) =>
+  const run = async (
+    input = "do it",
+    budget?: number,
+    effort?: Effort,
+    requested?: number,
+  ) =>
     useCase.execute(
-      new CreateTaskCommand("boss", "worker", input, undefined, budget),
+      new CreateTaskCommand(
+        "boss",
+        "worker",
+        input,
+        undefined,
+        budget,
+        effort,
+        requested,
+      ),
     );
   return { run, calls, changes };
 }
@@ -97,6 +111,52 @@ describe("CreateTaskUseCase", () => {
     const s = setup();
     await s.run("do it", 1);
     expect(s.changes[0]).toMatchObject({ budgetUsd: 1 });
+  });
+
+  it("takes a requested budget below the other caps and remembers it", async () => {
+    const s = setup();
+    await s.run("do it", 2, undefined, 1);
+    expect(s.changes[0]).toMatchObject({
+      budgetUsd: 1,
+      requestedBudgetUsd: 1,
+    });
+  });
+
+  it("never raises the budget for a requested one, but remembers it", async () => {
+    const s = setup();
+    await s.run("do it", undefined, undefined, 100);
+    expect(s.changes[0]).toMatchObject({
+      budgetUsd: 3,
+      requestedBudgetUsd: 100,
+    });
+  });
+
+  it("remembers the requested budget only, not the command budget", async () => {
+    const s = setup();
+    await s.run("do it", 1);
+    await s.run("do it", 1, undefined, 2);
+    expect(s.changes[0]).not.toHaveProperty("requestedBudgetUsd");
+    expect(s.changes[1]).toMatchObject({
+      budgetUsd: 1,
+      requestedBudgetUsd: 2,
+    });
+  });
+
+  it.each([0, -1, Number.NaN, Number.POSITIVE_INFINITY])(
+    "refuses a requested budget of %s and creates nothing",
+    async (requested) => {
+      const s = setup();
+      const run = s.run("do it", undefined, undefined, requested);
+      await expect(run).rejects.toThrow(InvalidTaskError);
+      await expect(run).rejects.toThrow("budget_usd must be a positive number");
+      expect(s.calls).not.toContain("change");
+    },
+  );
+
+  it("creates the task with the command's effort", async () => {
+    const s = setup();
+    await s.run("do it", undefined, "high");
+    expect(s.changes[0]).toMatchObject({ effort: "high" });
   });
 
   it("refuses blank input before anything else", async () => {

@@ -5,9 +5,10 @@ import { adapterRegistry } from "../../../features/adapter-registry.ts";
 
 /**
  * The version the core schema below reaches (ADR 0153). Feature migrations hold
- * 16-18 and 20-28, so the next feature migration must use 29.
+ * 16-18, 20-28 and 30, and the core took 29, so the next one of either must use
+ * 31.
  */
-export const CORE_SCHEMA_VERSION = 19;
+export const CORE_SCHEMA_VERSION = 29;
 
 /** The highest of the core version and every feature migration's (ADR 0128); read lazily, the registry imports the store. */
 export const schemaVersion = (): number =>
@@ -190,7 +191,12 @@ CREATE TABLE IF NOT EXISTS tasks (
   workspace      TEXT,
   -- The team it was addressed to (version 13, ADR 0096).
   team           TEXT,
-  cost_usd      REAL NOT NULL DEFAULT 0,
+  -- The effort of its turns, and whether its caller is told (version 29, ADR 0221).
+  effort         TEXT,
+  notifies_caller INTEGER NOT NULL DEFAULT 1,
+  -- The budget its creator asked for; budget_usd is the one it got (version 29).
+  requested_budget_usd REAL,
+  cost_usd     REAL NOT NULL DEFAULT 0,
   created_at     TEXT NOT NULL,
   updated_at     TEXT NOT NULL
 );
@@ -303,6 +309,11 @@ export function openDatabase(path: string): Database.Database {
     ["audit", "trace_id", "INTEGER"],
     // ADR 0175: a session's running totals, so a turn stores its own share.
     ["sessions", "totals_json", "TEXT"],
+    // v29 (ADR 0221): a task's own effort, and a task that tells no caller.
+    ["tasks", "effort", "TEXT"],
+    ["tasks", "notifies_caller", "INTEGER NOT NULL DEFAULT 1"],
+    // v29 too: the budget a task's creator asked for.
+    ["tasks", "requested_budget_usd", "REAL"],
   ]) {
     const have = db.pragma(`table_info(${table})`) as { name: string }[];
     if (have.length > 0 && !have.some((c) => c.name === column)) {

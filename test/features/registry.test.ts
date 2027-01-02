@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
+import { RegistryToolOfferReader } from "../../src/adapters/out/registry/registry-tool-offer.reader.ts";
 import { CORE_STEPS } from "../../src/core/engine/tool-call/core-steps.ts";
 import type { ChainState } from "../../src/core/engine/tool-call/interceptor.ts";
 import {
@@ -11,6 +12,7 @@ import {
 } from "../../src/features/adapter-types.ts";
 import {
   buildRegistry,
+  installRegistry,
   isFeatureAction,
   RegistryError,
   registry,
@@ -18,6 +20,7 @@ import {
 import type {
   Feature,
   FeatureAction,
+  FeatureRepositories,
   FeatureTool,
 } from "../../src/features/types.ts";
 import { FEATURES } from "../../src/main/feature-list.ts";
@@ -36,6 +39,34 @@ const external = (name: string) => ({
 });
 const cli = (name: string) => ({ name, usage: name, run: () => {} });
 const up = () => {};
+
+describe("RegistryToolOfferReader", () => {
+  it("answers a tool's offeredIn, and true for a name without one", () => {
+    const asked: unknown[] = [];
+    const gated: FeatureTool = {
+      ...tool("gated"),
+      offeredIn: (repositories, turn) => {
+        asked.push([repositories, turn]);
+        return turn.thread === "yes";
+      },
+    };
+    installRegistry([{ id: "probe", tools: [gated, tool("plain")] }]);
+    onTestFinished(() => installRegistry(FEATURES));
+    // Passed through as it is: the fake tool reads none of it.
+    const repositories = {} as FeatureRepositories;
+    const reader = new RegistryToolOfferReader(repositories);
+    const no = { agent: "lead", thread: "no" };
+
+    expect(reader.isOffered("gated", no)).toBe(false);
+    expect(reader.isOffered("gated", { agent: "lead", thread: "yes" })).toBe(
+      true,
+    );
+    expect(asked[0]).toEqual([repositories, no]);
+    expect(reader.isOffered("plain", no)).toBe(true);
+    expect(reader.isOffered("send_message", no)).toBe(true);
+    expect(reader.isOffered("nothing_of_the_kind", no)).toBe(true);
+  });
+});
 
 describe("registry", () => {
   it("holds the tasks, workflows, plans, memory, feedback, questions, approvals, plugins and evals features", () => {
@@ -141,6 +172,7 @@ describe("registry", () => {
       FEATURES.flatMap((f) => (f.migrations ?? []).map(() => f.id)).sort(),
     );
     expect(adapterRegistry.stores.map((s) => s.feature)).toEqual([
+      "workflows",
       "plans",
       "memory",
       "feedback",

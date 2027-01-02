@@ -28,6 +28,7 @@ import type { TaskRepository } from "../../task/ports/out/task.repository.ts";
 import { MetricsTracker } from "../../turn/domain/model/metrics-tracker.ts";
 import type { ToolCall } from "../../turn/domain/model/tool-call.ts";
 import type { TurnResult } from "../../turn/domain/model/turn.ts";
+import type { ToolOfferReader } from "../../turn/ports/out/tool-offer.reader.ts";
 import type { AgentRunner } from "../agent.runner.ts";
 import { CommitTurnCommand } from "../commit-turn/commit-turn.command.ts";
 import type { CommitTurnPort } from "../commit-turn/commit-turn.port.ts";
@@ -39,7 +40,7 @@ import {
 } from "../run-tool-call/run-tool-call.command.ts";
 import type { RunToolCallPort } from "../run-tool-call/run-tool-call.port.ts";
 import { type Effects, newEffects } from "../run-tool-call/turn-effects.ts";
-import { agentToolSpecs } from "../tool-call/bus-tools.ts";
+import { turnToolSpecs } from "../tool-call/bus-tools.ts";
 import { buildContext, HISTORY_LIMIT } from "../turn-context.ts";
 import { whenFree } from "../when-free.ts";
 import { collectReply, type Reply } from "./collect-reply.ts";
@@ -72,6 +73,8 @@ export class NativeRunner implements AgentRunner {
     private readonly capabilities: CapabilityGateway,
     private readonly getThreadContext: GetThreadContextPort,
     private readonly runToolCall: RunToolCallPort,
+    /** Which tools this turn lists, as the chain refuses the rest. */
+    private readonly toolOffers: ToolOfferReader,
     private readonly commitTurn: CommitTurnPort,
     private readonly releaseTurn: ReleaseTurnPort,
     private readonly chargeTask: ChargeTaskPort,
@@ -121,7 +124,10 @@ export class NativeRunner implements AgentRunner {
     const session = spec.capabilities
       ? await this.capabilities.open(spec)
       : undefined;
-    const tools = [...agentToolSpecs(spec), ...(session?.specs ?? [])];
+    const tools = [
+      ...turnToolSpecs(spec, trigger.thread, this.toolOffers),
+      ...(session?.specs ?? []),
+    ];
     return {
       scope: {
         trigger,

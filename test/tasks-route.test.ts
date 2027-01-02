@@ -93,6 +93,45 @@ describe("task routes (ADR 0070)", () => {
     expect(threads.find((t) => t.id === `task:${id}`)?.title).toBe("Draft.");
   });
 
+  it("shows a given budget_usd as requested_budget_usd, and only then", async () => {
+    setup();
+    const create = async (body: object) =>
+      (await (await post("/api/tasks", body)).json()) as Task;
+    const read = async (path: string) =>
+      (await app.request(`${BASE}${path}`, { headers: auth })).json();
+    const set = await create({ agent: "writer", input: "a", budget_usd: 0.01 });
+    const plain = await create({ agent: "writer", input: "b" });
+    const one = (await read(`/api/tasks/${set.id}`)) as { task: Task };
+    const list = (await read("/api/tasks")) as Task[];
+    const listed = list.find((t) => t.id === set.id);
+    for (const task of [set, one.task, listed]) {
+      expect(task).toMatchObject({
+        budgetUsd: 0.01,
+        requested_budget_usd: 0.01,
+      });
+      expect(task).not.toHaveProperty("requestedBudgetUsd");
+    }
+    expect(plain).not.toHaveProperty("requested_budget_usd");
+    expect(plain).not.toHaveProperty("requestedBudgetUsd");
+  });
+
+  it.each(["1", 0, -1, null])(
+    "refuses budget_usd = %j and creates no task",
+    async (budget_usd) => {
+      setup();
+      const res = await post("/api/tasks", {
+        agent: "writer",
+        input: "x",
+        budget_usd,
+      });
+      expect(res.status).toBe(400);
+      expect(await res.json()).toEqual({
+        error: "budget_usd must be a positive number",
+      });
+      expect(h.store.tasks.list()).toEqual([]);
+    },
+  );
+
   it("lets the human task any agent (human_any/0), and refuses bad requests", async () => {
     setup();
     expect(

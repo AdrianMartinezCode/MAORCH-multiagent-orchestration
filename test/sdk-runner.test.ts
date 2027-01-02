@@ -214,6 +214,30 @@ describe("Agent SDK runner (ADR 0068)", () => {
     });
   });
 
+  it.each([
+    ["the task's effort over the agent's", { effort: "high" as const }, "high"],
+    ["the agent's effort for a task without one", {}, "low"],
+  ])("runs a task's turn with %s", async (_name, extra, expected) => {
+    writeFileSync(
+      join(agentsDir, "coder", "agent.md"),
+      "---\nroute: claude-code\nrunner: sdk\nworkspace: repo\nmodel: sonnet\neffort: low\n---\nCode.\n",
+    );
+    const child = seedTask(store.tasks, {
+      agent: "coder",
+      requestedBy: "human",
+      input: "work",
+      ...extra,
+    });
+    moveTask(store.tasks, child.id, "working");
+    send("work", child.thread);
+    const { dispatcher, calls } = setup(async function* () {
+      yield init();
+      yield result("Done.");
+    });
+    await dispatcher.runOnce();
+    expect(calls[0]?.options.effort).toBe(expected);
+  });
+
   it("commits a toolless agent's turn, which has no agentbus server", async () => {
     mkdirSync(join(agentsDir, "judge"), { recursive: true });
     writeFileSync(

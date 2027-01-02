@@ -18,9 +18,18 @@ export class CreateFollowedTaskUseCase implements CreateFollowedTaskPort {
     agent,
     input,
     workspace,
+    requestedBudgetUsd,
   }: CreateFollowedTaskCommand): Promise<Task> {
     const task = await this.createTask.execute(
-      new CreateTaskCommand(who.caller, agent, input, workspace),
+      new CreateTaskCommand(
+        who.caller,
+        agent,
+        input,
+        workspace,
+        undefined,
+        undefined,
+        requestedBudgetUsd,
+      ),
     );
     this.subscribe.execute(new SubscribeCommand(who, `task:${task.id}`));
     return task;

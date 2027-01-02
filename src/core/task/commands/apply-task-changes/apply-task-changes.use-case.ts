@@ -71,8 +71,13 @@ export class ApplyTaskChangesUseCase implements ApplyTaskChangesPort {
             ...(op.cause && { cause: op.cause }),
             ...(op.parentTaskId && { parentTaskId: op.parentTaskId }),
             ...(op.budgetUsd !== undefined && { budgetUsd: op.budgetUsd }),
+            ...(op.requestedBudgetUsd !== undefined && {
+              requestedBudgetUsd: op.requestedBudgetUsd,
+            }),
             ...(op.workspace && { workspace: op.workspace }),
             ...(op.team && { team: op.team }),
+            ...(op.effort && { effort: op.effort }),
+            ...(op.notifiesCaller === false && { notifiesCaller: false }),
           },
           new Date(this.clock.now()).toISOString(),
         );

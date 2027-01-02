@@ -40,6 +40,15 @@ describe("CreateFollowedTask", () => {
     expect(task).toEqual(w.tasks.get("t_1"));
   });
 
+  it("passes the requested budget to create-task", async () => {
+    const { createTask, useCase } = creating();
+    await useCase.execute(
+      new CreateFollowedTaskCommand(who, "worker", "do it", "repo", 2),
+    );
+    expect(createTask.commands[0]).toMatchObject({ requestedBudgetUsd: 2 });
+    expect(createTask.commands[0]?.budgetUsd).toBeUndefined();
+  });
+
   it("makes the session follow the created task", async () => {
     const { w, useCase } = creating();
     await useCase.execute(command);

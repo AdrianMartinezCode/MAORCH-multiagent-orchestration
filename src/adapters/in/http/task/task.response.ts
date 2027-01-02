@@ -3,9 +3,19 @@
 import type { Task } from "../../../../core/task/domain/model/task.ts";
 import type { RunLabel } from "../../../../core/workflow/domain/model/workflow-run.ts";
 
-export type TaskResponse = Task & Partial<RunLabel>;
+export type TaskResponse = Omit<Task, "requestedBudgetUsd"> &
+  Partial<RunLabel> & {
+    /** As the MCP answers name it; only when the task's creator gave one. */
+    requested_budget_usd?: number;
+  };
 
 export const taskResponse = (
-  task: Task,
+  { requestedBudgetUsd, ...task }: Task,
   labels: ReadonlyMap<string, RunLabel>,
-): TaskResponse => ({ ...task, ...labels.get(task.id) });
+): TaskResponse => ({
+  ...task,
+  ...(requestedBudgetUsd !== undefined && {
+    requested_budget_usd: requestedBudgetUsd,
+  }),
+  ...labels.get(task.id),
+});

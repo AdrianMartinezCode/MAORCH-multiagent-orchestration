@@ -223,6 +223,28 @@ describe("ClaudeCliRunner with a fake claude", () => {
     return { message, costs };
   }
 
+  it.each([
+    ["the task's effort over the agent's", { effort: "high" as const }, "high"],
+    ["the agent's effort for a task without one", {}, "low"],
+  ])("runs a task's turn with %s", async (_name, extra, expected) => {
+    writeFileSync(
+      join(root, "agents", "coder", "agent.md"),
+      "---\nroute: claude-code\nworkspace: repo\neffort: low\n---\nPrompt.\n",
+    );
+    const child = seedTask(store.tasks, {
+      agent: "coder",
+      requestedBy: "planner",
+      input: "work",
+      ...extra,
+    });
+    moveTask(store.tasks, child.id, "working");
+    task("work", child.thread);
+    const { dispatcher } = setup({ text: "ok" });
+    await dispatcher.runOnce();
+    const argv = (records()[0]?.argv ?? []) as string[];
+    expect(argv[argv.indexOf("--effort") + 1]).toBe(expected);
+  });
+
   it("adds a failed run's cost to its task and the tasks above", async () => {
     const line = JSON.stringify({
       type: "result",

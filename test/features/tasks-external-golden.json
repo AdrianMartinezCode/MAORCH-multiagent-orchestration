@@ -31,6 +31,11 @@
             "type": "string",
             "description": "Optional: the git repo (path) a Claude agent works in; one of the workspaces list_agents shows, or inside one. Its default when left out"
           },
+          "budget_usd": {
+            "description": "Optional: the most the task may spend, in USD; it only lowers the budget the agent and you would give it",
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
           "wait_seconds": {
             "type": "number",
             "description": "Seconds to wait, at most 30"
@@ -549,6 +554,11 @@
           "workspace": {
             "type": "string",
             "description": "Optional: the git repo (path) a Claude agent works in; one of the workspaces list_agents shows, or inside one. Its default when left out"
+          },
+          "budget_usd": {
+            "description": "Optional: the most the task may spend, in USD; it only lowers the budget the agent and you would give it",
+            "type": "number",
+            "exclusiveMinimum": 0
           },
           "wait_seconds": {
             "type": "number",
@@ -1137,6 +1147,11 @@
             "workspace": {
               "type": "string",
               "description": "Optional: the git repo (path) a Claude agent works in; one of the workspaces list_agents shows, or inside one. Its default when left out"
+            },
+            "budget_usd": {
+              "description": "Optional: the most the task may spend, in USD; it only lowers the budget the agent and you would give it",
+              "type": "number",
+              "exclusiveMinimum": 0
             },
             "wait_seconds": {
               "type": "number",
@@ -1731,6 +1746,11 @@
             "workspace": {
               "type": "string",
               "description": "Optional: the git repo (path) a Claude agent works in; one of the workspaces list_agents shows, or inside one. Its default when left out"
+            },
+            "budget_usd": {
+              "description": "Optional: the most the task may spend, in USD; it only lowers the budget the agent and you would give it",
+              "type": "number",
+              "exclusiveMinimum": 0
             },
             "wait_seconds": {
               "type": "number",

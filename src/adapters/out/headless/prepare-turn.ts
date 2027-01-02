@@ -2,7 +2,10 @@
 // code adds to the prompt and the folder it runs in.
 
 import { contextText } from "../../../core/agent/domain/model/agent-code.ts";
-import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
+import type {
+  AgentSpec,
+  Effort,
+} from "../../../core/agent/domain/model/agent-spec.ts";
 import type { AgentFolderReader } from "../../../core/agent/ports/out/agent-folder.reader.ts";
 import type { Message } from "../../../core/message/domain/model/message.ts";
 import type { TaskRepository } from "../../../core/task/ports/out/task.repository.ts";
@@ -22,12 +25,14 @@ export async function prepareTurn(
   /** Whole, since the features' context of a turn reads it (ADR 0132). */
   tasks: TaskRepository,
   worktreesDir: string,
+  /** The thread's task's effort, in place of the agent's. */
+  taskEffort?: Effort,
 ): Promise<Prepared> {
   // agent.ts too: its context hook (ADR 0084); a broken one fails the turn.
   const loaded = await agent.loadWithCode();
   // The features' context for this turn, such as its project notes (ADR 0132).
   const spec = withTurnContext(
-    loaded.spec,
+    { ...loaded.spec, ...(taskEffort && { effort: taskEffort }) },
     tasks,
     message.thread,
     agent.memoryRoot,

@@ -4,6 +4,7 @@ import type { FeatureAction } from "../../../features/types.ts";
 import type { AgentSpec } from "../../agent/domain/model/agent-spec.ts";
 import type { Action } from "../../gate/domain/model/action.ts";
 import type { ToolCall, ToolSpec } from "../../turn/domain/model/tool-call.ts";
+import type { ToolOfferReader } from "../../turn/ports/out/tool-offer.reader.ts";
 
 /**
  * The built-in tools every native agent has; Claude agents get them through
@@ -49,6 +50,19 @@ export function agentToolSpecs(spec: AgentSpec): ToolSpec[] {
   return [...TOOL_SPECS, ...offered.map(specOf), ...modelTools(spec)];
 }
 
+/** The tools one turn lists: the agent's, less those this turn is not offered. */
+export function turnToolSpecs(
+  spec: AgentSpec,
+  thread: string,
+  offers: ToolOfferReader,
+): ToolSpec[] {
+  const turn = { agent: spec.id, thread };
+  return agentToolSpecs(spec).filter((t) => offers.isOffered(t.name, turn));
+}
+
+/** Why a call to a name that is no tool of this turn is refused. */
+export const unknownTool = (name: string): string => `unknown tool '${name}'`;
+
 /** An agent's code tools as the model sees them, without `risky` (ADR 0082). */
 export function modelTools(spec: AgentSpec): ToolSpec[] {
   return (spec.tools ?? []).map(({ name, description, parameters }) => ({
@@ -79,7 +93,7 @@ export function toAction(
       // A feature's tool, by call name (ADR 0128).
       return (
         registry.tools.get(call.name)?.toAction(call) ?? {
-          error: `unknown tool '${call.name}'`,
+          error: unknownTool(call.name),
         }
       );
   }
