@@ -144,7 +144,6 @@ export async function startTeamSandbox(root: string): Promise<TeamSandbox> {
     recursive: true,
   });
   cpSync(resolve("teams"), join(root, "teams"), { recursive: true });
-  cpSync(resolve("workflows"), join(root, "workflows"), { recursive: true });
   cpSync(resolve("rules"), join(root, "rules"), { recursive: true });
   mkdirSync(join(root, "config"), { recursive: true });
   cpSync(resolve("config/models.json"), join(root, "config", "models.json"));
