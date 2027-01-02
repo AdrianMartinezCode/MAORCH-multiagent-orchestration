@@ -127,7 +127,7 @@ The roots are found from the project's definitions folder, not the working direc
 - A name in root 1 wins.
 - Equal copies count as one. Copies that differ are a problem, and that name is skipped.
 - Links are not followed.
-- `skills/tags.json` is optional and sets tags only on a skill that has none.
+- `skills/tags.json` is optional and sets tags only on a skill that has none. Its form is `{ "<name>": ["testing"] }`.
 
 `seedStep`, where H is the file's hash. The first row that fits applies:
 
@@ -195,13 +195,14 @@ Errors go through `error.mapper.ts`. Response types go in `src/contract/skills.t
 | 1d2 | Folder gateway and seed reader (`adapters/out/fs`); bytes that are not UTF-8 are a problem | 1d |
 | 1e | `create-skill` and `change-skill` and their ports | 1a, 1b, 1d |
 | 1e2 | `decide-skill-version`, `archive-skill`, `tag-skill` and their ports | 1e, 1g |
-| 1f | `sync-seed-skills`, `skill.module.ts`, `features.ts`, start hook, empty CLI and route lists | 1d2, 1e2, 1g |
+| 1f | `sync-seed-skills` and its port | 1d2, 1e |
+| 1f2 | `skill.module.ts`, `features.ts`, `index.ts`, start hook, empty CLI and route lists | 1f, 1e2, 1g |
 | 1g | `get-skill`, `list-skills`, `SkillUserReader` | 1b |
-| 1h | CLI and its golden | 1f |
-| 1i | Routes, `src/contract/skills.ts` and their golden | 1f |
+| 1h | CLI and its golden | 1f2 |
+| 1i | Routes, `src/contract/skills.ts` and their golden | 1f2 |
 | 1j | Guide and docs | 1h, 1i |
 
-These run together: 1a with 1c; 1b with 1d; 1e with 1g; 1h with 1i. 1c owns all error files and shared types. 1f is the only slice after 1b that edits `index.ts`.
+These run together: 1a with 1c; 1b with 1d; 1e with 1g; 1h with 1i. 1c owns all error files and shared types. 1f2 is the only slice after 1b that edits `index.ts`.
 
 ## Tests to write first
 
