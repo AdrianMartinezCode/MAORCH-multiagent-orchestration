@@ -31,6 +31,7 @@ A feature `skills` in `src/features/skills/`, in the same layout as the shape st
 | `model/skill-version.ts` | `SkillVersion`, `SkillFile`, `SkillAuthor`, `SkillDecision`, `isDraft` |
 | `model/skill-scope.ts` | The scope and its check |
 | `model/skill-tag.ts` | `SKILL_TAGS`: `testing`, `ui`, `review`, `evals`, `ml`, `planning`, `research`, `ops`, `onboarding`, `architecture`, `writing` |
+| `model/skill-summary.ts` | `SkillSummary` (the skill, the description of its published version, and how many drafts wait), `SkillVersionSummary` (a version without texts: paths, sizes and hashes), `SkillFilter` (scope, tag, status, waiting drafts). From slice 1b |
 | `model/skill-ref.ts` | Reads the grammar above |
 | `model/skill-check.ts` | The checks |
 | `model/skill-similarity.ts` | Likeness of two descriptions |
@@ -92,7 +93,7 @@ interface SkillRepository {
 | `get-skill` | One skill by reference: a version with its texts, all versions, decisions, users |
 | `list-skills` | Summaries, filtered by scope, tag, agent, status or waiting drafts |
 
-In S1 only the human and the seed write. A change with the same content hash as the latest version is refused as "nothing changed".
+In S1 only the human and the seed write. A change with the same content hash as the latest version is refused as "nothing changed". The use case does this, not the domain: after a rollback the seed may rightly store the latest text again.
 
 ### Checks on a write
 
