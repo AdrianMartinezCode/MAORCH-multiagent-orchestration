@@ -34,8 +34,6 @@ export type HeldReason =
   | { readonly kind: "canceled"; readonly nested?: string }
   /** The question of a `human` step was closed without an answer. */
   | { readonly kind: "dismissed" }
-  /** A kind of node the engine cannot carry out yet; `what` names it. */
-  | { readonly kind: "not-built"; readonly what: string }
   | {
       readonly kind: "approval" | "refused";
       readonly rule: string;
@@ -131,8 +129,6 @@ function happened(held: Held): readonly string[] {
       ];
     case "dismissed":
       return ["Its question was closed without an answer."];
-    case "not-built":
-      return [`It is ${reason.what}, and that is not built yet.`];
     case "approval":
     case "refused":
       return [

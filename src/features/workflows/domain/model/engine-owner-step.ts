@@ -12,17 +12,21 @@ export function isOwnerStep(node: GraphNode): node is AgentNode {
 }
 
 /**
- * Sends the brief of each step that waits. They share one context, so a run has
- * one of them running at a time; the next is sent when it ends.
+ * Sends the brief of each step that waits. They share one context, so one of
+ * them runs at a time in the whole task, over all its runs and their levels;
+ * the next is sent when it ends.
  */
 export function handOutOwnerSteps(draft: EngineDraft): void {
   for (const attempt of draft.all()) {
     const node = draft.node(attempt.node);
     if (attempt.state !== "waiting" || !isOwnerStep(node)) continue;
     if (draft.standing(attempt)?.state === "waiting") continue;
-    const busy = runningOwnerStep(draft);
-    if (busy) {
-      const reason = `after your step \`${busy.node}\``;
+    const own = runningOwnerStep(draft.all(), draft.run.graph.nodes);
+    const other = draft.view.wait.otherStep;
+    if (own || other) {
+      const reason = own
+        ? `after your step \`${own.node}\``
+        : `after your step \`${other?.step}\` of run \`${other?.run}\``;
       if (attempt.reason !== reason) draft.put({ ...attempt, reason });
       continue;
     }
@@ -39,13 +43,19 @@ export function handOutOwnerSteps(draft: EngineDraft): void {
       body: ownerStepBrief(
         draft.view.run.id,
         briefOf(draft.view, node, running, draft.run),
+        draft.view.nesting.above?.outer,
       ),
     });
   }
 }
 
-function runningOwnerStep(draft: EngineDraft): Attempt | undefined {
-  return draft
-    .all()
-    .find((a) => a.state === "running" && isOwnerStep(draft.node(a.node)));
+/** The step of the owner that runs among the attempts of one run. */
+export function runningOwnerStep(
+  attempts: readonly Attempt[],
+  nodes: readonly GraphNode[],
+): Attempt | undefined {
+  return attempts.find((a) => {
+    const node = nodes.find((n) => n.id === a.node);
+    return a.state === "running" && node !== undefined && isOwnerStep(node);
+  });
 }

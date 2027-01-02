@@ -6,6 +6,7 @@ import { isOwnerStep } from "./engine-owner-step.ts";
 import type { EngineDraft, TaskSeen } from "./engine-plan.ts";
 import type { GraphNode } from "./graph.ts";
 import { ownerReminder, type Waiting } from "./owner-messages.ts";
+import type { RunStatus } from "./stored-run.ts";
 
 type Asked = Pick<TaskSeen, "state" | "question">;
 
@@ -53,14 +54,36 @@ export function workGoesOn(
   });
 }
 
-/** Whether something waits for an owner that was not reminded of it. */
-export function waitsUnreminded(
+/**
+ * A run as the one above sees it: one that ended, or has no step yet, still
+ * goes on.
+ */
+export function runGoesOn(
+  status: RunStatus,
   attempts: readonly Attempt[],
   tasks: ReadonlyMap<string, Asked>,
   nodes: readonly GraphNode[],
+  asked: boolean,
+  below: (runId: string) => boolean,
+): boolean {
+  if (status !== "open" || attempts.length === 0) return true;
+  return workGoesOn(attempts, tasks, nodes, asked, below);
+}
+
+/**
+ * Whether something in the run or below it waits for the owner. With
+ * `unreminded`, only what it was not reminded of.
+ */
+export function waitsForOwner(
+  attempts: readonly Attempt[],
+  tasks: ReadonlyMap<string, Asked>,
+  nodes: readonly GraphNode[],
+  below: (runId: string) => boolean,
+  unreminded = false,
 ): boolean {
   return attempts.some((a) => {
-    if (a.ownerReminded) return false;
+    if (a.state === "running" && a.by?.kind === "run") return below(a.by.id);
+    if (unreminded && a.ownerReminded) return false;
     if (a.state === "held") return true;
     if (a.state !== "running") return false;
     const node = nodes.find((n) => n.id === a.node);
@@ -85,11 +108,15 @@ export function remind(draft: EngineDraft): "give-up" | undefined {
     const what = waitingFor(draft, attempt);
     return what ? [{ attempt, what }] : [];
   });
-  if (waiting.length === 0) return;
   if (waiting.every(({ attempt }) => attempt.ownerReminded)) {
+    // Only the outermost run gives up, for all below it: a nested one that
+    // did would be an error of its step, and tried again.
+    const nested = [...below.values()];
+    const waits = waiting.length > 0 || nested.some((run) => run.waits);
+    if (draft.view.nesting.above || !waits) return;
     // The owner is woken by the other run, so this one is not ended yet.
     // A nested run that was not reminded yet still has its round to come.
-    const toCome = [...below.values()].some((run) => run.unreminded);
+    const toCome = nested.some((run) => run.unreminded);
     return wait.othersWork || toCome ? undefined : "give-up";
   }
   for (const { attempt } of waiting) {

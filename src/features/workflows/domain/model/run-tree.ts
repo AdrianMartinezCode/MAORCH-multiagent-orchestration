@@ -1,7 +1,44 @@
 // The runs of one task as trees: a run and those nested in it.
 
 import type { Attempt } from "./attempt.ts";
-import type { RunSummary } from "./stored-run.ts";
+import { executionsUsed, maxExecutionsOf, type TreeCount } from "./run.ts";
+import type { RunSummary, StoredRun } from "./stored-run.ts";
+
+/** The hours of a run: when they are over, and how many they are. */
+export type TimeLimit = { readonly at: number; readonly hours: number };
+
+/** The limit of these hours that is over first. */
+export function firstLimit(
+  limits: readonly (TimeLimit | undefined)[],
+): TimeLimit | undefined {
+  return limits
+    .filter((limit) => limit !== undefined)
+    .sort((a, b) => a.at - b.at)[0];
+}
+
+export function timeLimitOf({
+  startedAt,
+  state,
+}: Pick<StoredRun, "startedAt" | "state">): TimeLimit | undefined {
+  const hours = state.graph.limits?.hours;
+  return hours === undefined
+    ? undefined
+    : { at: Date.parse(startedAt) + hours * 3.6e6, hours };
+}
+
+/**
+ * What the run `runId` is told of its tree, the outermost run first: one count
+ * of executions for all of them, against the cap of that one.
+ */
+export function treeCount(
+  runId: string,
+  [top, ...below]: readonly [StoredRun, ...StoredRun[]],
+): TreeCount {
+  const elsewhere = [top, ...below]
+    .filter((run) => run.id !== runId)
+    .reduce((sum, run) => sum + executionsUsed(run.state), 0);
+  return { elsewhere, cap: maxExecutionsOf(top.state.graph) };
+}
 
 /** The runs nested in `runId`, at any level, among `all`. */
 export function runsBelow(

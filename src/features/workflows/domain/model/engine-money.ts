@@ -7,6 +7,7 @@ import { isAgentStep } from "./engine-agent-step.ts";
 import type { UsedUpLimit } from "./engine-limits.ts";
 import { type EngineDraft, keyOf } from "./engine-plan.ts";
 import type { GraphNode, WorkflowNode } from "./graph.ts";
+import { firstLimit, type TimeLimit, timeLimitOf } from "./run-tree.ts";
 
 /** A node that takes a share of the budget: a task, or a nested run. */
 const takesShare = (
@@ -82,14 +83,17 @@ export function shareOf(draft: EngineDraft, attempt: Attempt) {
 
 export const PROMISED = "the money left is promised to steps that run";
 
+/** The hours of the run, or of a run above that are over sooner. */
+export function timeLimit(draft: EngineDraft): TimeLimit | undefined {
+  const { startedAt } = draft.view.run;
+  return firstLimit([
+    timeLimitOf({ startedAt, state: draft.run }),
+    draft.view.nesting.above?.deadline,
+  ]);
+}
+
 export function usedUp(draft: EngineDraft): UsedUpLimit | undefined {
-  const { run, now, nesting } = draft.view;
-  const hours = draft.run.graph.limits?.hours;
-  const own =
-    hours === undefined
-      ? Number.POSITIVE_INFINITY
-      : Date.parse(run.startedAt) + hours * 3.6e6;
-  // The hours of every run above count for the ones below.
-  if (now > Math.min(own, nesting.above?.deadline ?? own)) return "hours";
+  const limit = timeLimit(draft);
+  if (limit && draft.view.now > limit.at) return "hours";
   return budgetShares(money(draft)).ranOut ? "budget" : undefined;
 }

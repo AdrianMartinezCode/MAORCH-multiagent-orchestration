@@ -45,6 +45,11 @@ function stands(draft: EngineDraft, attempt: Attempt): Decided {
       `${step} waits to be handed out${why}. Nothing is to be decided.`,
     );
   }
+  if (attempt.by?.kind === "run") {
+    return refused(
+      `${step} is carried out by the nested run \`${attempt.by.id}\`, and is not held for you. Decide its held steps with that run id, or cancel that run and then decide.`,
+    );
+  }
   if (attempt.by?.kind !== "task") {
     return refused(`${step} is yours to do. End it with \`finish_node\`.`);
   }

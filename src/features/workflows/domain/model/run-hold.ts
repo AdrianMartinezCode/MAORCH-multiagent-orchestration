@@ -4,10 +4,9 @@ import { InvalidRunStepError } from "../errors/invalid-run-step.error.ts";
 import { OWNER } from "./graph.ts";
 import {
   activeExecutions,
+  atCap,
   type Execution,
-  executionsUsed,
   type HoldReason,
-  maxExecutionsOf,
   maxRunsOf,
   type RunValues,
   runsOf,
@@ -128,10 +127,7 @@ function ended(execution: Execution): Execution {
 function runAgain(run: WorkflowRun, execution: Execution): WorkflowRun {
   const { node } = execution;
   const runs = runsOf(run, node);
-  if (
-    runs >= maxRunsOf(run.graph, node) ||
-    executionsUsed(run) >= maxExecutionsOf(run.graph)
-  ) {
+  if (runs >= maxRunsOf(run.graph, node) || atCap(run)) {
     throw new InvalidRunStepError(`node ${node} cannot run again: a cap`);
   }
   const closed = withExecution(run, ended(execution));

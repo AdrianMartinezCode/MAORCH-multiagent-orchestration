@@ -17,6 +17,7 @@ import { holdNode, releaseNode } from "./run-hold.ts";
 import { missingInputs } from "./run-inputs.ts";
 import { holdItem, releaseItem } from "./run-item-steps.ts";
 import { startDue } from "./run-start.ts";
+import type { TimeLimit } from "./run-tree.ts";
 import type { RunStatus, StoredRun } from "./stored-run.ts";
 
 export type OwnerSeen = {
@@ -42,6 +43,8 @@ export type OwnerWait = {
   readonly asked: boolean;
   /** Whether a `human` step asks the caller of the task, not the human. */
   readonly askCaller: boolean;
+  /** The step of its own that runs in another run of its task. */
+  readonly otherStep?: { readonly run: string; readonly step: string };
   /** The open question of a step of another run of its task. */
   readonly otherQuestion?: { readonly run: string; readonly step: string };
   /** Its own `ask_human` or `input-required` waits for an answer. */
@@ -103,8 +106,8 @@ export type Nesting = {
       readonly step: string;
       readonly item?: number;
     };
-    /** When the first of the hours of the runs above is over. */
-    readonly deadline?: number;
+    /** The hours of the runs above that are over first. */
+    readonly deadline?: TimeLimit;
   };
   /** By the `shape` a `workflow` node of this run names. */
   readonly shapes: ReadonlyMap<string, Nestable>;
@@ -380,8 +383,10 @@ export class EngineDraft {
     const moved = this.state !== run.state || this.closed !== undefined;
     const pick = (keys: ReadonlySet<string>) =>
       [...keys].flatMap((k) => this.attempts.get(k) ?? []);
+    // The count of the tree is only what this step read.
+    const { tree: _, ...state } = this.state;
     return {
-      ...(moved && { run: { ...run, ...this.closed, state: this.state } }),
+      ...(moved && { run: { ...run, ...this.closed, state } }),
       changed: pick(this.changed),
       added: pick(this.added),
       effects: this.effects,
@@ -406,8 +411,6 @@ function why(reason: HeldReason): string {
         : "its task was canceled";
     case "dismissed":
       return "its question was closed without an answer";
-    case "not-built":
-      return `${reason.what} is not built yet`;
     case "approval":
     case "refused":
       return reason.why;

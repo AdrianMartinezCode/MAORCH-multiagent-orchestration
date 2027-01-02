@@ -15,7 +15,7 @@ import type {
   WorkflowRun,
 } from "../../../domain/model/run.ts";
 
-type State = Omit<WorkflowRun, "graph">;
+type State = Omit<WorkflowRun, "graph" | "tree">;
 
 type Shape<T> = Record<keyof T, z.ZodType>;
 

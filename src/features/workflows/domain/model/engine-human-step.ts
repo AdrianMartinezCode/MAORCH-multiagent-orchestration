@@ -122,6 +122,10 @@ function questionOf(
   return humanQuestion(
     {
       workflow: draft.view.workflow,
+      run: draft.view.run.id,
+      ...(draft.view.nesting.above && {
+        outer: draft.view.nesting.above.outer,
+      }),
       step: node.id,
       // Also tells the question of a later round from the one before.
       round,

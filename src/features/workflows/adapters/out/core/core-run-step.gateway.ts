@@ -10,6 +10,7 @@ import type {
   Nestable,
   NestedSeen,
 } from "../../../domain/model/engine-nested-step.ts";
+import { runningOwnerStep } from "../../../domain/model/engine-owner-step.ts";
 import type {
   Effect,
   EngineView,
@@ -22,7 +23,8 @@ import type { HandOut } from "../../../domain/model/engine-settle.ts";
 import { endedFromAbove } from "../../../domain/model/engine-settle.ts";
 import {
   asksOwner,
-  waitsUnreminded,
+  runGoesOn,
+  waitsForOwner,
   workGoesOn,
 } from "../../../domain/model/engine-wait.ts";
 import type { Graph } from "../../../domain/model/graph.ts";
@@ -31,7 +33,14 @@ import {
   type NestedShape,
   nestedVersions,
 } from "../../../domain/model/run-nodes.ts";
-import { runsHold, treeCostUsd } from "../../../domain/model/run-tree.ts";
+import {
+  firstLimit,
+  runsBelow,
+  runsHold,
+  timeLimitOf,
+  treeCostUsd,
+  treeCount,
+} from "../../../domain/model/run-tree.ts";
 import type { ShapeVersionRef } from "../../../domain/model/shape.ts";
 import { nestedRefs } from "../../../domain/model/shape-nesting.ts";
 import type { StoredRun } from "../../../domain/model/stored-run.ts";
@@ -107,7 +116,7 @@ export class CoreRunStepGateway implements RunStepGateway {
     const owner = this.ownerTasks.find(run.ownerTask);
     const wait = this.ownerWait(run, owner);
     return {
-      run,
+      run: this.inTree(run),
       workflow: this.nameOf(run),
       attempts,
       owner,
@@ -150,16 +159,17 @@ export class CoreRunStepGateway implements RunStepGateway {
       ),
       ...(budgetUsd !== undefined && { budgetUsd }),
       goesOn: this.goesOn(run.id, asked),
-      unreminded: this.unreminded(run.id),
+      waits: this.waits(run.id),
+      unreminded: this.waits(run.id, true),
     };
   }
 
-  /** A run that ended, or has no step yet, still goes on for the one above. */
   private goesOn(runId: string, asked: boolean): boolean {
     const run = this.runs.get(runId);
+    if (!run) return true;
     const attempts = this.runs.attempts(runId);
-    if (run?.status !== "open" || attempts.length === 0) return true;
-    return workGoesOn(
+    return runGoesOn(
+      run.status,
       attempts,
       this.stepStates(attempts),
       run.state.graph.nodes,
@@ -168,22 +178,16 @@ export class CoreRunStepGateway implements RunStepGateway {
     );
   }
 
-  private unreminded(runId: string): boolean {
+  private waits(runId: string, unreminded = false): boolean {
     const run = this.runs.get(runId);
     if (run?.status !== "open") return false;
     const attempts = this.runs.attempts(runId);
-    return (
-      waitsUnreminded(
-        attempts,
-        this.stepStates(attempts),
-        run.state.graph.nodes,
-      ) ||
-      attempts.some(
-        (a) =>
-          a.state === "running" &&
-          a.by?.kind === "run" &&
-          this.unreminded(a.by.id),
-      )
+    return waitsForOwner(
+      attempts,
+      this.stepStates(attempts),
+      run.state.graph.nodes,
+      (id) => this.waits(id, unreminded),
+      unreminded,
     );
   }
 
@@ -199,9 +203,8 @@ export class CoreRunStepGateway implements RunStepGateway {
     return tasks;
   }
 
-  /** What the runs above a nested one say about it. */
-  private above(run: StoredRun): Nesting["above"] {
-    if (!run.parent) return;
+  /** The run and those above it, itself first. */
+  private chain(run: StoredRun): StoredRun[] {
     const chain = [run];
     for (
       let next: AttemptKey | undefined = run.parent;
@@ -212,6 +215,26 @@ export class CoreRunStepGateway implements RunStepGateway {
       if (!parent) break;
       chain.push(parent);
     }
+    return chain;
+  }
+
+  /** The run, told what its tree used when it is not alone in one. */
+  private inTree(run: StoredRun): StoredRun {
+    const all = this.runs.ofOwnerTask(run.ownerTask);
+    const top = this.chain(run).at(-1) ?? run;
+    const below = runsBelow(all, top.id).flatMap(
+      ({ id }) => this.runs.get(id) ?? [],
+    );
+    if (below.length === 0) return run;
+    const tree = treeCount(run.id, [top, ...below]);
+    return { ...run, state: { ...run.state, tree } };
+  }
+
+  /** What the runs above a nested one say about it. */
+  private above(run: StoredRun): Nesting["above"] {
+    if (!run.parent) return;
+    const chain = this.chain(run);
+    const deadline = firstLimit(chain.slice(1).map(timeLimitOf));
     const parent = chain[1];
     const top = chain.at(-1);
     const mine = this.runs.attemptOfRun(run.id);
@@ -224,6 +247,7 @@ export class CoreRunStepGateway implements RunStepGateway {
         step: step?.node ?? "",
         ...(step?.item !== undefined && { item: step.item }),
       },
+      ...(deadline && { deadline }),
     };
   }
 
@@ -433,6 +457,12 @@ export class CoreRunStepGateway implements RunStepGateway {
         .map((a) => ({ run: id, step: a.node })),
     );
     const otherQuestion = asking.find((a) => a.run !== run.id);
+    const [otherStep] = open.flatMap(({ id, attempts }) => {
+      if (id === run.id) return [];
+      const nodes = this.runs.get(id)?.state.graph.nodes ?? [];
+      const step = runningOwnerStep(attempts, nodes);
+      return step ? [{ run: id, step: step.node }] : [];
+    });
     const ownAsk =
       thread.waitsOnHuman === true || owner.state === "input-required";
     const quiet =
@@ -447,6 +477,7 @@ export class CoreRunStepGateway implements RunStepGateway {
       asked,
       askCaller: this.askCaller(owner),
       ...(otherQuestion && { otherQuestion }),
+      ...(otherStep && { otherStep }),
       ...(ownAsk && { ownAsk }),
     };
   }
