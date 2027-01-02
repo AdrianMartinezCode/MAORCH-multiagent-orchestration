@@ -18,7 +18,6 @@ import { FailMessageUseCase } from "../core/message/commands/fail-message/fail-m
 import { PostHumanMessageUseCase } from "../core/message/commands/post-human-message/post-human-message.use-case.ts";
 import { PostServerMessageUseCase } from "../core/message/commands/post-server-message/post-server-message.use-case.ts";
 import { PostWebhookMessageUseCase } from "../core/message/commands/post-webhook-message/post-webhook-message.use-case.ts";
-import type { PostServerMessagePort } from "../core/message/ports/in/post-server-message.port.ts";
 import { SendMessageUseCase } from "../core/message/commands/send-message/send-message.use-case.ts";
 import type { AnnounceEndedThreadsPort } from "../core/message/ports/in/announce-ended-threads.port.ts";
 import type { CancelThreadMessagesPort } from "../core/message/ports/in/cancel-thread-messages.port.ts";
@@ -33,6 +32,7 @@ import type { FindMessagePort } from "../core/message/ports/in/find-message.port
 import type { GetThreadContextPort } from "../core/message/ports/in/get-thread-context.port.ts";
 import type { ListThreadMessagesPort } from "../core/message/ports/in/list-thread-messages.port.ts";
 import type { PostHumanMessagePort } from "../core/message/ports/in/post-human-message.port.ts";
+import type { PostServerMessagePort } from "../core/message/ports/in/post-server-message.port.ts";
 import type { PostWebhookMessagePort } from "../core/message/ports/in/post-webhook-message.port.ts";
 import type { SendMessagePort } from "../core/message/ports/in/send-message.port.ts";
 import type { MessageQueue } from "../core/message/ports/out/message.queue.ts";

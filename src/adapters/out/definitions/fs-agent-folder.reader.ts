@@ -7,13 +7,13 @@ import {
   checkSubagentSkills,
   parseAgentConfig,
 } from "../../../core/agent/domain/model/agent-config.ts";
-import { SERVER_SENDER } from "../../../core/message/domain/model/message.ts";
 import { commonFields } from "../../../core/agent/domain/model/agent-fields.ts";
 import type { AgentId } from "../../../core/agent/domain/model/agent-id.ts";
 import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
 import { pluginDefaultWorkspace } from "../../../core/agent/domain/model/plugin-agent.ts";
 import { RUNNER_KINDS } from "../../../core/agent/domain/model/runner-kind.ts";
 import type { AgentFolderReader } from "../../../core/agent/ports/out/agent-folder.reader.ts";
+import { SERVER_SENDER } from "../../../core/message/domain/model/message.ts";
 import { within } from "../../../core/plugin/domain/model/plugin-code.ts";
 import {
   type PluginScope,

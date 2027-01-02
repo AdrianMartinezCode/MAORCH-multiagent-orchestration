@@ -2,9 +2,9 @@ import type { CheckAgentExistsPort } from "../../../agent/ports/in/check-agent-e
 import { CheckAgentExistsQuery } from "../../../agent/queries/check-agent-exists/check-agent-exists.query.ts";
 import type { EventPublisher } from "../../../shared/event.publisher.ts";
 import type { UnitOfWork } from "../../../shared/unit-of-work.ts";
+import { Task } from "../../../task/domain/model/task.ts";
 import type { CheckThreadEndedPort } from "../../../task/ports/in/check-thread-ended.port.ts";
 import { CheckThreadEndedQuery } from "../../../task/queries/check-thread-ended/check-thread-ended.query.ts";
-import { Task } from "../../../task/domain/model/task.ts";
 import { ThreadEndedError } from "../../domain/errors/thread-ended.error.ts";
 import { ThreadNotATaskError } from "../../domain/errors/thread-not-a-task.error.ts";
 import { UnknownRecipientError } from "../../domain/errors/unknown-recipient.error.ts";

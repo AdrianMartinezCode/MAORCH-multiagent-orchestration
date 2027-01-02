@@ -26,7 +26,11 @@ export function executeTask(
   switch (task.kind) {
     case "create_task": {
       const id = ctx.ids.taskId();
-      const from = { agent: spec.id, thread: trigger.thread, cause: trigger.id };
+      const from = {
+        agent: spec.id,
+        thread: trigger.thread,
+        cause: trigger.id,
+      };
       ctx.taskOps.push({
         op: "create",
         id,

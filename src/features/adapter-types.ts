@@ -64,6 +64,7 @@ export type FeatureAdapters = {
    * calls it next to the watchdog. It may return how to stop what it started:
    * the stack calls that when it closes, before the database closes.
    */
+  // biome-ignore lint/suspicious/noConfusingVoidType: a start with nothing to stop returns nothing
   onStart?: (deps: FeatureDeps) => void | FeatureStop;
 };
 

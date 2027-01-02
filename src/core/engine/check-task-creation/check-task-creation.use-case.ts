@@ -1,6 +1,9 @@
 import type { FeatureAction } from "../../../features/types.ts";
 import { FindAgentQuery } from "../../agent/queries/find-agent/find-agent.query.ts";
-import { actionLabel, auditEntry } from "../../gate/domain/model/audit-entry.ts";
+import {
+  actionLabel,
+  auditEntry,
+} from "../../gate/domain/model/audit-entry.ts";
 import { describeDecision } from "../../gate/domain/model/gate-result.ts";
 import type { ActionPolicy } from "../../gate/ports/out/action.policy.ts";
 import type { AuditLog } from "../../gate/ports/out/audit.log.ts";
