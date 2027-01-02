@@ -117,7 +117,7 @@
     "canMessage": [],
     "acceptsTasksFrom": ["*"],
     "maxBudgetUsd": 6,
-    "maxConcurrentTasks": 2,
+    "maxConcurrentTasks": 3,
     "bash": [
       "ls",
       "git status",
