@@ -40,11 +40,12 @@ describe("the texts of workflow", () => {
       inputSchema: WORKFLOW_TOOL.inputSchema,
     }).toMatchInlineSnapshot(`
       {
-        "description": "Workflow shapes: graphs of steps that agents and the human carry out, and their runs. Actions: list (query) the shapes you can use, recommended first; get (shape, version) one, as lines and JSON; check (graph) a graph, storing nothing; define (graph, persistent, scope) a new shape, or its next version with shape and version; persist (shape, name, scope) an ephemeral one; start (shape or graph or both, version, parameters, agents, budget_usd) a run in your task, then end your turn; status (run) how a run stands, or without run the runs of this task; decide (run, node, item, decision, on, outputs) what to do with a step of your run that waits for you; cancel (run, reason) a run of your task or below.",
+        "description": "Workflow shapes: graphs of steps that agents and the human carry out, and their runs. Actions: help (topic) the guides, \`defining\` and \`running\`; list (query) the shapes you can use, recommended first; get (shape, version) one, as lines and JSON; check (graph) a graph, storing nothing; define (graph, persistent, scope) a new shape, or its next version with shape and version; persist (shape, name, scope) an ephemeral one; start (shape or graph or both, version, parameters, agents, budget_usd) a run in your task, then end your turn; status (run) how a run stands, or without run the runs of this task, or (run, node, item, execution) what one step returned, whole; revise (run, graph, parameters, budget_usd, reason) an open run of yours, then end your turn; decide (run, node, item, decision, on, outputs) what to do with a step of your run that waits for you; cancel (run, reason) a run of your task or below.",
         "inputSchema": {
           "properties": {
             "action": {
               "enum": [
+                "help",
                 "list",
                 "get",
                 "check",
@@ -52,6 +53,7 @@ describe("the texts of workflow", () => {
                 "persist",
                 "start",
                 "status",
+                "revise",
                 "decide",
                 "cancel",
               ],
@@ -62,7 +64,7 @@ describe("the texts of workflow", () => {
               "type": "object",
             },
             "budget_usd": {
-              "description": "start: the most the run may spend, in USD",
+              "description": "start, revise: the most the run may spend, in USD",
               "exclusiveMinimum": 0,
               "type": "number",
             },
@@ -70,12 +72,17 @@ describe("the texts of workflow", () => {
               "description": "decide: take an edge, run the step again, skip it, end the run, or fail one item",
               "type": "string",
             },
+            "execution": {
+              "description": "status with node: which execution of the step, the last by default",
+              "minimum": 1,
+              "type": "integer",
+            },
             "graph": {
               "description": "check, define, start: the whole shape as one object: name, title, description, when_to_use, not_for, start, nodes, edges, and parameters and limits when it has them; start with \`shape\` takes only the graph part",
               "type": "object",
             },
             "item": {
-              "description": "decide: which item of a \`for_each\` step, 1 for the first",
+              "description": "status, decide: which item of a \`for_each\` step, 1 for the first",
               "minimum": 1,
               "type": "integer",
             },
@@ -84,7 +91,7 @@ describe("the texts of workflow", () => {
               "type": "string",
             },
             "node": {
-              "description": "decide: the id of the step",
+              "description": "status, decide: the id of the step",
               "type": "string",
             },
             "on": {
@@ -96,8 +103,13 @@ describe("the texts of workflow", () => {
               "type": "object",
             },
             "parameters": {
-              "description": "start: the values of the shape's parameters, by name",
+              "description": "start, revise: the values of the shape's parameters, by name",
               "type": "object",
+            },
+            "part": {
+              "description": "status with node: which part of a long answer",
+              "minimum": 1,
+              "type": "integer",
             },
             "persistent": {
               "description": "define: keep it beyond this task (default false)",
@@ -108,11 +120,11 @@ describe("the texts of workflow", () => {
               "type": "string",
             },
             "reason": {
-              "description": "cancel: why",
+              "description": "cancel, revise: why",
               "type": "string",
             },
             "run": {
-              "description": "status, decide, cancel: the run's id",
+              "description": "status, revise, decide, cancel: the run's id",
               "type": "string",
             },
             "scope": {
@@ -121,6 +133,10 @@ describe("the texts of workflow", () => {
             },
             "shape": {
               "description": "get, persist, start, define of a new version: the shape's name, \`scope:name\` or id",
+              "type": "string",
+            },
+            "topic": {
+              "description": "help: which guide; without it, the list of them",
               "type": "string",
             },
             "version": {
