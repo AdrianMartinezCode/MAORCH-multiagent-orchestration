@@ -904,3 +904,198 @@ describe("reviseRun and the marks of turned-away branches", () => {
     expect(running(done(revised, "y"))).toEqual(["j"]);
   });
 });
+
+describe("reviseRun and work on its way to a join: all", () => {
+  const passing = (id: string, extra: Parameters<typeof agent>[1] = {}) =>
+    agent(id, { outcomes: ["pass"], ...extra });
+
+  /** s forks to a and j; a leads to j through x on pass, directly on fail. */
+  const through = (join: "all" | "some" = "all"): Graph => ({
+    start: "s",
+    nodes: [
+      passing("s"),
+      agent("a", { outcomes: ["pass", "fail"] }),
+      passing("x"),
+      passing("j", { join }),
+      end("ok"),
+    ],
+    edges: [
+      edge("s", "a", "pass"),
+      edge("s", "j", "pass"),
+      edge("a", "x", "pass"),
+      edge("a", "j", "fail"),
+      edge("x", "j", "pass"),
+      edge("j", "ok", "pass"),
+    ],
+  });
+
+  /** `graph` with x leading to `to` only. */
+  const fromX = (graph: Graph, to: string): Graph => ({
+    ...graph,
+    edges: graph.edges.map((e) => (e.from === "x" ? edge("x", to, "pass") : e)),
+  });
+
+  /** `graph` where a goes to the end on fail, so only x leads it to j. */
+  const onlyThroughX = (graph: Graph): Graph => ({
+    ...graph,
+    edges: graph.edges.map((e) =>
+      e.from === "a" && e.on === "fail" ? edge("a", "ok", "fail") : e,
+    ),
+  });
+
+  const passed = (graph: Graph): WorkflowRun => {
+    expectValid(graph);
+    return done(done(begin(graph), "s", "pass"), "a", "pass");
+  };
+
+  function cutOff(
+    run: WorkflowRun,
+    graph: Graph,
+    by: Revision["by"],
+    says: RegExp[],
+  ): void {
+    expectValid(graph);
+    const found = problemsOf(run, graph, { by });
+    expect(found.map((p) => p.at)).toEqual(["node a"]);
+    for (const part of says) expect(found[0]?.problem).toMatch(part);
+  }
+
+  it.each(["agent", "human"] as const)(
+    "refuses the %s who draws a running node past the join",
+    (by) => {
+      const run = passed(through());
+      expect(running(run)).toEqual(["x"]);
+
+      cutOff(run, fromX(through(), "ok"), by, [
+        /`j`/,
+        /`x`/,
+        /keep a way/,
+        /`some`/,
+      ]);
+    },
+  );
+
+  it("refuses to remove a node that has not run from the way to the join", () => {
+    const base = through();
+    const long: Graph = {
+      ...base,
+      nodes: [...base.nodes, passing("y")],
+      edges: [
+        ...base.edges.filter((e) => !(e.from === "a" && e.on === "pass")),
+        edge("a", "y", "pass"),
+        edge("y", "x", "pass"),
+      ],
+    };
+    const next: Graph = {
+      ...long,
+      nodes: long.nodes.filter((n) => n.id !== "x"),
+      edges: [
+        ...long.edges.filter((e) => e.from !== "x" && e.from !== "y"),
+        edge("y", "ok", "pass"),
+      ],
+    };
+    const run = passed(long);
+    expect(running(run)).toEqual(["y"]);
+
+    cutOff(run, next, "agent", [/`j`/, /keep a way/, /`some`/]);
+  });
+
+  it("lets a way to the join be cut when the join is made some", () => {
+    const run = passed(through());
+
+    const revised = accepted(run, fromX(through("some"), "ok"));
+
+    expect(revised.revision).toBe(1);
+  });
+
+  it("lets a way to the join be drawn through another node", () => {
+    const run = passed(through());
+    const next = added(
+      fromX(through(), "z"),
+      [passing("z")],
+      [edge("z", "j", "pass")],
+    );
+
+    const revised = accepted(run, next);
+
+    expect(revised.revision).toBe(1);
+  });
+
+  it("lets a way be cut when the work already arrived at the join", () => {
+    const old = added(through(), [], [edge("a", "j", "pass")]);
+    const run = passed(old);
+    expect(run.arrivals.map((a) => a.to)).toContain("j");
+
+    const revised = accepted(run, fromX(old, "ok"));
+
+    expect(revised.revision).toBe(1);
+  });
+
+  it("lets a way be cut to a join that only the revision makes all", () => {
+    const run = passed(through("some"));
+
+    const revised = accepted(run, fromX(through("all"), "ok"));
+
+    expect(revised.revision).toBe(1);
+  });
+
+  it("lets a way be cut when the node can no longer reach the join", () => {
+    const old = onlyThroughX(through());
+    const run = passed(old);
+
+    const revised = accepted(run, fromX(old, "ok"));
+
+    expect(revised.revision).toBe(1);
+  });
+
+  it("lets a way be cut on a branch that had already turned away", () => {
+    // b keeps the join waiting after a turned away from it.
+    const old = added(
+      onlyThroughX(through()),
+      [passing("b")],
+      [edge("s", "b", "pass"), edge("b", "j", "pass")],
+    );
+    expectValid(old);
+    const run = done(done(begin(old), "s", "pass"), "a", "fail");
+    expect(run.marks).toContainEqual({ at: "j", from: "a" });
+
+    const next = added(fromX(old, "ok"), [], [edge("a", "j", "pass")]);
+    const revised = accepted(run, next);
+
+    expect(revised.revision).toBe(1);
+  });
+});
+
+describe("reviseRun and the default of a parameter the run had", () => {
+  const mode: GraphParameter = {
+    name: "mode",
+    type: "text",
+    description: "",
+    required: false,
+  };
+  const taking = (extra: Partial<GraphParameter> = {}): Graph => ({
+    ...line,
+    parameters: [{ ...mode, ...extra }],
+  });
+  const required = taking({ required: true, default: "fast" });
+
+  it("gives it to an optional parameter that is made required", () => {
+    const revised = accepted(begin(taking()), required);
+
+    expect(revised.parameters).toEqual({ mode: "fast" });
+  });
+
+  it("gives way to a value for a parameter that is made required", () => {
+    const revised = accepted(begin(taking()), required, {
+      values: { mode: "slow" },
+    });
+
+    expect(revised.parameters).toEqual({ mode: "slow" });
+  });
+
+  it("gives it to an optional parameter that only gains a default", () => {
+    const revised = accepted(begin(taking()), taking({ default: "fast" }));
+
+    expect(revised.parameters).toEqual({ mode: "fast" });
+  });
+});

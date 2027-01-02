@@ -143,6 +143,12 @@ export function leadsTo(graph: Graph, from: string, to: string): boolean {
   return from === to || forwardReach(graph, from).has(to);
 }
 
+/** Whether the node `id` of `graph` is a `join: all`. */
+export function joinsAll(graph: Graph, id: string): boolean {
+  const node = graph.nodes.find((n) => n.id === id);
+  return node !== undefined && node.kind !== "end" && node.join === "all";
+}
+
 export function maxExecutionsOf(graph: Graph): number {
   const own = graph.limits?.maxExecutions ?? GRAPH_CAPS.executions;
   return Math.min(own, GRAPH_CAPS.executions);

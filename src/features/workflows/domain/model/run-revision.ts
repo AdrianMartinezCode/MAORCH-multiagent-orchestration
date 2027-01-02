@@ -11,10 +11,17 @@ import {
 } from "./graph-check-problem.ts";
 import { fits, isOneOf, parameterOf } from "./graph-check-values.ts";
 import { forwardReach } from "./graph-paths.ts";
-import { leadsTo, type Mark, type RunValues, type WorkflowRun } from "./run.ts";
+import {
+  joinsAll,
+  leadsTo,
+  type Mark,
+  type RunValues,
+  type WorkflowRun,
+} from "./run.ts";
 import { edgesKept } from "./run-edges.ts";
 import { isOver } from "./run-result.ts";
 import { keptProblems, raisedProblems } from "./run-revision-graph.ts";
+import { cutProblems } from "./run-revision-joins.ts";
 
 export type Revision = {
   /** An agent cannot raise a limit; the human can. */
@@ -111,11 +118,6 @@ function valueProblems(
   return problems;
 }
 
-function joinsAll(graph: Graph, id: string): boolean {
-  const node = graph.nodes.find((n) => n.id === id);
-  return node !== undefined && node.kind !== "end" && node.join === "all";
-}
-
 /**
  * A mark stays while its first node still leads to the second, but not at a join
  * that did not exist when the branch turned away, nor when an edge that the first
@@ -132,13 +134,11 @@ function keptMarks(run: WorkflowRun, graph: Graph): readonly Mark[] {
   });
 }
 
-/** The defaults of the parameters that `graph` adds to the ones of `old`. */
-function addedDefaults(old: Graph, graph: Graph): RunValues {
+/** What a parameter of `graph` takes when the run has no value for it. */
+function defaultsOf(graph: Graph): RunValues {
   return Object.fromEntries(
     (graph.parameters ?? []).flatMap((p) =>
-      p.default === undefined || parameterOf(old, p.name)
-        ? []
-        : [[p.name, p.default] as const],
+      p.default === undefined ? [] : [[p.name, p.default] as const],
     ),
   );
 }
@@ -156,6 +156,7 @@ export function reviseRun(
     ...runProblems(run, reason),
     ...checkGraph(graph, known),
     ...keptProblems(run, graph),
+    ...cutProblems(run, graph),
     ...(by === "agent" ? raisedProblems(run.graph, graph) : []),
     ...valueProblems(run, graph, values),
   ];
@@ -165,7 +166,7 @@ export function reviseRun(
       ...run,
       graph,
       parameters: {
-        ...addedDefaults(run.graph, graph),
+        ...defaultsOf(graph),
         ...run.parameters,
         ...values,
       },
