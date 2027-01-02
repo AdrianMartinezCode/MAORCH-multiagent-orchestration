@@ -3,8 +3,8 @@
 import { describe, expect, it } from "vitest";
 import { StartRunCommand } from "../../../src/features/workflows/commands/start-run/start-run.command.ts";
 import { runWorld } from "./support/engine-fakes.ts";
-import { edge, endStep, step } from "./support/engine-run.ts";
-import { defined, outer, runs, tick, type World } from "./support/nested.ts";
+import { edge, endStep, step, type World } from "./support/engine-run.ts";
+import { defined, outer, runs, tick } from "./support/nested.ts";
 import { content } from "./support/shape-use-cases.ts";
 
 /** Two levels below the outer run; the lowest step lists two agents. */
