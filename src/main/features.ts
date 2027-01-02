@@ -11,6 +11,7 @@ import type { ActionPolicy } from "../core/gate/ports/out/action.policy.ts";
 import type { AnnounceEndedThreadsPort } from "../core/message/ports/in/announce-ended-threads.port.ts";
 import type { FindMessagePort } from "../core/message/ports/in/find-message.port.ts";
 import type { SendMessagePort } from "../core/message/ports/in/send-message.port.ts";
+import type { PluginRoots } from "../core/plugin/domain/model/plugin-root.ts";
 import type { Clock } from "../core/shared/clock.ts";
 import type { EventPublisher } from "../core/shared/event.publisher.ts";
 import type { IdGenerator } from "../core/shared/id.generator.ts";
@@ -49,11 +50,13 @@ import {
   pluginModule,
 } from "../features/plugins/index.ts";
 import type { ListLoadableRootsPort } from "../features/plugins/ports/in/list-loadable-roots.port.ts";
+import type { PluginWorkflowReader } from "../features/plugins/ports/out/plugin-workflow.reader.ts";
 import { registry as installed } from "../features/registry.ts";
 import type {
   FeatureRepositories,
   FeatureUseCases,
 } from "../features/types.ts";
+import { ReadPluginShapesQuery } from "../features/workflows/queries/read-plugin-shapes/read-plugin-shapes.query.ts";
 import { runModule } from "../features/workflows/run.module.ts";
 import { shapeModule } from "../features/workflows/shape.module.ts";
 import { FEATURES, MEMORY_READS } from "./feature-list.ts";
@@ -92,6 +95,8 @@ export type FeatureUseCasesDeps = EntityDeps & {
   announceEndedThreads: AnnounceEndedThreadsPort;
   /** The one `main` already built for `pluginsFile`; built here when it has none. */
   listLoadableRoots?: ListLoadableRootsPort;
+  /** The plugins the server loads, whose shapes it syncs. */
+  pluginRoots?: PluginRoots | undefined;
   getTask: GetTaskPort;
   createTask: CreateTaskPort;
   chargeTask: ChargeTaskPort;
@@ -118,7 +123,27 @@ export type FeatureUseCasesDeps = EntityDeps & {
   runApprovalLimitUsd?: number | undefined;
 };
 
-function pluginUseCases(deps: FeatureUseCasesDeps) {
+/** The workflows of a plugin repo as the plugins feature shows them. */
+const pluginWorkflows = (
+  shapes: FeatureUseCases["shapes"],
+): PluginWorkflowReader => ({
+  of: (repo) =>
+    shapes.readPlugins
+      .execute(new ReadPluginShapesQuery(repo))
+      .flatMap((plugin) =>
+        plugin.files.map((file) => ({
+          name: file.name,
+          shape: "draft" in file ? file.ref : null,
+          path: file.path,
+          problems: "problems" in file ? file.problems : [],
+        })),
+      ),
+});
+
+function pluginUseCases(
+  deps: FeatureUseCasesDeps,
+  workflows: PluginWorkflowReader,
+) {
   const { pluginsFile, events, projectRoot } = deps;
   const { serverRoot } = projectRoot;
   let registry: PluginModuleDeps["registry"] = null;
@@ -142,6 +167,7 @@ function pluginUseCases(deps: FeatureUseCasesDeps) {
     serverRoot,
     clock: deps.clock,
     events,
+    workflows,
     unitOfWork: new SqliteUnitOfWork(deps.store),
     listTasks: deps.listTasks,
     applyTaskChanges: deps.applyTaskChanges,
@@ -173,18 +199,21 @@ export function featureUseCases(deps: FeatureUseCasesDeps): FeatureUseCases {
     ids: deps.ids,
     clock: deps.clock,
   });
+  const shapes = shapeModule({
+    shapes: store.shapes,
+    listAgents: agents.list,
+    listTeams: agents.listTeams,
+    unitOfWork,
+    ids: deps.ids,
+    clock: deps.clock,
+    pluginRoots: deps.pluginRoots,
+    agentsDir: deps.agentsDir,
+  });
   return {
     plans: planModule({ ...deps, unitOfWork: new SqliteUnitOfWork(store) }),
-    plugins: pluginUseCases(deps),
+    plugins: pluginUseCases(deps, pluginWorkflows(shapes)),
     memory,
-    shapes: shapeModule({
-      shapes: store.shapes,
-      listAgents: agents.list,
-      listTeams: agents.listTeams,
-      unitOfWork,
-      ids: deps.ids,
-      clock: deps.clock,
-    }),
+    shapes,
     runs: runModule({
       ...deps.runEngine,
       runs: store.workflowRuns,

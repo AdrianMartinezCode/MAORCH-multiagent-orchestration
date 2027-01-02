@@ -6,6 +6,7 @@ import {
   shownIssue,
 } from "./inspection.ts";
 import { manifestPathOf, type PluginEntry, type Trust } from "./plugin.ts";
+import type { PluginWorkflow } from "./plugin-workflow.ts";
 
 export type PluginView = PluginEntry & {
   name: string | null;
@@ -30,6 +31,8 @@ export type PluginView = PluginEntry & {
    * agents needs none. Their load errors stay in `errors`.
    */
   codeOff: string[];
+  /** Its `workflows/` as shapes; left out when it has none. */
+  shapes?: readonly PluginWorkflow[];
 };
 
 /** The agent of a trust error: its file is `agents/<folder>/agent.md` or `agent.ts`. */

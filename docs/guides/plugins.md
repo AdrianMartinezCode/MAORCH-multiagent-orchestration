@@ -26,12 +26,27 @@ From a terminal the same flow is `pnpm cli plugins scaffold <repo> --id <id> [<a
   agents/<name>/SOUL.md        # stance and voice (every agent has one)
   agents/<name>/skills/, subagents/, knowledge/    # optional; no rules/*.pl
   teams/<name>/team.md         # a lead and members, all from this plugin
-  workflows/<name>/            # same format as this server's workflows
+  workflows/<name>.json        # a workflow shape
+  workflows/<name>/            # the older form: a folder like this server's workflows
   shared/skills/<name>/SKILL.md  # a skill shared by the plugin's agents
   shared/...                   # code an agent.ts imports (pinned by trust)
 ```
 
 The agent, team, workflow and skill formats are the ones of the rest of this project: [Adding an agent](adding-an-agent.md) for `agent.md` and `SOUL.md`, [Teams](teams.md), [Workflows](workflows.md). `plugin_format` (or `pnpm cli plugins format`) prints the layout and everything below, always matching the loader.
+
+## Workflows
+
+**`workflows/<name>.json`** is a shape exactly as the `workflow` tool's `define` takes it: `name` (equal to `<name>`), `title`, `description`, `when_to_use`, `not_for`, `start`, `nodes`, `edges`, and what else a graph has. `scaffold_plugin` writes one. A node's `agent` or a nested `shape` may be written by its short name in the plugin; another plugin's may not be named. `$owner` is whoever runs the shape.
+
+**`workflows/<name>/`** is the older form and still works as before. It is also turned into a shape:
+
+- A sequence becomes one step for whoever runs it (`$owner`) per file, by `order`, with the file's text as its instructions. A file with `agent:` gets a first line saying whom to hand it to, and `gate: human` adds a question to a person after the step. Other files and the body of `WORKFLOW.md` are documents of every step.
+- A `verification-loop` becomes a loop of its maker and verifiers, at most `max_iterations` times. Then `on_exhausted` says what happens: ask a person, fail, or accept with the findings.
+- There is no shape for an `adaptive` folder, one with sub-workflows, or one whose `next:` is not simply the file after it.
+
+**In the store** a shape of plugin `audio` is `audio.<name>`, in the scope `plugin:audio`, so it never hides a default or another plugin's shape. The server brings them in when it starts and every 10 seconds: a new version when the content changes, archived when the workflow or the plugin is gone (or the plugin is disabled) and back with its versions when it returns. A file that stops reading or passing its checks leaves the stored version as it was. A person cannot archive one by hand, and nobody changes one: copy it under another name. Who may see and start it follows the rules of any shape: a node that names a plugin's agent starts only from a folder inside the plugin's repo, and an agent with special powers needs an approval.
+
+`pnpm cli plugins` and `GET /api/plugins` show each workflow's shape, or why there is none. `validate_plugin` reports every problem of both forms with its place and stores nothing: a problem of a `.json` file is an error, and a folder that gives no shape is a warning, since it still works as a folder.
 
 ## The manifest: `plugin.md`
 

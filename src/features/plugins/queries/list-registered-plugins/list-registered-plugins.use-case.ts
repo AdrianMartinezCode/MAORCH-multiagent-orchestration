@@ -8,6 +8,7 @@ import {
 import type { ListRegisteredPluginsPort } from "../../ports/in/list-registered-plugins.port.ts";
 import type { PluginEntryRepository } from "../../ports/out/plugin-entry.repository.ts";
 import type { PluginSourceReader } from "../../ports/out/plugin-source.reader.ts";
+import type { PluginWorkflowReader } from "../../ports/out/plugin-workflow.reader.ts";
 import type { ListRegisteredPluginsQuery } from "./list-registered-plugins.query.ts";
 
 export class ListRegisteredPluginsUseCase implements ListRegisteredPluginsPort {
@@ -18,6 +19,7 @@ export class ListRegisteredPluginsUseCase implements ListRegisteredPluginsPort {
       "presence" | "inspect" | "trustOf"
     >,
     private readonly serverRoot: string,
+    private readonly workflows?: PluginWorkflowReader,
   ) {}
 
   execute(_query: ListRegisteredPluginsQuery): PluginView[] {
@@ -29,11 +31,13 @@ export class ListRegisteredPluginsUseCase implements ListRegisteredPluginsPort {
         this.serverRoot,
         entry.trustedHash,
       );
-      return pluginView(
+      const view = pluginView(
         entry,
         found,
         this.source.trustOf(entry.path, entry.trustedHash),
       );
+      const shapes = this.workflows?.of(entry.path) ?? [];
+      return shapes.length > 0 ? { ...view, shapes } : view;
     });
   }
 }

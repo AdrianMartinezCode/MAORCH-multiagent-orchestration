@@ -2140,6 +2140,19 @@
               "strength": "firm"
             }
           ],
+          "shapes": [
+            {
+              "name": "change",
+              "path": "test/fixtures/plugins/audio/.agentbus/workflows/change",
+              "problems": [
+                {
+                  "at": "file",
+                  "problem": "It has no file to make a step of."
+                }
+              ],
+              "shape": null
+            }
+          ],
           "skills": ["shared:audio.eq"],
           "teams": ["audio.dev"],
           "trust": "current",

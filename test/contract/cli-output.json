@@ -2570,6 +2570,7 @@
     "out": [
       "audio  enabled  trust: current  (test/fixtures/plugins/audio)",
       "  agents: audio.mixer, audio.reviewer",
+      "  workflow change: no shape: file: It has no file to make a step of.",
       "video  enabled  trust: none  (test/fixtures/plugins/video)",
       "  agents: video.editor",
       "  error: <repo>/test/fixtures/plugins/video/.agentbus/agents/encoder/agent.md \"runner\": its code is not trusted: run `plugins trust video` after reading it",
@@ -2600,6 +2601,19 @@
               {
                 "rule": "no_verify_skip",
                 "strength": "firm"
+              }
+            ],
+            "shapes": [
+              {
+                "name": "change",
+                "path": "test/fixtures/plugins/audio/.agentbus/workflows/change",
+                "problems": [
+                  {
+                    "at": "file",
+                    "problem": "It has no file to make a step of."
+                  }
+                ],
+                "shape": null
               }
             ],
             "skills": ["shared:audio.eq"],
@@ -2686,8 +2700,10 @@
       "    Optional: the agent's own skills, subagents and notes. No rules/*.pl.",
       "  .agentbus/teams/<name>/team.md",
       "    A team: a lead and members, all from this plugin. Its id is team:<plugin>.<name>.",
+      "  .agentbus/workflows/<name>.json",
+      "    A workflow shape, as the workflow tool's `define` takes it: name (equal to <name>), title, description, when_to_use, not_for, start, nodes and edges. Its name is <plugin>.<name>. A node's agent, or a nested shape, may be written by its short name in this plugin. \"$owner\" is who runs it.",
       "  .agentbus/workflows/<name>/",
-      "    A workflow folder in the same format as this server's own. Its id is <plugin>.<name>.",
+      "    The older form: a folder of markdown files with WORKFLOW.md. It is also read as a shape, one step for whoever runs it per file, a verification-loop as a loop; an adaptive one or one with sub-workflows gives none. Do not write a new one, and do not use one name for both forms.",
       "  .agentbus/shared/skills/<name>/SKILL.md",
       "    A skill shared by this plugin's agents, referenced as shared:<plugin>.<name>. A core skill is shared:<name> and a plugin never overrides it.",
       "  .agentbus/shared/",
@@ -2703,11 +2719,9 @@
       "  description: string",
       "    What the plugin is for; the body of the file when absent.",
       "  contributes: { agents?, teams?, workflows? }: lists of folder names",
-      "    Which folders to load. Every folder found when absent.",
-      "  rules: list of { <rule>: { strength?, ...parameters } }",
       {
-        "<more>": 53,
-        "<digest>": "3cd00ce2c2cf654c"
+        "<more>": 55,
+        "<digest>": "339d9d82ddecb9e1"
       }
     ]
   },
@@ -2717,7 +2731,9 @@
     "out": [
       "audio  (test/fixtures/plugins/audio)  trust: current",
       "  agents: audio.mixer, audio.reviewer",
+      "  workflow change: no shape",
       "  warning: agents/reviewer/agent.md: agent audio.reviewer could maybe do the same work as default agent reviewer",
+      "  warning: test/fixtures/plugins/audio/.agentbus/workflows/change \"file\": It has no file to make a step of.",
       "  ok"
     ]
   },

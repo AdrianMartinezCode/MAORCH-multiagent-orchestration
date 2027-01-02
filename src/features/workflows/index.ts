@@ -12,6 +12,7 @@ import { runRoutes } from "./adapters/in/http/run.routes.ts";
 import { shapeRoutes } from "./adapters/in/http/shape.routes.ts";
 import { startRunTimer } from "./adapters/in/server/run-timer.ts";
 import { syncDefaultsAtStart } from "./adapters/in/server/sync-defaults.ts";
+import { startPluginShapeSync } from "./adapters/in/server/sync-plugins.ts";
 import { FINISH_NODE_TOOL } from "./adapters/in/turn/finish-node.tool.ts";
 import { WORKFLOW_TOOL } from "./adapters/in/turn/workflow.tool.ts";
 import { SHAPES_MIGRATION } from "./adapters/out/sqlite/migration.ts";
@@ -62,6 +63,12 @@ export const workflows = defineFeature({
   },
   onStart: ({ features }) => {
     syncDefaultsAtStart(features.shapes.syncDefaults);
-    return startRunTimer(features.runs.advanceOpen);
+    // After the defaults, which a plugin's shape may nest.
+    const stopPlugins = startPluginShapeSync(features.shapes.syncPlugins);
+    const stopRuns = startRunTimer(features.runs.advanceOpen);
+    return async () => {
+      stopPlugins();
+      await stopRuns();
+    };
   },
 });
