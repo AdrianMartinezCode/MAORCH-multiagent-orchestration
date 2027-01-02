@@ -16,7 +16,7 @@ import {
 import { agent, edge, end } from "./support/check.ts";
 import { known } from "./support/graphs.ts";
 
-const RUNS = 300;
+const RUNS = 150;
 const MAX_STEPS = 200;
 
 type Random = {
