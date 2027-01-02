@@ -228,6 +228,11 @@ export class EngineDraft {
     return this.effects.some((e) => e.kind === "tell" || e.kind === "step");
   }
 
+  /** Whether this step starts a nested run or asks a question. */
+  starts(): boolean {
+    return this.effects.some((e) => e.kind === "nest" || e.kind === "ask");
+  }
+
   /** Takes back what was to be told: a report replaces it. */
   silence(): void {
     const kept = this.effects.filter((e) => e.kind !== "tell");

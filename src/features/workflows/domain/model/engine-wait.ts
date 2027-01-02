@@ -2,6 +2,7 @@
 // whose owner stays quiet (w4-engine.md, "Reminder").
 import type { Attempt } from "./attempt.ts";
 import { USED } from "./engine-limits.ts";
+import { PROMISED } from "./engine-money.ts";
 import { isOwnerStep } from "./engine-owner-step.ts";
 import type { EngineDraft, TaskSeen } from "./engine-plan.ts";
 import type { GraphNode } from "./graph.ts";
@@ -41,12 +42,15 @@ export function workGoesOn(
   /** Whether work goes on in the nested run of that id. */
   below: (runId: string) => boolean,
 ): boolean {
+  const running = attempts.some((a) => a.state === "running");
   return attempts.some((a) => {
     if (a.state === "waiting") {
       const node = nodes.find((n) => n.id === a.node);
       const usedUp = Object.values(USED).includes(a.reason ?? "");
       const blocked = asked && a.reason !== undefined;
-      return !!node && !isOwnerStep(node) && !usedUp && !blocked;
+      // Money that a running step holds comes free only when that step goes on.
+      const held = a.reason === PROMISED && running;
+      return !!node && !isOwnerStep(node) && !usedUp && !blocked && !held;
     }
     if (a.state !== "running") return false;
     if (a.by?.kind === "run") return below(a.by.id);
@@ -98,7 +102,8 @@ export function waitsForOwner(
  */
 export function remind(draft: EngineDraft): "give-up" | undefined {
   const { wait, tasks } = draft.view;
-  if (!wait.quiet || draft.speaks()) return;
+  // What was just started goes on; giving up would end it before it is written.
+  if (!wait.quiet || draft.speaks() || draft.starts()) return;
   const attempts = draft.all();
   const { below } = draft.view.nesting;
   const { nodes } = draft.run.graph;

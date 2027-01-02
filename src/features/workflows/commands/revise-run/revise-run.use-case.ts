@@ -6,7 +6,9 @@ import type { Clock } from "../../../../core/shared/clock.ts";
 import { Task } from "../../../../core/task/domain/model/task.ts";
 import { ShapeRefusedError } from "../../domain/errors/shape-refused.error.ts";
 import { UnreadableShapeError } from "../../domain/errors/unreadable-shape.error.ts";
+import { budgetShares } from "../../domain/model/budget-shares.ts";
 import { USED } from "../../domain/model/engine-limits.ts";
+import { money } from "../../domain/model/engine-money.ts";
 import { EngineDraft } from "../../domain/model/engine-plan.ts";
 import {
   budgetChange,
@@ -20,7 +22,12 @@ import {
 import { begin, collect } from "../../domain/model/engine-settle.ts";
 import type { Graph } from "../../domain/model/graph.ts";
 import type { GraphProblem } from "../../domain/model/graph-check-problem.ts";
-import { togetherUsd } from "../../domain/model/run-money.ts";
+import {
+  freeUsd,
+  type RunMoney,
+  shortAbove,
+  togetherUsd,
+} from "../../domain/model/run-money.ts";
 import {
   agentTargets,
   chooseAgents,
@@ -68,6 +75,11 @@ import { DefineShapeCommand } from "../define-shape/define-shape.command.ts";
 import type { ReviseRunCommand } from "./revise-run.command.ts";
 
 type Refusal = Extract<ReviseAnswer, { kind: "refused" }>;
+
+/** How often a revision is prepared before it gives up on a run that changes. */
+const TRIES = 3;
+/** The run has another revision than the one that was prepared for. */
+const CHANGED = Symbol("changed");
 
 /** What is read and checked before the gate is asked. */
 type Prepared = {
@@ -120,16 +132,26 @@ export class ReviseRunUseCase implements ReviseRunPort {
     private readonly approvalLimitUsd: number,
   ) {}
 
+  /**
+   * Somebody else may revise the run while the gate is asked. Then what was
+   * prepared is of a run that is no more, and all of it is done again.
+   */
   async execute(command: ReviseRunCommand): Promise<ReviseAnswer> {
-    const prepared = this.steps.transact(() => this.prepare(command));
-    if ("kind" in prepared) return prepared;
-    const gate = await this.gateProblems(prepared);
-    return this.steps.transact((announcements) =>
-      this.apply(
-        command,
-        { ...prepared, problems: [...prepared.problems, ...gate] },
-        announcements,
-      ),
+    for (let tried = 0; tried < TRIES; tried++) {
+      const prepared = this.steps.transact(() => this.prepare(command));
+      if ("kind" in prepared) return prepared;
+      const gate = await this.gateProblems(prepared);
+      const answer = this.steps.transact((announcements) =>
+        this.apply(
+          command,
+          { ...prepared, problems: [...prepared.problems, ...gate] },
+          announcements,
+        ),
+      );
+      if (answer !== CHANGED) return answer;
+    }
+    return no(
+      `The run \`${command.runId}\` changed meanwhile, each time it was being revised; look at it again with \`get_run\` and try once more.`,
     );
   }
 
@@ -297,10 +319,11 @@ export class ReviseRunUseCase implements ReviseRunPort {
     command: ReviseRunCommand,
     prepared: Prepared,
     announcements: Announce[],
-  ): ReviseAnswer {
+  ): ReviseAnswer | typeof CHANGED {
     const found = this.open(command);
     if ("kind" in found) return found;
     const { run, owner } = found;
+    if (run.state.revision !== prepared.run.state.revision) return CHANGED;
     const { by, change, runId } = command;
     const view = this.steps.read(runId);
     if (!view) return over(runId);
@@ -337,6 +360,9 @@ export class ReviseRunUseCase implements ReviseRunPort {
       ...prepared.problems,
       ...("problems" in result ? result.problems : []),
       ...budget.problems,
+      ...(budget.addedUsd > 0 && budget.usd !== undefined
+        ? this.nestedMoneyProblems(run, budget.usd)
+        : []),
       ...("run" in result
         ? executionProblems(draft.run, result.run, run.parent !== undefined)
         : []),
@@ -392,6 +418,41 @@ export class ReviseRunUseCase implements ReviseRunPort {
     );
   }
 
+  /** What an open run has spent and what its open steps may still spend. */
+  private moneyOf(run: StoredRun): RunMoney | undefined {
+    const view = this.steps.read(run.id);
+    if (!view) return;
+    const { spentUsd, promisedUsd } = money(new EngineDraft(view, begin));
+    const { id, budgetUsd } = run;
+    return { id, budgetUsd, spentUsd, promisedUsd };
+  }
+
+  /**
+   * Why a nested run cannot have `usd`: what it may still spend then has to
+   * be money that no run above has spent or promised to another step.
+   */
+  private nestedMoneyProblems(
+    run: StoredRun,
+    usd: number,
+  ): readonly GraphProblem[] {
+    const chain: RunMoney[] = [];
+    for (let below = run; below.parent; ) {
+      const above = this.runs.get(below.parent.runId);
+      if (!above) break;
+      const held = this.moneyOf(above);
+      if (held) {
+        const rest = (below.budgetUsd ?? 0) - this.spentUsd(below.id);
+        const promisedUsd = held.promisedUsd - Math.max(0, rest);
+        chain.push({ ...held, promisedUsd });
+      }
+      below = above;
+    }
+    const short = shortAbove(Math.max(0, usd - this.spentUsd(run.id)), chain);
+    if (!short) return [];
+    const problem = `The run \`${short.id}\` above has $${short.usd.toFixed(2)} too little to spare for this: raise its budget by $${short.usd.toFixed(2)} first.`;
+    return [{ at: "budget", problem }];
+  }
+
   /** Why a budget of `usd` needs an approval, as at the start. */
   private money(
     run: StoredRun,
@@ -430,23 +491,45 @@ export class ReviseRunUseCase implements ReviseRunPort {
 
   /**
    * The nested runs below the revised one: what waited for a limit asks again,
-   * and those that ran out of money get what was added above them.
+   * and those that ran out of money get what was added above them, as far as
+   * the run above each has it free.
    */
   private below(run: StoredRun, addedUsd: number): void {
     const all = this.runs
       .ofOwnerTask(run.ownerTask)
       .filter((r) => r.status === "open");
+    // Hours that are over take the place of the budget as the reason, so a run
+    // that waits for them may be out of money too.
+    const outOfMoney = (id: string): boolean => {
+      const reasons = this.runs.attempts(id).map((a) => a.reason);
+      if (reasons.includes(USED.budget)) return true;
+      const budgetUsd = this.runs.get(id)?.budgetUsd;
+      if (budgetUsd === undefined || !reasons.includes(USED.hours)) {
+        return false;
+      }
+      const spentUsd = this.spentUsd(id);
+      const none = { promisedUsd: 0, waiting: [] };
+      return budgetShares({ budgetUsd, spentUsd, ...none }).ranOut;
+    };
     const ranOut = (id: string): boolean =>
-      this.runs.attempts(id).some((a) => a.reason === USED.budget) ||
-      all.some((r) => r.parent?.runId === id && ranOut(r.id));
+      outOfMoney(id) || all.some((r) => r.parent?.runId === id && ranOut(r.id));
     const give = (parent: string, usd: number) => {
       const out = all.filter((r) => r.parent?.runId === parent && ranOut(r.id));
+      const above = out.length > 0 ? this.runs.get(parent) : null;
+      const held = above && this.moneyOf(above);
+      if (!held) return;
+      let free = freeUsd(held);
       for (const { id } of out) {
         const child = this.runs.get(id);
         if (child?.budgetUsd === undefined) continue;
-        const share = usd / out.length;
-        give(id, share);
+        const cost = this.spentUsd(id);
+        // What it spent past its budget is counted already, so it adds nothing.
+        const past = Math.max(0, cost - child.budgetUsd);
+        const share = Math.min(usd / out.length, free + past);
+        if (share <= 0) continue;
+        free -= Math.max(0, share - past);
         this.runs.save({ ...child, budgetUsd: child.budgetUsd + share });
+        give(id, share);
       }
     };
     if (addedUsd > 0) give(run.id, addedUsd);
