@@ -321,3 +321,4 @@ Our skills are loaded as local plugins, so it should cover them. Slice 2h proves
 - **Assumed:** slice 1f2 puts the repository at `store.skills`. If it chose another key, use that.
 - **Editing a skill file** on a running server no longer applies on the next turn. Slice 2j changes that promise in `CLAUDE.md`, and names `skills sync`.
 - **First start:** the seed writes 58 skills in 58 transactions. *Measure* it. If it takes over 2 seconds, put the sync in one transaction.
+- **Two roots since E12a.** `corePluginRoot` gives `definitionsDir` for what agents are loaded from and `serverRoot` for `data/`. Skills are read below the first.
