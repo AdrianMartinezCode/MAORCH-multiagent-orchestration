@@ -3,7 +3,7 @@
 // the next step of the engine.
 import { type Decided, decideStep } from "../../domain/model/engine-decide.ts";
 import { EngineDraft } from "../../domain/model/engine-plan.ts";
-import { begin } from "../../domain/model/engine-settle.ts";
+import { begin, collect } from "../../domain/model/engine-settle.ts";
 import type { DecideNodePort } from "../../ports/in/decide-node.port.ts";
 import type { RunRepository } from "../../ports/out/run.repository.ts";
 import type { RunStepGateway } from "../../ports/out/run-step.gateway.ts";
@@ -39,13 +39,13 @@ export class DecideNodeUseCase implements DecideNodePort {
         return refused("Items of a `for_each` are not built yet.");
       }
       const draft = new EngineDraft(view, begin);
+      // First what happened since the last tick: it may change what is held.
+      collect(draft);
       const answer = decideStep(draft, node, decision, {
         who: by === "human" ? "the human" : "the owner",
         approved: options.approved === true,
       });
-      if (answer.kind === "decided") {
-        this.steps.write(view, draft.plan(), announcements);
-      }
+      this.steps.write(view, draft.plan(), announcements);
       return answer;
     });
   }
