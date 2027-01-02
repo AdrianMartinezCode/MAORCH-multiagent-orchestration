@@ -16,6 +16,7 @@ import { JudgeSampleCommand } from "../../../src/features/evals/commands/judge-s
 import { JudgeSampleUseCase } from "../../../src/features/evals/commands/judge-sample/judge-sample.use-case.ts";
 import { JudgeWeekCommand } from "../../../src/features/evals/commands/judge-week/judge-week.command.ts";
 import { JudgeWeekUseCase } from "../../../src/features/evals/commands/judge-week/judge-week.use-case.ts";
+import { DEFAULT_JUDGE_TIMEOUT_MS } from "../../../src/features/evals/domain/model/judge.ts";
 import { WEEKLY_REQUESTER } from "../../../src/features/evals/domain/model/judge-week.ts";
 import { ListSamplePicksUseCase } from "../../../src/features/evals/queries/list-sample-picks/list-sample-picks.use-case.ts";
 import { ListWeekItemsUseCase } from "../../../src/features/evals/queries/list-week-items/list-week-items.use-case.ts";
@@ -51,6 +52,8 @@ let sha: string;
 /** While true, every wait on a judge task stays open until released. */
 let hold: boolean;
 let held: (() => void)[];
+/** While true, a wait leaves an open judge task as it is. */
+let stuck: boolean;
 let seq: number;
 
 beforeEach(() => {
@@ -66,6 +69,7 @@ beforeEach(() => {
   sha = "sha1";
   hold = false;
   held = [];
+  stuck = false;
   seq = 0;
 });
 afterEach(() => {
@@ -157,7 +161,7 @@ const taskService = {
       if (taskRow(id).requested_by !== caller) throw new Error("not your task");
       if (hold) await new Promise<void>((resolve) => held.push(resolve));
       let row = taskRow(id);
-      if (!FINAL.includes(row.state)) {
+      if (!stuck && !FINAL.includes(row.state)) {
         const fails = broken.has(judgedOf(row.input));
         db.prepare(
           "UPDATE tasks SET state = ?, cost_usd = ?, result = ? WHERE id = ?",
@@ -706,5 +710,75 @@ describe("a judge task that ended with no row", () => {
       { id: expect.stringMatching(/^er_week_/), verdict: "pass" },
     ]);
     expect(made).toEqual(["a"]);
+  });
+});
+
+/**
+ * Two calls wait on one judge task, which stays open past its time. Answers
+ * what ends the wait of the maker (0) or of the other (1) and awaits that call.
+ */
+async function waitPastTheTimeout(
+  maker: () => Promise<unknown>,
+  other: () => Promise<unknown>,
+) {
+  const calls = [await startHeld(maker), await startHeld(other)];
+  hold = false;
+  stuck = true;
+  clock.time += DEFAULT_JUDGE_TIMEOUT_MS;
+  return async (i: 0 | 1) => {
+    held[i]?.();
+    await calls[i]?.done;
+  };
+}
+
+describe("a judge task that times out with two callers waiting", () => {
+  const oneRow = [
+    {
+      task_id: "a",
+      verdict: "unknown",
+      reason: expect.stringMatching(/^judge task t_judge_/),
+    },
+  ];
+
+  it("gets exactly one row when the weekly wait ends before a hand sample's", async () => {
+    seed("a");
+    const release = await waitPastTheTimeout(
+      server().tick,
+      server("hand").hand,
+    );
+    await release(0);
+    await release(1);
+    expect(made).toEqual(["a"]);
+    expect(rows()).toMatchObject(oneRow);
+  });
+
+  it("gets exactly one row when a hand sample's wait ends before the weekly one", async () => {
+    seed("a");
+    const release = await waitPastTheTimeout(
+      server().tick,
+      server("hand").hand,
+    );
+    await release(1);
+    await release(0);
+    expect(made).toEqual(["a"]);
+    expect(rows()).toMatchObject(oneRow);
+  });
+
+  it("counts as one try when two hand samples each wrote their row", async () => {
+    seed("a");
+    const release = await waitPastTheTimeout(
+      server("hand").hand,
+      server("hand2").hand,
+    );
+    await release(0);
+    await release(1);
+    expect(made).toEqual(["a"]);
+    expect(rows()).toHaveLength(2);
+
+    stuck = false;
+    broken.add("a");
+    await ticks(6);
+    expect(made).toEqual(["a", "a", "a"]);
+    expect(week()).toMatchObject({ failed: 1 });
   });
 });

@@ -32,6 +32,15 @@ export const leftToItsMaker = (
   heldBy.requestedBy !== WEEKLY_REQUESTER &&
   (heldBy.endedAt === null || now - Date.parse(heldBy.endedAt) < OWN_ROW_MS);
 
+/**
+ * What a reason is compared by. A failed judge task's is the task it names,
+ * without the state: two calls that waited on it may have seen two states.
+ */
+const answerOf = (reason: string | null): string | null =>
+  reason?.startsWith(`${JUDGE_TASK_FAILED} `)
+    ? reason.slice(0, reason.lastIndexOf(" "))
+    : reason;
+
 /** Whether `rows` already hold this very answer on the task. */
 export const holdsGrade = (
   rows: readonly RealJudgeRow[],
@@ -43,7 +52,7 @@ export const holdsGrade = (
       r.taskId === taskId &&
       r.grader === grade.grader &&
       r.verdict === grade.verdict &&
-      r.reason === grade.reason,
+      answerOf(r.reason) === answerOf(grade.reason),
   );
 
 /** An ISO week named by its Monday, its bounds and when the next judging starts. */
@@ -131,7 +140,7 @@ export function weekItems(
     // reason names the task. A task that was never made has no name.
     const tries = new Set(
       failures.map((r, i) =>
-        r.reason?.startsWith(`${JUDGE_TASK_FAILED} `) ? r.reason : i,
+        r.reason?.startsWith(`${JUDGE_TASK_FAILED} `) ? answerOf(r.reason) : i,
       ),
     ).size;
     const answered =
