@@ -189,6 +189,7 @@ With `asks: caller`, the default, they ask the caller of the owner's task when t
 ## Revising
 
 - A new version needs a reason and passes all checks. A parameter without a value takes the one given for it, or its default, also when the revision only makes it required.
+- A revision keeps the versions of nested shapes. A nested node that the run already had, with the same `shape`, keeps the version the run uses, with everything nested below it; a node that is new, or names another shape, takes the latest. The graph is checked against the kept versions. A run holds one version for each name in a graph, so a new node that names a shape a kept node already uses gets the kept version. This holds for the owner, the human and a nested run alike.
 - Nodes that ran, are running or have an arrival keep their id, kind and agent. An active node also keeps the outcomes and outputs it was told of, and its `for_each`. The start stays. An end that was reached keeps its name and result.
 - An agent cannot raise `max_times`, `max_runs` or `max_executions`; the human can. It may draw a new loop, so a limit can be got round by removing and drawing again; the caps on executions and revisions are what bounds the whole run. Leaving out the `max_runs` of a node that no loop enters any more raises nothing.
 - Counts stay. They belong to `from`, `to` and `on`, so an edge that is removed and drawn again goes on counting where it was.

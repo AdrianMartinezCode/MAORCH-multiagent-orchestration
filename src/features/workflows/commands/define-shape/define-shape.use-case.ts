@@ -39,7 +39,7 @@ export class DefineShapeUseCase implements DefineShapePort {
   }
 
   private define(command: DefineShapeCommand): Shape {
-    const { by, content, lifetime, scope, dryRun } = command;
+    const { by, content, lifetime, scope, dryRun, held } = command;
     const read = this.json.read(content);
     const draft = "draft" in read ? read.draft : undefined;
     const texts = "draft" in read ? read.draft : read.texts;
@@ -81,7 +81,14 @@ export class DefineShapeUseCase implements DefineShapePort {
     const checked =
       draft && candidate
         ? this.check.execute(
-            new CheckShapeQuery(actor, candidate, by.workspace),
+            new CheckShapeQuery(
+              actor,
+              candidate,
+              by.workspace,
+              undefined,
+              false,
+              held,
+            ),
           )
         : { problems: [], nested: [] };
     problems.push(...checked.problems);

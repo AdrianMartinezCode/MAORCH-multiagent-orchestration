@@ -33,6 +33,7 @@ import {
   chooseAgents,
   everyNested,
   fixedShapes,
+  keptNested,
   knownShapes,
   type NestedShape,
   nestedShapes,
@@ -203,7 +204,7 @@ export class ReviseRunUseCase implements ReviseRunPort {
             versions: stored,
             problems: [],
           }
-        : this.drawn(run, change.graph, actor, owner);
+        : this.drawn(run, change.graph, actor, owner, old);
     const { graph, nested } = drawn;
     if (!graph) {
       return { run, actor, ...drawn, old, added: [], targets: new Map() };
@@ -232,7 +233,9 @@ export class ReviseRunUseCase implements ReviseRunPort {
     given: Readonly<Record<string, unknown>>,
     actor: ShapeActor,
     owner: OwnerTask,
+    old: readonly NestedShape[],
   ): Pick<Prepared, "graph" | "drafted" | "nested" | "versions" | "problems"> {
+    const before = { graph: run.state.graph, nested: old };
     const none = { nested: [], versions: {} };
     const shape = this.readable(run.shape.id, run.shape.version);
     if (!shape) {
@@ -251,6 +254,9 @@ export class ReviseRunUseCase implements ReviseRunPort {
     let drafted: Shape | undefined;
     let graph: Graph | undefined;
     let problems: readonly GraphProblem[] = [];
+    const read = this.json.read(content);
+    const stays =
+      "draft" in read ? keptNested(before, read.draft.graph, []) : [];
     try {
       drafted = this.draft.execute(
         new DefineShapeCommand(
@@ -261,6 +267,10 @@ export class ReviseRunUseCase implements ReviseRunPort {
             workspace: owner.workspace,
           },
           content,
+          "ephemeral",
+          undefined,
+          false,
+          everyNested(stays).map((n) => n.shape),
         ),
       );
       graph = drafted.graph;
@@ -268,15 +278,16 @@ export class ReviseRunUseCase implements ReviseRunPort {
       if (!(e instanceof ShapeRefusedError)) throw e;
       // The rest is still checked, as far as the graph can be read.
       problems = e.problems;
-      const read = this.json.read(content);
       if ("draft" in read) graph = read.draft.graph;
     }
     if (!graph) return { ...none, problems };
     const chosen = chooseAgents(graph, keptChoices(run.state.graph, graph));
     const visible = this.shapes.list().filter((s) => !seeProblem(s, actor));
     const holder = drafted ?? shape;
-    const nested = nestedShapes(chosen.graph, holder, visible, (id) =>
-      this.readable(id),
+    const nested = keptNested(
+      before,
+      chosen.graph,
+      nestedShapes(chosen.graph, holder, visible, (id) => this.readable(id)),
     );
     return {
       graph: chosen.graph,
