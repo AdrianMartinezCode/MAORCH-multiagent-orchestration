@@ -43,7 +43,7 @@ New adapters, each in its own folder, named by technology and port: `PostgresWor
 | 4f SQS | New `src/adapters/out/sqs/`, `test/stacks/sqs-wake-up.stack.ts`, `test/sqs-client.test.ts` (part of `pnpm test`) | 4b, beside the other adapters |
 | 4g Report | New `docs/plan/infrastructure/slice-report.md` | All |
 
-`*.stack.ts` is not matched by the `include` of `vitest.config.ts`, so `pnpm check` never needs Docker. `pnpm test:stacks` needs the products of E2 running; the `builder` agent may not run `docker`, so a person or the outside session starts them.
+`*.stack.ts` is not matched by the `include` of `vitest.config.ts`, so `pnpm check` never needs Docker. `pnpm test:stacks` needs the products of E2 running. The `builder` agent cannot run `docker`, so the outside session does the Docker runs: it starts the services and runs these tests.
 
 Check the current package names and the product docs before coding: nothing here was tried.
 
