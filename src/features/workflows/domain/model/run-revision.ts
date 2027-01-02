@@ -127,8 +127,20 @@ function keptMarks(run: WorkflowRun, graph: Graph): readonly Mark[] {
     if (!forwardReach(graph, from).has(at)) return false;
     if (via === at) return true;
     if (joinsAll(graph, at) && !joinsAll(run.graph, at)) return false;
-    return !edgesKept(run, from).some((e) => leadsTo(graph, e.to, at));
+    // The edge into `via` is the one whose work was lost.
+    return !edgesKept(run, from, via).some((e) => leadsTo(graph, e.to, at));
   });
+}
+
+/** The defaults of the parameters that `graph` adds to the ones of `old`. */
+function addedDefaults(old: Graph, graph: Graph): RunValues {
+  return Object.fromEntries(
+    (graph.parameters ?? []).flatMap((p) =>
+      p.default === undefined || parameterOf(old, p.name)
+        ? []
+        : [[p.name, p.default] as const],
+    ),
+  );
 }
 
 /**
@@ -152,7 +164,11 @@ export function reviseRun(
     run: {
       ...run,
       graph,
-      parameters: { ...run.parameters, ...values },
+      parameters: {
+        ...addedDefaults(run.graph, graph),
+        ...run.parameters,
+        ...values,
+      },
       revision: run.revision + 1,
       marks: keptMarks(run, graph),
     },

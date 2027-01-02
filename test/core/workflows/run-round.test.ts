@@ -12,10 +12,12 @@ import {
 } from "../../../src/features/workflows/domain/model/run-finish.ts";
 import { decideNode } from "../../../src/features/workflows/domain/model/run-hold.ts";
 import { runResult } from "../../../src/features/workflows/domain/model/run-result.ts";
+import { reviseRun } from "../../../src/features/workflows/domain/model/run-revision.ts";
 import {
   startDue,
   startRun,
 } from "../../../src/features/workflows/domain/model/run-start.ts";
+import { known } from "./support/graphs.ts";
 
 function edge(from: string, to: string, on = "done"): GraphEdge {
   return { from, to, on };
@@ -205,8 +207,8 @@ describe("work lost further back than the rejected node", () => {
   );
 
   /** Up to the second execution of `a`, after `n` rejected the first round. */
-  const rejectedByN = (): WorkflowRun => {
-    let run = done(done(done(begin(twoSteps), "s"), "p"), "r");
+  const rejectedByN = (g: Graph = twoSteps): WorkflowRun => {
+    let run = done(done(done(begin(g), "s"), "p"), "r");
     run = done(done(run, "a", "pass"), "e");
     return done(done(run, "n", "fail"), "c", "fail");
   };
@@ -226,6 +228,34 @@ describe("work lost further back than the rejected node", () => {
     expect(ran(run, "t")).toBe(0);
     expect(run.dropped.map((d) => d.at)).toEqual(["t"]);
     expect(runResult(run)).toBe("stopped");
+  });
+
+  /** `twoSteps` as a revision accepts it: only outcomes that have an edge. */
+  const checkedTwoSteps: Graph = {
+    ...twoSteps,
+    nodes: twoSteps.nodes.map((n) => {
+      if (n.kind === "end") return n;
+      const own = twoSteps.edges.filter((e) => e.from === n.id);
+      return { ...n, outcomes: [...new Set(own.map((e) => e.on))] };
+    }),
+    edges: [...twoSteps.edges, edge("c", "ok", "exhausted")],
+  };
+
+  it("still drops the join after a revision that changes nothing", () => {
+    const run = rejectedByN(checkedTwoSteps);
+    const revised = reviseRun(run, run.graph, {
+      by: "agent",
+      reason: "the same again",
+      known,
+    });
+    if ("problems" in revised) {
+      throw new Error(`refused: ${JSON.stringify(revised.problems)}`);
+    }
+
+    const after = done(revised.run, "a", "fail");
+
+    expect(ran(after, "t")).toBe(0);
+    expect(after.dropped.map((d) => d.at)).toEqual(["t"]);
   });
 
   /** As `twoSteps`, but `e` forks into `n1` and `n2`, which both may reject. */
