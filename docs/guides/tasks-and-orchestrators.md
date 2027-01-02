@@ -9,7 +9,7 @@ A **task** is a piece of work handed to one agent, with a state, a stored event 
 | `list_agents` | Agents and teams, and which accept tasks from this caller. |
 | `create_task(agent, input, workspace?)` | Start a task. It runs as messages in its own thread `task:<id>`. |
 | `list_tasks(open_only?)` | Your tasks and every task below them (subtasks agents created for your tasks), open ones by default. |
-| `get_task` | Current state and result, its subtasks, its last events. |
+| `get_task` | Current state and result, its subtasks, its last events, and under `pending_questions` the whole text of what its agent asks the human (a notice cuts it to 200 characters). |
 | `watch_task` | Wait for the next milestones (working, subagent started or done, input required, completed, failed). |
 | `reply_task` | Answer a task that asked for input: yours, or one below yours. |
 | `cancel_task` | Stop it, and every task below it. |
