@@ -44,14 +44,14 @@ export async function taskDeps({
   entities: ReturnType<typeof entitiesOf>;
 }): Promise<StartedTasks> {
   const { agentsDir } = entities;
-  const { serverRoot } = entities.projectRoot;
+  const { definitionsDir } = entities.projectRoot;
   // Throws on an unreadable registry: no task starts without its plugins' rules.
   const plugins = entities.listLoadableRoots.execute(
     new ListLoadableRootsQuery(),
   );
   const { gate } = prologDeps({
     engine: await PrologEngine.start(),
-    rulesDir: join(serverRoot, "rules"),
+    rulesDir: join(definitionsDir, "rules"),
     agentsDir,
     plugins,
     granted: (agent, key) => store.approvals.grantFor(agent, key) !== null,
