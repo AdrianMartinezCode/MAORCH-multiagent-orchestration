@@ -7,6 +7,7 @@ import type { UnitOfWork } from "../../../../core/shared/unit-of-work.ts";
 import { Task } from "../../../../core/task/domain/model/task.ts";
 import { ShapeRefusedError } from "../../domain/errors/shape-refused.error.ts";
 import { UnreadableShapeError } from "../../domain/errors/unreadable-shape.error.ts";
+import { settle } from "../../domain/model/engine-settle.ts";
 import { GRAPH_CAPS, type Graph } from "../../domain/model/graph.ts";
 import type { GraphProblem } from "../../domain/model/graph-check-problem.ts";
 import {
@@ -50,6 +51,7 @@ import type {
   OwnerTaskReader,
 } from "../../ports/out/owner-task.reader.ts";
 import type { RunRepository } from "../../ports/out/run.repository.ts";
+import type { RunStepGateway } from "../../ports/out/run-step.gateway.ts";
 import type { ShapeRepository } from "../../ports/out/shape.repository.ts";
 import type { ShapeJsonGateway } from "../../ports/out/shape-json.gateway.ts";
 import { CheckShapeQuery } from "../../queries/check-shape/check-shape.query.ts";
@@ -81,6 +83,10 @@ const refused = (problems: readonly GraphProblem[]): StartAnswer => ({
   kind: "refused",
   problems,
 });
+
+type Opening = NonNullable<
+  Extract<StartAnswer, { kind: "started" }>["opening"]
+>;
 
 const ADVICE =
   "A run belongs to an agent in a task; create a task and start it from there.";
@@ -116,8 +122,9 @@ export class StartRunUseCase implements StartRunPort, StartServerRunPort {
   constructor(
     private readonly runs: Pick<
       RunRepository,
-      "open" | "ofOwnerTask" | "attempts"
+      "open" | "ofOwnerTask" | "attempts" | "changeAttempt"
     >,
+    private readonly steps: RunStepGateway,
     private readonly shapes: Pick<ShapeRepository, "list" | "get" | "add">,
     private readonly json: ShapeJsonGateway,
     /** `define-shape` over a store that keeps nothing. */
@@ -195,7 +202,34 @@ export class StartRunUseCase implements StartRunPort, StartServerRunPort {
         problem: `\`${owner.agent}\` is offered no tools, so it could not end a step.`,
       });
     }
-    return this.store(command, actor, { ...checked, problems }, SERVER);
+    const answer = this.store(command, actor, { ...checked, problems }, SERVER);
+    return answer.kind === "started"
+      ? { ...answer, ...this.firstStep(answer.run.id) }
+      : answer;
+  }
+
+  /**
+   * The engine's first pass, holding back the message of the owner's step: the
+   * task that the server made gets it in its first message, so one turn does.
+   */
+  private firstStep(runId: string) {
+    let found: { opening: Opening } | undefined;
+    this.steps.transact((announcements) => {
+      const view = this.steps.read(runId);
+      if (!view) return;
+      const plan = settle(view);
+      const step = plan.effects.find((e) => e.kind === "step");
+      const effects = plan.effects.filter((e) => e !== step);
+      this.steps.write(view, { ...plan, effects }, announcements);
+      if (step?.kind !== "step") return;
+      const delivered = (id: string) =>
+        this.runs.changeAttempt({
+          ...step.attempt,
+          by: { kind: "message", id },
+        });
+      found = { opening: { body: step.body, delivered } };
+    });
+    return found;
   }
 
   private async startAsked(command: StartRunCommand): Promise<StartAnswer> {

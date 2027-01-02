@@ -250,6 +250,7 @@ export function runWorld() {
       ),
     start: new StartRunUseCase(
       runs,
+      steps,
       shapes,
       json,
       draft,

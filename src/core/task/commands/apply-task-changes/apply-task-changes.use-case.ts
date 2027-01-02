@@ -92,18 +92,19 @@ export class ApplyTaskChangesUseCase implements ApplyTaskChangesPort {
         );
         this.tasks.add(task);
         this.tasks.append(task.id, "task.state", { state: task.state });
-        push(
-          this.send({
-            thread: task.thread,
-            from: op.requestedBy,
-            to: op.agent,
-            kind: "task",
-            ...(op.cause && { cause: op.cause }),
-            ...(op.team && { team: op.team }),
-            body: taskBody(task),
-            hops: 0,
-          }),
-        );
+        const opening = op.opening?.();
+        const message = this.send({
+          thread: task.thread,
+          from: op.requestedBy,
+          to: op.agent,
+          kind: "task",
+          ...(op.cause && { cause: op.cause }),
+          ...(op.team && { team: op.team }),
+          body: opening?.body ?? taskBody(task),
+          hops: 0,
+        });
+        if (message) opening?.sent(message.id);
+        push(message);
       } else if (op.op === "taint") {
         const task = this.tasks.get(op.taskId);
         if (task) this.tasks.save({ ...task, tainted: true });

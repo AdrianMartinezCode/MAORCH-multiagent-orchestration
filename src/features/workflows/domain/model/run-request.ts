@@ -85,7 +85,18 @@ export type ReviseAnswer =
   | { readonly kind: "checked"; readonly seen: RevisionSeen };
 
 export type StartAnswer =
-  | { readonly kind: "started"; readonly run: StoredRun }
+  | {
+      readonly kind: "started";
+      readonly run: StoredRun;
+      /**
+       * A start of the server: the first step, which no message carries yet.
+       * Whoever words it records the message that does.
+       */
+      readonly opening?: {
+        readonly body: string;
+        delivered(messageId: string): void;
+      };
+    }
   /** Every problem at once. Nothing was stored. */
   | { readonly kind: "refused"; readonly problems: readonly GraphProblem[] }
   /** Nothing was stored: start again with the approval. */
