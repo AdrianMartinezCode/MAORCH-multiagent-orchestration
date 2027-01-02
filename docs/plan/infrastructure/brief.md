@@ -1,5 +1,7 @@
 # Brief: one core, two stacks
 
+Where this brief differs from [ADR 0223](../../decisions/0223-one-core-two-stacks.md) or the epic plans, they replace it.
+
 What the human decided about running MAORCH in containers and scaling it, and what is still open. This is the input of the ADR and the epic plans. The picture is [alternatives.html](../../research/infrastructure/alternatives.html). Where they differ, this file wins.
 
 Nothing here is built. Statements about outside products were read in their docs or in articles, not tried.
