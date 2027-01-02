@@ -89,6 +89,10 @@ Decided on 2026-12-19 ([ADR 0162](docs/decisions/0162-evals.md), [plan](docs/pla
 
 [ADR 0221](docs/decisions/0221-workflow-graphs.md) ([plan](docs/plan/workflow-graphs/README.md), [exact rules](docs/plan/workflow-graphs/semantics.md)): a workflow becomes a graph with a start, ends and bounded loops, stored as a versioned shape that agents can define, reuse and run. Shapes are ephemeral by default and persistent on request, and no version is ever deleted. The domain, the store, the engine, the `workflow` tool and the default shapes are in `src/features/workflows/`; the tool is offered to no agent yet, and no shape has run with a real model. Today's folders of markdown (ADR 0108, 0119, 0120) stay in use until the cutover (W7).
 
+## One core, two stacks (proposed)
+
+[ADR 0225](docs/decisions/0225-one-core-two-stacks.md) ([plan](docs/plan/infrastructure/README.md), [brief](docs/plan/infrastructure/brief.md)): the core will call ports, and one file per stack will pick the adapters, for an open stack (Postgres, NATS, Garage, Docker) and an AWS one (DynamoDB, SQS, S3, run only through local emulators, never on real AWS), in epics E1 to E12 (E10 dropped). Nothing is built, the ADR is not accepted, and SQLite stays the only stack. Work on the engine and the store waits for the workflow graphs cutover (W7).
+
 ## Antigravity agents (built)
 
 [ADR 0181](docs/decisions/0181-antigravity-cli-runner.md) ([spec](docs/plan/antigravity-cli/spec.md), [guide](docs/guides/antigravity-agents.md), [research](docs/research/antigravity-cli/README.md)): `runner: antigravity-cli` runs Google's `agy` in a worktree behind the same gate and fails closed. Five real turns passed on 2026-12-24 (`agy` 1.6.4: a commit and a message, a resumed conversation, forbidden actions denied, a web search, the agentbus tools); signed-out and quota output are tested only against a fake. Each turn's run files are in a private `agentbus-agy-*` temp folder that no path or command may name, which guards against accidents, not against an agent allowed to read the whole disk (same OS user). It accepts that one write may land if the hook dies, and it reports no cost. No agent uses it.
