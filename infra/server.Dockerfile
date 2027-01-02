@@ -15,7 +15,8 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends ca-certificates git \
  && rm -rf /var/lib/apt/lists/*
 RUN npm install -g "pnpm@${PNPM_VERSION}" "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}" \
- && claude --version
+ && claude --version \
+ && npm cache clean --force
 
 # The base image has a user `node`: give it the ids asked for (-o accepts an id
 # already in use). The two folders under it and /app/data become volumes.
@@ -31,7 +32,8 @@ USER node
 # command fails the build if that stops being true.
 COPY --chown=node:node package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile \
- && node -e "require('better-sqlite3')(':memory:').close()"
+ && node -e "require('better-sqlite3')(':memory:').close()" \
+ && rm -rf /home/node/.cache
 
 COPY --chown=node:node . .
 RUN pnpm build:web
