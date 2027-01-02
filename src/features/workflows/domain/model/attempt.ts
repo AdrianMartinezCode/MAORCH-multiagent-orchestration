@@ -40,7 +40,14 @@ export type Attempt = AttemptKey & {
   readonly endedAt?: string;
   /** Whether the owner was told what needs it. */
   readonly told: boolean;
+  /** The agent of the node was asked for its missing `finish_node`. */
   readonly reminded: boolean;
+  /** The owner was reminded that this waits for it. */
+  readonly ownerReminded?: true;
+  /** The gate rule that wants an approval for this step. */
+  readonly askedRule?: string;
+  /** The approval for `askedRule` was given; it holds for this one task. */
+  readonly approved?: true;
 };
 
 /**

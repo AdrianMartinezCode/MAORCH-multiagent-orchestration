@@ -77,6 +77,9 @@ type AttemptRow = {
   ended_at: string | null;
   told: number;
   reminded: number;
+  owner_reminded: number;
+  asked_rule: string | null;
+  approved: number;
 };
 
 const COLUMNS = `id, owner_agent, owner_task, shape_id, shape_version, made,
@@ -200,6 +203,9 @@ function toAttempt(row: AttemptRow): Attempt {
     ...(row.ended_at === null ? {} : { endedAt: row.ended_at }),
     told: row.told === 1,
     reminded: row.reminded === 1,
+    ...(row.owner_reminded === 1 ? { ownerReminded: true as const } : {}),
+    ...(row.asked_rule === null ? {} : { askedRule: row.asked_rule }),
+    ...(row.approved === 1 ? { approved: true as const } : {}),
   };
 }
 
@@ -225,6 +231,9 @@ function attemptValues(a: Attempt) {
     a.endedAt ?? null,
     a.told ? 1 : 0,
     a.reminded ? 1 : 0,
+    a.ownerReminded ? 1 : 0,
+    a.askedRule ?? null,
+    a.approved ? 1 : 0,
   ];
 }
 
@@ -345,8 +354,9 @@ export class SqliteRunRepository implements RunRepository {
           `INSERT INTO workflow_run_attempts (run_id, node, execution, item,
              try, state, reason, task_id, nested_run_id, question_id,
              message_id, outcome, outputs, error, cost_usd, started_at,
-             ended_at, told, reminded)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+             ended_at, told, reminded, owner_reminded, asked_rule, approved)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+             ?, ?, ?)`,
         )
         .run(...keyValues(attempt), ...attemptValues(attempt)),
     );
@@ -360,7 +370,8 @@ export class SqliteRunRepository implements RunRepository {
           `UPDATE workflow_run_attempts SET state = ?, reason = ?, task_id = ?,
              nested_run_id = ?, question_id = ?, message_id = ?, outcome = ?,
              outputs = ?, error = ?, cost_usd = ?, started_at = ?,
-             ended_at = ?, told = ?, reminded = ?
+             ended_at = ?, told = ?, reminded = ?, owner_reminded = ?,
+             asked_rule = ?, approved = ?
            WHERE run_id = ? AND node = ? AND execution = ? AND item IS ?
              AND try = ?`,
         )

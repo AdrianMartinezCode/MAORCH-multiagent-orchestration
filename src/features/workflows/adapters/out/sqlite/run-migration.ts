@@ -76,6 +76,9 @@ CREATE TABLE IF NOT EXISTS workflow_run_attempts (
   ended_at      TEXT,
   told          INTEGER NOT NULL CHECK (told IN (0, 1)),
   reminded      INTEGER NOT NULL CHECK (reminded IN (0, 1)),
+  owner_reminded INTEGER NOT NULL CHECK (owner_reminded IN (0, 1)),
+  asked_rule    TEXT,
+  approved      INTEGER NOT NULL CHECK (approved IN (0, 1)),
   CHECK ((task_id IS NOT NULL) + (nested_run_id IS NOT NULL)
        + (question_id IS NOT NULL) + (message_id IS NOT NULL) <= 1)
 );
