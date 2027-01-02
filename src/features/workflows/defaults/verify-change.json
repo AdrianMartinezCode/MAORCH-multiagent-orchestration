@@ -110,7 +110,8 @@
           { "name": "branch", "node": "make", "output": "branch" },
           { "name": "done", "node": "make", "output": "done" },
           { "name": "evidence", "node": "make", "output": "evidence" },
-          { "name": "review", "node": "review", "output": "results" }
+          { "name": "review", "node": "review", "output": "results" },
+          { "name": "left_out", "node": "review", "output": "left_out" }
         ]
       },
       {
@@ -130,6 +131,12 @@
             "name": "review",
             "node": "review",
             "output": "results",
+            "optional": true
+          },
+          {
+            "name": "left_out",
+            "node": "review",
+            "output": "left_out",
             "optional": true
           },
           { "name": "decision", "node": "decide", "output": "text" }
@@ -152,6 +159,12 @@
             "name": "review",
             "node": "review",
             "output": "results",
+            "optional": true
+          },
+          {
+            "name": "left_out",
+            "node": "review",
+            "output": "left_out",
             "optional": true
           },
           { "name": "decision", "node": "decide", "output": "text" }

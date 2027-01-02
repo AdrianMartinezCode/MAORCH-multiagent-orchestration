@@ -127,7 +127,8 @@
           { "name": "spec", "node": "spec", "output": "summary" },
           { "name": "done", "node": "build", "output": "done" },
           { "name": "evidence", "node": "build", "output": "evidence" },
-          { "name": "review", "node": "review", "output": "results" }
+          { "name": "review", "node": "review", "output": "results" },
+          { "name": "left_out", "node": "review", "output": "left_out" }
         ]
       },
       {
@@ -146,7 +147,8 @@
           { "name": "spec", "node": "spec", "output": "summary" },
           { "name": "done", "node": "build", "output": "done" },
           { "name": "evidence", "node": "build", "output": "evidence" },
-          { "name": "review", "node": "review", "output": "results" }
+          { "name": "review", "node": "review", "output": "results" },
+          { "name": "left_out", "node": "review", "output": "left_out" }
         ]
       },
       {
