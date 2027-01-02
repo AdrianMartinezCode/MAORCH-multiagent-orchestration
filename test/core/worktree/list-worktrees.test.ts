@@ -8,8 +8,8 @@ import type { CheckKeptAfterTimeoutPort } from "../../../src/core/worktree/ports
 import type { WorktreeReader } from "../../../src/core/worktree/ports/out/worktree.reader.ts";
 import { ListWorktreesQuery } from "../../../src/core/worktree/queries/list-worktrees/list-worktrees.query.ts";
 import { ListWorktreesUseCase } from "../../../src/core/worktree/queries/list-worktrees/list-worktrees.use-case.ts";
-import { anAgentSpec } from "../fakes/an-agent-spec.ts";
 import { aMessage } from "../fakes/a-message.ts";
+import { anAgentSpec } from "../fakes/an-agent-spec.ts";
 
 const folder = (agent: string, thread = "t1"): WorktreeFolder => ({
   agent,
@@ -20,9 +20,7 @@ const folder = (agent: string, thread = "t1"): WorktreeFolder => ({
 });
 
 class FakeWorktrees implements WorktreeReader {
-  constructor(
-    private readonly folders = [folder("coder"), folder("writer")],
-  ) {}
+  constructor(private readonly folders = [folder("coder"), folder("writer")]) {}
   instances() {
     return this.folders;
   }
@@ -215,9 +213,7 @@ describe("the instances chosen", () => {
 
     const { instances, total } = await list();
 
-    expect(instances.map((w) => w.thread)).toEqual(
-      many.slice(5).toReversed(),
-    );
+    expect(instances.map((w) => w.thread)).toEqual(many.slice(5).toReversed());
     expect(total).toBe(25);
   });
 

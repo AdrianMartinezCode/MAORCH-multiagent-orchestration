@@ -109,8 +109,7 @@ export class ListWorktreesUseCase implements ListWorktreesPort {
       pending: mine.filter((m) => isActiveStatus(m.status)).length,
       running: mine.some((m) => m.status === "claimed"),
       lastMessageAt: messages.reduce<string | null>(
-        (last, m) =>
-          last === null || m.createdAt > last ? m.createdAt : last,
+        (last, m) => (last === null || m.createdAt > last ? m.createdAt : last),
         null,
       ),
     };
