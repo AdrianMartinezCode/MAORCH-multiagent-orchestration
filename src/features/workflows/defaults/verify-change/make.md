@@ -7,7 +7,7 @@ It must meet these criteria:
 {{criteria}}
 
 - When the input `make.branch` has no value, this is the first round: write the tests first, then the change, and commit on a new branch of your own.
-- When it has one, continue that branch and fix only the blocking findings: those in the inputs `run_checks.findings` and `review.results`. The review's are from its last time, which may be before the last checks: fix what still holds. Do not weaken, skip or delete a test to make it pass.
+- When it has one, continue that branch and fix only the blocking findings: those in the inputs `run_checks.findings` and `review.results`. The review's are from its last time, which may be before the last checks: fix what still holds. When the input `unchecked.note` has a value, a check that could not run was made another way: fix also what it says failed. Do not weaken, skip or delete a test to make it pass.
 
 Do not merge or push.
 

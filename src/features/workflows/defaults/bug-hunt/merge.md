@@ -6,11 +6,13 @@ Merge the fixed packages that passed, and return the packages that can start now
 - `returned`, or a package in `packages.failed_items`: read its commits (`git log <start>..<branch>`). Complete: send it again as it is only if the limits allow. Partial: send only the missing bugs, once. Nothing: one try with half of it, then leave the bugs open. A bug a builder could not reproduce is `returned`.
 - A hook that refused a commit for a test that already failed: if a picked bug is why it fails, send that one first and alone, on a new branch name. Otherwise no fix can be committed: send no more packages, mark the bugs `returned`, and note the hook, the test and the worktrees with uncommitted changes.
 
-Mark each bug `fixed`, `parked` or `returned` in `bugs.md`; keep minor review findings and `stricter` offers for the report.
+Mark each bug `fixed`, `parked` or `returned` in `bugs.md`; keep minor review findings, `stricter` offers and what an item's `unchecked` says was not checked for the report.
 
 **Next packages.** Group the `picked` bugs that are not yet sent into packages of 3 or 4 bugs that share files, at most 4 packages in the whole hunt. Packages that share no files start from the base commit (input `scope.base`) and may run side by side. Packages that share files run in order: the next one starts from your own branch after the one before is merged. You give out decision record numbers, so two branches never take the same one. Recordings and documents of a big change are a package of their own. Return at most 2.
 
 Each package is one item: `{bugs, branch, start, decision_number}`. `bugs` is the text of each bug's whole block in `bugs.md`, with every trigger, its verdict line and its proof; the builder sees nothing else of it. `branch` is a new branch name, `start` the commit or branch to start from.
+
+A list may not pass 16 KB. When `packages` or `ui_checks` would, write the bugs of its largest item into a file in the hunt's folder, and put as that item's `bugs` only `the file <absolute path> holds them`.
 
 Outcome `next` with packages. Outcome `done` when there are no more to send and something is merged; `nothing_merged` when there are no more and nothing is merged. Then `packages` is empty.
 

@@ -14,4 +14,6 @@ Send each the claim and the trigger, never the crawler's reasoning, confidence o
 - `prove` and `judge`: `{findings}`, each with id, place, trigger, what happens and what should happen;
 - `judge_pages`: `{findings, open, commands}`, where `open` is the URL, or `dev` or `start`.
 
+A list may not pass 16 KB. When one would, write the findings of its largest items into files in the hunt's folder, and put in their place `the file <absolute path> holds them`.
+
 Outcome `sorted`, also when nothing was found: the lists are then empty.

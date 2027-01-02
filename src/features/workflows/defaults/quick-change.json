@@ -25,7 +25,8 @@
         "type": "list",
         "description": "One focus per review, at most 2. Give 2 for a risky change: secrets or permissions, deleting or publishing data, the gate's rules, database schema changes, concurrency in the queue or the dispatcher.",
         "required": false,
-        "default": ["correctness against what was asked"]
+        "default": ["correctness against what was asked"],
+        "min_items": 1
       }
     ],
     "nodes": [
@@ -97,6 +98,18 @@
           },
           { "name": "done", "node": "build", "output": "done" },
           { "name": "evidence", "node": "build", "output": "evidence" },
+          {
+            "name": "fix_done",
+            "node": "fix",
+            "output": "done",
+            "optional": true
+          },
+          {
+            "name": "fix_evidence",
+            "node": "fix",
+            "output": "evidence",
+            "optional": true
+          },
           { "name": "review", "node": "review", "output": "results" },
           { "name": "left_out", "node": "review", "output": "left_out" }
         ]
@@ -116,6 +129,18 @@
           },
           { "name": "done", "node": "build", "output": "done" },
           { "name": "evidence", "node": "build", "output": "evidence" },
+          {
+            "name": "fix_done",
+            "node": "fix",
+            "output": "done",
+            "optional": true
+          },
+          {
+            "name": "fix_evidence",
+            "node": "fix",
+            "output": "evidence",
+            "optional": true
+          },
           { "name": "review", "node": "review", "output": "results" },
           { "name": "left_out", "node": "review", "output": "left_out" }
         ]

@@ -33,18 +33,30 @@
         "agent": "ux-evaluator",
         "instructions": { "$file": "step-ui-check/ui-check.md" },
         "outcomes": ["pass", "findings"],
-        "outputs": [{ "name": "findings", "type": "list" }],
+        "outputs": [
+          { "name": "findings", "type": "list" },
+          { "name": "looked_at", "type": "text" }
+        ],
         "retry": 1,
         "tags": ["checks"]
       },
-      { "id": "passed", "kind": "end", "name": "passed", "result": "success" },
+      {
+        "id": "passed",
+        "kind": "end",
+        "name": "passed",
+        "result": "success",
+        "outputs": [
+          { "name": "looked_at", "node": "ui_check", "output": "looked_at" }
+        ]
+      },
       {
         "id": "findings",
         "kind": "end",
         "name": "findings",
         "result": "stopped",
         "outputs": [
-          { "name": "findings", "node": "ui_check", "output": "findings" }
+          { "name": "findings", "node": "ui_check", "output": "findings" },
+          { "name": "looked_at", "node": "ui_check", "output": "looked_at" }
         ]
       }
     ],

@@ -4,7 +4,7 @@
     "title": "Hunt the bugs of a repo, and fix the picked ones",
     "description": "Maps the repo, crawls its areas twice at most, proves and judges what was found, ranks it, and when asked fixes the picked bugs in packages on one local branch, checks it and reports. Nothing is pushed or merged into the target's branches. Start it as the bughunt lead: the crawler takes tasks from no other agent.",
     "when_to_use": "The bugs of a git repo, or of a part of it, are wanted as a validated and ranked list, with the picked ones fixed if asked.",
-    "not_for": "One bug already known (use quick-change). The review of a diff or a branch (use verify-change). A folder that is not a git repo with a commit, features, style or test coverage work.",
+    "not_for": "One bug already known (use quick-change). The review of a diff or a branch (use step-review). A folder that is not a git repo with a commit, features, style or test coverage work.",
     "start": "scope",
     "limits": { "budget_usd": 45 },
     "parameters": [
@@ -356,7 +356,10 @@
           { "name": "review", "type": "list" },
           { "name": "stricter", "type": "text" },
           { "name": "repair_stricter", "type": "text" },
-          { "name": "check", "type": "list" }
+          { "name": "check", "type": "list" },
+          { "name": "evidence", "type": "text" },
+          { "name": "repair_evidence", "type": "text" },
+          { "name": "unchecked", "type": "text" }
         ],
         "for_each": {
           "over": { "node": "merge", "output": "packages" },

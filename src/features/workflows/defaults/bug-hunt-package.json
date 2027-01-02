@@ -73,7 +73,10 @@
         "kind": "agent",
         "agent": "reviewer",
         "instructions": { "$file": "bug-hunt-package/review.md" },
-        "inputs": [{ "node": "fix", "output": "branch" }],
+        "inputs": [
+          { "node": "fix", "output": "branch" },
+          { "node": "fix", "output": "bugs" }
+        ],
         "outcomes": ["pass", "fail"],
         "outputs": [{ "name": "findings", "type": "list" }],
         "documents": ["safety", "refusal-check"],
@@ -87,6 +90,7 @@
         "instructions": { "$file": "bug-hunt-package/repair.md" },
         "inputs": [
           { "node": "fix", "output": "branch" },
+          { "node": "fix", "output": "bugs" },
           { "node": "review", "output": "findings" }
         ],
         "outcomes": ["repaired"],
@@ -106,14 +110,28 @@
         "agent": "verifier",
         "instructions": { "$file": "bug-hunt-package/repair-check.md" },
         "inputs": [
+          { "node": "fix", "output": "bugs" },
           { "node": "repair", "output": "branch" },
           { "node": "review", "output": "findings" }
         ],
-        "outcomes": ["pass", "fail"],
+        "outcomes": ["pass", "fail", "not_checked"],
         "outputs": [{ "name": "findings", "type": "list" }],
         "documents": ["safety", "refusal-check"],
         "retry": 1,
         "tags": ["checks"]
+      },
+      {
+        "id": "unchecked",
+        "kind": "agent",
+        "agent": "$owner",
+        "instructions": { "$file": "bug-hunt-package/unchecked.md" },
+        "inputs": [
+          { "node": "fix", "output": "bugs" },
+          { "node": "repair", "output": "branch" },
+          { "node": "repair_check", "output": "findings" }
+        ],
+        "outcomes": ["accept", "park"],
+        "outputs": [{ "name": "note", "type": "text" }]
       },
       {
         "id": "passed",
@@ -130,6 +148,19 @@
           },
           { "name": "bugs", "node": "fix", "output": "bugs" },
           { "name": "review", "node": "review", "output": "findings" },
+          { "name": "evidence", "node": "fix", "output": "evidence" },
+          {
+            "name": "repair_evidence",
+            "node": "repair",
+            "output": "evidence",
+            "optional": true
+          },
+          {
+            "name": "unchecked",
+            "node": "unchecked",
+            "output": "note",
+            "optional": true
+          },
           { "name": "stricter", "node": "fix", "output": "stricter" },
           {
             "name": "repair_stricter",
@@ -163,6 +194,19 @@
             "name": "review",
             "node": "review",
             "output": "findings",
+            "optional": true
+          },
+          { "name": "evidence", "node": "fix", "output": "evidence" },
+          {
+            "name": "repair_evidence",
+            "node": "repair",
+            "output": "evidence",
+            "optional": true
+          },
+          {
+            "name": "unchecked",
+            "node": "unchecked",
+            "output": "note",
             "optional": true
           },
           { "name": "stricter", "node": "fix", "output": "stricter" },
@@ -211,6 +255,24 @@
             "optional": true
           },
           {
+            "name": "evidence",
+            "node": "fix",
+            "output": "evidence",
+            "optional": true
+          },
+          {
+            "name": "repair_evidence",
+            "node": "repair",
+            "output": "evidence",
+            "optional": true
+          },
+          {
+            "name": "unchecked",
+            "node": "unchecked",
+            "output": "note",
+            "optional": true
+          },
+          {
             "name": "stricter",
             "node": "fix",
             "output": "stricter",
@@ -242,7 +304,10 @@
       { "from": "repair", "to": "parked", "on": "error" },
       { "from": "repair_check", "to": "passed", "on": "pass" },
       { "from": "repair_check", "to": "parked", "on": "fail" },
-      { "from": "repair_check", "to": "parked", "on": "error" }
+      { "from": "repair_check", "to": "parked", "on": "error" },
+      { "from": "repair_check", "to": "unchecked", "on": "not_checked" },
+      { "from": "unchecked", "to": "passed", "on": "accept" },
+      { "from": "unchecked", "to": "parked", "on": "park" }
     ]
   }
 }

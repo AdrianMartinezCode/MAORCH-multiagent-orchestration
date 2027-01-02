@@ -1,6 +1,7 @@
 Fix a package of confirmed bugs of this repo, and only them.
 
 - The bugs, each in full with every trigger and its verdict line: {{bugs}}
+- When the bugs are given as a file of the hunt's folder, read them there.
 - The branch you make: {{branch}}
 - Where it starts, a commit or a branch: {{start}}. Run `git switch -c <branch> <start>`.
 - The hunt's folder: {{folder}}. Read `map.md` there for the commands you may run and the tests that already fail. Read it, do not edit it: you are in your own worktree and the folder is in another one.

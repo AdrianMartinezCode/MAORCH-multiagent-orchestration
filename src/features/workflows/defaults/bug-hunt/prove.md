@@ -1,4 +1,4 @@
-Prove the findings of your item. Do not fix them: change no code, only add tests.
+Prove the findings of your item. Do not fix them: change no code, only add tests. When your item names a file that holds the findings, read them there.
 
 - The base commit is the input `scope.base`. If `git log --oneline <base>..HEAD` lists commits, the code has moved: judge against `git show <base>:<path>` and say so.
 - `map.md`, in the folder of the input `scope.folder`, has the commands you may run. Read it, do not edit it.
