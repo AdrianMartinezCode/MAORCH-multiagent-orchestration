@@ -7,6 +7,13 @@ import { describe, expect, it } from "vitest";
 import { OBJECTS } from "../../../src/features/workflows/adapters/out/json/shape-json-schema.ts";
 import { ZodShapeJsonGateway } from "../../../src/features/workflows/adapters/out/json/zod-shape-json.gateway.ts";
 import { checkGraph } from "../../../src/features/workflows/domain/model/graph-check.ts";
+import {
+  type HeldReason,
+  type UsedUp,
+} from "../../../src/features/workflows/domain/model/owner-messages.ts";
+import * as ownerMessages from "../../../src/features/workflows/domain/model/owner-messages.ts";
+import { FINISH_NODE_TOOL } from "../../../src/features/workflows/adapters/in/turn/finish-node.tool.ts";
+import { readWorkflowCall } from "../../../src/features/workflows/adapters/in/turn/workflow.args.ts";
 
 const root = join(import.meta.dirname, "../../..");
 const folders = (path: string) =>
@@ -81,6 +88,70 @@ describe.each(DEFINING)("%s", (file) => {
         expect.soft(found).toContain(line);
       }
     }
+  });
+});
+
+const RUNNING = "running-workflows/SKILL.md";
+
+describe.each([...DEFINING, RUNNING])("the calls of %s", (file) => {
+  const text = skill(file);
+
+  it("are read by the tool's own reader", () => {
+    for (const { info, body } of blocks(text)) {
+      if (info === "json workflow") {
+        expect(readWorkflowCall(JSON.parse(body))).toHaveProperty("call");
+      }
+      if (info === "json finish_node") {
+        const call = {
+          id: "c",
+          name: "finish_node",
+          args: JSON.parse(body),
+        };
+        expect(FINISH_NODE_TOOL.toAction(call)).toHaveProperty("action");
+      }
+    }
+  });
+});
+
+// A new reason does not compile until it is listed, and a new message of the
+// engine is found among the exports.
+const REASONS: Record<HeldReason["kind"], true> = {
+  edge: true,
+  "no-outcome": true,
+  "missing-input": true,
+  question: true,
+  canceled: true,
+  dismissed: true,
+  approval: true,
+  refused: true,
+  "unclear-answer": true,
+};
+const LIMITS: Record<UsedUp["limit"], true> = { budget: true, hours: true };
+const MESSAGES: Record<string, readonly string[]> = {
+  heldMessage: Object.keys(REASONS),
+  usedUpMessage: Object.keys(LIMITS),
+  ownerReminder: ["reminder"],
+  droppedMessage: ["dropped"],
+};
+
+describe("the running skill", () => {
+  const main = skill(RUNNING);
+
+  it("is short and says when to load it", () => {
+    expect(main.split("\n").length).toBeLessThanOrEqual(150);
+    expect(main).toMatch(
+      /^---\nname: running-workflows\ndescription: .+\n---\n/,
+    );
+    expect(blocks(main).length).toBeGreaterThan(4);
+  });
+
+  it("has a row for every kind of message, and no other", () => {
+    const messages = Object.keys(ownerMessages).filter((name) =>
+      /Message$|Reminder$/.test(name),
+    );
+    expect(messages.sort()).toEqual(Object.keys(MESSAGES).sort());
+    const rows = [...main.matchAll(/^\| `([a-z-]+)` \|/gm)].map((m) => m[1]);
+    expect(rows.sort()).toEqual(Object.values(MESSAGES).flat().sort());
   });
 });
 
