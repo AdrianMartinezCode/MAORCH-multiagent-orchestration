@@ -226,13 +226,23 @@ export class FsPluginShapeReader implements PluginShapeReader {
       const within = realpathSync(plugin.root.definitionsDir);
       return {
         plugin: id,
+        root: plugin.root.definitionsDir,
+        own: {
+          agents: [...own.agents].map((a) => `${id}.${a}`),
+          teams: [...own.teams].map((t) => `team:${id}.${t}`),
+        },
         files: names.map((name) =>
           this.file(plugin, own, within, dir, name, forms.get(name)),
         ),
       };
     } catch {
       // A `workflows/` that cannot be listed is the loader's error to report.
-      return { plugin: id, files: [] };
+      return {
+        plugin: id,
+        root: plugin.root.definitionsDir,
+        own: { agents: [], teams: [] },
+        files: [],
+      };
     }
   }
 

@@ -55,9 +55,16 @@ export class CheckShapeUseCase implements CheckShapePort {
     workspace,
     among,
     alone,
+    also,
   }: CheckShapeQuery): ShapeChecked {
     const stored = among ?? this.shapes.list();
-    const parts = this.parts.usableBy(actor, workspace);
+    const listed = this.parts.usableBy(actor, workspace);
+    const parts = also
+      ? {
+          agents: [...listed.agents, ...also.agents],
+          teams: [...listed.teams, ...also.teams],
+        }
+      : listed;
     const after = [...stored.filter((s) => s.id !== candidate.id), candidate];
     const pass = { actor, parts, candidate, pool: after, given: among };
     const nested = new Map<string, ShapeSummary>();

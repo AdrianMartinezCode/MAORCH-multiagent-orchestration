@@ -64,8 +64,11 @@ export const FILES: Record<string, string> = {
 };
 
 /** A repo with `FILES`, and `extra` over them. */
-export function pluginRepo(extra: Record<string, string> = {}): string {
-  const repo = mkdtempSync(join(tmpdir(), "plugin-shapes-"));
+export function pluginRepo(
+  extra: Record<string, string> = {},
+  under: string = tmpdir(),
+): string {
+  const repo = mkdtempSync(join(under, "plugin-shapes-"));
   write(repo, { ...FILES, ...extra });
   return repo;
 }

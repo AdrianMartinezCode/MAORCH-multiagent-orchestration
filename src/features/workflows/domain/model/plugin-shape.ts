@@ -20,6 +20,13 @@ export type PluginShapeFile = {
 
 export type PluginShapes = {
   readonly plugin: string;
+  /** Its `.agentbus/`. */
+  readonly root: string;
+  /** Its own agents and teams, which one that is not loaded yet may name. */
+  readonly own: {
+    readonly agents: readonly string[];
+    readonly teams: readonly string[];
+  };
   readonly files: readonly PluginShapeFile[];
 };
 

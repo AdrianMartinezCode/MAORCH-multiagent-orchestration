@@ -26,16 +26,21 @@ export class ReadPluginShapesUseCase implements ReadPluginShapesPort {
   ) {}
 
   execute({ repo }: ReadPluginShapesQuery): readonly PluginShapes[] {
-    if (repo === undefined) return this.plugins.all().map((p) => this.judge(p));
+    const loaded = this.plugins.all();
+    if (repo === undefined) return loaded.map((p) => this.judge(p));
     const one = this.plugins.of(repo);
-    return one ? [this.judge(one)] : [];
+    if (!one) return [];
+    // The listing knows the agents of a loaded plugin only.
+    const there = loaded.some((p) => p.root === one.root);
+    return [this.judge(one, there ? undefined : one.own)];
   }
 
   /**
    * The drafts that pass their checks together. One that fails is left out and
    * the rest checked again, since one of them may nest it.
    */
-  private judge({ plugin, files }: PluginShapes): PluginShapes {
+  private judge(read: PluginShapes, also?: PluginShapes["own"]): PluginShapes {
+    const { plugin, files } = read;
     // A plugin names no shape of another plugin, and its own as they are now.
     const others = this.shapes.list().filter((s) => s.origin.kind !== "plugin");
     const candidates = new Map(
@@ -52,7 +57,7 @@ export class ReadPluginShapesUseCase implements ReadPluginShapesPort {
       const among = [...others, ...candidates.values()] as Shape[];
       for (const [ref, shape] of [...candidates]) {
         const { problems } = this.check.execute(
-          new CheckShapeQuery(HUMAN, shape, undefined, among),
+          new CheckShapeQuery(HUMAN, shape, undefined, among, false, also),
         );
         if (problems.length === 0) continue;
         const { name, path } = judged.get(ref) as PluginShapeFile;
@@ -61,7 +66,7 @@ export class ReadPluginShapesUseCase implements ReadPluginShapesPort {
         failed = true;
       }
     }
-    return { plugin, files: [...judged.values()] };
+    return { ...read, files: [...judged.values()] };
   }
 
   private candidate(
