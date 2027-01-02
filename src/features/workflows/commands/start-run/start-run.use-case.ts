@@ -272,6 +272,11 @@ export class StartRunUseCase implements StartRunPort {
     if (!graph) return [];
     const problems: GraphProblem[] = [];
     for (const [to, places] of agentTargets(graph, values, nested)) {
+      if (this.powers.hasNoTools(to)) {
+        const problem = `\`${to}\` is offered no tools, so it could not end a step; choose another agent.`;
+        for (const at of places) problems.push({ at, problem });
+        continue;
+      }
       const answer = await this.nodeTasks.check({
         owner: owner.agent,
         ownerTask: owner.id,
@@ -337,9 +342,28 @@ export class StartRunUseCase implements StartRunPort {
       const reasons = this.reasons(actor, owner, shape, nested, usd, all);
       if (reasons.length > 0) {
         const reason = reasons.join(" ");
-        return { kind: "approval", reason, usd, agents };
+        const version =
+          source.madeFrom?.version ??
+          (source.made === "used" ? shape.version : undefined);
+        return {
+          kind: "approval",
+          reason,
+          usd,
+          agents,
+          title: shape.title,
+          ...(version !== undefined && { version }),
+          parameters: values,
+          graph: this.json.write(graph),
+          nested: everyNested(nested).map(({ key, shape: inner }) => ({
+            key,
+            id: inner.id,
+            version: inner.version,
+            graph: this.json.write(inner.graph),
+          })),
+        };
       }
     }
+    if (command.dryRun) return { kind: "checked" };
 
     if (source.made !== "used") this.shapes.add(shape);
     const at = new Date(this.clock.now()).toISOString();

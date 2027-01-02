@@ -246,7 +246,7 @@ export type UsedUp = RunRef &
 
 export function usedUpMessage(used: UsedUp): string {
   const stops = "Nothing new starts. Steps that run now go on.";
-  const cancel = `end the run with ${call(used, "cancel")}`;
+  const cancel = `end the run with ${call(used, "cancel", 'reason: "why you end it"')}`;
   if (used.limit === "hours") {
     if (used.of !== undefined) {
       const run = oneLine(used.of);

@@ -1,8 +1,8 @@
 // The tool `workflow` of a turn (docs/plan/workflow-graphs/w5-agents.md). Each
 // action is a file of its own; this one joins them to the chain.
 
-import type { FeatureAction, FeatureTool } from "../../../../types.ts";
-import type { Reach } from "./verb.args.ts";
+import type { AnyFeatureTool, FeatureAction } from "../../../../types.ts";
+import type { Prepare, Reach } from "./verb.args.ts";
 import {
   readWorkflowCall,
   VERBS,
@@ -39,7 +39,9 @@ const SCHEMAS = {
   text: { type: "string" },
   count: { type: "integer", minimum: 1 },
   flag: { type: "boolean" },
+  amount: { type: "number", exclusiveMinimum: 0 },
   graph: { type: "object" },
+  object: { type: "object" },
 } as const;
 
 // A field that several actions take says what it is for once: the first words.
@@ -54,12 +56,13 @@ const properties = Object.fromEntries(
     ]),
 );
 
-export const WORKFLOW_TOOL: FeatureTool = {
+export const WORKFLOW_TOOL: AnyFeatureTool = {
   name: "workflow",
   kind: "workflow",
   description: [
-    "Workflow shapes: graphs of steps that agents and the human carry out.",
-    "Actions: list (query) the shapes you can use, recommended first; get (shape, version) one, as lines and JSON; check (graph) a graph, storing nothing; define (graph, persistent, scope) a new shape, or its next version with shape and version; persist (shape, name, scope) an ephemeral one.",
+    "Workflow shapes: graphs of steps that agents and the human carry out, and their runs.",
+    "Actions: list (query) the shapes you can use, recommended first; get (shape, version) one, as lines and JSON; check (graph) a graph, storing nothing; define (graph, persistent, scope) a new shape, or its next version with shape and version; persist (shape, name, scope) an ephemeral one;",
+    "start (shape or graph or both, version, parameters, agents, budget_usd) a run in your task, then end your turn; decide (run, node, item, decision, on, outputs) what to do with a step of your run that waits for you; cancel (run, reason) a run of your task or below.",
   ].join(" "),
   inputSchema: {
     type: "object",
@@ -86,8 +89,16 @@ export const WORKFLOW_TOOL: FeatureTool = {
   },
   prepare(action, ctx) {
     const a = asWorkflow(action);
+    const prepared = (checked: Prepare | undefined) => {
+      if (!checked) return { action };
+      return "error" in checked
+        ? { error: checked.error }
+        : { action: asFeature({ ...a, ...checked }) };
+    };
     const checked = verbOf(a.op)?.prepare?.(a.call, ctx);
-    return { action: checked ? asFeature({ ...a, ...checked }) : action };
+    return checked instanceof Promise
+      ? checked.then(prepared)
+      : prepared(checked);
   },
   term(action) {
     const { op, reach, content, call } = asWorkflow(action);
@@ -99,9 +110,9 @@ export const WORKFLOW_TOOL: FeatureTool = {
   },
   whole: (action) => asWorkflow(action).whole,
   execute(action, ctx) {
-    const { op, call } = asWorkflow(action);
+    const { op, call, reach } = asWorkflow(action);
     const verb = verbOf(op);
     if (!verb) throw new Error(`no workflow action ${op}`);
-    return verb.run(call, ctx);
+    return verb.run(call, ctx, reach);
   },
 };

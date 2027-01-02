@@ -17,6 +17,7 @@ import {
   toOwner,
   type World,
 } from "./support/engine-run.ts";
+import { json } from "./support/shape-use-cases.ts";
 
 const chain = {
   nodes: [step("a"), step("b"), endStep("done")],
@@ -110,7 +111,7 @@ function crashAt(w: World, at: number) {
     );
     w.advance = new AdvanceRunUseCase(steps, w.runs, w.nodeTasks);
     w.finishNode = new FinishNodeUseCase(steps, w.runs, w.nodeTasks);
-    w.decide = new DecideNodeUseCase(steps, w.runs);
+    w.decide = new DecideNodeUseCase(steps, w.runs, json);
   };
   build();
   return {

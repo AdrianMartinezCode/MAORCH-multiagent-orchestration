@@ -372,7 +372,7 @@ describe("usedUpMessage", () => {
 
       It spent $12.50, and its own budget is $12.00. A run gets the smaller of its own rest and what your task has left. A tenth of that is kept for your turns.
 
-      You can raise \`limits.budget_usd\` with \`workflow\` (\`action: "revise"\`, \`run: "r_nested2"\`). This does not help when your task has nothing left. Or end the run with \`workflow\` (\`action: "cancel"\`, \`run: "r_nested2"\`)."
+      You can raise \`limits.budget_usd\` with \`workflow\` (\`action: "revise"\`, \`run: "r_nested2"\`). This does not help when your task has nothing left. Or end the run with \`workflow\` (\`action: "cancel"\`, \`run: "r_nested2"\`, \`reason: "why you end it"\`)."
     `);
     expect(text).toContain("r_owner1");
     expect(text).toContain("r_nested2");
@@ -384,7 +384,7 @@ describe("usedUpMessage", () => {
     expect(text).toMatchInlineSnapshot(`
       "Run \`r_owner1\` of workflow \`ship-it\`: its time is over, 8 hours. Nothing new starts. Steps that run now go on.
 
-      You can give it more hours (\`limits.hours\`) with \`workflow\` (\`action: "revise"\`, \`run: "r_owner1"\`). Or end the run with \`workflow\` (\`action: "cancel"\`, \`run: "r_owner1"\`)."
+      You can give it more hours (\`limits.hours\`) with \`workflow\` (\`action: "revise"\`, \`run: "r_owner1"\`). Or end the run with \`workflow\` (\`action: "cancel"\`, \`run: "r_owner1"\`, \`reason: "why you end it"\`)."
     `);
     expect(text).toContain("r_owner1");
     expect(text).toMatch(/8 hours/i);

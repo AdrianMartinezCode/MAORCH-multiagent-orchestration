@@ -9,6 +9,7 @@ import { SHAPES_CLI } from "./adapters/in/cli/shapes.commands.ts";
 import { shapeRoutes } from "./adapters/in/http/shape.routes.ts";
 import { startRunTimer } from "./adapters/in/server/run-timer.ts";
 import { syncDefaultsAtStart } from "./adapters/in/server/sync-defaults.ts";
+import { FINISH_NODE_TOOL } from "./adapters/in/turn/finish-node.tool.ts";
 import { WORKFLOW_TOOL } from "./adapters/in/turn/workflow.tool.ts";
 import { SHAPES_MIGRATION } from "./adapters/out/sqlite/migration.ts";
 import { RUNS_MIGRATION } from "./adapters/out/sqlite/run-migration.ts";
@@ -34,7 +35,7 @@ export const workflows = defineFeature({
     shapes: new SqliteShapeRepository(db),
     workflowRuns: new SqliteRunRepository(db),
   }),
-  tools: [...WORKFLOWS_TOOLS, WORKFLOW_TOOL],
+  tools: [...WORKFLOWS_TOOLS, WORKFLOW_TOOL, FINISH_NODE_TOOL],
   // A task is not over while it has an open run.
   // The task of a step is not over before `finish_node` either.
   holdsTask: ({ workflowRuns }, task) =>

@@ -34,9 +34,12 @@ export const TOOL_SPECS: ToolSpec[] = [
  * the feature tools offered to it (ADR 0128), and its code tools (ADR 0082).
  */
 export function agentToolSpecs(spec: AgentSpec): ToolSpec[] {
-  // A tool that a server option hands out is no agent's by itself: only a turn
-  // of a server that names the agent lists it.
-  return specsOf(spec).filter((t) => !registry.tools.get(t.name)?.optIn);
+  // A tool that a server option or the turn hands out is no agent's by itself:
+  // only a turn that it is offered in lists it.
+  return specsOf(spec).filter((t) => {
+    const tool = registry.tools.get(t.name);
+    return !tool?.optIn && !tool?.offeredIn;
+  });
 }
 
 /** `agentToolSpecs` and the opt-in tools the agent could be given. */

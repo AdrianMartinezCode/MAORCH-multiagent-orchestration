@@ -53,6 +53,7 @@ export class InMemoryOwnerTasks implements OwnerTaskReader {
       thread: "th1",
       topTask: "t1",
       requesters: ["human"],
+      chain: [],
       leftUsd: 5,
       humanBudget: false,
       tainted: false,
@@ -177,6 +178,7 @@ export function runWorld() {
   const special = new Set<string>();
   const powers: AgentPowerReader = {
     hasSpecialPowers: (agent) => special.has(agent),
+    hasNoTools: () => false,
   };
   /** The agents a shape may name; take one out to make it gone. */
   const agents = new Set(["builder", "reviewer", "writer"]);
@@ -274,7 +276,7 @@ export function runWorld() {
     listRuns: new ListRunsUseCase(runs, ownerTasks, context),
     getRun: new GetRunUseCase(runs, ownerTasks, context),
     finishNode: new FinishNodeUseCase(steps, runs, nodeTasks),
-    decide: new DecideNodeUseCase(steps, runs),
+    decide: new DecideNodeUseCase(steps, runs, json),
     advance,
     expire,
     revise: new ReviseRunUseCase(

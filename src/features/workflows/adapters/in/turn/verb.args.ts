@@ -3,8 +3,17 @@
 
 import type { ChainContext } from "../../../../../core/engine/tool-call/interceptor.ts";
 
-/** What a field holds; `graph` is an object, or the JSON of one in a string. */
-export type FieldType = "text" | "count" | "flag" | "graph";
+/**
+ * What a field holds; `graph` and `object` are an object, or the JSON of one in
+ * a string; `amount` is a positive number.
+ */
+export type FieldType =
+  | "text"
+  | "count"
+  | "amount"
+  | "flag"
+  | "graph"
+  | "object";
 
 export type Field = {
   readonly type: FieldType;
@@ -21,10 +30,23 @@ export type Values = {
   readonly persistent?: boolean;
   readonly scope?: string;
   readonly name?: string;
+  readonly parameters?: Record<string, unknown>;
+  readonly agents?: Record<string, unknown>;
+  readonly budget_usd?: number;
+  readonly run?: string;
+  readonly node?: string;
+  readonly item?: number;
+  readonly decision?: string;
+  readonly on?: string;
+  readonly outputs?: Record<string, unknown>;
+  readonly reason?: string;
 };
 
-/** How far a call reaches, worked out in code: the rules read this. */
-export type Reach = "read" | "ephemeral" | "project" | "wide";
+/**
+ * How far a call reaches, worked out in code: the rules read this. `approval`
+ * is a run or a step that needs the human's approval.
+ */
+export type Reach = "read" | "ephemeral" | "project" | "wide" | "approval";
 
 /** An agent names its own project `project`, never by key. */
 export const scopeProblems = (scope: string | undefined): string[] =>
@@ -48,7 +70,20 @@ export type Verb = {
   readonly fields: Readonly<Record<string, Field>>;
   /** Problems between fields. */
   readonly problems?: (values: Values) => readonly string[];
-  /** Before the gate, for a write: every check, nothing stored. */
-  readonly prepare?: (values: Values, ctx: ChainContext) => Checked;
-  readonly run: (values: Values, ctx: ChainContext) => string;
+  /**
+   * Before the gate, for a write: every check, nothing stored. An `error` is
+   * the answer, and the gate is not asked.
+   */
+  readonly prepare?: (
+    values: Values,
+    ctx: ChainContext,
+  ) => Prepare | Promise<Prepare>;
+  /** `reach` is the one that the gate allowed. */
+  readonly run: (
+    values: Values,
+    ctx: ChainContext,
+    reach: Reach,
+  ) => string | Promise<string>;
 };
+
+export type Prepare = Checked | { readonly error: string };

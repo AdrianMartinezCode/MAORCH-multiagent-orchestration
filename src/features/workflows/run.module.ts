@@ -190,7 +190,7 @@ export function runModule(deps: RunModuleDeps): RunUseCases {
       deps.approvalLimitUsd ?? RUN_APPROVAL_LIMIT_USD,
     ),
     finishNode: new FinishNodeUseCase(steps, runs, nodeTasks),
-    decideNode: new DecideNodeUseCase(steps, runs),
+    decideNode: new DecideNodeUseCase(steps, runs, json),
     advance,
     advanceOpen: new AdvanceOpenRunsUseCase(
       runs,

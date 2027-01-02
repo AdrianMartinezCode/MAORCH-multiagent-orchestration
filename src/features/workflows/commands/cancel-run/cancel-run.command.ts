@@ -6,5 +6,8 @@ export class CancelRunCommand {
     readonly by: Caller,
     /** The task an agent cancels from. */
     readonly task?: string,
+    readonly reason?: string,
+    /** Finds only the runs of `task` and of the tasks below it. */
+    readonly ownTreeOnly?: boolean,
   ) {}
 }

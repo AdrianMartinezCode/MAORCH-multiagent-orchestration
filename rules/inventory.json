@@ -567,7 +567,25 @@
     "adrs": ["0108", "0110"]
   },
   {
+    "name": "workflow_approval/2",
+    "kind": "decide",
+    "scope": "feature:workflows",
+    "file": "rules/features/workflows.pl",
+    "strength": "default",
+    "decisions": ["ask"],
+    "adrs": ["0108", "0110"]
+  },
+  {
     "name": "workflow/2",
+    "kind": "decide",
+    "scope": "feature:workflows",
+    "file": "rules/features/workflows.pl",
+    "strength": "default",
+    "decisions": ["allow"],
+    "adrs": ["0108", "0110"]
+  },
+  {
+    "name": "finish_node/1",
     "kind": "decide",
     "scope": "feature:workflows",
     "file": "rules/features/workflows.pl",

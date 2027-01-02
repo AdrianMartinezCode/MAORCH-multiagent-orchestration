@@ -8,16 +8,25 @@ type Powers = {
   readonly managesTasks?: boolean;
   readonly managesPlugins?: boolean;
   readonly runsEvals?: string;
+  /** The mark of the agent that the evals feature offers no tools. */
+  readonly judgesEvals?: boolean;
 };
 
 export class CoreAgentPowerReader implements AgentPowerReader {
   constructor(private readonly findAgent: FindAgentPort) {}
 
   hasSpecialPowers(agent: string): boolean {
-    const spec: Powers | undefined =
-      this.findAgent.execute(new FindAgentQuery(agent)) ?? undefined;
+    const spec = this.powersOf(agent);
     return Boolean(
       spec?.managesTasks || spec?.managesPlugins || spec?.runsEvals,
     );
+  }
+
+  hasNoTools(agent: string): boolean {
+    return this.powersOf(agent)?.judgesEvals === true;
+  }
+
+  private powersOf(agent: string): Powers | undefined {
+    return this.findAgent.execute(new FindAgentQuery(agent)) ?? undefined;
   }
 }
