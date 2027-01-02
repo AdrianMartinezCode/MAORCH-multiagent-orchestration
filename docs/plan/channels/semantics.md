@@ -35,6 +35,7 @@ An instance in several channels posts to the one it owns by its task, otherwise 
 | `@all` | Every instance in the channel |
 
 - The author is never a target. Mentions inside code are text.
+- `@lead` and `@all` always have the meaning above. An agent whose id is `lead` and that only takes part in the channel is reached by its task id.
 - The answer to a message says for each mention whom it reaches: `running`, `idle` (reads it at its next turn), `ended`, `not started`, or that the agent takes no part in channels. For `ended` and for one that takes no part it says what can be done instead: the result of that task is with the lead; ask with `update_task` (`input-required`), or with `create_task` where the agent may.
 - An agent that exists, and a task created in this turn, are valid. Any other `@word` is plain text, and the answer warns of it.
 - A mention never interrupts a tool call, never starts a turn and never opens an ended task again. Urgent things stay with `send_message`, which does not change.
