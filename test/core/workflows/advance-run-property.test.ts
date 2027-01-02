@@ -14,6 +14,7 @@ import {
 import {
   type Decision,
   decideNode,
+  holdNode,
 } from "../../../src/features/workflows/domain/model/run-hold.ts";
 import { nestedVersions } from "../../../src/features/workflows/domain/model/run-nodes.ts";
 import { runResult } from "../../../src/features/workflows/domain/model/run-result.ts";
@@ -31,13 +32,30 @@ const owner = { agent: "builder", task: "t1" };
 type Random = ReturnType<typeof mulberry32>;
 
 /** Who does the nodes, and whether somebody decides the held ones. */
-type Mode = { readonly ownerShare: number; readonly decides: boolean };
+type Mode = {
+  readonly ownerShare: number;
+  readonly decides: boolean;
+  /** How many agent nodes with no outputs become `human` ones. */
+  readonly humanShare?: number;
+};
 
 /** Without `for_each`, and with no second try, which the simulation has not. */
 function withoutItems(graph: Graph, random: Random, mode: Mode): Graph {
   const nodes = graph.nodes.map((n) => {
     if (n.kind !== "agent") return n;
     const { forEach: _, ...node } = n;
+    const share = mode.humanShare ?? 0;
+    if (share > 0 && !n.outputs?.length && random.chance(share)) {
+      const { id, instructions, outcomes, join, maxRuns } = node;
+      return {
+        kind: "human" as const,
+        id,
+        instructions,
+        outcomes,
+        ...(join && { join }),
+        ...(maxRuns !== undefined && { maxRuns }),
+      };
+    }
     const mine = mode.ownerShare > 0 && random.chance(mode.ownerShare);
     return { ...node, retry: 0, ...(mine && { agent: "$owner" }) };
   });
@@ -62,9 +80,10 @@ function decision(
   run: WorkflowRun,
   node: string,
   random: Random,
+  allowed: (on: string) => boolean = () => true,
 ): { readonly decided: Decision; readonly after: WorkflowRun } {
   const ons = run.graph.edges
-    .filter((e) => e.from === node && e.to !== "$owner")
+    .filter((e) => e.from === node && e.to !== "$owner" && allowed(e.on))
     .map((e) => e.on);
   const wanted: Decision = random.chance(0.05)
     ? { kind: "end" }
@@ -111,7 +130,9 @@ async function drive(seed: number, mode: Mode) {
   );
   const advance = () => w.advance.execute(new AdvanceRunCommand("r"));
   let simulated = startDue(startRun(graph, {})).run;
-  const done = { owned: 0, decided: 0 };
+  const done = { owned: 0, decided: 0, answered: 0 };
+  /** By node, the unclear answer that holds its human step. */
+  const unclear = new Map<string, string>();
   await advance();
 
   for (let step = 0; step < 500; step++) {
@@ -128,15 +149,55 @@ async function drive(seed: number, mode: Mode) {
     const { node, state } = random.pick(open);
     const by = attemptOf(node)?.by;
     const found = graph.nodes.find((n) => n.id === node);
-    if (found?.kind !== "agent") throw new Error("not an agent node");
+    if (found?.kind !== "agent" && found?.kind !== "human") {
+      throw new Error("not a step");
+    }
     if (state === "held") {
-      const { decided, after } = decision(simulated, node, random);
+      // A human step that is held takes only what the person answered; after
+      // an unclear answer any outcome, and the answer is its text.
+      const text = unclear.get(node);
+      const outcome = simulated.executions.findLast(
+        (e) => e.node === node,
+      )?.outcome;
+      const picked = decision(
+        simulated,
+        node,
+        random,
+        found.kind === "agent"
+          ? undefined
+          : (on) => text !== undefined || on === outcome,
+      );
+      const { decided } = picked;
+      let { after } = picked;
+      if (decided.kind === "take" && text !== undefined) {
+        after = decideNode(simulated, node, {
+          ...decided,
+          outputs: { text },
+        });
+      }
       const answer = w.decide.execute(
         new DecideNodeCommand(owner, "r", node, decided),
       );
       expect(answer, `seed ${seed}`).toEqual({ kind: "decided" });
+      unclear.delete(node);
       simulated = startDue(after).run;
       done.decided++;
+    } else if (by?.kind === "question") {
+      const roll = random.int(0, 99);
+      if (roll < 10) {
+        w.questions.dismiss(by.id);
+        simulated = holdNode(simulated, node, "owner");
+      } else if (roll < 25) {
+        w.questions.answer("it depends", by.id);
+        unclear.set(node, "it depends");
+        simulated = holdNode(simulated, node, "owner");
+      } else {
+        const outcome = random.pick(found.outcomes);
+        w.questions.answer(outcome, by.id);
+        const text = { text: "" };
+        simulated = startDue(finishNode(simulated, node, outcome, text)).run;
+      }
+      done.answered++;
     } else if (by?.kind === "message") {
       const outcome = random.pick(found.outcomes);
       const answer = w.finishNode.execute(
@@ -166,7 +227,7 @@ async function drive(seed: number, mode: Mode) {
 }
 
 async function compare(mode: Mode) {
-  const total = { ended: 0, owned: 0, decided: 0 };
+  const total = { ended: 0, owned: 0, decided: 0, answered: 0 };
   for (let seed = 1; seed <= RUNS; seed++) {
     const { simulated, stored, done } = await drive(seed, mode);
     if (!stored) throw new Error(`seed ${seed}: the run is gone`);
@@ -175,6 +236,7 @@ async function compare(mode: Mode) {
     if (stored.status === "ended") total.ended++;
     total.owned += done.owned;
     total.decided += done.decided;
+    total.answered += done.answered;
   }
   return total;
 }
@@ -191,5 +253,82 @@ describe("advance-run: random graphs", () => {
     expect(total.ended).toBe(RUNS);
     expect(total.owned).toBeGreaterThan(RUNS / 4);
     expect(total.decided).toBeGreaterThan(RUNS / 4);
+  }, 60_000);
+
+  it("does so with human steps and a random person", async () => {
+    const total = await compare({
+      ownerShare: 0.2,
+      humanShare: 0.4,
+      decides: true,
+    });
+    expect(total.ended).toBe(RUNS);
+    expect(total.answered).toBeGreaterThan(RUNS / 4);
+  }, 60_000);
+
+  // A person may take days, so only `hours` end a run that nobody answers. Half
+  // the runs have that limit and no answer, the other half a late person.
+  it("leaves the owner's task held for ever in no state of a run", async () => {
+    let asked = 0;
+    for (let seed = 1; seed <= RUNS; seed++) {
+      const random = mulberry32(seed);
+      const drawn = withoutItems(randomGraph(random), random, {
+        ownerShare: 0.2,
+        humanShare: 0.4,
+        decides: false,
+      });
+      const answers = seed % 2 === 0;
+      const graph = answers
+        ? drawn
+        : { ...drawn, limits: { ...drawn.limits, hours: 100 } };
+      const w = runWorld();
+      w.ownerTasks.put({
+        leftUsd: undefined,
+        requesters: [random.chance(0.5) ? "lead" : "human"] as never,
+      });
+      w.runs.open(
+        {
+          id: "r",
+          ownerAgent: "builder",
+          ownerTask: "t1",
+          shape: { id: "s", version: 1 },
+          made: "drawn",
+          status: "open",
+          counter: 0,
+          startedAt: AT,
+          state: startRun(graph, {}),
+        },
+        {
+          runId: "r",
+          revision: 0,
+          graph,
+          parameters: {},
+          shapes: nestedVersions([]),
+          by: "builder",
+          why: "start",
+          at: AT,
+        },
+      );
+      // The owner does nothing, and time passes.
+      for (let i = 0; i < 40; i++) {
+        await w.advance.execute(new AdvanceRunCommand("r"));
+        for (const { id, question } of w.questions.open()) {
+          if (!answers || !random.chance(0.3)) continue;
+          if (random.chance(0.1)) w.questions.dismiss(id);
+          else w.questions.answer(question.options[0] ?? "no idea", id);
+        }
+        for (const [task, state] of w.nodeTasks.states) {
+          if (state.state === "working") {
+            w.nodeTasks.set(task, { state: "failed", error: "boom" });
+          }
+        }
+        w.clock.pass(24 * 60);
+      }
+      expect(w.runs.get("r")?.status, `seed ${seed}`).not.toBe("open");
+      expect(w.questions.open(), `seed ${seed}`).toEqual([]);
+      expect(w.ownerTasks.find("t1")?.state, `seed ${seed}`).toBe("working");
+      asked += w.questions.asked.length;
+    }
+    // Or the above says nothing about questions.
+    expect(asked).toBeGreaterThan(RUNS / 4);
   }, 60_000);
 });
