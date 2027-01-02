@@ -1,6 +1,6 @@
 # 0123. A workflow kind says where its runs are
 
-- Status: accepted
+- Status: superseded by [0221](0221-workflow-graphs.md)
 - Date: 2026-12-10
 
 ## Context

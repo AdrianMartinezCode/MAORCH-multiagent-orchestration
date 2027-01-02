@@ -2,7 +2,7 @@
 
 - Status: accepted
 - Date: 2027-01-01
-- Supersedes, when its last epic lands: [0108](0108-workflows.md), [0119](0119-verification-loop-workflows.md), [0120](0120-adaptive-workflows.md), [0122](0122-workflow-kinds.md), [0123](0123-kind-run-steps.md)
+- Supersedes: [0108](0108-workflows.md), [0110](0110-workflow-lookup-and-live-sub-paths.md), [0119](0119-verification-loop-workflows.md), [0120](0120-adaptive-workflows.md), [0122](0122-workflow-kinds.md), [0123](0123-kind-run-steps.md)
 
 ## Context
 

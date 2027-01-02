@@ -18,7 +18,7 @@ How to use it.
 | [Feedback](guides/feedback.md) | `give_feedback` on finished tasks, the `feedback` agent, memory notes the rated agent reviews |
 | [Evals](guides/evals.md) | Scorecards of agents and teams from stored traces, eval profiles, case files and fixtures, suite runs (`pnpm cli evals run`, `run_eval`), held-out cases, denials per task |
 | [Teams](guides/teams.md) | `teams/<id>/team.md`, `team:<id>` addresses, the lead's team block, `team_routes/2` |
-| [Workflows](guides/workflows.md) | `workflows/<name>/` folders of markdown, the generated router, `workflows:` in `agent.md`/`team.md`, `read_workflow`, `pnpm cli workflows` |
+| [Workflows](guides/workflows.md) | Graphs of steps that the server runs: shapes, runs, the defaults, the `workflow` tool, `workflows:` in `agent.md`/`team.md`, `pnpm cli shapes` |
 | [Webhooks and schedules](guides/outside-events.md) | Waking agents from outside, tainted threads |
 | [Capabilities](guides/capabilities.md) | `capabilities:` (the browser, the dev server), their options and gate rules, adding a new one |
 | [Adding an agent](guides/adding-an-agent.md) | When to add one, the design card, every frontmatter field, the checklist |
@@ -71,11 +71,11 @@ Background reading done before larger decisions.
 | [Agents core](research/agents-core/README.md): terminal-accessible agents and a researcher agent | [ADR 0063](decisions/0063-standalone-agents-and-external-orchestrators.md) |
 | [Agent definition](research/agent-definition/README.md): how the field defines and adds agents | [ADR 0074](decisions/0074-adding-an-agent-guide.md) |
 | [ML agents](research/ml-agents/README.md): best practice for training models, and a proposed roster of ML agents (module 3 first) | [ADR 0087](decisions/0087-ml-agent-roster.md) |
-| [Workflows](research/workflows/README.md): how to describe procedures agents follow, and what an engine would add | [ADR 0108](decisions/0108-workflows.md) |
+| [Workflows](research/workflows/README.md): how to describe procedures agents follow, and what an engine would add | [ADR 0108](decisions/0108-workflows.md), superseded by [ADR 0221](decisions/0221-workflow-graphs.md) |
 | [UI agents](research/ui-agents/README.md): existing UI evaluation skills and what the papers say about LLM usability evaluation | [ADR 0101](decisions/0101-ui-quality-team.md) |
 | [Teams](research/teams/README.md): how agent frameworks group agents | [ADR 0096](decisions/0096-teams.md) |
 | [Soul and user](research/agent-soul-user/README.md): splitting who an agent is from who it works for | [ADR 0097](decisions/0097-user-and-soul-files.md) |
-| [Verification loops](research/verification-loops/README.md) and [adaptive workflows](research/adaptive-workflows/README.md): maker and verifier loops, plans sized to the task | [ADR 0119](decisions/0119-verification-loop-workflows.md), [ADR 0120](decisions/0120-adaptive-workflows.md) |
+| [Verification loops](research/verification-loops/README.md) and [adaptive workflows](research/adaptive-workflows/README.md): maker and verifier loops, plans sized to the task | [ADR 0119](decisions/0119-verification-loop-workflows.md) and [ADR 0120](decisions/0120-adaptive-workflows.md), superseded by [ADR 0221](decisions/0221-workflow-graphs.md) |
 | [Agent parallelism](research/agent-parallelism/README.md): whether agents should split work into small parallel tasks, with a small benchmark of review helpers | [ADR 0209](decisions/0209-reviewer-works-alone.md) |
 | [Agent memory](research/agent-memory/README.md): memory scopes and selective loading | [ADR 0125](decisions/0125-scoped-agent-memory.md), [ADR 0149](decisions/0149-one-memory-for-claude-agents.md) to [0152](decisions/0152-memory-view.md) |
 | [Feedback](research/feedback/README.md): rating results and turning it into memory or changes safely | [ADR 0126](decisions/0126-feedback-on-task-results.md) |
