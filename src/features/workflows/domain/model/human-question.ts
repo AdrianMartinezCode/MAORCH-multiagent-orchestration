@@ -3,11 +3,14 @@
 import { MAX_OPTIONS } from "../../../../core/question/domain/model/question.ts";
 import { oneLine } from "./data-block.ts";
 import type { GraphDocument } from "./graph.ts";
-import { inputSection } from "./node-brief.ts";
+import { inputSection, type OuterStep, runPlace } from "./node-brief.ts";
 import type { NodeInput } from "./run-inputs.ts";
 
 export type HumanAsk = {
   readonly workflow: string;
+  readonly run?: string;
+  /** For a nested run. */
+  readonly outer?: OuterStep;
   readonly step: string;
   /** The number of the step's execution; said from the second on. */
   readonly round?: number;
@@ -52,7 +55,12 @@ export function humanQuestion(
   const { options, multiple } = ask;
   const offered = options.length <= MAX_OPTIONS;
   const text = [
-    `The workflow \`${oneLine(ask.workflow)}\` has a question at its step \`${oneLine(ask.step)}\`.`,
+    [
+      `The workflow \`${oneLine(ask.workflow)}\` has a question at its step \`${oneLine(ask.step)}\`.`,
+      ...(ask.run === undefined
+        ? []
+        : [`It is in run ${runPlace(ask.run, ask.outer)}.`]),
+    ].join(" "),
     ...((ask.round ?? 1) > 1 ? [`This is round ${ask.round}.`] : []),
     ask.text,
     ...inputSection(ask),

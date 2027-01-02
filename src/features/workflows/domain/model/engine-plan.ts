@@ -43,6 +43,8 @@ export type OwnerWait = {
   readonly asked: boolean;
   /** Whether a `human` step asks the caller of the task, not the human. */
   readonly askCaller: boolean;
+  /** The step of its own that runs in another run of its task. */
+  readonly otherStep?: { readonly run: string; readonly step: string };
   /** The open question of a step of another run of its task. */
   readonly otherQuestion?: { readonly run: string; readonly step: string };
   /** Its own `ask_human` or `input-required` waits for an answer. */

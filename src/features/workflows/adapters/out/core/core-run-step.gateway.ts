@@ -10,6 +10,7 @@ import type {
   Nestable,
   NestedSeen,
 } from "../../../domain/model/engine-nested-step.ts";
+import { runningOwnerStep } from "../../../domain/model/engine-owner-step.ts";
 import type {
   Effect,
   EngineView,
@@ -22,7 +23,8 @@ import type { HandOut } from "../../../domain/model/engine-settle.ts";
 import { endedFromAbove } from "../../../domain/model/engine-settle.ts";
 import {
   asksOwner,
-  waitsUnreminded,
+  runGoesOn,
+  waitsForOwner,
   workGoesOn,
 } from "../../../domain/model/engine-wait.ts";
 import type { Graph } from "../../../domain/model/graph.ts";
@@ -157,16 +159,17 @@ export class CoreRunStepGateway implements RunStepGateway {
       ),
       ...(budgetUsd !== undefined && { budgetUsd }),
       goesOn: this.goesOn(run.id, asked),
-      unreminded: this.unreminded(run.id),
+      waits: this.waits(run.id),
+      unreminded: this.waits(run.id, true),
     };
   }
 
-  /** A run that ended, or has no step yet, still goes on for the one above. */
   private goesOn(runId: string, asked: boolean): boolean {
     const run = this.runs.get(runId);
+    if (!run) return true;
     const attempts = this.runs.attempts(runId);
-    if (run?.status !== "open" || attempts.length === 0) return true;
-    return workGoesOn(
+    return runGoesOn(
+      run.status,
       attempts,
       this.stepStates(attempts),
       run.state.graph.nodes,
@@ -175,22 +178,16 @@ export class CoreRunStepGateway implements RunStepGateway {
     );
   }
 
-  private unreminded(runId: string): boolean {
+  private waits(runId: string, unreminded = false): boolean {
     const run = this.runs.get(runId);
     if (run?.status !== "open") return false;
     const attempts = this.runs.attempts(runId);
-    return (
-      waitsUnreminded(
-        attempts,
-        this.stepStates(attempts),
-        run.state.graph.nodes,
-      ) ||
-      attempts.some(
-        (a) =>
-          a.state === "running" &&
-          a.by?.kind === "run" &&
-          this.unreminded(a.by.id),
-      )
+    return waitsForOwner(
+      attempts,
+      this.stepStates(attempts),
+      run.state.graph.nodes,
+      (id) => this.waits(id, unreminded),
+      unreminded,
     );
   }
 
@@ -460,6 +457,12 @@ export class CoreRunStepGateway implements RunStepGateway {
         .map((a) => ({ run: id, step: a.node })),
     );
     const otherQuestion = asking.find((a) => a.run !== run.id);
+    const [otherStep] = open.flatMap(({ id, attempts }) => {
+      if (id === run.id) return [];
+      const nodes = this.runs.get(id)?.state.graph.nodes ?? [];
+      const step = runningOwnerStep(attempts, nodes);
+      return step ? [{ run: id, step: step.node }] : [];
+    });
     const ownAsk =
       thread.waitsOnHuman === true || owner.state === "input-required";
     const quiet =
@@ -474,6 +477,7 @@ export class CoreRunStepGateway implements RunStepGateway {
       asked,
       askCaller: this.askCaller(owner),
       ...(otherQuestion && { otherQuestion }),
+      ...(otherStep && { otherStep }),
       ...(ownAsk && { ownAsk }),
     };
   }

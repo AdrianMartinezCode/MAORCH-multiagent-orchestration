@@ -37,7 +37,9 @@ export type NestedSeen = {
   readonly budgetUsd?: number;
   /** Whether something in or below it goes on without the owner. */
   readonly goesOn: boolean;
-  /** Whether something in or below it waits for an owner not yet reminded. */
+  /** Whether something in or below it waits for the owner. */
+  readonly waits: boolean;
+  /** Whether some of that was not reminded of yet. */
   readonly unreminded: boolean;
 };
 

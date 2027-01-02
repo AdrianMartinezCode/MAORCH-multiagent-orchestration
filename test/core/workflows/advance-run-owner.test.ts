@@ -97,16 +97,18 @@ describe("finish-node: steps of the owner", () => {
     ]);
   });
 
-  it("asks which step of several, and takes the named one", async () => {
+  it("holds the step of another run until this one ends", async () => {
     const w = await going();
     await startIn(w, one());
-    const [first, second] = ids(w) as [string, string];
+    // The newest is listed first, and the oldest is advanced first.
+    const [second, first] = ids(w) as [string, string];
     await w.advanceOpen.execute();
-    const refused = told(await finish(w));
-    for (const part of [first, second, "a"]) expect(refused).toContain(part);
+    expect(w.runs.attempts(second)).toMatchObject([
+      { state: "waiting", reason: `after your step \`a\` of run \`${first}\`` },
+    ]);
     const named = await finish(w, owner, { run: first, node: "a" });
     expect(named.kind).toBe("stored");
-    expect(w.runs.attempts(first)).toMatchObject([{ state: "ended" }]);
+    await w.advanceOpen.execute();
     expect(w.runs.attempts(second)).toMatchObject([{ state: "running" }]);
   });
 
