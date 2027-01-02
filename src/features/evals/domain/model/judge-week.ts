@@ -91,11 +91,19 @@ export function weekItems(
     if (!shas.has(pick.rubric)) return [];
     const all = byPair.get(`${pick.task.id}\0${pick.rubric}`) ?? [];
     const later = all.filter((r) => r.createdAt >= until);
-    const tries = later.filter((r) =>
+    const failures = later.filter((r) =>
       r.reason?.startsWith(JUDGE_TASK_FAILED),
-    ).length;
+    );
+    // Two calls that waited on one judge task both wrote its failure: its
+    // reason names the task. A task that was never made has no name.
+    const tries = new Set(
+      failures.map((r, i) =>
+        r.reason?.startsWith(`${JUDGE_TASK_FAILED} `) ? r.reason : i,
+      ),
+    ).size;
     const answered =
-      all.some((r) => r.verdict !== "unknown") || later.length > tries;
+      all.some((r) => r.verdict !== "unknown") ||
+      later.length > failures.length;
     const state = answered
       ? "done"
       : tries >= WEEKLY_TRIES

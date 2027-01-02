@@ -176,6 +176,15 @@ describe("weekItems", () => {
     expect(stateOf([refused, failed])).toEqual({ state: "pending", tries: 2 });
   });
 
+  it("counts two rows of one failed judge task as one try", () => {
+    // The weekly judging and a hand sample waited on the same task.
+    const shared = row({ reason: "judge task t_1 failed" });
+
+    expect(stateOf([shared, shared])).toEqual({ state: "pending", tries: 1 });
+    // Never made judge tasks count each.
+    expect(stateOf([row(), row()])).toEqual({ state: "pending", tries: 2 });
+  });
+
   it("is failed after three failed judge tasks", () => {
     expect(stateOf([row(), row(), row()])).toEqual({
       state: "failed",
