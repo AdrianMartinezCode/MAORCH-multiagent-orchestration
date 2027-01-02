@@ -135,6 +135,26 @@ const LOOPED: Skeleton = {
   n5: { pass: ["ok"] },
 };
 
+/**
+ * n1 and n2 meet at n4, and n3 is where n1 goes on `fail`: from there a loop
+ * repairs n1 after n4 dropped what n2 brought. A second join, n5, takes n4's
+ * work and may take n2's.
+ */
+const REPAIRED: Skeleton = {
+  n0: { pass: ["n1", "n2"] },
+  n1: { pass: ["n4"], fail: "n3" },
+  n2: { pass: ["n4"] },
+  n3: { pass: ["ok"], loop: "n1" },
+  n4: { pass: ["n5"] },
+  n5: { pass: ["ok"] },
+};
+
+/**
+ * n3 leads n1 to the join n4 too: when it passes while n2 runs, a revision may
+ * draw n1's only way to the join away.
+ */
+const WAITING: Skeleton = { ...REPAIRED, n3: { pass: ["ok"], fail: "n4" } };
+
 /** Forced edges; where `fail` or `loop` is not drawn, it is as anywhere. */
 type Skeleton = Readonly<
   Record<
@@ -145,8 +165,17 @@ type Skeleton = Readonly<
 
 /** Forward edges go to a later node; a `fail` may loop back to an ancestor. */
 function drawGraph(random: Random): Graph {
-  const shape = random.int(0, 9);
-  const skeleton = shape < 3 ? STAGED : shape < 6 ? LOOPED : undefined;
+  const skeleton = [
+    STAGED,
+    STAGED,
+    LOOPED,
+    LOOPED,
+    REPAIRED,
+    REPAIRED,
+    WAITING,
+    WAITING,
+  ][random.int(0, 11)];
+  const branched = skeleton === REPAIRED || skeleton === WAITING;
   // A forced shape must often run to its end: less of what cuts a run short.
   const often = skeleton ? 0.4 : 1;
   const length = skeleton ? 6 : random.int(3, 6);
@@ -155,7 +184,7 @@ function drawGraph(random: Random): Graph {
   const forks = new Set(
     skeleton
       ? // In LOOPED, n2 must get its work to n3.
-        skeleton === LOOPED
+        skeleton === LOOPED || (branched && random.chance(0.4))
         ? ["n0", "n2"]
         : ["n0"]
       : ids.filter(() => random.chance(0.35)),
@@ -172,6 +201,10 @@ function drawGraph(random: Random): Graph {
     const forced = skeleton?.[from];
     if (forced) {
       for (const to of forced.pass) edges.push(edge(from, to, "pass"));
+      // The second join of a branched shape takes n2's work as well.
+      if (branched && from === "n2" && forks.has(from)) {
+        edges.push(edge(from, "n5", "pass"));
+      }
     } else {
       const next = ids[i + 1];
       if (next) {
@@ -201,7 +234,8 @@ function drawGraph(random: Random): Graph {
   const nodes: GraphNode[] = ids.map((id) =>
     agent(id, {
       outcomes: forks.has(id) ? ["pass"] : ["pass", "fail"],
-      join: skeleton && random.chance(0.6) ? "all" : join(random),
+      join:
+        skeleton && random.chance(branched ? 0.8 : 0.6) ? "all" : join(random),
       ...(random.chance(0.25 * often)
         ? {
             forEach: {
@@ -223,7 +257,7 @@ function drawGraph(random: Random): Graph {
     nodes,
     edges,
     // A tight cap on STAGED holds one of its three branches back.
-    ...(random.chance(skeleton === LOOPED ? 0.2 : 0.6)
+    ...(random.chance(skeleton === LOOPED || branched ? 0.2 : 0.6)
       ? { limits: { maxExecutions: random.int(2, skeleton ? 7 : 14) } }
       : {}),
   };
@@ -312,6 +346,19 @@ function rewired(random: Random, { graph }: WorkflowRun): Graph | undefined {
   };
 }
 
+/** With an edge into a join `all` led to the end: a way to it drawn away. */
+function detached(random: Random, { graph }: WorkflowRun): Graph | undefined {
+  const into = graph.edges.filter(
+    (e) => e.maxTimes === undefined && joinsAll(graph, e.to),
+  );
+  if (into.length === 0) return undefined;
+  const old = random.pick(into);
+  return {
+    ...graph,
+    edges: unique(graph.edges.map((e) => (e === old ? { ...e, to: "ok" } : e))),
+  };
+}
+
 /** Every limit higher, which only the human may do. */
 function raised(random: Random, { graph }: WorkflowRun): Graph {
   const most = graph.limits?.maxExecutions;
@@ -346,6 +393,8 @@ type Walk = {
   readonly past: Past[];
   /** The joins that dropped their arrivals, and when. */
   readonly dropped: { readonly node: string; readonly when: number }[];
+  /** Arrivals that a join dropped and nothing has made up for. */
+  readonly lost: Map<string, { readonly at: string; readonly from: string }>;
   readonly seen: Seen;
   clock: number;
 };
@@ -359,6 +408,7 @@ type Seen = Record<
   | "heldItems"
   | "loops"
   | "drops"
+  | "givenBack"
   | "joins"
   | "heldByCap"
   | "resumed",
@@ -375,6 +425,42 @@ function noteStarts(walk: Walk, run: WorkflowRun): void {
     }
     const could = new Set<string>();
     walk.past.push({ node, started, took: [], could, branch: true });
+    // The join ran, or the sender does its work again.
+    for (const [key, { at, from }] of walk.lost) {
+      if (at === node || from === node) walk.lost.delete(key);
+    }
+  }
+}
+
+/**
+ * The loops that started `targets` lead back to joins that dropped arrivals from
+ * outside these rounds: each waits there again, or the join took it at once.
+ */
+function checkGivenBack(
+  walk: Walk,
+  run: WorkflowRun,
+  targets: readonly string[],
+): void {
+  const { graph } = run;
+  const inRound = (node: string): boolean =>
+    targets.some((target) => reaches(graph, target, node));
+  for (const [key, { at, from }] of walk.lost) {
+    if (inRound(from)) {
+      walk.lost.delete(key);
+      continue;
+    }
+    if (!inRound(at)) continue;
+    const taken = run.executions.findLast((e) => e.node === at)?.arrivedFrom;
+    const back =
+      run.arrivals.some((a) => a.to === at && a.from === from) ||
+      (targets.includes(at) && taken?.includes(from) === true);
+    expect(back, `${at} did not get back the work of ${from}`).toBe(true);
+    const told = run.dropped.filter(
+      (d) => d.at === at && d.arrivedFrom.includes(from),
+    );
+    expect(told, `a drop at ${at} that was given back`).toEqual([]);
+    walk.seen.givenBack++;
+    walk.lost.delete(key);
   }
 }
 
@@ -406,20 +492,53 @@ function noteEnds(
   noteStarts(walk, run);
 }
 
+/** Whether work that went to `node` after `since` may still come from there. */
+function pending(
+  walk: Walk,
+  run: WorkflowRun,
+  node: string,
+  since: number,
+  seen = new Set<string>(),
+): boolean {
+  if (run.arrivals.some((a) => a.to === node)) return true;
+  if (active(run).some((e) => e.node === node)) return true;
+  if (seen.has(node)) return false;
+  seen.add(node);
+  return walk.past.some(
+    (f) =>
+      f.node === node &&
+      f.started > since &&
+      f.took.some((next) => pending(walk, run, next, since, seen)),
+  );
+}
+
 /**
- * What still counts after a revision: a join that was one all along, still led
- * to, and that no edge the execution took leads to only now.
+ * What still counts after a revision: a join that was one all along, and that no
+ * edge the execution took leads to only now with its work still to come. A node
+ * that ran before the join last started may also stop leading there: one that
+ * ran since may not, unless the join is made `some`.
  */
-function noteRevision(walk: Walk, old: Graph, graph: Graph): void {
+function noteRevision(walk: Walk, run: WorkflowRun, graph: Graph): void {
+  const old = run.graph;
+  const lastStart = (at: string): number =>
+    walk.past.findLast((e) => e.node === at)?.started ?? 0;
   for (const past of walk.past) {
     past.could = new Set(
       [...past.could].filter(
         (at) =>
           joinsAll(graph, at) &&
-          reaches(graph, past.node, at) &&
-          !past.took.some((x) => reaches(graph, x, at) && !reaches(old, x, at)),
+          (reaches(graph, past.node, at) || lastStart(at) < past.started) &&
+          !past.took.some(
+            (x) =>
+              reaches(graph, x, at) &&
+              !reaches(old, x, at) &&
+              pending(walk, run, x, past.ended ?? 0),
+          ),
       ),
     );
+  }
+  for (const [key, { at, from }] of walk.lost) {
+    if (!reaches(graph, from, at)) walk.lost.delete(key);
   }
 }
 
@@ -477,11 +596,22 @@ const active = (run: WorkflowRun): Execution[] =>
 function checkedStart(walk: Walk, before: WorkflowRun): WorkflowRun {
   const { run, started, dropped } = startDue(before);
   const { graph } = run;
-  noteStarts(walk, run);
   const byLoop = (node: string): boolean =>
     before.arrivals.some((a) => a.to === node && a.loop);
+  const looped = started.filter((s) => byLoop(s.node));
+  checkGivenBack(
+    walk,
+    run,
+    looped.map((s) => s.node),
+  );
+  noteStarts(walk, run);
+  for (const { at, arrivedFrom } of dropped) {
+    for (const from of arrivedFrom) {
+      walk.lost.set(`${at} ${from}`, { at, from });
+    }
+  }
 
-  for (const { node } of started.filter((s) => byLoop(s.node))) {
+  for (const { node } of looped) {
     walk.seen.loops++;
     for (const e of walk.past) {
       if (reaches(graph, node, e.node)) e.branch = false;
@@ -638,12 +768,15 @@ function revisionDue(random: Random, run: WorkflowRun): Kind | undefined {
   if (capped && random.chance(0.5)) return "raised";
   const left = run.marks.some((m) => m.via !== undefined && m.via !== m.at);
   if (left && random.chance(0.8)) return "unchanged";
+  // A branch has turned away from a join that waits: draw its other ways.
+  const away = run.marks.some((m) => joinsAll(run.graph, m.at));
+  if (away && random.chance(0.15)) return "reshaped";
   if (!random.chance(0.2)) return undefined;
   return random.pick(["unchanged", "raised", "reshaped"] as const);
 }
 
 function reshaped(random: Random, run: WorkflowRun, id: string) {
-  const how = random.pick([without, rewired, withNew]);
+  const how = random.pick([without, rewired, detached, detached, withNew]);
   return how(random, run, id);
 }
 
@@ -669,7 +802,7 @@ function maybeRevise(
   if ("problems" in revised) return run;
   expectValid(revised.run.graph);
   walk.seen[kind]++;
-  noteRevision(walk, run.graph, revised.run.graph);
+  noteRevision(walk, run, revised.run.graph);
   return revised.run;
 }
 
@@ -677,7 +810,13 @@ function walkRun(seed: number, seen: Seen): void {
   const random = mulberry32(seed);
   const graph = randomGraph(random);
   const list = Array.from({ length: random.int(0, 4) }, (_, i) => `item${i}`);
-  const walk: Walk = { past: [], dropped: [], seen, clock: 0 };
+  const walk: Walk = {
+    past: [],
+    dropped: [],
+    lost: new Map(),
+    seen,
+    clock: 0,
+  };
   let run = settle(walk, startRun(graph, { list }));
   let waited = false;
 
@@ -728,6 +867,7 @@ describe("runs that mix revisions, for_each, loops, joins and a cap", () => {
       heldItems: 0,
       loops: 0,
       drops: 0,
+      givenBack: 0,
       joins: 0,
       heldByCap: 0,
       resumed: 0,
