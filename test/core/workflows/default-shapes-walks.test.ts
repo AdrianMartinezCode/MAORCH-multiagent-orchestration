@@ -189,6 +189,22 @@ describe("random walks of the default shapes", () => {
       if (isOver(run)) expect(run.ends.length).toBeGreaterThan(0);
     }
   }, 20_000);
+
+  it.each(["onboard-repo", "eval-review", "eval-investigate"])(
+    "ends %s, or holds it, when all fails once",
+    (name) => {
+      const graph = drafts.find((d) => d.name === name)?.graph;
+      expect(graph).toBeDefined();
+      if (!graph) return;
+      for (let seed = 1; seed <= RUNS; seed++) {
+        const run = walk(graph, seed, { failed: new Set() });
+        const held = activeExecutions(run).some((e) => e.state === "held");
+        expect(run.ends.length > 0 || held, `seed ${seed}`).toBe(true);
+        if (isOver(run)) expect(run.ends.length).toBeGreaterThan(0);
+      }
+    },
+    20_000,
+  );
 });
 
 describe("the review outputs of the default shapes", () => {

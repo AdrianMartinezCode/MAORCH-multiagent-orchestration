@@ -1310,6 +1310,13 @@
           },
           {
             "changes": ["added"],
+            "name": "eval-investigate",
+            "status": "active",
+            "system": true,
+            "version": 1
+          },
+          {
+            "changes": ["added"],
             "name": "quick-change",
             "status": "archived",
             "system": false,
@@ -1361,6 +1368,14 @@
             "problem": "`bug-hunt-package` is left as it was: node repair_check: No agent or team is named `verifier`; use one that exists."
           },
           {
+            "name": "eval-review",
+            "problem": "`eval-review` is left as it was: node error_analysis: No agent or team is named `eval-designer`; use one that exists. node cases: No agent or team is named `eval-designer`; use one that exists."
+          },
+          {
+            "name": "onboard-repo",
+            "problem": "`onboard-repo` is left as it was: node explore: No agent or team is named `scout`; use one that exists. node research: No agent or team is named `onboard-researcher`; use one that exists. node challenge: No agent or team is named `advocate`; use one that exists."
+          },
+          {
             "name": "step-debug",
             "problem": "`step-debug` is left as it was: node debug: No agent or team is named `debugger`; use one that exists."
           },
@@ -1378,7 +1393,7 @@
           }
         ]
       },
-      "system": []
+      "system": ["eval-investigate"]
     },
     "status": 200
   },

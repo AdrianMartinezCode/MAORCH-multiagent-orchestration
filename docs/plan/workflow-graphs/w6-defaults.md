@@ -22,9 +22,9 @@ A default's JSON may hold `{ "$file": "<path>" }` in place of any text. The read
 | `dev-change` | `spec` (architect) → `approve` (human: approve, change; change back to `spec`, at most 3 times, then the end `not_approved`) → `build` → `review` → `fix` as above. A big or unfamiliar area: the owner starts it with a `scout` node in front |
 | `verify-change` | `make` (builder) → `run_checks` (verifier) → `review` (reviewer); either one's `fail` goes back to `make`, which runs at most 3 times; then a human decides: accept with findings, or stop |
 | `bug-hunt`, with `bug-hunt-package` inside | Below |
-| `onboard-repo` | `prepare` (owner, returns the questions) → `explore` (scout, each question, at most 4) → `research` → `draft` (owner) → `challenge` (advocate) → `propose` (owner, asks the human; `denied` ends it) → `build` (owner) → `check_files` (human) → `land` (owner) → `evaluate` (owner, only if chosen) |
-| `eval-review` | The steps of today; those of `eval-designer` are its nodes, the others the owner's |
-| `eval-investigate`, `system` | The owner's nodes: `read` (intake and classify) → `measure` → `verdict`, whose outcomes are the four verdicts → `act` only for `confirmed` and `not_an_agent_problem` → `close` |
+| `onboard-repo` | `prepare` (owner, returns the questions) → `explore` (scout, each question, at most 4) → `research` → `draft` (owner) → `challenge` (advocate) → `propose` (owner) → `approval` (human; `deny` ends it) → `build` (owner) → `check_files` (human) → `land` (owner; evaluates if chosen) |
+| `eval-review` | `pick` (owner) → `error_analysis` (designer, each target, at most 2) → `findings` (owner) → `cases` (designer) → `propose` (owner: runs, conclusions, the batch) → `confirm` (owner, only with proposals) |
+| `eval-investigate`, `system` | The owner's nodes: `measure` (intake, classify, measure), whose outcomes are the four verdicts → `act` only for `confirmed` and `not_an_agent_problem`. The others close the report in `measure` |
 | `server-health` | `check` (owner) with the outcomes `healthy`, `act`, `hand_off` → `confirm` (human) → `act` (owner) |
 | `step-scout`, `step-research`, `step-spec`, `step-build`, `step-review`, `step-debug`, `step-ui-check` | One node each. They are the box of steps of `adaptive-change`: to nest in a graph, or to copy the node from |
 
@@ -106,3 +106,33 @@ A file "kept word for word" is the body of the old file without its front matter
 | `workflows/bug-hunt/protocols/trouble.md` | `retry: 1`, the error edges, `allow_failed_items`, node `merge` (parked, returned, a hook that refuses) and node `report` (the follow-up task) |
 | `workflows/bug-hunt/templates/task-input.md` | the instructions of each node, and `bug-hunt/map-file.md` (commands per agent), `bug-hunt/safety.md`, `bug-hunt-package/fix-rules.md` and `bug-hunt-package/refusal-check.md`. Not kept: the `Workflow:` and `Target:` header lines, since the server writes the brief and passes the workspace |
 | `workflows/bug-hunt/templates/run-files.md` | the documents `finding`, `verdict`, `severity`, `map-file` and `bugs-file`, and `report.md` in node `report`. Not kept: the `Phase:` line and the row per subtask of `run.md`, which the server keeps |
+| `workflows/onboard-repo/WORKFLOW.md` | `onboard-repo`: title, `when_to_use`, the graph, `budget_usd` 25; the three questions are the human nodes `approval` and `check_files` and the gate at the land. The advocate pushes back once: one node `challenge`, and `propose` applies it. Not kept: the header lines of each input, since the server writes the brief and passes the workspace |
+| `workflows/onboard-repo/explore.md` | nodes `prepare` and `explore`, a `for_each` of at most 4 questions |
+| `workflows/onboard-repo/research.md` | node `research` |
+| `workflows/onboard-repo/advocate.md` | nodes `draft` and `challenge` |
+| `workflows/onboard-repo/propose.md` | nodes `propose` and `approval`, and the document `tool-access`. A change goes back to `propose` at most 3 times |
+| `workflows/onboard-repo/build.md` | node `build` and the document `tool-access` |
+| `workflows/onboard-repo/review.md` | node `check_files`. A change goes back to `build` at most 2 times |
+| `workflows/onboard-repo/land.md` | node `land` |
+| `workflows/onboard-repo/evaluate.md` | node `land`, which evaluates only when the human picked `evaluate_now`, and its report |
+| `workflows/onboard-repo/protocols/refusals.md` | the document `refusals`: `onboard-repo/refusals.md`, kept word for word |
+| `workflows/onboard-repo/templates/task-input.md` | the instructions and inputs of the nodes; the server writes the brief |
+| `workflows/eval-review/WORKFLOW.md` | `eval-review`: title, `when_to_use`, the graph, `budget_usd` 10; the one question is the gate's, at `propose_change`. `retry: 1`, and a second failure goes to the owner. The held-out rule is the document `held-out`. Not kept: the header lines of each input, since the server writes the brief and passes the workspace |
+| `workflows/eval-review/scorecards.md` | node `pick` |
+| `workflows/eval-review/weakest.md` | node `pick`; with no target the end `no_target` |
+| `workflows/eval-review/error-analysis.md` | nodes `pick` (the sample) and `error_analysis`, a `for_each` of at most 2 targets |
+| `workflows/eval-review/findings.md` | node `findings`, which may ask `eval-auditor` |
+| `workflows/eval-review/cases.md` | node `cases` |
+| `workflows/eval-review/runs.md` | node `propose` and the document `runs` |
+| `workflows/eval-review/conclusions.md` | node `propose` |
+| `workflows/eval-review/propose.md` | node `propose`, with the outcomes `proposed`, `cases_only`, `nothing` and `rejected` |
+| `workflows/eval-review/confirm.md` | node `confirm` |
+| `workflows/eval-review/templates/task-input.md` | the parameters and the inputs of the nodes; the server writes the brief |
+| `workflows/eval-investigate/WORKFLOW.md` | `eval-investigate`: `system`, title, the graph, `budget_usd` 3, `retry: 1`; the data rule is the document `reported-data`. Not kept: the `Workflow:` line and the header lines of each input, since the server writes the brief |
+| `workflows/eval-investigate/intake.md` | node `measure` |
+| `workflows/eval-investigate/classify.md` | node `measure` |
+| `workflows/eval-investigate/measure.md` | node `measure` |
+| `workflows/eval-investigate/verdict.md` | the outcomes of node `measure` |
+| `workflows/eval-investigate/act.md` | node `act` |
+| `workflows/eval-investigate/close.md` | the document `closing`, used by `measure` and `act` |
+| `workflows/eval-investigate/templates/task-input.md` | the parameters `report`, `target` and `tasks`; the server writes the brief |
