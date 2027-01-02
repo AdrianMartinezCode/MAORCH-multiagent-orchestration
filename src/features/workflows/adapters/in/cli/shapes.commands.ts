@@ -27,7 +27,7 @@ export const SHAPES_CLI: CliCommand = {
     "shapes archive|restore <ref>            take a shape out of use, or back in",
     "shapes defaults [--json]                the MAORCH defaults and their state",
     "    defaults on|off [<name>]            switch all of them, or one",
-    "shapes runs [--task <id>] [--all] [--json]  runs, the 20 newest unless --all; * marks the open ones",
+    "shapes runs [--shape <id>] [--task <id>] [--all] [--json]  runs, the 20 newest unless --all; * marks the open ones",
     "shapes run <id> [--json]                a run's whole record: revisions, attempts, outputs",
     "shapes cancel-run <id> [--reason <text>]  cancel a run and its tasks",
     "shapes decide <run> <step> <decision> [<outcome>]  take, again, skip, end or fail a held step",

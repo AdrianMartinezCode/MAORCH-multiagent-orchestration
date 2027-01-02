@@ -55,6 +55,8 @@ describe("list-runs", () => {
           workflow: "review-loop",
           status: "open",
           owner: { agent: "builder", task: "t1" },
+          shape: { id: "id-1", version: 1 },
+          made: "drawn",
           startedAt: "2027-01-01T00:00:00.000Z",
           spentUsd: 0.25,
           now: [
@@ -86,6 +88,89 @@ describe("list-runs", () => {
 
     expect(list.runs.map((r) => r.id)).toEqual([ids[2], ids[1]]);
     expect(list.more).toBe(1);
+  });
+
+  /** Three runs, oldest first: of `sh`, adapted from it, and of another. */
+  async function ofShapes(w: World) {
+    const own = await startIn(w);
+    const stored = w.runs.get(own);
+    const [graph] = w.runs.graphs(own);
+    if (!stored || !graph) throw new Error("no run");
+    const copy = (id: string, extra: Partial<typeof stored>) => {
+      w.clock.pass(1);
+      w.runs.open(
+        {
+          ...stored,
+          startedAt: new Date(w.clock.now()).toISOString(),
+          ...extra,
+          id,
+        },
+        { ...graph, runId: id },
+      );
+    };
+    const shape = { id: stored.shape.id, version: 2 };
+    copy("later", { shape });
+    copy("adapted", {
+      shape: { id: "draft", version: 1 },
+      made: "adapted",
+      madeFrom: shape,
+    });
+    copy("other", { shape: { id: "else", version: 1 } });
+    return { own, shape: stored.shape.id };
+  }
+
+  const page = (
+    w: World,
+    filter: { shape?: string; before?: string },
+    limit = 20,
+    of: "all" | { task: string } = "all",
+  ) =>
+    w.listRuns.execute(
+      new ListRunsQuery("human", of, limit, undefined, filter),
+    );
+
+  it("gives the runs of every version of a shape and the adapted ones", async () => {
+    const w = runWorld();
+    const { own, shape } = await ofShapes(w);
+
+    const list = page(w, { shape });
+
+    expect(list.runs.map((r) => [r.id, r.shape, r.made, r.madeFrom])).toEqual([
+      [
+        "adapted",
+        { id: "draft", version: 1 },
+        "adapted",
+        { id: shape, version: 2 },
+      ],
+      ["later", { id: shape, version: 2 }, "drawn", undefined],
+      [own, { id: shape, version: 1 }, "drawn", undefined],
+    ]);
+  });
+
+  it("pages by the last run shown, which a new run does not shift", async () => {
+    const w = runWorld();
+    const { own, shape } = await ofShapes(w);
+
+    const first = page(w, { shape }, 1);
+    w.clock.pass(1);
+    await startIn(w);
+    const rest = page(w, { shape, before: "adapted" }, 1, { task: "t1" });
+
+    expect(first.runs.map((r) => r.id)).toEqual(["adapted"]);
+    expect(rest.runs.map((r) => r.id)).toEqual(["later"]);
+    expect(rest.more).toBe(1);
+    expect(page(w, { before: own }).runs).toEqual([]);
+  });
+
+  it("refuses a `before` that is no run, as a wrong request", () => {
+    const w = runWorld();
+
+    expect(() => page(w, { before: "nope" })).toThrow(
+      expect.objectContaining({
+        kind: "invalid",
+        message: expect.stringContaining("nope"),
+      }),
+    );
   });
 
   it("gives the runs of the whole tree that a task is in", async () => {

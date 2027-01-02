@@ -345,8 +345,54 @@ describe.each(stores)("%s", (_, open) => {
         ["done", "early"],
       ],
       ["a limit", { limit: 2 }, ["other", "late"]],
+      ["what comes before a run", { before: "late" }, ["done", "early"]],
+      [
+        "what comes before a run, in a task",
+        { before: "other", ownerTask: "t1" },
+        ["done", "early"],
+      ],
     ])("list filters by %s, newest first", (_, filter, expected) => {
       expect(ids(repo.list({ limit: 10, ...filter }))).toEqual(expected);
+    });
+
+    it("list gives the runs of a shape with those adapted from it", () => {
+      add(
+        storedRun({
+          id: "adapted",
+          startedAt: at(5),
+          made: "adapted",
+          shape: { id: "s3", version: 1 },
+          madeFrom: { id: "s2", version: 1 },
+        }),
+      );
+
+      expect(ids(repo.list({ ofShape: "s2" }))).toEqual(["adapted", "other"]);
+      expect(ids(repo.list({ ofShape: "s2", before: "adapted" }))).toEqual([
+        "other",
+      ]);
+    });
+
+    it("shapeUse counts runs, open ones and adapted ones apart", () => {
+      add(
+        storedRun({
+          id: "adapted",
+          startedAt: at(6),
+          made: "adapted",
+          shape: { id: "s3", version: 1 },
+          madeFrom: { id: "s2", version: 1 },
+        }),
+      );
+
+      expect(Object.fromEntries(repo.shapeUse())).toStrictEqual({
+        s1: { runs: 3, open: 2, adapted: 0, lastStartedAt: at(3) },
+        s2: { runs: 1, open: 0, adapted: 1, lastStartedAt: at(6) },
+        s3: { runs: 1, open: 1, adapted: 0, lastStartedAt: at(6) },
+      });
+    });
+
+    it("has tells whether a run is stored", () => {
+      expect(repo.has("late")).toBe(true);
+      expect(repo.has("nope")).toBe(false);
     });
 
     it("return summaries without the state", () => {

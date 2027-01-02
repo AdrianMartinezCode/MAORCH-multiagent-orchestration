@@ -43,6 +43,7 @@ export function parse(argv: string[]) {
       kind: { type: "string" },
       expected: { type: "string" },
       status: { type: "string" },
+      shape: { type: "string" },
       task: { type: "string", multiple: true },
       agent: { type: "string" },
       state: { type: "string" },

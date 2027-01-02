@@ -3086,6 +3086,19 @@
     },
     "status": 200
   },
+  "GET /api/workflow-runs :: of a shape": {
+    "body": {
+      "more": 0,
+      "runs": []
+    },
+    "status": 200
+  },
+  "GET /api/workflow-runs :: unknown before": {
+    "body": {
+      "error": "`before` is not the id of a run: `none`."
+    },
+    "status": 400
+  },
   "GET /api/workflow-runs/:id :: unknown id": {
     "body": {
       "error": "No run of yours is `none`."

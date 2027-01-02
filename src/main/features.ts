@@ -206,6 +206,7 @@ export function featureUseCases(deps: FeatureUseCasesDeps): FeatureUseCases {
   });
   const shapes = shapeModule({
     shapes: store.shapes,
+    runs: store.workflowRuns,
     listAgents: agents.list,
     listTeams: agents.listTeams,
     unitOfWork,

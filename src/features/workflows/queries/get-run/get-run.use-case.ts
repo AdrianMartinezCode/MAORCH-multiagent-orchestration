@@ -49,9 +49,6 @@ export class GetRunUseCase implements GetRunPort {
     );
     return {
       ...runEntry(run, state, this.runs, this.context),
-      shape: run.shape,
-      made: run.made,
-      ...(run.madeFrom && { madeFrom: run.madeFrom }),
       ...(this.runs.graphs(runId)[0]?.by === "server" && {
         startedBy: "server" as const,
       }),

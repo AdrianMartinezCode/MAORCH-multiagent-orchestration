@@ -30,6 +30,7 @@ import type { ReadPluginShapesPort } from "./ports/in/read-plugin-shapes.port.ts
 import type { SwitchDefaultShapesPort } from "./ports/in/switch-default-shapes.port.ts";
 import type { SyncDefaultShapesPort } from "./ports/in/sync-default-shapes.port.ts";
 import type { SyncPluginShapesPort } from "./ports/in/sync-plugin-shapes.port.ts";
+import type { RunRepository } from "./ports/out/run.repository.ts";
 import type { ShapeRepository } from "./ports/out/shape.repository.ts";
 import { CheckShapeUseCase } from "./queries/check-shape/check-shape.use-case.ts";
 import { GetShapeUseCase } from "./queries/get-shape/get-shape.use-case.ts";
@@ -59,6 +60,7 @@ declare module "../types.ts" {
 
 export function shapeModule({
   shapes,
+  runs,
   listAgents,
   listTeams,
   unitOfWork,
@@ -71,6 +73,8 @@ export function shapeModule({
   pluginRoots?: PluginRoots | undefined;
   agentsDir: string;
   shapes: ShapeRepository;
+  /** The runs the listing counts. */
+  runs: Pick<RunRepository, "shapeUse">;
   listAgents: ListAgentsPort;
   listTeams: ListTeamsPort;
   unitOfWork: UnitOfWork;
@@ -128,7 +132,7 @@ export function shapeModule({
     change: new ChangeShapeUseCase(shapes, json, check, unitOfWork, clock),
     persist: new PersistShapeUseCase(shapes, check, unitOfWork, ids, clock),
     archive: new ArchiveShapeUseCase(shapes, check, unitOfWork),
-    list: new ListShapesUseCase(shapes),
+    list: new ListShapesUseCase(shapes, runs),
     get: new GetShapeUseCase(shapes, json),
   };
 }

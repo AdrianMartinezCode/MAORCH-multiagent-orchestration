@@ -53,6 +53,11 @@ export type RunEntry = {
   readonly status: RunStatus;
   readonly result?: RunResult;
   readonly owner: { readonly agent: string; readonly task: string };
+  /** The shape it runs, and how it was come by. */
+  readonly shape: ShapeVersionRef;
+  readonly made: RunMade;
+  /** The shape it was adapted from. */
+  readonly madeFrom?: ShapeVersionRef;
   /** The step that a nested run carries out. */
   readonly parent?: StepRef;
   readonly startedAt: string;
@@ -88,9 +93,6 @@ export type EndResult = {
 };
 
 export type RunRecord = RunEntry & {
-  readonly shape: ShapeVersionRef;
-  readonly made: RunMade;
-  readonly madeFrom?: ShapeVersionRef;
   /** Present when the server started it, not its owner. */
   readonly startedBy?: "server";
   /** What the run started with, by name, as of the last revision. */
@@ -252,6 +254,9 @@ export function runEntry(
     status,
     ...(result !== undefined && { result }),
     owner: { agent, task },
+    shape: summary.shape,
+    made: summary.made,
+    ...(summary.madeFrom && { madeFrom: summary.madeFrom }),
     ...(parent && { parent: stepRef(parent) }),
     startedAt,
     ...(endedAt !== undefined && { endedAt }),
