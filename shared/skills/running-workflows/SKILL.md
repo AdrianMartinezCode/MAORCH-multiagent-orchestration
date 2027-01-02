@@ -27,6 +27,7 @@ Your recommended shapes come first. Read `when_to_use` and `not_for`, then `get`
 - **Parameters**: write each so that a stranger could do the work. The agents see nothing of your conversation: say what to change, where, what done looks like, what is already known and what not to touch. Paste the caller's words and do not sum them up.
 - **Budget** (`budget_usd`): the most the whole run may spend, with every loop round and item. Leave room: a run that runs out stops and waits for you. Above the server's approval limit the human is asked first; then call again with the same arguments.
 - **Agents**: where a step lists several, `agents` picks one (`{"review": "reviewer"}`); without it the first listed is taken. **Effort** is written in the graph, or is a parameter of the shape: give more only for hard or risky work.
+- **Repo**: the steps work in the repo of your task. When you are in a conversation and not in a task, `start` opens a task for the run: give `workspace`, the path of the repo, if it is not your own. In a task, work in another repo is a task of its own there (`create_task` with `workspace`).
 
 A start with problems starts nothing: fix every line and call again.
 
