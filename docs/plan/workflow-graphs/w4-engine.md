@@ -81,6 +81,14 @@ A timer calls it for every open run when the server starts and every 2 seconds. 
 
 A `workflow` node is a run of its own with the same owner, and adds no depth of tasks. Its messages to the owner say which run they are about. Its end is the outcome of the node. One that ended as `stopped` without reaching an end is an error of the node. Each item of a `for_each` is an attempt of its own.
 
+For `for_each`:
+
+- The node's `budget_usd` is for the whole list: each item gets its part. Retries are for each item.
+- A step that is held is decided with its `item`, 1 for the first: `take`, `again`, `fail` or `end`. `finish_node` of an item of the owner names it too.
+- `{{item}}` and `{{item.field}}` are put into the instructions only for a list the caller gave. An item that an agent wrote is data, so its place says where to read it.
+- The tries of an item go on counting when its owner runs it again, so that each attempt stays its own.
+- An answered item waits for a free place before anything follows from its task.
+
 ## Taint
 
 A thread is tainted today only by a message from a source, and a task does not pass it on. A task gets a mark that the same check reads. The engine sets it on the tasks of a tainted owner, and on the owner's task when a tainted node returns. Ordinary `create_task` does not change here.

@@ -8,7 +8,7 @@ import { type AgentNode, type GraphNode, OWNER } from "./graph.ts";
 import { ownerStepBrief } from "./node-brief.ts";
 
 export function isOwnerStep(node: GraphNode): node is AgentNode {
-  return node.kind === "agent" && node.agent === OWNER && !node.forEach;
+  return node.kind === "agent" && node.agent === OWNER;
 }
 
 /**
@@ -19,6 +19,7 @@ export function handOutOwnerSteps(draft: EngineDraft): void {
   for (const attempt of draft.all()) {
     const node = draft.node(attempt.node);
     if (attempt.state !== "waiting" || !isOwnerStep(node)) continue;
+    if (draft.standing(attempt)?.state === "waiting") continue;
     const busy = runningOwnerStep(draft);
     if (busy) {
       const reason = `after your step \`${busy.node}\``;
@@ -37,7 +38,7 @@ export function handOutOwnerSteps(draft: EngineDraft): void {
       attempt: running,
       body: ownerStepBrief(
         draft.view.run.id,
-        briefOf(draft.view, node, running),
+        briefOf(draft.view, node, running, draft.run),
       ),
     });
   }

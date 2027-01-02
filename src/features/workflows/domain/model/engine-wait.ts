@@ -14,13 +14,15 @@ export const asksOwner = (task: Asked | undefined): boolean =>
 
 function waitingFor(draft: EngineDraft, attempt: Attempt): Waiting | undefined {
   const step = attempt.node;
-  if (attempt.state === "held") return { kind: "decision", step };
+  const { item } = attempt;
+  const of = { step, ...(item !== undefined && { item: item + 1 }) };
+  if (attempt.state === "held") return { kind: "decision", ...of };
   if (attempt.state !== "running") return;
-  if (isOwnerStep(draft.node(step))) return { kind: "step", step };
+  if (isOwnerStep(draft.node(step))) return { kind: "step", ...of };
   if (attempt.by?.kind !== "task") return;
   const { id } = attempt.by;
   return asksOwner(draft.view.tasks.get(id))
-    ? { kind: "answer", step, task: id }
+    ? { kind: "answer", ...of, task: id }
     : undefined;
 }
 

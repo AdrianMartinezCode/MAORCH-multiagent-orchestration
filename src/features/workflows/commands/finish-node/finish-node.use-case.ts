@@ -10,6 +10,7 @@ import { EngineDraft } from "../../domain/model/engine-plan.ts";
 import { begin } from "../../domain/model/engine-settle.ts";
 import type { GraphNode } from "../../domain/model/graph.ts";
 import {
+  itemProblems,
   outcomeProblems,
   outputProblems,
 } from "../../domain/model/run-outputs.ts";
@@ -40,8 +41,11 @@ type Candidate = {
   readonly own: boolean;
 };
 
-const called = ({ run, attempt }: Candidate): string =>
-  `run \`${run.id}\` node \`${attempt.node}\``;
+const called = ({ run, attempt }: Candidate): string => {
+  const item =
+    attempt.item === undefined ? "" : ` item \`${attempt.item + 1}\``;
+  return `run \`${run.id}\` node \`${attempt.node}\`${item}`;
+};
 
 const NO_STEP = "This task is no step of a workflow run.";
 const OVER = "This step is over, or its owner decides it now.";
@@ -66,18 +70,21 @@ export class FinishNodeUseCase implements FinishNodePort {
     command: FinishNodeCommand,
     announcements: Announce[],
   ): FinishNodeAnswer {
-    const { outcome, outputs, step } = command;
-    if (step.item !== undefined) {
-      return refused("Items of a `for_each` are not built yet.");
-    }
+    const { outcome, outputs } = command;
     const found = this.find(command);
     if ("kind" in found) return found;
     const { run, attempt, node, own } = found;
     if (node.kind === "end") return refused("There is no such step.");
-    const problems = [
-      ...outcomeProblems(node.outcomes, outcome),
-      ...outputProblems(node, outputs),
-    ];
+    // One item of a `for_each` returns what the node declares, not the lists.
+    const perItem =
+      attempt.item !== undefined &&
+      (node.kind === "agent" || node.kind === "workflow");
+    const problems = perItem
+      ? itemProblems(node, outcome, outputs)
+      : [
+          ...outcomeProblems(node.outcomes, outcome),
+          ...outputProblems(node, outputs),
+        ];
     if (problems.length > 0) return refused(...problems);
     const stored = { ...attempt, outcome, outputs };
     if (!own) {
@@ -98,10 +105,14 @@ export class FinishNodeUseCase implements FinishNodePort {
   private find({ by, step }: FinishNodeCommand): Candidate | FinishNodeAnswer {
     const mine = this.ownSteps(by);
     const theirs = this.taskStep(by);
-    const named = step.run !== undefined || step.node !== undefined;
+    const named =
+      step.run !== undefined ||
+      step.node !== undefined ||
+      step.item !== undefined;
     const matches = (c: Candidate) =>
       (step.run === undefined || c.run.id === step.run) &&
-      (step.node === undefined || c.attempt.node === step.node);
+      (step.node === undefined || c.attempt.node === step.node) &&
+      (step.item === undefined || c.attempt.item === step.item - 1);
     let found = [...mine, ...(theirs && "run" in theirs ? [theirs] : [])];
     if (named) {
       // A step of its own runs comes first when the call names it.
@@ -158,9 +169,10 @@ export class FinishNodeUseCase implements FinishNodePort {
   /** Why the named step is none that the caller may finish. */
   private notYours(
     by: FinishNodeCommand["by"],
-    { run, node }: FinishNodeCommand["step"],
+    { run, node, item }: FinishNodeCommand["step"],
   ): string {
     const name = [
+      ...(item === undefined ? [] : [`item ${item}`]),
       ...(node === undefined ? [] : [`node \`${node}\``]),
       ...(run === undefined ? [] : [`run \`${run}\``]),
     ].join(" of ");

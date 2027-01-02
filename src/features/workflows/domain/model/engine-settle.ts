@@ -14,6 +14,7 @@ import {
   isHumanStep,
   mayBeAsked,
 } from "./engine-human-step.ts";
+import { beginItems, fillPlaces, isForEachStep } from "./engine-items.ts";
 import {
   KEPT_TURNS,
   THREAD_TURNS,
@@ -37,9 +38,11 @@ import { type Report, runReport } from "./run-report.ts";
 import { isOver, runResult } from "./run-result.ts";
 
 export const begin: BeginStep = (draft, node, key) => {
-  if (isAgentStep(node) || isOwnerStep(node) || isHumanStep(node)) {
-    draft.put(fresh(key));
-  } else beginUnbuilt(draft, node, key);
+  if (isAgentStep(node) || isOwnerStep(node)) {
+    if (isForEachStep(node)) beginItems(draft, node, key);
+    else draft.put(fresh(key));
+  } else if (isHumanStep(node)) draft.put(fresh(key));
+  else beginUnbuilt(draft, node, key);
 };
 
 /** Starts what is due and reads how each running attempt stands. */
@@ -52,6 +55,7 @@ export function collect(draft: EngineDraft): void {
     }
     if (attempt.by?.kind === "question") collectQuestion(draft, attempt);
   }
+  fillPlaces(draft);
 }
 
 /** What the run has spent, promised and still has to hand out. */
@@ -73,7 +77,13 @@ function money(draft: EngineDraft): BudgetState {
     // A step of the owner takes no share: its turns are paid by its task.
     const node = draft.node(attempt.node);
     if (attempt.state !== "waiting" || !isAgentStep(node)) continue;
-    const { budgetUsd } = node;
+    if (draft.standing(attempt)?.state === "waiting") continue;
+    // The node's amount is for the whole list.
+    const items = draft.executionOf(attempt)?.items?.length ?? 1;
+    const budgetUsd =
+      node.budgetUsd === undefined || attempt.item === undefined
+        ? node.budgetUsd
+        : Math.floor((node.budgetUsd * 100) / items + 1e-6) / 100;
     waiting.push({
       id: keyOf(attempt),
       ...(budgetUsd !== undefined && { budgetUsd }),
@@ -303,7 +313,10 @@ export function toHandOut(
   if (run.status !== "open" || !owner || Task.isFinal(owner.state)) return;
   const found = attempts.find((a) => keyOf(a) === keyOf(key));
   if (found?.state !== "waiting") return;
-  return usedUp(new EngineDraft(view, begin)) ? undefined : found;
+  const draft = new EngineDraft(view, begin);
+  // An item that waits for a place has its attempt already.
+  if (draft.standing(found)?.state === "waiting") return;
+  return usedUp(draft) ? undefined : found;
 }
 
 export function handOut(

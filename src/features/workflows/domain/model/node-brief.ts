@@ -163,8 +163,11 @@ export function nodeBrief(brief: Brief): string {
 
 /** A node of `$owner`: a message in the owner's own conversation. */
 export function ownerStepBrief(run: string, brief: Brief): string {
+  const item = brief.item
+    ? ` It is for one item: give \`item: ${brief.item.number}\` to \`finish_node\`.`
+    : "";
   return text(
     brief,
-    `Run \`${oneLine(run)}\` has a step for you: \`${oneLine(brief.step)}\`. Do it here, in this conversation: you go on with what you know. You may create tasks for parts of it. If you wait for such a task, end your turn, and call \`finish_node\` when its answer is here.`,
+    `Run \`${oneLine(run)}\` has a step for you: \`${oneLine(brief.step)}\`. Do it here, in this conversation: you go on with what you know. You may create tasks for parts of it. If you wait for such a task, end your turn, and call \`finish_node\` when its answer is here.${item}`,
   );
 }

@@ -354,6 +354,75 @@ describe("advance-run: crashes and calls at once", () => {
     expect(at).toBeGreaterThan(4);
   });
 
+  const listed = {
+    nodes: [
+      step("a", { outputs: [{ name: "parts", type: "list" }] }),
+      step("b", {
+        for_each: { over: { node: "a", output: "parts" }, at_once: 2 },
+      }),
+      endStep("done"),
+    ],
+    edges: [edge("a", "b"), edge("b", "done")],
+  };
+
+  /** Ends the step of every task that works, by its task. */
+  function finishAll(w: World, restarting: (work: () => void) => void) {
+    for (const [task, state] of w.nodeTasks.states) {
+      const attempt = w.runs.attemptOfTask(task);
+      if (state.state !== "working" || !attempt) continue;
+      const outputs: Record<string, string[]> =
+        attempt.node === "a" ? { parts: ["x", "y", "z"] } : {};
+      restarting(() => {
+        const by = { agent: state.agent, task };
+        w.finishNode.execute(new FinishNodeCommand(by, "done", outputs));
+        w.nodeTasks.set(task, { state: "completed" });
+      });
+    }
+  }
+
+  it("ends a list the same after a crash at any write", async () => {
+    let at = 1;
+    for (; at < 100; at++) {
+      const w = runWorld();
+      await startIn(w, listed);
+      const engine = crashAt(w, at);
+      for (let i = 0; i < 10 && run(w).status === "open"; i++) {
+        await engine.advance();
+        finishAll(w, (work) => engine.restarting(work));
+      }
+      expect(
+        {
+          status: run(w).status,
+          result: run(w).result,
+          tasks: w.nodeTasks.states.size,
+          reports: toOwner(w).length,
+        },
+        `crash at write ${at}`,
+      ).toEqual({
+        status: "ended",
+        result: "success",
+        tasks: 4,
+        reports: 1,
+      });
+      if (!engine.seen.crashed) break;
+    }
+    expect(at).toBeGreaterThan(8);
+  });
+
+  it("creates each item's task once when two calls run at once", async () => {
+    const w = runWorld();
+    await startIn(w, listed);
+    const now = (work: () => void) => work();
+    for (const tasks of [1, 3, 4]) {
+      await Promise.all([advance(w), advance(w)]);
+      await Promise.all([advance(w), advance(w)]);
+      expect(w.nodeTasks.states.size).toBe(tasks);
+      finishAll(w, now);
+    }
+    await advance(w);
+    expect(run(w).status).toBe("ended");
+  });
+
   it("creates each task once when two calls run at once", async () => {
     const w = runWorld();
     await startIn(w, {
