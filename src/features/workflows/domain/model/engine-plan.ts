@@ -411,8 +411,6 @@ function why(reason: HeldReason): string {
         : "its task was canceled";
     case "dismissed":
       return "its question was closed without an answer";
-    case "not-built":
-      return `${reason.what} is not built yet`;
     case "approval":
     case "refused":
       return reason.why;

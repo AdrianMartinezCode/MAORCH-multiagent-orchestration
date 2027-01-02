@@ -4,7 +4,13 @@ import { AdvanceRunCommand } from "../../../src/features/workflows/commands/adva
 import { CancelRunCommand } from "../../../src/features/workflows/commands/cancel-run/cancel-run.command.ts";
 import { DecideNodeCommand } from "../../../src/features/workflows/commands/decide-node/decide-node.command.ts";
 import { runWorld } from "./support/engine-fakes.ts";
-import { edge, endStep, startIn, step } from "./support/engine-run.ts";
+import {
+  edge,
+  endStep,
+  startIn,
+  step,
+  type World,
+} from "./support/engine-run.ts";
 import {
   attemptOf,
   childOf,
@@ -15,7 +21,6 @@ import {
   sub,
   taskIn,
   tick,
-  type World,
 } from "./support/nested.ts";
 
 const ask = {

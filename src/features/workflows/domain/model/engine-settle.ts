@@ -35,7 +35,6 @@ import {
   keyOf,
   type Plan,
 } from "./engine-plan.ts";
-import { beginUnbuilt } from "./engine-unbuilt-step.ts";
 import { remind } from "./engine-wait.ts";
 import { usedUpMessage } from "./owner-messages.ts";
 import { inputsOf } from "./run-inputs.ts";
@@ -43,12 +42,15 @@ import { type Report, runReport } from "./run-report.ts";
 import { isOver, runResult } from "./run-result.ts";
 
 export const begin: BeginStep = (draft, node, key) => {
-  if (isAgentStep(node) || isOwnerStep(node)) {
-    if (isForEachStep(node)) beginItems(draft, node, key);
-    else draft.put(fresh(key));
-  } else if (isNestedStep(node) && isForEachStep(node)) {
-    beginUnbuilt(draft, node, key);
-  } else if (isNestedStep(node) || isHumanStep(node)) draft.put(fresh(key));
+  if (isForEachStep(node)) beginItems(draft, node, key);
+  else if (
+    isAgentStep(node) ||
+    isOwnerStep(node) ||
+    isNestedStep(node) ||
+    isHumanStep(node)
+  ) {
+    draft.put(fresh(key));
+  }
 };
 
 /** Starts what is due and reads how each running attempt stands. */
