@@ -65,6 +65,10 @@ describe("the verdict of a check", () => {
     expect(step("Verdict: pass", "fail")).toMatchObject({ n: 1, pass: 0 });
   });
 
+  it("counts a review that ended with findings as a fail", () => {
+    expect(step("Verdict: pass", "findings")).toMatchObject({ n: 1, pass: 0 });
+  });
+
   it("counts any other outcome of a step, or none, as unknown", () => {
     expect(step("Verdict: pass", "done")).toMatchObject({ n: 0 });
     expect(step("Verdict: pass", undefined)).toMatchObject({ n: 0 });

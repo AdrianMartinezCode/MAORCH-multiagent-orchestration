@@ -44,8 +44,8 @@ const wallSeconds = (f: ScorecardFact) =>
 
 /**
  * What a verifier's word on the first try says; unknown when it is not a
- * completed task that says `pass` or `fail`: with its step's outcome when it is
- * a step of a run, with its verdict line otherwise.
+ * completed task that says it passed or failed: with its step's outcome when it
+ * is a step of a run, with its verdict line otherwise.
  */
 function verdictOf({
   state,
@@ -54,8 +54,10 @@ function verdictOf({
 }: NonNullable<ScorecardFact["check"]>) {
   if (state !== "completed") return "unknown";
   if (!step) return parseVerdict(result ?? undefined).verdict;
-  return step.outcome === "pass" || step.outcome === "fail"
-    ? step.outcome
+  if (step.outcome === "pass") return "pass";
+  // A reviewer's step ends with `findings` where another ends with `fail`.
+  return step.outcome === "fail" || step.outcome === "findings"
+    ? "fail"
     : "unknown";
 }
 
