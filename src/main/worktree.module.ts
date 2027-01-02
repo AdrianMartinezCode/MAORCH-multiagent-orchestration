@@ -18,6 +18,7 @@ import type { FindThreadTaskPort } from "../core/task/ports/in/find-thread-task.
 import type { ListRecentTasksPort } from "../core/task/ports/in/list-recent-tasks.port.ts";
 import type { ListSubtasksPort } from "../core/task/ports/in/list-subtasks.port.ts";
 import type { ListTaskEventsOfTypePort } from "../core/task/ports/in/list-task-events-of-type.port.ts";
+import type { TaskPlaceReader } from "../core/task/ports/out/task-place.reader.ts";
 import { RestoreSweptBranchUseCase } from "../core/worktree/commands/restore-swept-branch/restore-swept-branch.use-case.ts";
 import { SweepWorktreesUseCase } from "../core/worktree/commands/sweep-worktrees/sweep-worktrees.use-case.ts";
 import type { CheckKeptAfterTimeoutPort } from "../core/worktree/ports/in/check-kept-after-timeout.port.ts";
@@ -29,7 +30,6 @@ import type { PlanWorktreeSweepPort } from "../core/worktree/ports/in/plan-workt
 import type { RestoreSweptBranchPort } from "../core/worktree/ports/in/restore-swept-branch.port.ts";
 import type { SweepWorktreesPort } from "../core/worktree/ports/in/sweep-worktrees.port.ts";
 import { CheckKeptAfterTimeoutUseCase } from "../core/worktree/queries/check-kept-after-timeout/check-kept-after-timeout.use-case.ts";
-import type { TaskPlaceReader } from "../core/task/ports/out/task-place.reader.ts";
 import { FindHuntOriginUseCase } from "../core/worktree/queries/find-hunt-origin/find-hunt-origin.use-case.ts";
 import { FindTaskTreeUseCase } from "../core/worktree/queries/find-task-tree/find-task-tree.use-case.ts";
 import { FindWorktreeHoldUseCase } from "../core/worktree/queries/find-worktree-hold/find-worktree-hold.use-case.ts";

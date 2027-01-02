@@ -15,8 +15,8 @@ import { defaultWorktreesDir } from "../adapters/out/git/worktrees-dir.ts";
 import { openReadOnlyDatabase } from "../adapters/out/sqlite/sqlite-database.ts";
 import { lockDatabase } from "../adapters/out/system/server-lock.ts";
 import { systemClock } from "../adapters/out/system/system-clock.ts";
-import { entitiesOf } from "./cli-entities.ts";
 import { SqliteTaskPlaceReader } from "../features/workflows/adapters/out/sqlite/sqlite-task-place.reader.ts";
+import { entitiesOf } from "./cli-entities.ts";
 import { threadReadsModule } from "./message.module.ts";
 import { taskReadsModule } from "./task-lifecycle.module.ts";
 import {

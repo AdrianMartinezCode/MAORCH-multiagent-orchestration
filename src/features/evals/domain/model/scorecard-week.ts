@@ -42,10 +42,20 @@ const finished = (f: ScorecardFact) => Task.isFinal(f.state);
 const wallSeconds = (f: ScorecardFact) =>
   (Date.parse(f.updatedAt) - Date.parse(f.createdAt)) / 1000;
 
-/** What a verifier's word on the first try says; unknown when it is not a completed task with a verdict line. */
-function verdictOf(check: NonNullable<ScorecardFact["check"]>) {
-  return check.state === "completed"
-    ? parseVerdict(check.result ?? undefined).verdict
+/**
+ * What a verifier's word on the first try says; unknown when it is not a
+ * completed task that says `pass` or `fail`: with its step's outcome when it is
+ * a step of a run, with its verdict line otherwise.
+ */
+function verdictOf({
+  state,
+  result,
+  step,
+}: NonNullable<ScorecardFact["check"]>) {
+  if (state !== "completed") return "unknown";
+  if (!step) return parseVerdict(result ?? undefined).verdict;
+  return step.outcome === "pass" || step.outcome === "fail"
+    ? step.outcome
     : "unknown";
 }
 

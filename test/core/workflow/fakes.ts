@@ -49,10 +49,7 @@ export const stepPlace = (shape: string, node: string): TaskPlace => ({
   execution: 1,
 });
 
-export const ownerPlace = (
-  shape: string,
-  ...older: string[]
-): TaskPlace => ({
+export const ownerPlace = (shape: string, ...older: string[]): TaskPlace => ({
   kind: "owner",
   runs: [
     { run: `run-${shape}`, shape },

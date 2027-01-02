@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { Task } from "../../../src/core/task/domain/model/task.ts";
+import type {
+  TaskPlace,
+  ThreadOwnerTask,
+} from "../../../src/core/task/domain/model/task-place.ts";
 import { FindRunStepsUseCase } from "../../../src/core/workflow/queries/find-run-steps/find-run-steps.use-case.ts";
 import { ListThreadWorkflowsQuery } from "../../../src/core/workflow/queries/list-thread-workflows/list-thread-workflows.query.ts";
 import { ListThreadWorkflowsUseCase } from "../../../src/core/workflow/queries/list-thread-workflows/list-thread-workflows.use-case.ts";
@@ -12,10 +16,6 @@ import {
   stepPlace,
   task,
 } from "./fakes.ts";
-import type {
-  TaskPlace,
-  ThreadOwnerTask,
-} from "../../../src/core/task/domain/model/task-place.ts";
 
 /** `newestFirst` is what the workflow tasks are listed as. */
 const list = (
