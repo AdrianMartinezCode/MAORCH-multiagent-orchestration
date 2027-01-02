@@ -220,6 +220,7 @@ One file per design decision, numbered in order: `NNNN-short-title.md`. Never re
 | [0221](0221-workflow-graphs.md) | Workflows are graphs in the database, run by the server |
 | [0222](0222-quiet-questions.md) | A quiet question, to the human or to a task's caller, is answered with no message to the agent that asked; extends 0055 and 0065 |
 | [0223](0223-trust-aware-relay-guidance.md) | A session the human trusts is told, in the question notice and the server instructions (also over the stdio bridge, which asks the server at start), to ask the human here and relay at once; an untrusted one sees the old text; `answer_question` on a question already answered in the caller's trees says by whom and when (`conflict`) instead of `no pending question`; refines 0146 |
+| [0224](0224-one-store-of-skills.md) | Skills in one store in the database, versions never changed, written to disk as a cache; scope and tags apart; `skill-editor` is the only agent that writes them |
 
 ## Template
 

@@ -1,0 +1,107 @@
+# Plan: one store of skills
+
+- Status: accepted by the human on 2027-01-02 ([ADR 0224](../../decisions/0224-one-store-of-skills.md)). Nothing is built.
+- Changes: [0078](../../decisions/0078-agent-skills.md), [0127](../../decisions/0127-shared-skills-architecture-fit.md), [0155](../../decisions/0155-plugin-skill-names.md).
+
+## What we have
+
+Measured on this checkout and, read-only, on the live database (turns since 2026-12-14).
+
+- 60 skill folders with 58 distinct names. 7 are shared (`shared/skills/`), 53 sit in one agent's folder.
+- Sharing exists, but an agent's own skill cannot be reused without moving it. `web-design-guidelines` was copied to three agents, byte for byte. It is the only name that occurs twice.
+- An edit is a commit, a pull request and a server update. 65 commits have touched skills since the first ones on 2026-12-08.
+- Nobody can see which version of a skill a turn used, so an eval cannot say that an edit helped.
+- Skills are loaded about 1,100 times in that period. `shared:architecture-fit` leads with 196. Some, such as `architecture-guardrails`, `vitest` and `stuck-task-triage`, were never loaded although their agents ran.
+- The page names an agent's skills, but has no place to read them.
+
+## What others do
+
+- The [Agent Skills specification](https://agentskills.io/specification) has no field for tags, scope or version, only a free `metadata` map. It advises a `SKILL.md` under 500 lines and 5,000 tokens.
+- The [Agent SDK](https://code.claude.com/docs/en/agent-sdk/skills) needs each skill as a file on disk: "The SDK doesn't provide a programmatic API for registering them." A store must therefore write skills out before a run.
+- [MLflow](https://mlflow.org/docs/latest/genai/prompt-registry/) keeps immutable versions and a movable alias. [Langfuse](https://langfuse.com/docs/prompt-management/features/prompt-version-control) rolls back by moving the `production` label.
+- [SkillsBench](https://arxiv.org/abs/2602.12670): curated skills raised the pass rate from 33.9% to 50.5%. Skills that models wrote for themselves did worse than none in the three setups tried (8 to 12 points lower). Two or three skills per task helped more than four or more. The last two findings come from a summary of the paper, not its exact text.
+
+The last point matters most here: an agent that writes its own skill in passing probably makes things worse. An edit needs evidence, a specialist and a way back.
+
+## Where skills are stored
+
+| Option | For | Against |
+|---|---|---|
+| Files in this repo (today) | Review and history for free | An edit takes a pull request and a server update, which is why people copy instead |
+| A separate git repo | Real git history, edits without a release | Scopes, rights, use and the version per turn need a second store anyway, and it is one more thing to run on both planned stacks |
+| **The database, versions never changed** | Edits apply on the next task; rights, use and version per turn in one place; the same model as [workflow shapes](../workflow-graphs/w2-store.md) | Must be written to disk for each run; a fresh clone needs a seed |
+
+**Recommended: the database**, as the feature `src/features/skills/`, built like the store of workflow shapes.
+
+- **A skill** has a name, scope, tags, status and a pointer to its published version.
+- **A version** is a full snapshot: description, body, bundled files, who made it, in which task, why, and whether the thread was tainted. It is never changed or deleted. Diffs are computed from snapshots. Rolling back moves the pointer.
+- **The disk is a cache.** The published versions that an agent lists give one content hash, which names a folder that is loaded as one local plugin. It is written only when it does not exist, so once per change and not once per run, and parallel runs share it. It is written asynchronously to a temporary folder and renamed into place, so the server does not stop and no run reads half a skill. Folders that no open task uses can be deleted. Measured here: 42 ms to write the skills of `builder`, 90 ms for `ui-designer`, the largest, and about 0.01 ms to see that a folder exists.
+- **A task keeps its versions** until it ends, and each turn records them.
+- **The seed** is one folder in the repo, `skills/<name>/`. It fills an empty database. After that the store is the source. When a release changes a seed that was also edited in the store, the new text becomes a draft and never overwrites the edit. `pnpm cli skills export` writes the store back to the folder.
+- **Plugins** keep skills as files in their own repo. They are copied to the store when the plugin loads, with scope `plugin:<id>`, and are read-only there.
+
+`plugin/skills/orchestrate` and `.claude/skills/add-agent` stay files: outside Claude Code sessions load them, not our agents.
+
+## Scope and tags
+
+They answer different questions, so they are separate fields.
+
+- **Scope: who may use it.** `global`, `plugin:<id>` or `project:<path>`, as for shapes. The server enforces it.
+- **Tags: what it is about.** For example `testing`, `ui`, `review`, `evals`, `ml`, from a short list that the store keeps. They only help people and agents find a skill, and grant nothing.
+
+No scope means "belongs to one agent". `agent.md` lists what an agent uses (`skills: [review-method]`, or `review-method@3` to stay on a version), and the store derives who uses a skill. With 58 names and one true duplicate, no skill has to be renamed. `shared:<name>` keeps working during the move.
+
+## Who changes a skill
+
+A new agent, **`skill-editor`**, is the only agent that writes skills. It is kept small by its limits, not by its prompt:
+
+- It changes **one skill per task**, and refuses a task that asks for more.
+- It has the skill tools and read access. It has no shell, no file edits and no subagents.
+- It runs on Sonnet with a cap of $0.50 and one short turn. A change that does not fit goes back to the caller.
+- It looks for an existing skill first, and answers "extend this one" instead of making a near copy.
+
+| Who | How |
+|---|---|
+| An agent, such as `builder` | `request_skill_change(skill, change, why)`. It makes the small task, does not wait for it and does not count against the caller's four open tasks |
+| A Claude desktop session | The same tool on agentbus, or `propose_skill_version` with the full text when the session and the human have already written it |
+| The human | Edits on the page or with the CLI |
+
+**What is published without asking:** a new version that passes the checks and is used by one agent, or belongs to one project. **What asks the human once:** a change to a skill that two or more agents use, a new global skill, anything from a tainted thread, and bundled scripts. The question shows the diff and who uses the skill.
+
+**The checks** run in code on every write: format and size, name and scope, secrets, a description too close to another skill's, and a named agent, tool or command that does not exist.
+
+**Against shortcuts:** the gate denies agents a write below a skill folder of this repo, and the refusal names `request_skill_change`. A test fails on a `SKILL.md` in an agent's folder. The easy way is then also the right one.
+
+The alternative, where every agent edits skills directly, is rejected for the evidence above and because injected text in one skill would reach every agent that lists it. Sending changes to `team:dev` is rejected because it turns a paragraph into a spec, build and review.
+
+## The page
+
+A **Skills** tab, designed and built through `team:ui`.
+
+- **List:** search, filters for scope, tag and agent, and for each skill its published version, number of users and loads in the last 30 days. Skills never loaded and drafts that wait are easy to find.
+- **Skill:** the text as the agent reads it, its files, the agents that use it, and its versions with a diff between any two.
+- **Actions:** edit, request a change, publish or reject a draft, roll back, archive.
+
+## Epics
+
+| # | Epic | Needs |
+|---|---|---|
+| S1 | Domain and store: versions, scopes, tags, checks, CLI, read routes | |
+| S2 | Loading: write out by hash, versions fixed per task and recorded per turn, gate facts, definitions cache | S1 |
+| S3 | Move the 58 skills to `skills/`, give them tags, remove the copies, keep old names working | S2, W7 of workflow graphs |
+| S4 | Changes: agentbus tools, `skill-editor`, approvals, the gate's refusal | S2 |
+| S5 | The Skills tab | S1; agree on the navigation with the workflow page rework |
+| S6 | Proof: one real change from a desktop session and one from `builder`, an eval of a skill before and after, guides | S3, S4, S5 |
+
+S1 can start at once, since it touches no file that other work is changing.
+
+## Risks
+
+- **Other work in flight.** W7 rewrites agents' texts and skills, and the infrastructure plan moves the root folders and adds a second database. S3 waits for W7, and S1 keeps storage behind a repository port.
+- **The gate reads definitions on each decision** from a cache signed by files. S2 must add the store's state to that signature, or an edit is not seen.
+- **A bad version reaches many agents at once.** That is why shared skills ask, versions are kept and a rollback takes one action.
+- **Native and Antigravity agents** do not load skills today. Out of scope, but the store makes a `read_skill` tool simple later.
+
+## Not checked
+
+The `researcher` agent could not take the outside research, because the shared outside caller already had four open tasks. The sources above were read directly, and two long pages only in part. How a task that resumes a Claude session reacts when a skill's folder changes is to be tried in S2.
