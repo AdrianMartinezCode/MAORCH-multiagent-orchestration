@@ -34,6 +34,8 @@ interface Turn {
   args?: string;
   steps?: string[];
   text?: string;
+  /** How often the message was tried. */
+  attempts?: number;
 }
 
 /** A database with the real schema. Audit rows of `orphans` have no turns row. */
@@ -42,7 +44,7 @@ function database(turns: Turn[], orphans: string[] = []): string {
   const db = openDatabase(path);
   const at = "2027-01-01T00:00:00.000Z";
   const message = db.prepare(
-    "INSERT INTO messages (id, thread, from_agent, to_agent, kind, body, hops, status, created_at, updated_at) VALUES (?, ?, 'human', ?, 'request', ?, 0, 'done', ?, ?)",
+    "INSERT INTO messages (id, thread, from_agent, to_agent, kind, body, hops, status, attempts, created_at, updated_at) VALUES (?, ?, 'human', ?, 'request', ?, 0, 'done', ?, ?, ?)",
   );
   const turn = db.prepare(
     "INSERT INTO turns (message_id, agent, output_text, tool_calls_json, created_at) VALUES (?, ?, ?, '[]', ?)",
@@ -59,7 +61,7 @@ function database(turns: Turn[], orphans: string[] = []): string {
   };
   for (const t of turns) {
     const agent = t.agent ?? "worker";
-    message.run(t.id, t.id, agent, t.text ?? "hi", at, at);
+    message.run(t.id, t.id, agent, t.text ?? "hi", t.attempts ?? 1, at, at);
     turn.run(t.id, agent, t.text ?? "ok", at);
     for (const row of t.audit ?? []) addAudit(t.id, agent, row, t.args ?? "{}");
     for (const [i, data] of (t.steps ?? []).entries())
@@ -146,6 +148,7 @@ describe("infra baseline", { timeout: 60_000 }, () => {
       max: 21,
       over20: 1,
       over20Share: 0.2,
+      leftOut: 0,
     });
     expect(readFileSync(path).equals(before)).toBe(true);
   });
@@ -191,6 +194,56 @@ describe("infra baseline", { timeout: 60_000 }, () => {
       bytes: report.largestByBytes.bytes,
     });
     expect(readFileSync(path).equals(before)).toBe(true);
+  });
+
+  it("leaves a message tried more than once out of every number, and says how many", async () => {
+    const path = database([
+      { id: "once", attempts: 1, audit: ["send_message"], steps: ["{}"] },
+      {
+        id: "again",
+        attempts: 2,
+        audit: [
+          ...times(30, "send_message"),
+          "create_task",
+          ...times(2, "ask_human"),
+        ],
+        steps: [JSON.stringify({ text: "x".repeat(20_000) }), "{}", "{}"],
+      },
+    ]);
+
+    const changes = await run("changes", "--db", path, "--json");
+    expect(changes.code).toBe(0);
+    expect(JSON.parse(changes.text)).toEqual({
+      turns: 1,
+      median: 1,
+      p99: 1,
+      max: 1,
+      over20: 0,
+      over20Share: 0,
+      leftOut: 1,
+    });
+
+    const largest = await run("largest", "--db", path, "--json");
+    expect(largest.code).toBe(0);
+    const report = JSON.parse(largest.text);
+    const once = {
+      messages: 1,
+      taskChanges: 0,
+      questions: 0,
+      auditRows: 1,
+      steps: 1,
+      bytes: expect.any(Number),
+    };
+    expect(report).toMatchObject({ turns: 1, leftOut: 1 });
+    expect(report.largestByBytes).toEqual(once);
+    expect(report.max).toEqual(once);
+    expect(report.max.bytes).toBe(report.largestByBytes.bytes);
+
+    for (const command of ["changes", "largest"]) {
+      const result = await run(command, "--db", path);
+      expect(result.code).toBe(0);
+      expect(result.out).toContain("1 turns left out: tried more than once");
+    }
   });
 
   it("puts no stored text, agent name or database path in its reports", async () => {
@@ -384,26 +437,31 @@ describe("infra baseline", { timeout: 60_000 }, () => {
     expect((await run("agents")).code).toBe(2);
   });
 
-  it("loads its own server and leaves no process behind", {
-    timeout: 300_000,
-  }, async () => {
-    const result = await run(
-      "load",
-      "--turns",
-      "0,1",
-      "--rounds",
-      "1",
-      "--idle-seconds",
-      "1",
-      "--timeout-seconds",
-      "180",
-      "--json",
-    );
-    expect(result.code, result.log).toBe(0);
-    const [idle, level] = JSON.parse(result.text).levels;
-    expect(level).toMatchObject({ done: 1, failed: 0, running: 1 });
-    expect(level.claimMs.n).toBe(1);
-    expect(level.pssMb.max).toBeGreaterThan(idle.pssMb.max);
-    await expect.poll(leftovers, { timeout: 15_000 }).toEqual([]);
-  });
+  // `leftovers` reads /proc.
+  it.runIf(process.platform === "linux")(
+    "loads its own server and leaves no process behind",
+    {
+      timeout: 300_000,
+    },
+    async () => {
+      const result = await run(
+        "load",
+        "--turns",
+        "0,1",
+        "--rounds",
+        "1",
+        "--idle-seconds",
+        "1",
+        "--timeout-seconds",
+        "180",
+        "--json",
+      );
+      expect(result.code, result.log).toBe(0);
+      const [idle, level] = JSON.parse(result.text).levels;
+      expect(level).toMatchObject({ done: 1, failed: 0, running: 1 });
+      expect(level.claimMs.n).toBe(1);
+      expect(level.pssMb.max).toBeGreaterThan(idle.pssMb.max);
+      await expect.poll(leftovers, { timeout: 15_000 }).toEqual([]);
+    },
+  );
 });

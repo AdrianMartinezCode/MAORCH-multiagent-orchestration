@@ -179,6 +179,8 @@ function sizeRow(name: string, t: TurnSize): string[] {
   ];
 }
 
+const leftOutLine = (n: number) => `${n} turns left out: tried more than once`;
+
 type Report = { data: unknown; lines: string[]; ok?: boolean };
 
 async function report(
@@ -232,6 +234,7 @@ async function report(
       data: result,
       lines: [
         `${result.turns} turns`,
+        leftOutLine(result.leftOut),
         ...table([
           [
             "",
@@ -254,6 +257,7 @@ async function report(
       data: r,
       lines: [
         `${r.turns} turns`,
+        leftOutLine(r.leftOut),
         `changes per turn: median ${r.median}, p99 ${r.p99}, max ${r.max}`,
         `turns over ${CHANGE_LIMIT}: ${r.over20} (${fixed(r.over20Share * 100, 2)}%)`,
       ],

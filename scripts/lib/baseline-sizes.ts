@@ -34,14 +34,19 @@ const emptySize = (): TurnSize => ({
 });
 
 type Row = { id: string; bytes: number };
+type TurnRow = Row & { attempts: number };
 type AuditRow = Row & { action: string; decision: string };
 
 /** `octet_length` of the columns, null counting as 0. */
 const size = (...columns: string[]) =>
   columns.map((c) => `coalesce(octet_length(${c}), 0)`).join(" + ");
 
-/** Every committed turn (a row of `turns`) with its counts. */
-function readTurns(path: string): TurnSize[] {
+/**
+ * Every committed turn (a row of `turns`) with its counts. A message tried more
+ * than once is left out and only counted: the audit rows of a released attempt
+ * stay under the same message id, so its changes would count twice.
+ */
+function readTurns(path: string): { turns: TurnSize[]; leftOut: number } {
   const db = new Database(path, { readonly: true, fileMustExist: true });
   try {
     const turns = new Map<string, TurnSize>();
@@ -58,10 +63,13 @@ function readTurns(path: string): TurnSize[] {
     };
 
     const own = db.prepare(
-      `SELECT message_id AS id, ${size("output_text", "tool_calls_json", "metrics_json")} AS bytes FROM turns`,
+      `SELECT message_id AS id, attempts, ${size("output_text", "tool_calls_json", "metrics_json")} AS bytes
+       FROM turns JOIN messages ON messages.id = turns.message_id`,
     );
-    for (const row of own.iterate() as IterableIterator<Row>) {
-      turns.set(row.id, { ...emptySize(), bytes: row.bytes });
+    let leftOut = 0;
+    for (const row of own.iterate() as IterableIterator<TurnRow>) {
+      if (row.attempts > 1) leftOut++;
+      else turns.set(row.id, { ...emptySize(), bytes: row.bytes });
     }
     each(
       `SELECT message_id AS id, ${size("data_json")} AS bytes FROM turn_steps`,
@@ -85,16 +93,15 @@ function readTurns(path: string): TurnSize[] {
       `SELECT message_id AS id, ${size("question", "options_json")} AS bytes FROM questions`,
       () => {},
     );
-    return [...turns.values()];
+    return { turns: [...turns.values()], leftOut };
   } finally {
     db.close();
   }
 }
 
 export function changesPerTurn(path: string) {
-  const changes = readTurns(path).map(
-    (t) => t.messages + t.taskChanges + t.questions,
-  );
+  const { turns, leftOut } = readTurns(path);
+  const changes = turns.map((t) => t.messages + t.taskChanges + t.questions);
   const over20 = changes.filter((n) => n > CHANGE_LIMIT).length;
   const summary = summarize(changes);
   return {
@@ -104,12 +111,13 @@ export function changesPerTurn(path: string) {
     max: summary?.max ?? 0,
     over20,
     over20Share: changes.length === 0 ? 0 : over20 / changes.length,
+    leftOut,
   };
 }
 
 /** The turn with the most bytes, and the maximum of each column over all turns. */
 export function largestTurns(path: string) {
-  const turns = readTurns(path);
+  const { turns, leftOut } = readTurns(path);
   let largestByBytes = emptySize();
   const max = emptySize();
   for (const turn of turns) {
@@ -118,5 +126,5 @@ export function largestTurns(path: string) {
       max[key] = Math.max(max[key], turn[key]);
     }
   }
-  return { turns: turns.length, largestByBytes, max };
+  return { turns: turns.length, largestByBytes, max, leftOut };
 }
