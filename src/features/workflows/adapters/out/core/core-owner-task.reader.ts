@@ -42,6 +42,7 @@ export class CoreOwnerTaskReader implements OwnerTaskReader {
       thread: task.thread,
       topTask: chain.at(-1)?.id ?? task.id,
       requesters: chain.map((t) => t.requestedBy),
+      ...(task.notifiesCaller === false && { notifiesCaller: false }),
       ...(workspace && { workspace }),
       ...(budgetUsd !== undefined && { budgetUsd }),
       ...(leftUsd !== undefined && { leftUsd }),

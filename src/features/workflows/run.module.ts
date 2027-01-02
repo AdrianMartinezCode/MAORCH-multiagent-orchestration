@@ -10,6 +10,9 @@ import type { AnnounceEndedThreadsPort } from "../../core/message/ports/in/annou
 import type { GetThreadContextPort } from "../../core/message/ports/in/get-thread-context.port.ts";
 import type { SendMessagePort } from "../../core/message/ports/in/send-message.port.ts";
 import type { ThreadReader } from "../../core/message/ports/out/thread.reader.ts";
+import type { AskQuestionsPort } from "../../core/question/ports/in/ask-questions.port.ts";
+import type { FindQuestionPort } from "../../core/question/ports/in/find-question.port.ts";
+import type { WithdrawQuestionPort } from "../../core/question/ports/in/withdraw-question.port.ts";
 import type { Clock } from "../../core/shared/clock.ts";
 import type { EventPublisher } from "../../core/shared/event.publisher.ts";
 import type { IdGenerator } from "../../core/shared/id.generator.ts";
@@ -17,8 +20,10 @@ import type { UnitOfWork } from "../../core/shared/unit-of-work.ts";
 import type { ApplyTaskChangesPort } from "../../core/task/ports/in/apply-task-changes.port.ts";
 import type { CheckThreadEndedPort } from "../../core/task/ports/in/check-thread-ended.port.ts";
 import type { CheckThreadQuietPort } from "../../core/task/ports/in/check-thread-quiet.port.ts";
+import type { FindQuietQuestionPort } from "../../core/task/ports/in/find-quiet-question.port.ts";
 import type { FindTaskChainPort } from "../../core/task/ports/in/find-task-chain.port.ts";
 import type { ListTaskEventsOfTypePort } from "../../core/task/ports/in/list-task-events-of-type.port.ts";
+import type { WithdrawTaskQuestionPort } from "../../core/task/ports/in/withdraw-task-question.port.ts";
 import type { TaskHoldReader } from "../../core/task/ports/out/task-hold.reader.ts";
 import { CoreAgentPowerReader } from "./adapters/out/core/core-agent-power.reader.ts";
 import { CoreNodeTaskGateway } from "./adapters/out/core/core-node-task.gateway.ts";
@@ -26,6 +31,7 @@ import { CoreOwnerTaskReader } from "./adapters/out/core/core-owner-task.reader.
 import { CoreOwnerThreadGateway } from "./adapters/out/core/core-owner-thread.gateway.ts";
 import { CoreRunStepGateway } from "./adapters/out/core/core-run-step.gateway.ts";
 import { CoreShapePartsReader } from "./adapters/out/core/core-shape-parts.reader.ts";
+import { CoreStepQuestionGateway } from "./adapters/out/core/core-step-question.gateway.ts";
 import { DraftShapeRepository } from "./adapters/out/draft/draft-shape.repository.ts";
 import { ZodShapeJsonGateway } from "./adapters/out/json/zod-shape-json.gateway.ts";
 import { AdvanceOpenRunsUseCase } from "./commands/advance-open-runs/advance-open-runs.use-case.ts";
@@ -82,6 +88,12 @@ export type RunModuleDeps = {
   unitOfWork: UnitOfWork;
   ids: IdGenerator;
   clock: Clock;
+  /** The quiet questions of `human` steps. */
+  askQuestions: AskQuestionsPort;
+  findQuestion: FindQuestionPort;
+  withdrawQuestion: WithdrawQuestionPort;
+  findQuietQuestion: FindQuietQuestionPort;
+  withdrawTaskQuestion: WithdrawTaskQuestionPort;
   /** The holds of the other features; a held task is not reminded. */
   otherHolds?: TaskHoldReader | undefined;
   /** A setting of the server; `RUN_APPROVAL_LIMIT_USD` when unset. */
@@ -118,6 +130,16 @@ export function runModule(deps: RunModuleDeps): RunUseCases {
     deps.checkThreadQuiet,
     deps.events,
   );
+  const questions = new CoreStepQuestionGateway(
+    deps.askQuestions,
+    deps.findQuestion,
+    deps.withdrawQuestion,
+    deps.applyTaskChanges,
+    deps.findQuietQuestion,
+    deps.withdrawTaskQuestion,
+    ids,
+    deps.events,
+  );
   const steps = new CoreRunStepGateway(
     runs,
     shapes,
@@ -126,6 +148,7 @@ export function runModule(deps: RunModuleDeps): RunUseCases {
     ownerThreads,
     unitOfWork,
     clock,
+    questions,
   );
   const advance = new AdvanceRunUseCase(steps, runs, nodeTasks);
   return {
@@ -163,6 +186,7 @@ export function runModule(deps: RunModuleDeps): RunUseCases {
       ownerThreads,
       unitOfWork,
       clock,
+      questions,
     ),
   };
 }

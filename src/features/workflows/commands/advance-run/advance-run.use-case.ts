@@ -8,7 +8,7 @@ import {
   briefOf,
   isAgentStep,
 } from "../../domain/model/engine-agent-step.ts";
-import type { EngineView } from "../../domain/model/engine-plan.ts";
+import type { EngineView, Plan } from "../../domain/model/engine-plan.ts";
 import {
   type HandOut,
   handOut,
@@ -18,6 +18,7 @@ import {
 import { nodeBrief } from "../../domain/model/node-brief.ts";
 import type { AdvanceRunPort } from "../../ports/in/advance-run.port.ts";
 import type {
+  Announce,
   NodeTaskAsk,
   NodeTaskGateway,
 } from "../../ports/out/node-task.gateway.ts";
@@ -28,7 +29,7 @@ import type { AdvanceRunCommand } from "./advance-run.command.ts";
 export class AdvanceRunUseCase implements AdvanceRunPort {
   constructor(
     private readonly steps: RunStepGateway,
-    private readonly runs: Pick<RunRepository, "attempts">,
+    private readonly runs: Pick<RunRepository, "attempts" | "ofOwnerTask">,
     private readonly nodeTasks: Pick<NodeTaskGateway, "check">,
   ) {}
 
@@ -64,7 +65,44 @@ export class AdvanceRunUseCase implements AdvanceRunPort {
   private write(runId: string, decide: (view: EngineView) => HandOut): void {
     this.steps.transact((announcements) => {
       const view = this.steps.read(runId);
-      if (view) this.steps.write(view, decide(view), announcements);
+      if (!view) return;
+      const plan = decide(view);
+      if (plan.turnsLow) this.stopTogether(view, plan, announcements);
+      else this.steps.write(view, plan, announcements);
     });
+  }
+
+  /**
+   * The turns are those of the task: its other open runs stop in the same
+   * transaction, and the reports reach the owner as one message.
+   */
+  private stopTogether(
+    view: EngineView,
+    plan: Plan,
+    announcements: Announce[],
+  ): void {
+    const reports: string[] = [];
+    const untold = ({ effects, ...rest }: Plan): Plan => ({
+      ...rest,
+      effects: effects.filter((effect) => {
+        if (effect.kind === "tell") reports.push(effect.body);
+        return effect.kind !== "tell";
+      }),
+    });
+    const first = untold(plan);
+    for (const { id, status } of this.runs.ofOwnerTask(view.run.ownerTask)) {
+      if (id === view.run.id || status !== "open") continue;
+      const other = this.steps.read(id);
+      if (other) {
+        this.steps.write(other, untold(settle(other)), announcements);
+      }
+    }
+    const told: Plan["effects"] =
+      reports.length > 0 ? [{ kind: "tell", body: reports.join("\n\n") }] : [];
+    this.steps.write(
+      view,
+      { ...first, effects: [...first.effects, ...told] },
+      announcements,
+    );
   }
 }

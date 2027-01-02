@@ -10,6 +10,8 @@ export type OwnerTask = {
   readonly topTask: string;
   /** Who created it and each task above it: they may cancel its runs. */
   readonly requesters: readonly string[];
+  /** Its creator gets no notices of it. */
+  readonly notifiesCaller?: false;
   readonly workspace?: string;
   readonly budgetUsd?: number;
   /** What of its budget is not spent; absent when it has none. */

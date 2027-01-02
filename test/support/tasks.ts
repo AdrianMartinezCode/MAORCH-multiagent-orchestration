@@ -436,6 +436,11 @@ export const noRunEngine: RunEnginePorts = {
   checkApprovalGrant: { execute: noRun },
   getThreadContext: { execute: noRun },
   threads: { threadMessages: noRun },
+  askQuestions: { execute: noRun },
+  findQuestion: { execute: noRun },
+  withdrawQuestion: { execute: noRun },
+  findQuietQuestion: { execute: noRun },
+  withdrawTaskQuestion: { execute: noRun },
 };
 
 /** For a test whose features run no eval: waiting, stopping or messaging is a mistake. */

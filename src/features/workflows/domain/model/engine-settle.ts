@@ -9,6 +9,12 @@ import type { Attempt, AttemptKey } from "./attempt.ts";
 import { type BudgetState, budgetShares } from "./budget-shares.ts";
 import { collectTask, effortOf, isAgentStep } from "./engine-agent-step.ts";
 import {
+  collectQuestion,
+  handOutHumanSteps,
+  isHumanStep,
+  mayBeAsked,
+} from "./engine-human-step.ts";
+import {
   KEPT_TURNS,
   THREAD_TURNS,
   USED,
@@ -31,9 +37,22 @@ import { type Report, runReport } from "./run-report.ts";
 import { isOver, runResult } from "./run-result.ts";
 
 export const begin: BeginStep = (draft, node, key) => {
-  if (isAgentStep(node) || isOwnerStep(node)) draft.put(fresh(key));
-  else beginUnbuilt(draft, node, key);
+  if (isAgentStep(node) || isOwnerStep(node) || isHumanStep(node)) {
+    draft.put(fresh(key));
+  } else beginUnbuilt(draft, node, key);
 };
+
+/** Starts what is due and reads how each running attempt stands. */
+export function collect(draft: EngineDraft): void {
+  draft.startDue();
+  for (const attempt of draft.view.attempts) {
+    if (attempt.state !== "running") continue;
+    if (attempt.by?.kind === "task") {
+      collectTask(draft, attempt, attempt.by.id);
+    }
+    if (attempt.by?.kind === "question") collectQuestion(draft, attempt);
+  }
+}
 
 /** What the run has spent, promised and still has to hand out. */
 function money(draft: EngineDraft): BudgetState {
@@ -134,6 +153,10 @@ export function endAttempts(draft: EngineDraft, why: string): void {
     if (id !== undefined && task && !Task.isFinal(task.state)) {
       draft.send({ kind: "cancel", taskId: id, reason: why });
     }
+    // No question of a run that is over stays open.
+    if (attempt.state === "running" && attempt.by?.kind === "question") {
+      draft.send({ kind: "withdraw", id: attempt.by.id });
+    }
     tainted ||= task?.tainted === true;
     draft.put({
       ...attempt,
@@ -164,9 +187,23 @@ function limits(draft: EngineDraft): void {
   const why = usedUp(draft);
   if (!why) return;
   const attempts = draft.all();
-  const waiting = attempts.filter((a) => a.state === "waiting");
+  const running = attempts.filter((a) => a.state === "running");
+  const asking = (a: Attempt) => isHumanStep(draft.node(a.node));
+  // The hours end a question that nothing else goes on beside.
+  if (why === "hours" && running.length > 0 && running.every(asking)) {
+    stop(draft, why);
+    return;
+  }
+  // A question costs nothing, so the budget does not keep it from being asked.
+  const free = (a: Attempt) => {
+    const node = draft.node(a.node);
+    return isHumanStep(node) && mayBeAsked(draft, node, why);
+  };
+  const due = attempts.filter((a) => a.state === "waiting");
+  const waiting = due.filter((a) => !free(a));
   if (waiting.length === 0) return;
-  if (!attempts.some((a) => a.state === "running" || a.state === "held")) {
+  const goesOn = running.length > 0 || due.length > waiting.length;
+  if (!goesOn && !attempts.some((a) => a.state === "held")) {
     stop(draft, why);
     return;
   }
@@ -207,20 +244,20 @@ export function settle(view: EngineView, giveUp = false): Plan {
     draft.close("canceled");
     return draft.plan();
   }
-  draft.startDue();
-  for (const attempt of view.attempts) {
-    if (attempt.state !== "running" || attempt.by?.kind !== "task") continue;
-    collectTask(draft, attempt, attempt.by.id);
-  }
+  collect(draft);
   const lastTurns = view.owner.turns >= THREAD_TURNS - KEPT_TURNS;
   // The report is the one message that still has to reach the owner.
-  if (lastTurns) draft.silence();
+  if (lastTurns) {
+    draft.silence();
+    draft.turnsLow = true;
+  }
   const over = isOver(draft.run) ? runResult(draft.run) : undefined;
   if (lastTurns && !over) {
     stop(draft, "turns");
     return draft.plan();
   }
   limits(draft);
+  if (!draft.isClosed) handOutHumanSteps(draft, usedUp(draft));
   if (!draft.isClosed && !usedUp(draft)) handOutOwnerSteps(draft);
   const result = runResult(draft.run);
   if (isOver(draft.run) && result) {

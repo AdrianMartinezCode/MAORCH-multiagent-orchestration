@@ -16,6 +16,11 @@ export type RunEnginePorts = Pick<
   | "checkApprovalGrant"
   | "getThreadContext"
   | "threads"
+  | "askQuestions"
+  | "findQuestion"
+  | "withdrawQuestion"
+  | "findQuietQuestion"
+  | "withdrawTaskQuestion"
 >;
 
 export function runEngineModule({
@@ -28,7 +33,14 @@ export function runEngineModule({
   tasks: TaskCheckContext["tasks"] &
     Pick<
       RunModuleDeps,
-      "checkThreadQuiet" | "checkThreadEnded" | "getThreadContext"
+      | "checkThreadQuiet"
+      | "checkThreadEnded"
+      | "getThreadContext"
+      | "askQuestions"
+      | "findQuestion"
+      | "withdrawQuestion"
+      | "findQuietQuestion"
+      | "withdrawTaskQuestion"
     >;
   agents: ConstructorParameters<typeof CheckTaskCreationUseCase>[0];
   checkApprovalGrant: RunModuleDeps["checkApprovalGrant"];
@@ -50,5 +62,10 @@ export function runEngineModule({
     checkApprovalGrant,
     getThreadContext,
     threads: store,
+    askQuestions: tasks.askQuestions,
+    findQuestion: tasks.findQuestion,
+    withdrawQuestion: tasks.withdrawQuestion,
+    findQuietQuestion: tasks.findQuietQuestion,
+    withdrawTaskQuestion: tasks.withdrawTaskQuestion,
   };
 }

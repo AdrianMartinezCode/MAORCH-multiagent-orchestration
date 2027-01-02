@@ -276,16 +276,20 @@ describe("advance-run: gate, taint and other nodes", () => {
     },
   );
 
-  it("holds a human node as not built yet", async () => {
-    const node = {
-      id: "a",
-      kind: "human",
-      instructions: "Ok?",
-      outcomes: ["done"],
-    };
-    const w = await going({ ...one(), nodes: [node, endStep("done")] });
-    expect(attempts(w)).toMatchObject([{ state: "held" }]);
-    expect(attempts(w)[0]?.reason).toContain("not built yet");
+  it("holds a node with `for_each` as not built yet", async () => {
+    const list = step("a", { outputs: [{ name: "parts", type: "list" }] });
+    const node = step("b", {
+      for_each: { over: { node: "a", output: "parts" } },
+    });
+    const w = await going({
+      ...one(),
+      nodes: [list, node, endStep("done")],
+      edges: [edge("a", "b"), edge("b", "done")],
+    });
+    done(w, "a", "done", { parts: ["x"] });
+    await advance(w);
+    expect(attemptsOf(w, "b")).toMatchObject([{ state: "held" }]);
+    expect(attemptsOf(w, "b")[0]?.reason).toContain("not built yet");
   });
 
   it("taints the tasks of a tainted owner", async () => {

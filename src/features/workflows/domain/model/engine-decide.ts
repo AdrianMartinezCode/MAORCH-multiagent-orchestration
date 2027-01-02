@@ -6,7 +6,7 @@ import { type EngineDraft, fresh } from "./engine-plan.ts";
 import { begin, endAttempts } from "./engine-settle.ts";
 import { OWNER } from "./graph.ts";
 import { activeExecutions } from "./run.ts";
-import { type Decision, decideNode } from "./run-hold.ts";
+import { type Decision, decideNode, holdNode } from "./run-hold.ts";
 import { missingInputs } from "./run-inputs.ts";
 
 export type Decided =
@@ -76,8 +76,40 @@ export function decideStep(
     .all()
     .findLast((a) => a.node === node && a.state !== "ended");
   if (!active || !attempt) return notActive(draft, node);
-  if (attempt.state !== "held" || active.heldFor !== "owner") {
+  const human = who === "the human";
+  // A step whose question is open: the owner does not answer for the person.
+  const open = attempt.state === "running" && attempt.by?.kind === "question";
+  if (open && !human && decision.kind !== "end") {
+    return refused(
+      `Step \`${node}\` waits for the answer of a person. You may only decide \`end\` while it does.`,
+    );
+  }
+  if (!open && (attempt.state !== "held" || active.heldFor !== "owner")) {
     return stands(draft, attempt);
+  }
+  let taken = decision;
+  if (found.kind === "human" && decision.kind === "take") {
+    const { outcome, outputs } = attempt;
+    if (!human && outcome !== undefined && decision.on !== outcome) {
+      return refused(
+        `The person answered \`${outcome}\`, so nothing else can be taken.`,
+      );
+    }
+    // An unclear answer is the step's `text`; the outcome is what is taken.
+    if (outcome === undefined && outputs) {
+      if (!human && decision.outputs) {
+        return refused(
+          `The outputs of step \`${node}\` are what the person wrote. Give none.`,
+        );
+      }
+      taken = {
+        ...decision,
+        outputs: decision.outputs ?? {
+          ...outputs,
+          ...(found.multiple && { choices: [decision.on] }),
+        },
+      };
+    }
   }
   const { askedRule } = attempt;
   if (decision.kind === "again") {
@@ -98,7 +130,8 @@ export function decideStep(
 
   let next: typeof draft.run;
   try {
-    next = decideNode(draft.run, node, decision);
+    const held = open ? holdNode(draft.run, node, "owner") : draft.run;
+    next = decideNode(held, node, taken);
   } catch (e) {
     if (!(e instanceof InvalidRunStepError)) throw e;
     const takeable = graph.edges
@@ -113,9 +146,12 @@ export function decideStep(
 
   draft.beginAnew();
   draft.move(next);
+  if (open && attempt.by) {
+    draft.send({ kind: "withdraw", id: attempt.by.id });
+  }
   const { ownerReminded: _, ...held } = attempt;
   const took = decision.kind === "take" ? ` \`${decision.on}\`` : "";
-  const outputs = decision.kind === "take" ? decision.outputs : undefined;
+  const outputs = taken.kind === "take" ? taken.outputs : undefined;
   draft.put({
     ...held,
     state: "ended",

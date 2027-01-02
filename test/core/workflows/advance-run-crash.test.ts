@@ -54,6 +54,7 @@ const WRITES = [
   ["nodeTasks", ["create", "cancel", "taint"]],
   // `send` goes through `post`.
   ["ownerThreads", ["post"]],
+  ["questions", ["ask", "withdraw"]],
 ] as const;
 
 /**
@@ -78,11 +79,19 @@ function crashAt(w: World, at: number) {
   }
   const unitOfWork = {
     run: <T>(work: () => T): T => {
-      const restore = [w.runs, w.nodeTasks, w.ownerThreads].map(snapshot);
+      const restore = [
+        w.runs,
+        w.nodeTasks,
+        w.ownerThreads,
+        w.ownerTasks,
+        w.questions,
+      ].map(snapshot);
+      const seenBefore = w.questions.asked.map((q) => [q, q.seen] as const);
       try {
         return work();
       } catch (error) {
         for (const back of restore) back();
+        for (const [question, seen] of seenBefore) question.seen = seen;
         throw error;
       }
     },
@@ -96,6 +105,7 @@ function crashAt(w: World, at: number) {
       w.ownerThreads,
       unitOfWork,
       w.clock,
+      w.questions,
     );
     w.advance = new AdvanceRunUseCase(steps, w.runs, w.nodeTasks);
     w.finishNode = new FinishNodeUseCase(steps, w.runs, w.nodeTasks);
@@ -206,7 +216,82 @@ async function driveOwned(at: number) {
   };
 }
 
+/** A question, whose answer `a` takes on to an agent. */
+const questioned = {
+  nodes: [
+    {
+      id: "a",
+      kind: "human",
+      instructions: "Decide",
+      outcomes: ["approve", "change"],
+    },
+    step("b"),
+    endStep("done"),
+  ],
+  edges: [
+    edge("a", "b", "approve"),
+    edge("a", "b", "change"),
+    edge("b", "done"),
+  ],
+};
+
+async function driveHuman(at: number, requester: string) {
+  const w = runWorld();
+  w.ownerTasks.put({ requesters: [requester] as never });
+  await startIn(w, questioned);
+  w.ownerThreads.states.set("th1", { quiet: false, openSubtasks: false });
+  const engine = crashAt(w, at);
+  for (let i = 0; i < 10 && run(w).status === "open"; i++) {
+    await engine.advance();
+    if (w.questions.open().length > 0) w.questions.answer("approve");
+    for (const [id, task] of w.nodeTasks.states) {
+      const attempt = w.runs.attemptOfTask(id);
+      if (task.state !== "working" || !attempt) continue;
+      engine.restarting(() => done(w, attempt.node));
+    }
+  }
+  return {
+    crashed: engine.seen.crashed,
+    status: run(w).status,
+    result: run(w).result,
+    asked: w.questions.asked.length,
+    tasks: [...w.nodeTasks.states.keys()],
+    reports: toOwner(w).length,
+  };
+}
+
 describe("advance-run: crashes and calls at once", () => {
+  it.each(["human", "lead"])(
+    "ends the same with a question, asked for %s",
+    async (requester) => {
+      const whole = {
+        status: "ended",
+        result: "success",
+        asked: 1,
+        tasks: ["task-1"],
+        reports: 1,
+      };
+      let at = 1;
+      for (; at < 100; at++) {
+        const { crashed, ...end } = await driveHuman(at, requester);
+        expect(end, `crash at write ${at}`).toEqual(whole);
+        if (!crashed) break;
+      }
+      expect(at).toBeGreaterThan(4);
+    },
+  );
+
+  it("asks and reads an answer once when two calls run at once", async () => {
+    const w = runWorld();
+    await startIn(w, questioned);
+    w.ownerThreads.states.set("th1", { quiet: false, openSubtasks: false });
+    await Promise.all([advance(w), advance(w)]);
+    expect(w.questions.asked).toHaveLength(1);
+    w.questions.answer("approve");
+    await Promise.all([advance(w), advance(w)]);
+    expect(w.nodeTasks.states.size).toBe(1);
+  });
+
   it("ends the same with owner steps and decisions", async () => {
     const whole = {
       status: "ended",
