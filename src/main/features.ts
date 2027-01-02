@@ -116,6 +116,8 @@ export type FeatureUseCasesDeps = EntityDeps & {
   runEngine: RunEnginePorts;
   /** Above this a workflow run needs an approval; $10 when unset. */
   runApprovalLimitUsd?: number | undefined;
+  /** Who the server offers the `workflow` tool to; nobody when unset. */
+  offersWorkflowTool?: ((agent: string) => boolean) | undefined;
 };
 
 function pluginUseCases(deps: FeatureUseCasesDeps) {
@@ -173,6 +175,25 @@ export function featureUseCases(deps: FeatureUseCasesDeps): FeatureUseCases {
     ids: deps.ids,
     clock: deps.clock,
   });
+  const runs = runModule({
+    ...deps.runEngine,
+    runs: store.workflowRuns,
+    shapes: store.shapes,
+    findAgent: agents.find,
+    listAgents: agents.list,
+    listTeams: agents.listTeams,
+    findTaskChain: deps.findTaskChain,
+    listTaskEventsOfType: deps.listTaskEventsOfType,
+    applyTaskChanges: deps.applyTaskChanges,
+    announceEndedThreads: deps.announceEndedThreads,
+    sendMessage: deps.sendMessage,
+    events: deps.events,
+    unitOfWork,
+    ids: deps.ids,
+    clock: deps.clock,
+    otherHolds: new RegistryTaskHoldReader(store, "workflows"),
+    approvalLimitUsd: deps.runApprovalLimitUsd,
+  });
   return {
     plans: planModule({ ...deps, unitOfWork: new SqliteUnitOfWork(store) }),
     plugins: pluginUseCases(deps),
@@ -185,25 +206,7 @@ export function featureUseCases(deps: FeatureUseCasesDeps): FeatureUseCases {
       ids: deps.ids,
       clock: deps.clock,
     }),
-    runs: runModule({
-      ...deps.runEngine,
-      runs: store.workflowRuns,
-      shapes: store.shapes,
-      findAgent: agents.find,
-      listAgents: agents.list,
-      listTeams: agents.listTeams,
-      findTaskChain: deps.findTaskChain,
-      listTaskEventsOfType: deps.listTaskEventsOfType,
-      applyTaskChanges: deps.applyTaskChanges,
-      announceEndedThreads: deps.announceEndedThreads,
-      sendMessage: deps.sendMessage,
-      events: deps.events,
-      unitOfWork,
-      ids: deps.ids,
-      clock: deps.clock,
-      otherHolds: new RegistryTaskHoldReader(store, "workflows"),
-      approvalLimitUsd: deps.runApprovalLimitUsd,
-    }),
+    runs,
     feedback: feedbackModule({
       ...deps,
       feedback: store.feedback,
@@ -218,6 +221,10 @@ export function featureUseCases(deps: FeatureUseCasesDeps): FeatureUseCases {
     }),
     evals: evalsModule({
       ...deps,
+      investigationRun: deps.offersWorkflowTool && {
+        start: runs.start,
+        offers: deps.offersWorkflowTool,
+      },
       evalRuns: store.evalRuns,
       evalTasks: store.evalTasks,
       evalLabels: store.evalLabels,

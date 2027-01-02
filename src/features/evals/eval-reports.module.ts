@@ -15,6 +15,8 @@ import { ConcludeEvalRunUseCase } from "./commands/conclude-eval-run/conclude-ev
 import { OpenReportUseCase } from "./commands/open-report/open-report.use-case.ts";
 import { ProposeChangesUseCase } from "./commands/propose-changes/propose-changes.use-case.ts";
 import { RecordFindingUseCase } from "./commands/record-finding/record-finding.use-case.ts";
+import type { StartServerRunPort } from "../workflows/ports/in/start-server-run.port.ts";
+import { WorkflowsInvestigationRunGateway } from "./adapters/out/workflows/workflows-investigation-run.gateway.ts";
 import { StartInvestigationUseCase } from "./commands/start-investigation/start-investigation.use-case.ts";
 import type { CloseReportPort } from "./ports/in/close-report.port.ts";
 import type { ConcludeEvalRunPort } from "./ports/in/conclude-eval-run.port.ts";
@@ -72,6 +74,13 @@ export type EvalReportsModuleDeps = {
   ids: IdGenerator;
   clock: Pick<Clock, "now">;
   events?: EventPublisher | undefined;
+  /** The workflows' start, and who is offered the `workflow` tool. */
+  investigationRun?:
+    | {
+        readonly start: StartServerRunPort;
+        readonly offers: (agent: string) => boolean;
+      }
+    | undefined;
 };
 
 /** The use cases of reports, findings and proposals. */
@@ -90,7 +99,18 @@ export function evalReportsModule(deps: EvalReportsModuleDeps): {
       evalReports,
       evalTasks,
       findTarget,
-      new StartInvestigationUseCase(findAgent, applyTaskChanges, ids),
+      new StartInvestigationUseCase(
+        findAgent,
+        applyTaskChanges,
+        ids,
+        deps.investigationRun &&
+          new WorkflowsInvestigationRunGateway(
+            deps.investigationRun.start,
+            unitOfWork,
+            deps.investigationRun.offers,
+            (line) => console.error(line),
+          ),
+      ),
       ids,
       clock,
       unitOfWork,

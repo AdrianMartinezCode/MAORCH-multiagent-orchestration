@@ -53,6 +53,8 @@ export type Scenario = {
   readonly steps: Record<string, Answer | readonly Answer[]>;
   /** Any other message to an agent; `undefined` when it was not expected. */
   readonly other?: (turn: Turn) => Promise<string | undefined>;
+  /** The server offers the `workflow` tool to nobody. */
+  readonly noWorkflowTool?: boolean;
 };
 
 export type Reply = { choices?: string[]; text?: string };
@@ -206,7 +208,7 @@ export async function shapeStack(scenario: Scenario) {
       port: 0,
       noAuth: true,
       query: scriptedQuery(model, calls),
-      workflowTool: ["*"],
+      ...(!scenario.noWorkflowTool && { workflowTool: ["*"] }),
       warn: () => {},
     });
   let stack = await boot();
@@ -437,6 +439,10 @@ export async function shapeStack(scenario: Scenario) {
     reports,
     unexpected,
     start,
+    /** Follows a task that the server made, in place of one started here. */
+    follow: (taskId: string) => {
+      ownerTask = taskId;
+    },
     drive,
     runs,
     run,

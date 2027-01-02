@@ -132,7 +132,9 @@ export async function stackServices(core: StackCore, opts: StackOptions) {
   });
   const worktreesDir =
     opts.claude?.worktreesDir ?? defaultWorktreesDir(agentsDir);
+  const audience = workflowAudience(opts.workflowTool, entities.agents);
   const features = featureUseCases({
+    offersWorkflowTool: audience && ((agent) => audience("workflow", agent)),
     store,
     ...entities,
     clock,
@@ -175,10 +177,7 @@ export async function stackServices(core: StackCore, opts: StackOptions) {
     }),
     runApprovalLimitUsd: opts.runApprovalLimitUsd,
   });
-  const toolOffers = new RegistryToolOfferReader(
-    store,
-    workflowAudience(opts.workflowTool, entities.agents),
-  );
+  const toolOffers = new RegistryToolOfferReader(store, audience);
   const turnBlocks = workflowBlocks({
     features,
     tasks,

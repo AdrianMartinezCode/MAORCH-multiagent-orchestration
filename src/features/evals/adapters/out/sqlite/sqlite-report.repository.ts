@@ -151,6 +151,12 @@ export class SqliteReportRepository implements ReportRepository {
     return ids;
   }
 
+  setWorkflowProblem(id: string, problem: string): void {
+    this.db
+      .prepare("UPDATE eval_reports SET summary = ? WHERE id = ?")
+      .run(problem, id);
+  }
+
   setInvestigation(ids: string[], taskId: string): void {
     const set = this.db.prepare(
       `UPDATE eval_reports SET status = 'investigating', investigation_task = ?
