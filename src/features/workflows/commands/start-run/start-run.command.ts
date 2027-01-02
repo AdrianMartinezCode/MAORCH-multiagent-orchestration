@@ -18,3 +18,17 @@ export class StartRunCommand {
     readonly dryRun = false,
   ) {}
 }
+
+/**
+ * The server is the starter. Only the server's own code makes this, never from
+ * what an agent or an outside caller sends.
+ */
+export class ServerStartRunCommand {
+  constructor(
+    /** The task that the server made, and the agent it made it for. */
+    readonly owner: { readonly agent: string; readonly task: string },
+    /** The name of a global shape marked `system`. */
+    readonly shape: string,
+    readonly parameters: RunValues,
+  ) {}
+}

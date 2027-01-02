@@ -52,6 +52,7 @@ export class OpenReportUseCase implements OpenReportPort {
       | "openInvestigation"
       | "relinkStale"
       | "setInvestigation"
+      | "setWorkflowProblem"
     >,
     private readonly evalTasks: Pick<
       EvalTaskReader,
@@ -111,6 +112,12 @@ export class OpenReportUseCase implements OpenReportPort {
       return { report, outcome: "opened", startError: started.startError };
     }
     queued.push(...started.queued);
+    if (started.workflowProblem !== undefined) {
+      this.evalReports.setWorkflowProblem(
+        report.id,
+        `The investigation is a plain task, not a workflow run: ${started.workflowProblem}`,
+      );
+    }
     // Reports left under an investigation that ended without a verdict follow the new one.
     this.evalReports.relinkStale(target, started.taskId);
     const waiting = week.filter((r) => r.status === "open").map((r) => r.id);

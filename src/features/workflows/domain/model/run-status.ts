@@ -228,6 +228,7 @@ export function statusLines(
     lines.length > 0 ? ["", `${title}:`, ...lines] : [];
   return [
     `Run ${name(run.id)} of workflow ${name(run.workflow)}: ${stateOf(run)}.`,
+    ...(run.startedBy ? ["Started by the server."] : []),
     `Spent ${budget}. Executions: ${run.used.executions} of ${run.used.most}.`,
     ...section("Waits for you", mine),
     ...section(

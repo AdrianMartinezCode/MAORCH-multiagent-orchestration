@@ -143,6 +143,10 @@ export class FakeReports
     return [];
   }
 
+  setWorkflowProblem(id: string, summary: string): void {
+    this.rows = this.rows.map((r) => (r.id === id ? { ...r, summary } : r));
+  }
+
   setInvestigation(ids: string[], taskId: string): void {
     this.rows = this.rows.map((r) =>
       ids.includes(r.id)

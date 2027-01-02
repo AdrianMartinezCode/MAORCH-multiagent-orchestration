@@ -14,5 +14,7 @@ export class CheckShapeQuery {
     readonly among?: readonly Shape[],
     /** Check its graph only, not what a write would break: for a start. */
     readonly alone?: boolean,
+    /** Graphs to read for these shapes instead of their latest. */
+    readonly held?: readonly Shape[],
   ) {}
 }

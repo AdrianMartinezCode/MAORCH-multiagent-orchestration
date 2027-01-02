@@ -7,6 +7,7 @@ import type { UnitOfWork } from "../../../../core/shared/unit-of-work.ts";
 import { Task } from "../../../../core/task/domain/model/task.ts";
 import { ShapeRefusedError } from "../../domain/errors/shape-refused.error.ts";
 import { UnreadableShapeError } from "../../domain/errors/unreadable-shape.error.ts";
+import { settle } from "../../domain/model/engine-settle.ts";
 import { GRAPH_CAPS, type Graph } from "../../domain/model/graph.ts";
 import type { GraphProblem } from "../../domain/model/graph-check-problem.ts";
 import {
@@ -42,6 +43,7 @@ import type { RunMade, StoredRun } from "../../domain/model/stored-run.ts";
 import type { CheckShapePort } from "../../ports/in/check-shape.port.ts";
 import type { DefineShapePort } from "../../ports/in/define-shape.port.ts";
 import type { StartRunPort } from "../../ports/in/start-run.port.ts";
+import type { StartServerRunPort } from "../../ports/in/start-server-run.port.ts";
 import type { AgentPowerReader } from "../../ports/out/agent-power.reader.ts";
 import type { NodeTaskGateway } from "../../ports/out/node-task.gateway.ts";
 import type {
@@ -49,11 +51,12 @@ import type {
   OwnerTaskReader,
 } from "../../ports/out/owner-task.reader.ts";
 import type { RunRepository } from "../../ports/out/run.repository.ts";
+import type { RunStepGateway } from "../../ports/out/run-step.gateway.ts";
 import type { ShapeRepository } from "../../ports/out/shape.repository.ts";
 import type { ShapeJsonGateway } from "../../ports/out/shape-json.gateway.ts";
 import { CheckShapeQuery } from "../../queries/check-shape/check-shape.query.ts";
 import { DefineShapeCommand } from "../define-shape/define-shape.command.ts";
-import type { StartRunCommand } from "./start-run.command.ts";
+import { ServerStartRunCommand, StartRunCommand } from "./start-run.command.ts";
 
 /** The shape a run is to have, and what is wrong with it. */
 type Source = {
@@ -81,6 +84,10 @@ const refused = (problems: readonly GraphProblem[]): StartAnswer => ({
   problems,
 });
 
+type Opening = NonNullable<
+  Extract<StartAnswer, { kind: "started" }>["opening"]
+>;
+
 const ADVICE =
   "A run belongs to an agent in a task; create a task and start it from there.";
 
@@ -97,12 +104,27 @@ function ownerProblem(
     : undefined;
 }
 
-export class StartRunUseCase implements StartRunPort {
+/** The name that a run the server started records for its starter. */
+const SERVER = "server";
+
+/** Why the task is not one that the server has just made for its owner. */
+function madeForItProblem(owner: OwnerTask): string | undefined {
+  const made =
+    owner.topTask === owner.id &&
+    owner.turns === 0 &&
+    owner.requesters.every((from) => from === "human");
+  return made
+    ? undefined
+    : `The task \`${owner.id}\` is not one that the server made for \`${owner.agent}\`.`;
+}
+
+export class StartRunUseCase implements StartRunPort, StartServerRunPort {
   constructor(
     private readonly runs: Pick<
       RunRepository,
-      "open" | "ofOwnerTask" | "attempts"
+      "open" | "ofOwnerTask" | "attempts" | "changeAttempt"
     >,
+    private readonly steps: RunStepGateway,
     private readonly shapes: Pick<ShapeRepository, "list" | "get" | "add">,
     private readonly json: ShapeJsonGateway,
     /** `define-shape` over a store that keeps nothing. */
@@ -117,7 +139,100 @@ export class StartRunUseCase implements StartRunPort {
     private readonly approvalLimitUsd: number = RUN_APPROVAL_LIMIT_USD,
   ) {}
 
-  async execute(command: StartRunCommand): Promise<StartAnswer> {
+  execute(command: ServerStartRunCommand): StartAnswer;
+  execute(command: StartRunCommand): Promise<StartAnswer>;
+  execute(
+    command: StartRunCommand | ServerStartRunCommand,
+  ): StartAnswer | Promise<StartAnswer> {
+    return command instanceof ServerStartRunCommand
+      ? this.unitOfWork.run(() => this.startOwn(command))
+      : this.startAsked(command);
+  }
+
+  /**
+   * The server's start: every check of an agent's, but none of the starter's
+   * powers or approvals. It cannot wait for the gate, so all steps are the
+   * owner's.
+   */
+  private startOwn({
+    owner: asked,
+    shape: name,
+    parameters,
+  }: ServerStartRunCommand): StartAnswer {
+    const command = new StartRunCommand(
+      { ...asked, project: null },
+      { kind: "shape", ref: `global:${name}` },
+      parameters,
+    );
+    const { by } = command;
+    const owner = this.ownerTasks.find(by.task);
+    const problem =
+      ownerProblem(by, owner) ?? (owner && madeForItProblem(owner));
+    if (!owner || problem) {
+      return refused([{ at: "task", problem: problem ?? ADVICE }]);
+    }
+    const actor: ShapeActor = {
+      kind: "agent",
+      agent: by.agent,
+      topTask: owner.topTask,
+      project: by.project,
+    };
+    const checked = this.checked(command, actor, owner);
+    const problems = [...checked.problems];
+    const { shape } = checked.source;
+    if (shape && !shape.system) {
+      problems.push({
+        at: "shape",
+        problem: `\`${name}\` is not a shape that the server starts.`,
+      });
+    }
+    if (this.runs.ofOwnerTask(owner.id).length > 0) {
+      problems.push({ at: "task", problem: "The task already has a run." });
+    }
+    const { graph, values, nested } = checked;
+    if (graph && agentTargets(graph, values, nested).size > 0) {
+      problems.push({
+        at: "shape",
+        problem: "A run that the server starts has only steps of its owner.",
+      });
+    }
+    if (this.powers.hasNoTools(owner.agent)) {
+      problems.push({
+        at: "task",
+        problem: `\`${owner.agent}\` is offered no tools, so it could not end a step.`,
+      });
+    }
+    const answer = this.store(command, actor, { ...checked, problems }, SERVER);
+    return answer.kind === "started"
+      ? { ...answer, ...this.firstStep(answer.run.id) }
+      : answer;
+  }
+
+  /**
+   * The engine's first pass, holding back the message of the owner's step: the
+   * task that the server made gets it in its first message, so one turn does.
+   */
+  private firstStep(runId: string) {
+    let found: { opening: Opening } | undefined;
+    this.steps.transact((announcements) => {
+      const view = this.steps.read(runId);
+      if (!view) return;
+      const plan = settle(view);
+      const step = plan.effects.find((e) => e.kind === "step");
+      const effects = plan.effects.filter((e) => e !== step);
+      this.steps.write(view, { ...plan, effects }, announcements);
+      if (step?.kind !== "step") return;
+      const delivered = (id: string) =>
+        this.runs.changeAttempt({
+          ...step.attempt,
+          by: { kind: "message", id },
+        });
+      found = { opening: { body: step.body, delivered } };
+    });
+    return found;
+  }
+
+  private async startAsked(command: StartRunCommand): Promise<StartAnswer> {
     const { by } = command;
     const owner = this.ownerTasks.find(by.task);
     const problem = ownerProblem(by, owner);
@@ -294,6 +409,7 @@ export class StartRunUseCase implements StartRunPort {
     command: StartRunCommand,
     actor: ShapeActor,
     { source, graph, values, nested, agents, problems: found }: Checked,
+    server?: typeof SERVER,
   ): StartAnswer {
     const owner = this.ownerTasks.find(command.by.task);
     const gone = ownerProblem(command.by, owner);
@@ -338,7 +454,7 @@ export class StartRunUseCase implements StartRunPort {
       return refused(problems);
     }
 
-    if (!command.approved) {
+    if (!command.approved && !server) {
       const reasons = this.reasons(actor, owner, shape, nested, usd, all);
       if (reasons.length > 0) {
         const reason = reasons.join(" ");
@@ -386,7 +502,7 @@ export class StartRunUseCase implements StartRunPort {
       graph,
       parameters: values,
       shapes: nestedVersions(nested),
-      by: owner.agent,
+      by: server ?? owner.agent,
       why: "start",
       at,
     });

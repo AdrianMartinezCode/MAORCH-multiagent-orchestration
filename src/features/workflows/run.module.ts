@@ -56,6 +56,7 @@ import type { ListRunsPort } from "./ports/in/list-runs.port.ts";
 import type { ReadStepPort } from "./ports/in/read-step.port.ts";
 import type { ReviseRunPort } from "./ports/in/revise-run.port.ts";
 import type { StartRunPort } from "./ports/in/start-run.port.ts";
+import type { StartServerRunPort } from "./ports/in/start-server-run.port.ts";
 import type { RunRepository } from "./ports/out/run.repository.ts";
 import type { ShapeRepository } from "./ports/out/shape.repository.ts";
 import { CheckShapeUseCase } from "./queries/check-shape/check-shape.use-case.ts";
@@ -64,7 +65,7 @@ import { ListRunsUseCase } from "./queries/list-runs/list-runs.use-case.ts";
 import { ReadStepUseCase } from "./queries/read-step/read-step.use-case.ts";
 
 export type RunUseCases = {
-  start: StartRunPort;
+  start: StartRunPort & StartServerRunPort;
   cancel: CancelRunPort;
   finishNode: FinishNodePort;
   decideNode: DecideNodePort;
@@ -207,6 +208,7 @@ export function runModule(deps: RunModuleDeps): RunUseCases {
     ),
     start: new StartRunUseCase(
       runs,
+      steps,
       shapes,
       json,
       draft,

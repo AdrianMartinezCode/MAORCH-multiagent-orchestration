@@ -182,13 +182,14 @@ With `asks: caller`, the default, they ask the caller of the owner's task when t
 - An agent cannot make a shape persistent under a name that a wider scope already has. The human can. Ephemeral shapes are found by id, never by name, so they cannot stand in for another shape.
 - An agent makes new versions only of shapes that agents made: its own ephemeral tree's, or persistent ones of its own project. The rules for making a shape persistent hold for a new version of a persistent one too: no tainted thread, and no ephemeral shape nested. Shapes of MAORCH, a plugin or the human are copied under another name.
 - An agent can only make persistent what it can see, so not a shape that has expired. The human can.
-- The server starts its own workflows by their full name, such as `global:eval-investigate`.
+- The server starts its own workflows by their full name, such as `global:eval-investigate`: only a shape marked `system`, in its active version, and only in a top task without a turn or a run that the server itself made for the agent that will own it. Every check of an agent's start holds except those about the starter's own powers and approvals, and the budget is the task's. The server cannot wait for the gate inside that transaction, so every step of such a run is the owner's. The run records the server as its starter. No tool, route or command reaches this start.
 - Agents with special powers (`manages_tasks`, `manages_plugins`, `runs_evals`) run shapes that came from MAORCH or the human, and shapes they made themselves. Any other shape needs approval, ephemeral or not. This holds for every shape nested inside as well.
 - A tainted owner passes the taint to its nodes, a tainted node passes it back, and a tainted thread cannot make a shape persistent, not even later from one of its runs.
 
 ## Revising
 
 - A new version needs a reason and passes all checks. A parameter without a value takes the one given for it, or its default, also when the revision only makes it required.
+- A revision keeps the versions of nested shapes. A nested node that the run already had, with the same `shape`, keeps the version the run uses, with everything nested below it; a node that is new, or names another shape, takes the latest. The graph is checked against the kept versions. A run holds one version for each name in a graph, so a new node that names a shape a kept node already uses gets the kept version. This holds for the owner, the human and a nested run alike.
 - Nodes that ran, are running or have an arrival keep their id, kind and agent. An active node also keeps the outcomes and outputs it was told of, and its `for_each`. The start stays. An end that was reached keeps its name and result.
 - An agent cannot raise `max_times`, `max_runs` or `max_executions`; the human can. It may draw a new loop, so a limit can be got round by removing and drawing again; the caps on executions and revisions are what bounds the whole run. Leaving out the `max_runs` of a node that no loop enters any more raises nothing.
 - Counts stay. They belong to `from`, `to` and `on`, so an edge that is removed and drawn again goes on counting where it was.
