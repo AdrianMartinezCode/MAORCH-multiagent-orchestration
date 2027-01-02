@@ -5,9 +5,12 @@ import { WORKFLOWS_CLI } from "../../adapters/in/cli/workflow/workflow.commands.
 import { workflowRoutes } from "../../adapters/in/http/workflow/workflow.routes.ts";
 import { WORKFLOWS_TOOLS } from "../../core/engine/workflow-tools/workflow-tools.ts";
 import { defineFeature } from "../adapter-types.ts";
+import { SHAPES_MIGRATION } from "./adapters/out/sqlite/migration.ts";
 
 export const workflows = defineFeature({
   id: "workflows",
+  // The tables of workflow shapes (docs/plan/workflow-graphs/w2-store.md).
+  migrations: [SHAPES_MIGRATION],
   tools: WORKFLOWS_TOOLS,
   // The workflows it may start, read from the folders when its spec is loaded (ADR 0108).
   context: (spec) => spec.workflowContext ?? "",

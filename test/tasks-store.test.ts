@@ -93,7 +93,7 @@ describe("SqliteTaskRepository", () => {
         }),
       ]),
     );
-    expect(version).toBe(29);
+    expect(version).toBe(30);
     const row = store.tasks.get("t_old");
     expect(row).toMatchObject({ id: "t_old", input: "x" });
     expect(row).not.toHaveProperty("effort");
@@ -124,7 +124,7 @@ describe("SqliteTaskRepository", () => {
         }),
       ]),
     );
-    expect(version).toBe(29);
+    expect(version).toBe(30);
   });
 
   it("keeps a task's cost and events across a reopen", () => {
