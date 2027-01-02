@@ -9,26 +9,23 @@ import {
   statSync,
 } from "node:fs";
 import { join, sep } from "node:path";
-import { scopeOf } from "../../../../../adapters/out/definitions/agent-names.ts";
-import { loadPlugins } from "../../../../../adapters/out/definitions/plugins.ts";
 import {
-  loadWorkflow,
-  readWorkflowFile,
-} from "../../../../../adapters/out/definitions/workflows.ts";
+  agentNamesFor,
+  scopeOf,
+} from "../../../../../adapters/out/definitions/agent-names.ts";
+import { splitFrontmatter } from "../../../../../adapters/out/definitions/frontmatter.ts";
+import { loadPlugins } from "../../../../../adapters/out/definitions/plugins.ts";
 import type { LoadedPlugin } from "../../../../../core/plugin/domain/model/plugin-manifest.ts";
 import type {
   PluginRoot,
   PluginRoots,
 } from "../../../../../core/plugin/domain/model/plugin-root.ts";
-import { byOrder } from "../../../../../core/workflow/domain/model/file-order.ts";
-import { loopSettings } from "../../../../../core/workflow/domain/model/kinds/verification-loop.ts";
-import type { Workflow } from "../../../../../core/workflow/domain/model/workflow.ts";
-import { MAX_FILE_BYTES } from "../../../../../core/workflow/domain/model/workflow-router.ts";
 import type { GraphProblem } from "../../../domain/model/graph-check-problem.ts";
+import { folderGraph } from "../../../domain/model/plugin-folder.ts";
 import {
-  type FolderWorkflow,
-  folderGraph,
-} from "../../../domain/model/plugin-folder.ts";
+  type FolderFileText,
+  readFolder,
+} from "../../../domain/model/plugin-folder-file.ts";
 import {
   type PluginOwn,
   resolvedNames,
@@ -43,6 +40,8 @@ import type { PluginShapeReader } from "../../../ports/out/plugin-shape.reader.t
 import { readShapeContent } from "../json/shape-json.mapper.ts";
 
 const SUFFIX = ".json";
+const ROOT = "WORKFLOW.md";
+const MAX_FILE_BYTES = 64 * 1024;
 
 type Read = { draft: ShapeDraft } | { problems: readonly GraphProblem[] };
 
@@ -93,7 +92,7 @@ function offered(plugin: LoadedPlugin) {
     forms.set(name, { ...forms.get(name), [form]: true });
   for (const entry of existsSync(dir) ? readdirSync(dir) : []) {
     const path = join(dir, entry);
-    if (existsSync(join(path, "WORKFLOW.md"))) add(entry, "folder");
+    if (existsSync(join(path, ROOT))) add(entry, "folder");
     else if (entry.endsWith(SUFFIX)) {
       add(entry.slice(0, -SUFFIX.length), "json");
     }
@@ -125,31 +124,9 @@ function jsonDraft(path: string, name: string): Read {
   return problems.length > 0 ? { problems } : { draft: { ...texts, graph } };
 }
 
-/** The folder as its steps and its other files. */
-function folderOf(wf: Workflow): FolderWorkflow {
-  const loop = wf.kind === "verification-loop";
-  const root = wf.files.filter((f) => f.group === "").sort(byOrder);
-  const steps = loop ? root.filter((f) => f.extra.role !== undefined) : root;
-  const text = (path: string) => readWorkflowFile(wf, path).trim();
-  return {
-    howTo: wf.body,
-    steps: steps.map((f) => ({
-      name: f.name,
-      description: f.description,
-      text: text(f.path),
-      ...(f.agent !== undefined && { agent: f.agent }),
-      ...(f.gate && { gate: true }),
-      ...(f.next && { next: f.next }),
-      ...(loop && { role: f.extra.role as "maker" | "verifier" }),
-    })),
-    others: wf.files
-      .filter((f) => !steps.includes(f))
-      .map((f) => ({
-        name: f.path.replace(/\.md$/, "").replaceAll("/", "-"),
-        text: text(f.path),
-      })),
-    ...(loop && { loop: loopSettings(wf) }),
-  };
+function textOf(dir: string, path: string): FolderFileText {
+  const file = join(dir, path);
+  return { file, path, ...splitFrontmatter(readFileSync(file, "utf8"), file) };
 }
 
 const titled = (name: string) =>
@@ -161,31 +138,29 @@ function folderDraft(
   path: string,
   name: string,
 ): Read {
-  let folder: FolderWorkflow;
-  let description: string;
-  try {
-    const wf = loadWorkflow(
-      path,
-      1,
-      plugin.agentsDir,
-      scopeOf(plugin, coreAgentsDir),
+  const names = agentNamesFor(plugin.agentsDir, scopeOf(plugin, coreAgentsDir));
+  const markdown = (readdirSync(path, { recursive: true }) as string[])
+    .map((file) => file.split(sep).join("/"))
+    .filter((file) => file.endsWith(".md") && file !== ROOT)
+    .sort();
+  const root = textOf(path, ROOT);
+  if ((root.data as { kind?: unknown } | null)?.kind === "adaptive") {
+    return no(
+      "An `adaptive` folder has no fixed steps, so no shape is made of it.",
+      "kind",
     );
-    if (wf.kind === "adaptive") {
-      return no(
-        "An `adaptive` folder has no fixed steps, so no shape is made of it.",
-        "kind",
-      );
-    }
-    if (wf.subs.length > 0) {
-      return no(
-        "It has sub-workflows, which a folder does not turn into; write it as `.json` files.",
-      );
-    }
-    description = wf.description;
-    folder = folderOf(wf);
-  } catch (e) {
-    return no((e as Error).message);
   }
+  if (markdown.some((file) => file.endsWith(`/${ROOT}`))) {
+    return no(
+      "It has sub-workflows, which a folder does not turn into; write it as `.json` files.",
+    );
+  }
+  const { description, folder } = readFolder(
+    name,
+    root,
+    markdown.map((file) => textOf(path, file)),
+    names,
+  );
   const made = folderGraph(folder);
   if ("problem" in made) return no(made.problem);
   const draft = {

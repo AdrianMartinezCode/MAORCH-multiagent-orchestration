@@ -131,11 +131,7 @@ export function TaskTree({
           <AgentOrigin id={child.agent} />
           <TeamChip task={child} teams={teams} />
           {child.workflow && (
-            <WorkflowChip
-              workflow={child.workflow}
-              step={child.step}
-              task={child.id}
-            />
+            <WorkflowChip workflow={child.workflow} step={child.step} />
           )}
           <TaskState state={child.state} requestedBy={child.requestedBy} />
           <span className="muted">{money(child.costUsd)}</span>

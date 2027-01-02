@@ -30,15 +30,13 @@ export const resolveCall: Interceptor = {
       state.handler = () => runCapabilityTool(session, call);
       return next();
     }
-    // A tool that is gone says what to use in its place: no gate, no run.
-    const feature = registry.tools.get(call.name);
-    if (feature?.retired) return stop(state, feature.retired);
     // A tool this turn is not offered does not exist for it: no gate, no run.
     const turn = { agent: ctx.spec.id, thread: ctx.trigger.thread };
     if (!ctx.toolOffers.isOffered(call.name, turn)) {
       return stop(state, unknownTool(call.name));
     }
     // Then a feature's tool, found by call name (ADR 0128).
+    const feature = registry.tools.get(call.name);
     if (feature && feature.offered?.(ctx.spec) !== false) {
       const made = refusalAsError(() => feature.toAction(call));
       if ("error" in made) return stop(state, made.error);

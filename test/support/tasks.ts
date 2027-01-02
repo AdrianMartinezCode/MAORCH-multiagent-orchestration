@@ -23,6 +23,7 @@ import type { EffectSink } from "../../src/core/engine/tool-call/interceptor.ts"
 import type { AuthorizeActionPort } from "../../src/core/gate/ports/in/authorize-action.port.ts";
 import type { Message } from "../../src/core/message/domain/model/message.ts";
 import { FindMessageUseCase } from "../../src/core/message/queries/find-message/find-message.use-case.ts";
+import type { PluginRoots } from "../../src/core/plugin/domain/model/plugin-root.ts";
 import type { Caller } from "../../src/core/shared/caller.ts";
 import type { Clock } from "../../src/core/shared/clock.ts";
 import type { EventPublisher } from "../../src/core/shared/event.publisher.ts";
@@ -44,6 +45,7 @@ import { ListTasksUseCase } from "../../src/core/task/queries/list-tasks/list-ta
 import type { FeatureDeps } from "../../src/features/feature-deps.ts";
 import type { NoteReviewerGateway } from "../../src/features/feedback/ports/out/note-reviewer.gateway.ts";
 import type { FeatureUseCases } from "../../src/features/types.ts";
+import { SyncPluginShapesCommand } from "../../src/features/workflows/commands/sync-plugin-shapes/sync-plugin-shapes.command.ts";
 import { agentModule } from "../../src/main/agent.module.ts";
 import { approvalModule } from "../../src/main/approval.module.ts";
 import {
@@ -376,6 +378,7 @@ export const featuresApi = ({
   project,
   memoryRoot,
   pluginsFile,
+  pluginRoots,
   noteReviewer,
   createTask = {
     // No gate here, so nothing may start a task unless the test says how.
@@ -386,11 +389,14 @@ export const featuresApi = ({
   project: TestProject;
   memoryRoot?: string;
   pluginsFile?: string;
+  /** The plugins whose shapes `shapes.syncPlugins` stores. */
+  pluginRoots?: PluginRoots;
   createTask?: CreateTaskPort;
   noteReviewer?: NoteReviewerGateway | undefined;
 }): FeatureUseCases =>
   featureUseCases({
     ...(pluginsFile !== undefined && { pluginsFile }),
+    pluginRoots,
     store,
     ...projectDeps(project),
     clock: systemClock,
@@ -423,6 +429,19 @@ export const featuresApi = ({
     }).listRejected,
     ...(memoryRoot !== undefined && { memoryRoot }),
   });
+
+/** Stores the shapes of `plugins`, as a server does when it starts. */
+export function syncPluginShapes(
+  store: Repositories,
+  project: TestProject,
+  plugins: PluginRoots,
+): void {
+  featuresApi({
+    store,
+    project,
+    pluginRoots: plugins,
+  }).shapes.syncPlugins.execute(new SyncPluginShapesCommand());
+}
 
 const noRun = (): never => {
   throw new Error("no workflow run is started or canceled here");
@@ -499,9 +518,8 @@ export const withTasks = <D extends Parameters<typeof taskApi>[0]>(
     tasks,
     approvals,
     workflowViews: workflowModule({
-      ...entities,
-      ...deps,
-      listSubtasks: tasks.listSubtasks,
+      store: deps.store,
+      agents: entities.agents,
     }),
     subscriptions: subscriptionsApi(
       deps.store,

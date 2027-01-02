@@ -13,7 +13,6 @@ import { SqliteUnitOfWork } from "../src/adapters/out/sqlite/sqlite-unit-of-work
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import { RecordTaskEventUseCase } from "../src/core/task/commands/record-task-event/record-task-event.use-case.ts";
 import { GetTaskUseCase } from "../src/core/task/queries/get-task/get-task.use-case.ts";
-import { ListSubtasksUseCase } from "../src/core/task/queries/list-subtasks/list-subtasks.use-case.ts";
 import { FEEDBACK_CLI } from "../src/features/feedback/adapters/in/cli/feedback.commands.ts";
 import { GiveFeedbackCommand } from "../src/features/feedback/commands/give-feedback/give-feedback.command.ts";
 import { RecordReactionCommand } from "../src/features/feedback/commands/record-reaction/record-reaction.command.ts";
@@ -581,7 +580,6 @@ describe("feedback confirm (ADR 0172)", () => {
           },
         }),
         workflowViews: workflowModule({
-          listSubtasks: new ListSubtasksUseCase(h.store.tasks),
           store: h.store,
           ...projectDeps(project),
         }),

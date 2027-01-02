@@ -232,7 +232,7 @@ const agentMd = (id: string, front = "") =>
     `---\nmodel: default\n${front}---\nYou are ${id}.\n`,
   );
 
-/** The agents, team and two workflows the seed's tasks and runs name. */
+/** The agents and team the seed's tasks name; no shape has the names of its old runs. */
 function writeDefinitions() {
   for (const id of ["lead", "researcher", "architect", "builder"]) {
     agentMd(id);
@@ -242,38 +242,6 @@ function writeDefinitions() {
     "teams/dev/team.md",
     "---\nname: Software development\ndescription: Hands a change from request to branch.\nlead: lead\nmembers: [architect, builder, planner, scout, verifier, reviewer]\nworkflows: [adaptive-change, verify-change]\n---\nThe lead hands each step to one member.\n",
   );
-  put(
-    "workflows/adaptive-change/WORKFLOW.md",
-    "---\nname: adaptive-change\ndescription: Adaptive change\nkind: adaptive\nplanner: planner\nmax_steps: 3\napproval: above-size\napprove_above: trivial\n---\nBody.\n",
-  );
-  const template = (name: string, when: string, agent: string, extra = "") =>
-    put(
-      `workflows/adaptive-change/${name}.md`,
-      `---\nname: ${name}\ndescription: Step ${name}\nwhen: ${when}\nagent: ${agent}\n${extra}---\nDo ${name}.\n`,
-    );
-  template("scout", "large", "scout");
-  template("spec", "small and up", "architect");
-  template("build", "always", "builder", "writes: true\n");
-  template("review", "small and up", "reviewer", "checks: true\n");
-  put(
-    "workflows/verify-change/WORKFLOW.md",
-    "---\nname: verify-change\ndescription: Make until checked\nkind: verification-loop\n---\nLoop body.\n",
-  );
-  const step = (name: string, front: string) =>
-    put(
-      `workflows/verify-change/${name}.md`,
-      `---\nname: ${name}\ndescription: ${name} step\n${front}---\nDo ${name}.\n`,
-    );
-  step(
-    "make",
-    "agent: builder\nrole: maker\ncriteria: criteria.md\norder: 1\n",
-  );
-  step(
-    "checks",
-    "agent: verifier\nrole: verifier\ncheck: executable\norder: 2\n",
-  );
-  step("review", "agent: reviewer\nrole: verifier\norder: 3\n");
-  step("criteria", "order: 4\n");
 }
 
 type Answer = { status: number; type: string; body: unknown };

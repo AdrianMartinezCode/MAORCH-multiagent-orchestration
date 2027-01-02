@@ -18,7 +18,7 @@
       "                                          branches, pushes and opens draft pull requests",
       "  models                                  providers, models, chains, routers and what each agent uses",
       "  teams [--json]                          teams (lead, members), broken team files, agents in no team",
-      "  workflows [--json]                      workflow folders (owner, files), who attaches them, errors",
+      "  workflows [--json]                      workflow shapes by name, who recommends them, names no shape has",
       "  shapes list [--all] [--json]            workflow shapes, active ones unless --all",
       "  shapes show <ref> [--version <n>] [--json]  one shape: its texts, versions and graph",
       "  shapes export <ref> [--version <n>]     the JSON that import reads",
@@ -33,7 +33,7 @@
       "  shapes decide <run> <step> <decision> [<outcome>]  take, again, skip, end or fail a held step",
       "      decide ... [--item <n>] [--outputs <json>]  one item of a list; outputs the step lacks",
       "  shapes revise <run> [--file <graph.json>] [--budget <usd>] [--reason <text>]  change an open run",
-      "  plan <task_id> [--json]                 an adaptive run's plan: steps, status, agents, revisions",
+      "  plan <task_id> [--json]                 the stored plan of an old adaptive run: steps, status, agents, revisions",
       "  memory [<agent>] [--json]               agents' notes: a count line per agent, or one agent's",
       "                                          role and project topics (--json: the API view)",
       "  memory --projects [--json]              every agent's notes by project, with the human's Claude",
@@ -233,7 +233,7 @@
   "plan --help": {
     "code": 0,
     "out": [
-      "usage: pnpm cli plan <task_id> [--json]                 an adaptive run's plan: steps, status, agents, revisions"
+      "usage: pnpm cli plan <task_id> [--json]                 the stored plan of an old adaptive run: steps, status, agents, revisions"
     ]
   },
   "plugins --help": {
@@ -303,7 +303,7 @@
   "workflows --help": {
     "code": 0,
     "out": [
-      "usage: pnpm cli workflows [--json]                      workflow folders (owner, files), who attaches them, errors"
+      "usage: pnpm cli workflows [--json]                      workflow shapes by name, who recommends them, names no shape has"
     ]
   },
   "worktrees --help": {

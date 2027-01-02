@@ -13,8 +13,8 @@ import { GetAgentRulesQuery } from "../../gate/queries/get-agent-rules/get-agent
 import { ListReachableAgentsQuery } from "../../gate/queries/list-reachable-agents/list-reachable-agents.query.ts";
 import type { GetAgentActivityPort } from "../../turn/ports/in/get-agent-activity.port.ts";
 import { GetAgentActivityQuery } from "../../turn/queries/get-agent-activity/get-agent-activity.query.ts";
-import { attachedNames } from "../../workflow/domain/model/workflow-listing.ts";
-import type { WorkflowRepository } from "../../workflow/ports/out/workflow.repository.ts";
+import { recommendedShapes } from "../../workflow/domain/model/recommended-shapes.ts";
+import type { ShapeRunsReader } from "../../workflow/ports/out/shape-runs.reader.ts";
 import type { ListWorktreesPort } from "../../worktree/ports/in/list-worktrees.port.ts";
 import { ListWorktreesQuery } from "../../worktree/queries/list-worktrees/list-worktrees.query.ts";
 import type { LiveAgentRegistry } from "../live-agent.registry.ts";
@@ -33,7 +33,7 @@ export class FindAgentDetailsUseCase implements FindAgentDetailsPort {
     private readonly listPendingApprovals: ListPendingApprovalsPort,
     private readonly liveAgents: Pick<LiveAgentRegistry, "live">,
     private readonly listWorktrees: ListWorktreesPort,
-    private readonly workflows: Pick<WorkflowRepository, "workflows">,
+    private readonly shapeRuns: Pick<ShapeRunsReader, "shapes">,
     private readonly getAgentActivity: GetAgentActivityPort,
   ) {}
 
@@ -45,7 +45,12 @@ export class FindAgentDetailsUseCase implements FindAgentDetailsPort {
       new GetAgentRulesQuery(agent.spec),
     );
     const { teams } = this.loadTeams.execute(new LoadTeamsQuery());
-    const team = teamRoles(teams).get(id)?.team ?? agent.spec?.team;
+    // A broken agent.md still has its team, which recommends shapes too.
+    const team = teamRoles(teams).get(id)?.team;
+    const named = [
+      ...(agent.spec?.workflows ?? []).map((w) => w.name),
+      ...(teams.find((t) => t.id === team)?.workflowNames ?? []),
+    ];
     // The keys are read in this order, all of them before the wait for git, so
     // the answer is of one moment.
     const found = {
@@ -64,10 +69,9 @@ export class FindAgentDetailsUseCase implements FindAgentDetailsPort {
         .filter((a) => a.agent === id),
       live: this.liveAgents.live(id),
       worktrees: this.listWorktrees.execute(new ListWorktreesQuery(id)),
-      workflows: attachedNames(this.workflows.workflows(), [
-        `agent:${id}`,
-        ...(team ? [`team:${team}`] : []),
-      ]),
+      workflows: recommendedShapes(this.shapeRuns.shapes(), id, named).map(
+        (s) => s.name,
+      ),
       activity: this.getAgentActivity.execute(new GetAgentActivityQuery(id)),
     };
     const { worktrees, ...read } = found;

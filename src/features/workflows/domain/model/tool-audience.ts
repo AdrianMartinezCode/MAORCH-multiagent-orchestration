@@ -10,6 +10,8 @@ import type { AgentSpec } from "../../../../core/agent/domain/model/agent-spec.t
  * member gets its steps and starts nothing.
  */
 export const offersWorkflowTool = (
-  { workflows = [] }: Pick<AgentSpec, "workflows">,
+  { workflows = [], teamRole }: Pick<AgentSpec, "workflows" | "teamRole">,
   handsTasks: () => boolean,
-): boolean => workflows.some((w) => w.inPrompt) || handsTasks();
+): boolean =>
+  workflows.some((w) => w.from === "agent" || teamRole === "lead") ||
+  handsTasks();

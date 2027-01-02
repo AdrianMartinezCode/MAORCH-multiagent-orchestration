@@ -60,7 +60,7 @@ function stampTree(
 
 /**
  * Every input of `loadAllSpecs`: the plugin roots themselves (paths and trusted
- * hash), core's agents, teams, workflows, shared skills and user folders, each
+ * hash), core's agents, teams, shared skills and user folders, each
  * plugin's whole definitions folder and user folder, and the memory folder the
  * feature context reads role notes from. Throws when a folder cannot be read.
  */
@@ -76,7 +76,6 @@ export function specsSignature(
     agentsDir,
     join(core.definitionsDir, "agents"),
     teamsDirFor(agentsDir),
-    join(core.definitionsDir, "workflows"),
     join(core.definitionsDir, "shared"),
     dirname(join(core.serverRoot, USER_FILE)),
     memoryRoot,

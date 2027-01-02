@@ -1,9 +1,7 @@
-// Workflows in the feature registry (ADR 0108, 0135): the `read_workflow` tool
-// of a turn, /api/workflows and pnpm cli workflows. The code is in the core and
-// the adapters (ADR 0206); this entry goes when the registry's static list does.
+// Workflow shapes and their runs (ADR 0221): their stores, the tools `workflow`
+// and `finish_node`, the routes, the commands and what runs beside the server.
 import { WORKFLOWS_CLI } from "../../adapters/in/cli/workflow/workflow.commands.ts";
 import { workflowRoutes } from "../../adapters/in/http/workflow/workflow.routes.ts";
-import { WORKFLOWS_TOOLS } from "../../core/engine/workflow-tools/workflow-tools.ts";
 import type { TaskPlaceReader } from "../../core/task/ports/out/task-place.reader.ts";
 import type { ShapeRunsReader } from "../../core/workflow/ports/out/shape-runs.reader.ts";
 import { defineFeature } from "../adapter-types.ts";
@@ -50,7 +48,7 @@ export const workflows = defineFeature({
       new FsDefaultShapeReader().all().map((file) => file.name),
     ),
   }),
-  tools: [...WORKFLOWS_TOOLS, WORKFLOW_TOOL, FINISH_NODE_TOOL],
+  tools: [WORKFLOW_TOOL, FINISH_NODE_TOOL],
   // A task is not over while it has an open run.
   // The task of a step is not over before `finish_node` either.
   holdsTask: ({ workflowRuns }, task) =>

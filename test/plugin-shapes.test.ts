@@ -66,17 +66,17 @@ describe("the workflows of a plugin as a person sees them", () => {
     expect(text).toMatch(/two\.json \W*graph\W*: `nodes` is missing/);
   });
 
-  it("only warns of a folder with no shape, which still works as a folder", async () => {
+  it("reports a folder that gives no shape", async () => {
     rmSync(join(repo, ".agentbus/workflows/broken.json"));
     write(repo, {
       ".agentbus/workflows/free/WORKFLOW.md":
-        "---\nname: free\ndescription: Any way.\n---\n",
+        "---\nname: free\ndescription: Any way.\nkind: adaptive\n---\n",
     });
     const { code, text } = await cli("plugins", "validate", repo);
 
-    expect(code, text).toBe(0);
-    expect(text).toMatch(/warning: .*free.*no file to make a step of/);
-    expect(text).not.toContain("error:");
+    expect(code, text).toBe(1);
+    expect(text).toContain("workflow free: no shape");
+    expect(text).toMatch(/free \W*kind\W*: An `adaptive` folder has no fixed/);
   });
 
   it("lists each shape of a registered plugin, or why there is none", async () => {

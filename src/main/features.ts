@@ -31,7 +31,6 @@ import type { RecordTaskEventPort } from "../core/task/ports/in/record-task-even
 import type { WaitForTaskPort } from "../core/task/ports/in/wait-for-task.port.ts";
 import type { TaskRepository } from "../core/task/ports/out/task.repository.ts";
 import { ListOpenedTasksUseCase } from "../core/task/queries/list-opened-tasks/list-opened-tasks.use-case.ts";
-import type { WorkflowRepository } from "../core/workflow/ports/out/workflow.repository.ts";
 import { installFeatures } from "../features/adapter-registry.ts";
 import { WorkflowsInvestigationRunGateway } from "../features/evals/adapters/out/workflows/workflows-investigation-run.gateway.ts";
 import { evalsModule } from "../features/evals/index.ts";
@@ -77,7 +76,6 @@ export function wireFeatures(): void {
 
 /** What the features' use cases are built from. */
 export type FeatureUseCasesDeps = EntityDeps & {
-  workflows: WorkflowRepository;
   /** The features' repositories and what their units of work open on. */
   store: ConstructorParameters<typeof SqliteUnitOfWork>[0] &
     FeatureRepositories & { tasks: Pick<TaskRepository, "openedFrom"> };
@@ -240,7 +238,7 @@ export function featureUseCases(deps: FeatureUseCasesDeps): FeatureUseCases {
     approvalLimitUsd: deps.runApprovalLimitUsd,
   });
   return {
-    plans: planModule({ ...deps, unitOfWork: new SqliteUnitOfWork(store) }),
+    plans: planModule(deps),
     plugins: pluginUseCases(deps, pluginWorkflows(shapes)),
     memory,
     shapes,

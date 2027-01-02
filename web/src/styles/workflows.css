@@ -458,6 +458,3 @@ div.wf-chips {
     transform: translateX(-50%) rotate(90deg);
   }
 }
-.workflows-view .chip.kind {
-  border-style: dashed;
-}

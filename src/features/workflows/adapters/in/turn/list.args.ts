@@ -1,6 +1,7 @@
 // `list`: the shapes the task can see, recommended ones first. Short: a model
 // pays for this text on every call.
 
+import { recommendedShapes } from "../../../../../core/workflow/domain/model/recommended-shapes.ts";
 import { GRAPH_CAPS } from "../../../domain/model/graph.ts";
 import type { ShapeListing } from "../../../domain/model/shape-request.ts";
 import { ListShapesQuery } from "../../../queries/list-shapes/list-shapes.query.ts";
@@ -22,11 +23,12 @@ export const LIST: Verb = {
   },
   run({ query }, ctx) {
     const by = requesterOf(ctx);
-    const named = new Set((ctx.spec.workflows ?? []).map((w) => w.name));
-    const recommended = ({ name }: ShapeListing) => named.has(name);
+    const all = ctx.features.shapes.list.execute(new ListShapesQuery(by.actor));
+    const names = (ctx.spec.workflows ?? []).map((w) => w.name);
+    const named = new Set(recommendedShapes(all, ctx.spec.id, names));
+    const recommended = (s: ShapeListing) => named.has(s);
     const needle = query?.toLowerCase() ?? "";
-    const found = ctx.features.shapes.list
-      .execute(new ListShapesQuery(by.actor))
+    const found = all
       .filter((s) =>
         [s.name, s.title, s.description, s.whenToUse].some((text) =>
           text.toLowerCase().includes(needle),

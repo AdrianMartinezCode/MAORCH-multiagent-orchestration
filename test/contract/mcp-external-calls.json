@@ -300,13 +300,8 @@
             {
               "name": "change",
               "path": "test/fixtures/plugins/audio/.agentbus/workflows/change",
-              "problems": [
-                {
-                  "at": "file",
-                  "problem": "It has no file to make a step of."
-                }
-              ],
-              "shape": null
+              "problems": [],
+              "shape": "audio.change"
             }
           ],
           "skills": ["shared:audio.eq"],
@@ -403,13 +398,8 @@
             {
               "name": "change",
               "path": "test/fixtures/plugins/audio/.agentbus/workflows/change",
-              "problems": [
-                {
-                  "at": "file",
-                  "problem": "It has no file to make a step of."
-                }
-              ],
-              "shape": null
+              "problems": [],
+              "shape": "audio.change"
             }
           ],
           "skills": ["shared:audio.eq"],

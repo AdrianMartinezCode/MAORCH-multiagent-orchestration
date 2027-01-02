@@ -16,12 +16,6 @@ const GIVEN = [
   "src/features/plugins/domain/model/scaffold.ts",
 ];
 
-/** Not read here. */
-const SKIPPED: Record<string, string> = {
-  "agents/ops/workflows":
-    "the old folder of server-health: no tool reads it after the switch, and 7f removes it",
-};
-
 // Eval cases are not read: they hold invented agents, and a test that reads
 // one has to be a landing test (ADR 0201).
 const CASES = /^(?:agents|teams)\/[^/]+\/evals$/;
@@ -53,7 +47,7 @@ const AGENT_NAME =
   /`([a-z]+(?:-[a-z]+)*-(?:lead|judge|designer|auditor|researcher|engineer|evaluator|generator|curator|planner|crawler|labeller))`/g;
 
 function files(path: string): string[] {
-  if (path in SKIPPED || CASES.test(path)) return [];
+  if (CASES.test(path)) return [];
   let entries: Dirent[];
   try {
     entries = readdirSync(join(ROOT, path), { withFileTypes: true });
@@ -140,7 +134,7 @@ describe("what agents are given", () => {
       expect(matches(old, OLD), old).not.toEqual([]);
     }
     for (const fine of [
-      "Markdown under `workflows/` and `shared/` is not docs.",
+      "Markdown under `teams/` and `shared/` is not docs.",
       "`docs/research/adaptive-workflows/` in this repo",
     ]) {
       expect(matches(fine, OLD), fine).toEqual([]);

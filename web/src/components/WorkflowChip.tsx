@@ -38,16 +38,13 @@ function ToWorkflow({
 export function WorkflowChip({
   workflow,
   step,
-  task,
   link = false,
 }: {
   workflow: string;
   step?: string | undefined;
-  /** The task the chip is for; an adaptive workflow counts its steps by that run's plan. */
-  task?: string | undefined;
   link?: boolean;
 }) {
-  const ids = useStepIds(workflow, step !== undefined, task);
+  const ids = useStepIds(workflow, step !== undefined);
   const text = workflowChipText(workflow, step, ids);
   const title = `Workflow ${workflow}${step ? `, at step ${step}` : ""}`;
   return link ? (

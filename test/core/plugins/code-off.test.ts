@@ -150,7 +150,7 @@ describe("pluginView of an untrusted plugin", () => {
     const found = inspect(root, "");
     return {
       root,
-      view: pluginView(anEntry({ path: root.repoDir }), found, "none"),
+      view: pluginView(anEntry({ path: root.repoDir }), found, "none", []),
     };
   };
 

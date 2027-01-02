@@ -302,58 +302,23 @@
           "requested_by": "lead",
           "state": "working",
           "task_id": "<task0>",
-          "updated_at": "2026-12-21T12:03:48.000Z"
-        },
-        {
-          "agent": "lead",
-          "cost_usd": 2.1,
-          "requested_by": "human",
-          "state": "working",
-          "task_id": "<task1>",
-          "updated_at": "2026-12-21T12:03:48.000Z"
+          "updated_at": "2026-12-21T12:03:24.000Z"
         },
         {
           "agent": "lead",
           "cost_usd": 0,
           "requested_by": "human",
           "state": "working",
-          "task_id": "<task2>",
-          "updated_at": "2026-12-21T12:03:42.000Z"
-        },
-        {
-          "agent": "lead",
-          "cost_usd": 0.6,
-          "requested_by": "external:term",
-          "state": "input-required",
-          "task_id": "<task3>",
-          "team": "dev",
-          "updated_at": "2026-12-21T12:03:41.000Z"
-        },
-        {
-          "agent": "reviewer",
-          "cost_usd": 0.3,
-          "parent_task_id": "<task5>",
-          "requested_by": "lead",
-          "state": "working",
-          "task_id": "<task4>",
-          "updated_at": "2026-12-21T12:03:31.000Z"
-        },
-        {
-          "agent": "lead",
-          "cost_usd": 0.3,
-          "requested_by": "external:term",
-          "state": "working",
-          "task_id": "<task5>",
-          "team": "dev",
-          "updated_at": "2026-12-21T12:03:25.000Z"
+          "task_id": "<task1>",
+          "updated_at": "2026-12-21T12:03:22.000Z"
         },
         {
           "agent": "audio.reviewer",
           "cost_usd": 0,
-          "parent_task_id": "<task7>",
+          "parent_task_id": "<task3>",
           "requested_by": "audio.mixer",
           "state": "working",
-          "task_id": "<task6>",
+          "task_id": "<task2>",
           "updated_at": "2026-12-21T12:03:17.000Z"
         },
         {
@@ -361,12 +326,46 @@
           "cost_usd": 0.12,
           "requested_by": "human",
           "state": "working",
-          "task_id": "<task7>",
+          "task_id": "<task3>",
           "updated_at": "2026-12-21T12:03:16.000Z"
         },
         {
-          "<more>": 5,
-          "<digest>": "3cf00aaf2007aabf"
+          "agent": "eval-labeller",
+          "cost_usd": 0.01,
+          "requested_by": "evals:label",
+          "state": "working",
+          "task_id": "<task4>",
+          "updated_at": "2026-12-21T12:03:11.000Z"
+        },
+        {
+          "agent": "architect",
+          "cost_usd": 0,
+          "parent_task_id": "<task6>",
+          "requested_by": "lead",
+          "state": "working",
+          "task_id": "<task5>",
+          "updated_at": "2026-12-21T12:00:18.000Z"
+        },
+        {
+          "agent": "lead",
+          "cost_usd": 0.18,
+          "requested_by": "external:term",
+          "state": "working",
+          "task_id": "<task6>",
+          "team": "dev",
+          "updated_at": "2026-12-21T12:00:17.000Z"
+        },
+        {
+          "agent": "researcher",
+          "cost_usd": 0.05,
+          "requested_by": "human",
+          "state": "input-required",
+          "task_id": "<task7>",
+          "updated_at": "2026-12-21T12:00:16.000Z"
+        },
+        {
+          "<more>": 1,
+          "<digest>": "10e93ebaabbdd91d"
         }
       ]
     }
@@ -385,11 +384,11 @@
     "isError": false,
     "json": {
       "agent": "lead",
-      "cost_usd": 0.6,
-      "created_at": "2026-12-21T12:03:32.000Z",
+      "cost_usd": 0.18,
+      "created_at": "2026-12-21T12:00:17.000Z",
       "events": [
         {
-          "at": "2026-12-21T12:03:32.000Z",
+          "at": "2026-12-21T12:00:17.000Z",
           "data": {
             "state": "submitted"
           },
@@ -398,7 +397,7 @@
           "type": "task.state"
         },
         {
-          "at": "2026-12-21T12:03:32.000Z",
+          "at": "2026-12-21T12:00:17.000Z",
           "data": {
             "from": "submitted",
             "state": "working"
@@ -408,100 +407,32 @@
           "type": "task.state"
         },
         {
-          "at": "2026-12-21T12:03:41.000Z",
+          "at": "2026-12-21T12:00:17.000Z",
           "data": {
-            "from": "working",
-            "question": "verify-change ran out of iterations (3/3): one blocking finding is open (src/webhooks.ts:91, attempt count never reset). Accept, one more iteration, or stop?",
-            "state": "input-required"
+            "agent": "lead",
+            "messageId": "m-demo-r4"
           },
           "seq": 3,
           "taskId": "<task0>",
-          "type": "task.state"
+          "type": "run.started"
         }
       ],
       "requested_by": "external:term",
-      "state": "input-required",
+      "state": "working",
       "subtasks": [
         {
-          "agent": "builder",
-          "cost_usd": 1.2,
+          "agent": "architect",
+          "cost_usd": 0,
           "parent_task_id": "<task0>",
           "requested_by": "lead",
-          "state": "completed",
+          "state": "working",
           "task_id": "<task1>",
-          "updated_at": "2026-12-21T12:03:33.000Z"
-        },
-        {
-          "agent": "verifier",
-          "cost_usd": 0.3,
-          "parent_task_id": "<task0>",
-          "requested_by": "lead",
-          "state": "completed",
-          "task_id": "<task2>",
-          "updated_at": "2026-12-21T12:03:34.000Z"
-        },
-        {
-          "agent": "reviewer",
-          "cost_usd": 0.6,
-          "parent_task_id": "<task0>",
-          "requested_by": "lead",
-          "state": "completed",
-          "task_id": "<task3>",
-          "updated_at": "2026-12-21T12:03:35.000Z"
-        },
-        {
-          "agent": "builder",
-          "cost_usd": 0.5,
-          "parent_task_id": "<task0>",
-          "requested_by": "lead",
-          "state": "completed",
-          "task_id": "<task4>",
-          "updated_at": "2026-12-21T12:03:36.000Z"
-        },
-        {
-          "agent": "verifier",
-          "cost_usd": 0.3,
-          "parent_task_id": "<task0>",
-          "requested_by": "lead",
-          "state": "completed",
-          "task_id": "<task5>",
-          "updated_at": "2026-12-21T12:03:37.000Z"
-        },
-        {
-          "agent": "reviewer",
-          "cost_usd": 0.5,
-          "parent_task_id": "<task0>",
-          "requested_by": "lead",
-          "state": "completed",
-          "task_id": "<task6>",
-          "updated_at": "2026-12-21T12:03:38.000Z"
-        },
-        {
-          "agent": "builder",
-          "cost_usd": 0.6,
-          "parent_task_id": "<task0>",
-          "requested_by": "lead",
-          "state": "completed",
-          "task_id": "<task7>",
-          "updated_at": "2026-12-21T12:03:39.000Z"
-        },
-        {
-          "agent": "verifier",
-          "cost_usd": 0.3,
-          "parent_task_id": "<task0>",
-          "requested_by": "lead",
-          "state": "completed",
-          "task_id": "<task8>",
-          "updated_at": "2026-12-21T12:03:40.000Z"
-        },
-        {
-          "<more>": 1,
-          "<digest>": "2423e80737cd9493"
+          "updated_at": "2026-12-21T12:00:18.000Z"
         }
       ],
       "task_id": "<task0>",
       "team": "dev",
-      "updated_at": "2026-12-21T12:03:41.000Z"
+      "updated_at": "2026-12-21T12:00:17.000Z"
     }
   },
   "x-manager :: 4 get_task": {
@@ -512,10 +443,10 @@
     "json": {
       "agent": "builder",
       "cost_usd": 0.4,
-      "created_at": "2026-12-21T12:03:48.000Z",
+      "created_at": "2026-12-21T12:03:24.000Z",
       "events": [
         {
-          "at": "2026-12-21T12:03:48.000Z",
+          "at": "2026-12-21T12:03:24.000Z",
           "data": {
             "state": "submitted"
           },
@@ -524,7 +455,7 @@
           "type": "task.state"
         },
         {
-          "at": "2026-12-21T12:03:48.000Z",
+          "at": "2026-12-21T12:03:24.000Z",
           "data": {
             "from": "submitted",
             "state": "working"
@@ -539,7 +470,7 @@
       "state": "working",
       "subtasks": [],
       "task_id": "<task0>",
-      "updated_at": "2026-12-21T12:03:48.000Z"
+      "updated_at": "2026-12-21T12:03:24.000Z"
     }
   }
 }

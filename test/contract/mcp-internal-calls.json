@@ -191,12 +191,12 @@
             "success": {
               "failed": 0,
               "high": 1,
-              "low": 0.7008472464490407,
-              "n": 9,
-              "pass": 9,
+              "low": 0.6755843804891231,
+              "n": 8,
+              "pass": 8,
               "rate": 1
             },
-            "tasks": 10,
+            "tasks": 9,
             "week": "all"
           },
           "versions": [],
@@ -287,7 +287,7 @@
             },
             {
               "<more>": 4,
-              "<digest>": "b325144570f96c43"
+              "<digest>": "11c0f166e91904ef"
             }
           ]
         },
@@ -512,7 +512,7 @@
         },
         {
           "<more>": 12,
-          "<digest>": "cf9e223b415436dd"
+          "<digest>": "83c2cc33de862a5e"
         }
       ],
       "since": null
@@ -833,13 +833,8 @@
             {
               "name": "change",
               "path": "test/fixtures/plugins/audio/.agentbus/workflows/change",
-              "problems": [
-                {
-                  "at": "file",
-                  "problem": "It has no file to make a step of."
-                }
-              ],
-              "shape": null
+              "problems": [],
+              "shape": "audio.change"
             }
           ],
           "skills": ["shared:audio.eq"],
@@ -936,13 +931,8 @@
             {
               "name": "change",
               "path": "test/fixtures/plugins/audio/.agentbus/workflows/change",
-              "problems": [
-                {
-                  "at": "file",
-                  "problem": "It has no file to make a step of."
-                }
-              ],
-              "shape": null
+              "problems": [],
+              "shape": "audio.change"
             }
           ],
           "skills": ["shared:audio.eq"],
@@ -1081,24 +1071,15 @@
           "requested_by": "lead",
           "state": "working",
           "task_id": "<task0>",
-          "updated_at": "2026-12-21T12:03:48.000Z"
-        },
-        {
-          "agent": "reviewer",
-          "cost_usd": 0.3,
-          "parent_task_id": "<task3>",
-          "requested_by": "lead",
-          "state": "working",
-          "task_id": "<task2>",
-          "updated_at": "2026-12-21T12:03:31.000Z"
+          "updated_at": "2026-12-21T12:03:24.000Z"
         },
         {
           "agent": "architect",
           "cost_usd": 0,
-          "parent_task_id": "<task5>",
+          "parent_task_id": "<task3>",
           "requested_by": "lead",
           "state": "working",
-          "task_id": "<task4>",
+          "task_id": "<task2>",
           "updated_at": "2026-12-21T12:00:18.000Z"
         }
       ]

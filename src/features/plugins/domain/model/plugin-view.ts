@@ -69,6 +69,8 @@ export function pluginView(
   entry: PluginEntry,
   found: Inspection,
   trust: Trust,
+  /** What its `workflows/` holds. */
+  shapes: readonly PluginWorkflow[],
 ): PluginView {
   const manifestId = mismatchedId(entry, found);
   const errors = [...found.errors];
@@ -87,11 +89,12 @@ export function pluginView(
     broken: null,
     agents: found.agents,
     teams: found.teams,
-    workflows: found.workflows,
+    workflows: shapes.map((w) => `${entry.id}.${w.name}`),
     skills: found.skills,
     rules: found.rules,
     manifestId,
     errors: errors.map(shownIssue),
     codeOff: codeOffIds(entry.id, errors),
+    ...(shapes.length > 0 && { shapes }),
   };
 }

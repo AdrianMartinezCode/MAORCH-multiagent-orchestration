@@ -31,10 +31,9 @@ import { seedEvals } from "./seed-evals.ts";
 import { seedGate } from "./seed-gate.ts";
 import { seedLabelling } from "./seed-labelling.ts";
 import { demoMemoryRoot, seedMemory } from "./seed-memory.ts";
-import { seedPlans } from "./seed-plans.ts";
+import { seedOldRuns } from "./seed-old-runs.ts";
 import { seedPlugins } from "./seed-plugins.ts";
 import { seedTasks } from "./seed-tasks.ts";
-import { seedVerificationLoop } from "./seed-verification-loop.ts";
 
 wireFeatures();
 const [path, flag, workspace] = process.argv.slice(2);
@@ -464,13 +463,11 @@ seedEvals(store, path);
 seedLabelling(store);
 // 5b. Plugins: the sandbox's registry and a task for a plugin's agent (ADR 0154).
 seedPlugins(store, path);
-// 6. Verification-loop runs of verify-change (ADR 0119).
-seedVerificationLoop(store);
-// 7. Adaptive workflow runs with their plans (ADR 0120).
-seedPlans(store);
-// 8. Agent memory next to the database, never in data/memory (ADR 0125).
+// 6. Workflow runs from before graphs, one with its stored plan (ADR 0221).
+seedOldRuns(store, path);
+// 7. Agent memory next to the database, never in data/memory (ADR 0125).
 seedMemory(demoMemoryRoot(path));
-// 9. Gate decisions with recorded proof trees, for the Gate page (ADR 0153).
+// 8. Gate decisions with recorded proof trees, for the Gate page (ADR 0153).
 await seedGate(store);
 
 store.close();

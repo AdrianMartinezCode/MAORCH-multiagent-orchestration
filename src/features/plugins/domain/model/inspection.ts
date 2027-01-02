@@ -25,9 +25,8 @@ export type RuleName = { rule: string; strength: string };
 export type Inspection = {
   manifest: ManifestInfo | null;
   agents: string[];
-  /** The full ids of its teams, workflows and shared skills (`audio.dev`, `audio.change`, `shared:audio.eq`). */
+  /** The full ids of its teams and shared skills (`audio.dev`, `shared:audio.eq`). */
   teams: string[];
-  workflows: string[];
   skills: string[];
   /** The rules plugin.md assigns to every agent of the plugin. */
   rules: RuleName[];
