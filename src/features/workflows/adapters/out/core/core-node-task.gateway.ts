@@ -56,7 +56,9 @@ export class CoreNodeTaskGateway implements NodeTaskGateway {
       };
     }
     const { reason, rule } = answer;
-    if (answer.decision === "ask") return { decision: "ask", reason, rule };
+    if (answer.decision === "ask") {
+      return { decision: "ask", reason, rule, draft: answer.task };
+    }
     return { decision: answer.passes ? "wait" : "never", reason, rule };
   }
 
