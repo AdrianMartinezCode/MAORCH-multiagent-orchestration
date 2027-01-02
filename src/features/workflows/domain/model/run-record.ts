@@ -114,6 +114,19 @@ export type RunRecord = RunEntry & {
   readonly ends: readonly EndResult[];
 };
 
+/** A record as it is sent: each graph as its shape file has it. */
+export function sentRecord({ revisions, ...run }: RunRecord) {
+  return {
+    ...run,
+    revisions: revisions.map(({ graph: _, json, ...revision }) => ({
+      ...revision,
+      graph: json,
+    })),
+  };
+}
+
+export type SentRunRecord = ReturnType<typeof sentRecord>;
+
 /**
  * The owner's agent in its task, the agents and sessions that the task and
  * those above it came from, and the human.

@@ -5,6 +5,7 @@ import { UsageError } from "../../../../../adapters/in/cli/usage-error.ts";
 import { CancelRunCommand } from "../../../commands/cancel-run/cancel-run.command.ts";
 import { DecideNodeCommand } from "../../../commands/decide-node/decide-node.command.ts";
 import type { StepDecision } from "../../../domain/model/engine-decide.ts";
+import { sentRecord } from "../../../domain/model/run-record.ts";
 import { GetRunQuery } from "../../../queries/get-run/get-run.query.ts";
 import { ListRunsQuery } from "../../../queries/list-runs/list-runs.query.ts";
 import { type Ctx, one, table } from "./format.cli.ts";
@@ -72,15 +73,7 @@ export function showRunCommand(ctx: Ctx, args: string[]): void {
     new GetRunQuery(one(args, "run needs <id>"), "human"),
   );
   if (ctx.json) {
-    ctx.out(
-      asJson({
-        ...run,
-        revisions: run.revisions.map(({ json, ...r }) => ({
-          ...r,
-          graph: json,
-        })),
-      }),
-    );
+    ctx.out(asJson(sentRecord(run)));
     return;
   }
   for (const line of recordLines(run)) ctx.out(line);
@@ -148,6 +141,8 @@ export function decideRunCommand(ctx: Ctx, args: string[]): void {
   const answer = ctx.features.runs.decideNode.execute(
     new DecideNodeCommand("human", run, step, decisionOf(ctx, kind, on), {
       ...(item !== undefined && { item }),
+      // The human's own word is the approval that a step may need.
+      approved: true,
     }),
   );
   if (answer.kind === "refused") {

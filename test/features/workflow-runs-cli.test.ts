@@ -72,6 +72,10 @@ describe("shapes decide and cancel-run", () => {
     const w = await world();
     const refused = await w.cli("decide", w.run, "each", "take");
     expect(refused.code).toBe(2);
+    // The gate had asked about this step: the human's word is the approval.
+    const held = w.held();
+    if (!held) throw new Error("no held attempt");
+    w.store.workflowRuns.changeAttempt({ ...held, askedRule: "ask_me/1" });
     const done = await w.cli("decide", w.run, "each", "again", "--item", "2");
     expect(done.code, done.text).toBe(0);
     expect(w.held()).toBeUndefined();
