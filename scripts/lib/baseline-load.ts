@@ -1,7 +1,12 @@
 // Sends messages to a server, some at once, and reads the live events back.
 import { performance } from "node:perf_hooks";
 import { setTimeout as sleep } from "node:timers/promises";
-import { sampleUsage, startServer, type Usage } from "./baseline-server.ts";
+import {
+  benchAgents,
+  sampleUsage,
+  startServer,
+  type Usage,
+} from "./baseline-server.ts";
 import { type Summary, summarize } from "./baseline-stats.ts";
 
 export type LoadOptions = {
@@ -137,8 +142,7 @@ export async function runLoad(
   log: (line: string) => void,
 ): Promise<Level[]> {
   const most = Math.max(1, ...options.levels);
-  // A static agent runs one turn at a time, so each turn at once needs its own.
-  const own = Array.from({ length: most }, (_, i) => `bench-${i + 1}`);
+  const own = benchAgents(most);
   const server = options.remote ? undefined : await startServer(own, most);
   try {
     const { url, token } =

@@ -3,6 +3,9 @@
 //   load    [--turns 0,1,4,8] [--rounds 3] [--idle-seconds 10]  memory, CPU, claim time
 //   claim   [--turns 1,4,8] [--rounds 3]                        claim time only
 //     both: [--timeout-seconds 180] [--url U --token T [--agents a,b]]
+//   agents  --dir <folder>   the agents a server at --url needs: copy them into its
+//           agents folder (a git repository) and start it with --parallel 8 and
+//           --claude-bin scripts/demo-claude.mjs. Its claude-sdk agents never finish.
 //   commit  [--rounds 100] [--messages 1] [--task-changes 1] [--questions 0]
 //           [--audit 20] [--steps 30] [--step-bytes 2000]       time of a turn's commit
 //   largest --db <path>                                         the largest real turn
@@ -12,7 +15,11 @@ import { existsSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { type CommitShape, timeCommits } from "./lib/baseline-commit.ts";
 import { type Level, type LoadOptions, runLoad } from "./lib/baseline-load.ts";
-import { RESERVED_PORT } from "./lib/baseline-server.ts";
+import {
+  benchAgents,
+  RESERVED_PORT,
+  writeBenchAgents,
+} from "./lib/baseline-server.ts";
 import {
   CHANGE_LIMIT,
   changesPerTurn,
@@ -22,16 +29,17 @@ import {
 import type { Summary } from "./lib/baseline-stats.ts";
 
 const USAGE =
-  "usage: infra-baseline.ts load|claim|commit|largest|changes [--json] (see the top of the file)";
+  "usage: infra-baseline.ts load|claim|agents|commit|largest|changes [--json] (see the top of the file)";
 
-/** In a container, an instantiated agent: one name runs several turns at once. */
-const REMOTE_AGENTS = "lead";
+/** What `agents` writes, and what a server at --url is sent to by default. */
+const BENCH_AGENTS = benchAgents(8);
 
 class UsageError extends Error {}
 
 const options = {
   json: { type: "boolean" },
   db: { type: "string" },
+  dir: { type: "string" },
   turns: { type: "string" },
   rounds: { type: "string" },
   "idle-seconds": { type: "string" },
@@ -97,7 +105,7 @@ function loadOptions(command: "load" | "claim", values: Values): LoadOptions {
     remote: {
       url: parsed.origin,
       token,
-      agents: (agents ?? REMOTE_AGENTS).split(","),
+      agents: agents?.split(",") ?? BENCH_AGENTS,
     },
   };
 }
@@ -188,6 +196,16 @@ async function report(
       data: { levels },
       lines: loadReport(levels, load.usage),
       ok: levels.every((l) => l.failed === 0),
+    };
+  }
+  if (command === "agents") {
+    if (values.dir === undefined) {
+      throw new UsageError("--dir <folder> is required");
+    }
+    writeBenchAgents(values.dir, BENCH_AGENTS);
+    return {
+      data: { agents: BENCH_AGENTS.length },
+      lines: [`wrote ${BENCH_AGENTS.length} scripted agents`],
     };
   }
   if (command === "commit") {

@@ -152,10 +152,22 @@ function makeRoot(dir: string, agents: readonly string[]): void {
   for (const folder of ["data", "home"]) mkdirSync(join(dir, folder));
   // A Claude agent's workspace has to be a git repository.
   execFileSync("git", ["init", "--quiet", dir]);
+  writeBenchAgents(join(dir, "agents"), agents);
+}
+
+/** The ids of the scripted agents: a static one runs one turn at a time. */
+export const benchAgents = (n: number): string[] =>
+  Array.from({ length: n }, (_, i) => `bench-${i + 1}`);
+
+/** One folder per agent in `agentsDir`, which must be inside a git repository. */
+export function writeBenchAgents(
+  agentsDir: string,
+  agents: readonly string[],
+): void {
   for (const id of agents) {
-    mkdirSync(join(dir, "agents", id), { recursive: true });
+    mkdirSync(join(agentsDir, id), { recursive: true });
     writeFileSync(
-      join(dir, "agents", id, "agent.md"),
+      join(agentsDir, id, "agent.md"),
       [
         "---",
         `name: ${id}`,

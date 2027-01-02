@@ -376,13 +376,24 @@ describe("infra baseline", () => {
     }
   });
 
+  it("writes the bench agents for a server started elsewhere", async () => {
+    const dir = tempDir();
+    expect((await run("agents", "--dir", dir)).code).toBe(0);
+    const names = Array.from({ length: 8 }, (_, i) => `bench-${i + 1}`);
+    expect(readdirSync(dir).sort()).toEqual(names);
+    const agent = readFileSync(join(dir, "bench-8", "agent.md"), "utf8");
+    // The scripted CLI never finishes a claude-sdk turn.
+    expect(agent).toContain("runner: claude-cli");
+    expect((await run("agents")).code).toBe(2);
+  });
+
   it("loads its own server and leaves no process behind", {
     timeout: 120_000,
   }, async () => {
     const result = await run(
       "load",
       "--turns",
-      "1",
+      "0,8",
       "--rounds",
       "1",
       "--idle-seconds",
@@ -393,10 +404,10 @@ describe("infra baseline", () => {
     );
     console.log(result.log, result.text);
     expect(result.code).toBe(0);
-    const [level] = JSON.parse(result.text).levels;
-    expect(level).toMatchObject({ done: 1, failed: 0 });
-    expect(level.claimMs.n).toBe(1);
-    expect(level.pssMb.max).toBeGreaterThan(0);
+    const [idle, level] = JSON.parse(result.text).levels;
+    expect(level).toMatchObject({ done: 8, failed: 0, running: 8 });
+    expect(level.claimMs.n).toBe(8);
+    expect(level.pssMb.max).toBeGreaterThan(idle.pssMb.max);
     await expect.poll(leftovers, { timeout: 3_000 }).toEqual([]);
   });
 
