@@ -7,8 +7,10 @@ import type { UnitOfWork } from "../../../../core/shared/unit-of-work.ts";
 import { UnreadableShapeError } from "../../domain/errors/unreadable-shape.error.ts";
 import {
   leftOut,
+  neededBy,
   nestedDefaults,
   sameContent,
+  systemDefault,
 } from "../../domain/model/default-content.ts";
 import type {
   DefaultChange,
@@ -40,6 +42,8 @@ type Plan = {
   readonly file: DefaultShapeFile | undefined;
   readonly held: ShapeSummary | undefined;
   readonly on: boolean;
+  /** The `system` defaults that nest it. */
+  readonly neededBy: readonly string[];
 };
 
 const told = (problems: readonly GraphProblem[]) =>
@@ -77,7 +81,7 @@ export class SyncDefaultShapesUseCase implements SyncDefaultShapesPort {
     const plans = this.plans(files, stored);
     const { candidates, unfit } = this.judge(plans);
     const taken = this.taken(plans, stored);
-    const blocked = this.blocked(plans, candidates, unfit, taken);
+    const { blocked, offFor } = this.blocked(plans, candidates, unfit, taken);
 
     const broke = this.watchUsers();
     const defaults: DefaultResult[] = [];
@@ -96,14 +100,27 @@ export class SyncDefaultShapesUseCase implements SyncDefaultShapesPort {
       } else if (blocked.has(name)) {
         problem = `\`${name}\` is left as it was: ${blocked.get(name)}.`;
       } else if (file && candidate) {
-        result = this.store(candidate, held, file, on);
+        const nested = offFor.get(name);
+        result = this.store(candidate, held, file, on && !nested);
+        if (nested) {
+          result = { ...result, offFor: nested };
+          // Switched off is as asked; a skipped one the human has to hear of.
+          if (taken.has(nested)) {
+            problem = `\`${name}\` is archived: it nests \`${nested}\`, which is skipped.`;
+          }
+        }
       }
       if (!result && held) {
         // Gone or off archives it, whatever else is wrong with it.
         const gone = !file && !this.claimed(files, name);
         result = this.leave(held, gone || (!!file && !on));
       }
-      if (result) defaults.push(result);
+      if (result) {
+        const needs = plan.neededBy;
+        defaults.push(
+          needs.length > 0 ? { ...result, neededBy: needs } : result,
+        );
+      }
       if (problem) problems.push({ name, problem });
     }
     return { defaults, problems: [...problems, ...broke()] };
@@ -130,14 +147,33 @@ export class SyncDefaultShapesUseCase implements SyncDefaultShapesPort {
     const gone = [...held.values()]
       .filter((s) => s.status === "active")
       .map((s) => s.name);
-    return [...new Set([...byName.keys(), ...gone])].sort().map((name) => {
+    const names = [...new Set([...byName.keys(), ...gone])].sort();
+    const isSystem = (name: string) =>
+      systemDefault(name, files, held.get(name)?.system === true);
+    // The file's graph, or the stored one, which stays in use without it.
+    const nests = (name: string) => {
       const file = byName.get(name);
+      if (file && "draft" in file) return nestedDefaults(file.draft.graph);
       const own = held.get(name);
-      const system =
-        file && "draft" in file ? file.system : own?.system === true;
-      const on = system || (named.get(name) ?? all);
-      return { name, file, held: own, on };
+      return own?.status === "active" ? this.storedNests(own.id) : [];
+    };
+    const needed = neededBy(names.filter(isSystem), nests);
+    return names.map((name) => {
+      const needs = needed.get(name) ?? [];
+      const on = isSystem(name) || needs.length > 0 || (named.get(name) ?? all);
+      const file = byName.get(name);
+      return { name, file, held: held.get(name), on, neededBy: needs };
     });
+  }
+
+  private storedNests(id: string): readonly string[] {
+    try {
+      const stored = this.shapes.get(id);
+      return stored ? nestedDefaults(stored.graph) : [];
+    } catch (e) {
+      if (!(e instanceof UnreadableShapeError)) throw e;
+      return [];
+    }
   }
 
   /** Whether a broken file says it is the default `name`. */
@@ -225,34 +261,50 @@ export class SyncDefaultShapesUseCase implements SyncDefaultShapesPort {
     );
   }
 
-  /** The defaults that are on and nest one that is off or skipped. */
+  /**
+   * The defaults that are on and nest, at any level, one that is off or skipped.
+   * Those of `offFor` are archived with it; a `system` one, or one it needs, is
+   * `blocked`: left as it was. One that is off may nest anything.
+   */
   private blocked(
     plans: readonly Plan[],
     candidates: ReadonlyMap<string, Shape>,
     unfit: ReadonlyMap<string, string>,
     taken: ReadonlyMap<string, string>,
-  ): ReadonlyMap<string, string> {
-    const on = new Map(plans.map((p) => [p.name, p.on]));
+  ) {
+    const byName = new Map(plans.map((p) => [p.name, p]));
     const graphs = new Map<string, Graph>(
       [...candidates]
         .filter(([name]) => !unfit.has(name))
         .map(([name, shape]) => [name, shape.graph]),
     );
-    const out = new Map<string, string>();
-    for (const [name, graph] of graphs) {
-      const nested = nestedDefaults(graph).find(
-        (n) => !on.get(n) || taken.has(n),
-      );
-      if (on.get(name) && nested !== undefined) {
-        out.set(
-          name,
-          `it nests \`${nested}\`, which ${on.get(nested) ? "is skipped" : "is off"}`,
-        );
+    const blocked = new Map<string, string>();
+    const offFor = new Map<string, string>();
+    const stopped = (n: string) =>
+      !byName.get(n)?.on || taken.has(n) || blocked.has(n) || offFor.has(n);
+    let grew = true;
+    while (grew) {
+      grew = false;
+      for (const [name, graph] of graphs) {
+        const plan = byName.get(name);
+        if (!plan?.on || blocked.has(name) || offFor.has(name)) continue;
+        const nested = nestedDefaults(graph).find(stopped);
+        if (nested === undefined) continue;
+        const { file, neededBy: needs } = plan;
+        if ((file && "draft" in file && file.system) || needs.length > 0) {
+          const why = !byName.get(nested)?.on
+            ? "is off"
+            : taken.has(nested)
+              ? "is skipped"
+              : "cannot be active";
+          blocked.set(name, `it nests \`${nested}\`, which ${why}`);
+        } else {
+          offFor.set(name, nested);
+        }
+        grew = true;
       }
     }
-    leftOut(graphs, out, () => "cannot come in");
-    // One that is off may nest anything: it is stored archived.
-    return new Map([...out].filter(([name]) => on.get(name)));
+    return { blocked, offFor };
   }
 
   /** Writes a default that may come in, and says what that changed. */

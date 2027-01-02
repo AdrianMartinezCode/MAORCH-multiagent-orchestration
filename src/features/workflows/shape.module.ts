@@ -22,6 +22,7 @@ import type { ChangeShapePort } from "./ports/in/change-shape.port.ts";
 import type { DefineShapePort } from "./ports/in/define-shape.port.ts";
 import type { ExpireShapesPort } from "./ports/in/expire-shapes.port.ts";
 import type { GetShapePort } from "./ports/in/get-shape.port.ts";
+import type { ListDefaultShapesPort } from "./ports/in/list-default-shapes.port.ts";
 import type { ListShapesPort } from "./ports/in/list-shapes.port.ts";
 import type { PersistShapePort } from "./ports/in/persist-shape.port.ts";
 import type { SwitchDefaultShapesPort } from "./ports/in/switch-default-shapes.port.ts";
@@ -29,6 +30,7 @@ import type { SyncDefaultShapesPort } from "./ports/in/sync-default-shapes.port.
 import type { ShapeRepository } from "./ports/out/shape.repository.ts";
 import { CheckShapeUseCase } from "./queries/check-shape/check-shape.use-case.ts";
 import { GetShapeUseCase } from "./queries/get-shape/get-shape.use-case.ts";
+import { ListDefaultShapesUseCase } from "./queries/list-default-shapes/list-default-shapes.use-case.ts";
 import { ListShapesUseCase } from "./queries/list-shapes/list-shapes.use-case.ts";
 
 export type ShapeUseCases = {
@@ -41,6 +43,7 @@ export type ShapeUseCases = {
   get: GetShapePort;
   syncDefaults: SyncDefaultShapesPort;
   switchDefaults: SwitchDefaultShapesPort;
+  listDefaults: ListDefaultShapesPort;
 };
 
 declare module "../types.ts" {
@@ -80,6 +83,7 @@ export function shapeModule({
   );
   return {
     syncDefaults,
+    listDefaults: new ListDefaultShapesUseCase(shapes, defaults),
     switchDefaults: new SwitchDefaultShapesUseCase(
       shapes,
       defaults,

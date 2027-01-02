@@ -7,7 +7,7 @@ import { ShapeRefusedError } from "../../domain/errors/shape-refused.error.ts";
 import type { GraphProblem } from "../../domain/model/graph-check-problem.ts";
 import { Shape } from "../../domain/model/shape.ts";
 import { changeProblem, seeProblem } from "../../domain/model/shape-access.ts";
-import { findShape, textProblems } from "../../domain/model/shape-name.ts";
+import { findForActor, textProblems } from "../../domain/model/shape-name.ts";
 import { authorOf } from "../../domain/model/shape-write.ts";
 import type { ChangeShapePort } from "../../ports/in/change-shape.port.ts";
 import type { CheckShapePort } from "../../ports/in/check-shape.port.ts";
@@ -32,8 +32,7 @@ export class ChangeShapeUseCase implements ChangeShapePort {
   private change({ by, ref, version, content }: ChangeShapeCommand): Shape {
     const { actor, tainted } = by;
     const visible = this.shapes.list().filter((s) => !seeProblem(s, actor));
-    const project = actor.kind === "agent" ? actor.project : null;
-    const found = findShape(ref, visible, project);
+    const found = findForActor(ref, visible, actor);
     if ("problem" in found) throw new ShapeNotFoundError(found.problem);
     const { shape } = found;
 
@@ -50,7 +49,8 @@ export class ChangeShapeUseCase implements ChangeShapePort {
         problem: `A new version keeps the name \`${shape.name}\`; define a new shape for another name.`,
       });
     }
-    if (version !== shape.version) {
+    const stale = version !== shape.version;
+    if (stale) {
       problems.push({
         at: "version",
         problem: `\`${shape.name}\` is at version ${shape.version}, not ${version}; read it again and change that.`,
@@ -81,7 +81,7 @@ export class ChangeShapeUseCase implements ChangeShapePort {
     if (refused) problems.push({ at: "shape", problem: refused });
 
     if (!("draft" in read) || problems.length > 0) {
-      throw new ShapeRefusedError(problems);
+      throw new ShapeRefusedError(problems, stale ? "conflict" : "invalid");
     }
     const { name: _, ...changed } = read.draft;
     // The summary stands for the shape: the change brings the whole content.

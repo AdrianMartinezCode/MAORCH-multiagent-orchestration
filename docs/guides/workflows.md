@@ -124,6 +124,14 @@ Find plus fix in one task is at most $45: a medium hunt fixes what fits below th
 
 The server gives the page the same listing: `GET /api/workflows` (rows with `errors` of their own) and `GET /api/workflows/:name`, which adds the folder, the `WORKFLOW.md` body and `steps`: the files at the root of the workflow (not groups, not sub-workflows) in router order, each with `id` (file name), `title` (its description) and, when set, `order`, `agent`, `gate` and `next`. A workflow that fails to load answers with its errors and no steps; an unknown name is a 404 ([ADR 0115](../decisions/0115-thread-summary-and-workflows-api.md)).
 
+## Workflow shapes (being built)
+
+A shape is a workflow as a graph, stored in the database. This is being built: shapes can be kept and read, and **nothing runs them yet**. The workflows on the rest of this page are the ones that run ([plan](../plan/workflow-graphs/README.md)).
+
+- CLI: `pnpm cli shapes list [--all]`, `show <ref>`, `export <ref>`, `import <file> [--scope <s>]` or `--change <ref> [--version <n>]`, `archive <ref>`, `restore <ref>`, `defaults [on|off [<name>]]`. It opens the database itself, and may be used while the server runs.
+- `<ref>` is an id, or a name that fits one shape; `global:<name>` means the global one.
+- Routes: `GET /api/workflow-shapes?status=` (`active` by default, `all`), `GET /api/workflow-shapes/:ref?version=`, `POST /api/workflow-shapes` (`shape`, `scope?`), `PUT /api/workflow-shapes/:ref` (`version`, `shape`), `POST /api/workflow-shapes/:ref/archive` and `/restore`, `GET` and `POST /api/workflow-shapes/defaults` (`on`, `name?`). A refusal is a 400 with `problems: [{at, problem}]`, a stale version a 409.
+
 ## Verification loops
 
 `kind: verification-loop`: a maker, one or more verifiers, repeated until every verifier passes or a limit is hit ([ADR 0119](../decisions/0119-verification-loop-workflows.md), [research](../research/verification-loops/README.md)).

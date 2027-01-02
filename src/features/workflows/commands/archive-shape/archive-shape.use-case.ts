@@ -13,15 +13,8 @@ import {
   inUse,
   seeProblem,
 } from "../../domain/model/shape-access.ts";
-import {
-  findShape,
-  resolveShape,
-  takenProblem,
-} from "../../domain/model/shape-name.ts";
-import {
-  nestedRefs,
-  projectOfScope,
-} from "../../domain/model/shape-nesting.ts";
+import { findForActor, takenProblem } from "../../domain/model/shape-name.ts";
+import { nestedRefs, resolveNested } from "../../domain/model/shape-nesting.ts";
 import type { ArchiveShapePort } from "../../ports/in/archive-shape.port.ts";
 import type { CheckShapePort } from "../../ports/in/check-shape.port.ts";
 import type { ShapeRepository } from "../../ports/out/shape.repository.ts";
@@ -53,11 +46,10 @@ export class ArchiveShapeUseCase implements ArchiveShapePort {
           (s.status === "archived" &&
             !changeProblem(inUse(s), { actor, tainted: false, nested: [] })),
       );
-    const project = actor.kind === "agent" ? actor.project : null;
-    const found = findShape(
+    const found = findForActor(
       ref,
       visible,
-      project,
+      actor,
       restore ? "archived" : "in-use",
     );
     if ("problem" in found) throw new ShapeNotFoundError(found.problem);
@@ -97,7 +89,7 @@ export class ArchiveShapeUseCase implements ArchiveShapePort {
       }
       const refs = this.graphOf(s.id);
       return (refs ? nestedRefs(refs) : []).some((ref) => {
-        const meant = resolveShape(ref, shapes, projectOfScope(s.scope));
+        const meant = resolveNested(ref, s, shapes);
         return "shape" in meant && meant.shape.id === target.id;
       });
     });

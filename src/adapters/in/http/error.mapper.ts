@@ -8,6 +8,7 @@ import {
   DomainError,
   type ErrorKind,
 } from "../../../core/shared/domain.error.ts";
+import { ShapeRefusedError } from "../../../features/workflows/domain/errors/shape-refused.error.ts";
 import { gateErrorResponse } from "./gate/gate-error.response.ts";
 
 const STATUS = {
@@ -47,6 +48,10 @@ export function mapErrors(app: Hono): void {
       return c.json({ error: e.message }, 500);
     const gate = gateErrorResponse(e);
     if (gate) return c.json(gate.body, gate.status);
+    // A shape's refusal lists every problem, to correct them at once.
+    if (e instanceof ShapeRefusedError) {
+      return c.json({ error: e.message, problems: e.problems }, STATUS[e.kind]);
+    }
     if (e instanceof DomainError) return refusal(c, e);
     if (e instanceof HTTPException) return e.getResponse();
     console.error(e);

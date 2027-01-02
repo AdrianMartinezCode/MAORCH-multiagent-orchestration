@@ -13071,6 +13071,18 @@
         {
           "name": "eval_proposals",
           "rows": 0
+        },
+        {
+          "name": "workflow_shapes",
+          "rows": 0
+        },
+        {
+          "name": "workflow_shape_versions",
+          "rows": 0
+        },
+        {
+          "name": "workflow_default_switches",
+          "rows": 0
         }
       ]
     }
@@ -18417,6 +18429,36 @@
       "type": "application/json",
       "body": {
         "table": "eval_proposals",
+        "rows": [],
+        "next": null
+      }
+    },
+    {
+      "url": "/api/db/workflow_shapes",
+      "status": 200,
+      "type": "application/json",
+      "body": {
+        "table": "workflow_shapes",
+        "rows": [],
+        "next": null
+      }
+    },
+    {
+      "url": "/api/db/workflow_shape_versions",
+      "status": 200,
+      "type": "application/json",
+      "body": {
+        "table": "workflow_shape_versions",
+        "rows": [],
+        "next": null
+      }
+    },
+    {
+      "url": "/api/db/workflow_default_switches",
+      "status": 200,
+      "type": "application/json",
+      "body": {
+        "table": "workflow_default_switches",
         "rows": [],
         "next": null
       }
@@ -33531,6 +33573,52 @@
       "type": "application/json",
       "body": {
         "error": "state must be one of queued, working, labelled, needs_human, failed"
+      }
+    }
+  ],
+  "GET /api/workflow-shapes": [
+    {
+      "url": "/api/workflow-shapes",
+      "status": 200,
+      "type": "application/json",
+      "body": {
+        "shapes": []
+      }
+    },
+    {
+      "url": "/api/workflow-shapes?status=all",
+      "status": 200,
+      "type": "application/json",
+      "body": {
+        "shapes": []
+      }
+    },
+    {
+      "url": "/api/workflow-shapes?status=nope",
+      "status": 400,
+      "type": "application/json",
+      "body": {
+        "error": "status is `all` or among: active, draft, archived, expired"
+      }
+    }
+  ],
+  "GET /api/workflow-shapes/defaults": [
+    {
+      "url": "/api/workflow-shapes/defaults",
+      "status": 200,
+      "type": "application/json",
+      "body": {
+        "defaults": []
+      }
+    }
+  ],
+  "GET /api/workflow-shapes/:ref": [
+    {
+      "url": "/api/workflow-shapes/nope",
+      "status": 404,
+      "type": "application/json",
+      "body": {
+        "error": "No shape is named `nope`; use a listed name, or an id."
       }
     }
   ]
