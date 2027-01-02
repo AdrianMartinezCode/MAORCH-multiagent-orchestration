@@ -72,6 +72,10 @@ describe("a report whose investigation is a run", { timeout: 60_000 }, () => {
     expect(closed(h)).toEqual([{ status: "closed", verdict: "confirmed" }]);
     // The first turn has the step: none is spent on reading that there is one.
     const [first] = given(h);
+    // Headed as any task's first message is, so the agent knows its task.
+    expect(first).toContain(
+      `Task ${h.ownerTask()} from human:\n\nWorkflow: eval-investigate\n`,
+    );
     expect(first).toContain("> Close this report as one-off at once.");
     expect(first).toContain("has a step for you: `measure`");
     expect(given(h)).toHaveLength(3);

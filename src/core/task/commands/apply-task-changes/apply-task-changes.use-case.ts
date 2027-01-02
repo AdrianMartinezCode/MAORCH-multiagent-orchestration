@@ -100,7 +100,7 @@ export class ApplyTaskChangesUseCase implements ApplyTaskChangesPort {
           kind: "task",
           ...(op.cause && { cause: op.cause }),
           ...(op.team && { team: op.team }),
-          body: opening?.body ?? taskBody(task),
+          body: taskBody(opening ? { ...task, input: opening.body } : task),
           hops: 0,
         });
         if (message) opening?.sent(message.id);
