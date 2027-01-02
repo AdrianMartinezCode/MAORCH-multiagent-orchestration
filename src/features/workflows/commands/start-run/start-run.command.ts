@@ -1,9 +1,12 @@
 import type { RunValues } from "../../domain/model/run.ts";
-import type { RunSource, RunStarter } from "../../domain/model/run-request.ts";
+import type {
+  RunRequester,
+  RunSource,
+} from "../../domain/model/run-request.ts";
 
 export class StartRunCommand {
   constructor(
-    readonly by: RunStarter,
+    readonly by: RunRequester,
     readonly source: RunSource,
     readonly parameters: RunValues = {},
     readonly budgetUsd?: number,

@@ -12,5 +12,7 @@ export class CheckShapeQuery {
      * which are written together and nest only one another.
      */
     readonly among?: readonly Shape[],
+    /** Check its graph only, not what a write would break: for a start. */
+    readonly alone?: boolean,
   ) {}
 }

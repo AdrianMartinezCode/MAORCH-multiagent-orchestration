@@ -5,7 +5,7 @@ import type { GraphProblem } from "./graph-check-problem.ts";
 import type { StoredRun } from "./stored-run.ts";
 
 /** An agent in a task. */
-export type RunStarter = {
+export type RunRequester = {
   readonly agent: string;
   readonly task: string;
   /** The project whose shapes it sees by name. */

@@ -1,0 +1,194 @@
+// In-memory fakes of the engine's ports, and `runWorld()` for its use cases.
+
+import { DraftShapeRepository } from "../../../../src/features/workflows/adapters/out/draft/draft-shape.repository.ts";
+import { CancelRunUseCase } from "../../../../src/features/workflows/commands/cancel-run/cancel-run.use-case.ts";
+import { DefineShapeCommand } from "../../../../src/features/workflows/commands/define-shape/define-shape.command.ts";
+import { DefineShapeUseCase } from "../../../../src/features/workflows/commands/define-shape/define-shape.use-case.ts";
+import { StartRunUseCase } from "../../../../src/features/workflows/commands/start-run/start-run.use-case.ts";
+import type { AgentPowerReader } from "../../../../src/features/workflows/ports/out/agent-power.reader.ts";
+import type {
+  NewNodeTask,
+  NodeTaskAsk,
+  NodeTaskCheck,
+  NodeTaskGateway,
+  NodeTaskState,
+} from "../../../../src/features/workflows/ports/out/node-task.gateway.ts";
+import type {
+  OwnerTask,
+  OwnerTaskReader,
+} from "../../../../src/features/workflows/ports/out/owner-task.reader.ts";
+import type {
+  OwnerThreadGateway,
+  OwnerThreadState,
+} from "../../../../src/features/workflows/ports/out/owner-thread.gateway.ts";
+import type { ShapePartsReader } from "../../../../src/features/workflows/ports/out/shape-parts.reader.ts";
+import { CheckShapeUseCase } from "../../../../src/features/workflows/queries/check-shape/check-shape.use-case.ts";
+import { ImmediateUnitOfWork } from "../../fakes/immediate-unit-of-work.ts";
+import { InMemoryRunRepository } from "../../fakes/in-memory-run.repository.ts";
+import { InMemoryShapeRepository } from "../../fakes/in-memory-shape.repository.ts";
+import { by, json } from "./shape-use-cases.ts";
+
+export class InMemoryOwnerTasks implements OwnerTaskReader {
+  readonly tasks = new Map<string, OwnerTask>();
+
+  /** Stores the task `t1` of `builder`, changed by `extra`. */
+  put(
+    extra: { [K in keyof OwnerTask]?: OwnerTask[K] | undefined } = {},
+  ): OwnerTask {
+    const task = {
+      id: "t1",
+      agent: "builder",
+      state: "working",
+      thread: "th1",
+      topTask: "t1",
+      requesters: ["human"],
+      leftUsd: 5,
+      humanBudget: false,
+      tainted: false,
+      ...extra,
+    } as OwnerTask;
+    this.tasks.set(task.id, task);
+    return task;
+  }
+
+  find(taskId: string): OwnerTask | null {
+    return this.tasks.get(taskId) ?? null;
+  }
+}
+
+export class FakeNodeTasks implements NodeTaskGateway {
+  /** The answer to a check, by `to`; `allow` for the others. */
+  readonly answers = new Map<string, NodeTaskCheck>();
+  readonly states = new Map<string, NodeTaskState>();
+  readonly asked: NodeTaskAsk[] = [];
+  readonly created: NewNodeTask[] = [];
+  readonly canceled: { taskId: string; by: string; reason: string }[] = [];
+  readonly tainted: string[] = [];
+  /** The announcements that ran. */
+  readonly announced: string[] = [];
+
+  async check(ask: NodeTaskAsk): Promise<NodeTaskCheck> {
+    this.asked.push(ask);
+    return this.answers.get(ask.to) ?? { decision: "allow", draft: ask };
+  }
+
+  create(task: NewNodeTask) {
+    this.created.push(task);
+    const taskId = `task-${this.created.length}`;
+    return { taskId, announce: () => this.announce(`create ${taskId}`) };
+  }
+
+  cancel(taskId: string, by: string, reason: string) {
+    this.canceled.push({ taskId, by, reason });
+    return () => this.announce(`cancel ${taskId}`);
+  }
+
+  taint(taskId: string) {
+    this.tainted.push(taskId);
+    return () => this.announce(`taint ${taskId}`);
+  }
+
+  state(taskId: string): NodeTaskState | null {
+    return this.states.get(taskId) ?? null;
+  }
+
+  private announce(what: string): void {
+    this.announced.push(what);
+  }
+}
+
+export class FakeOwnerThreads implements OwnerThreadGateway {
+  readonly sent: { thread: string; to: string; body: string }[] = [];
+  readonly announced: string[] = [];
+  state: OwnerThreadState = { quiet: true, openSubtasks: false };
+
+  send(thread: string, to: string, body: string) {
+    this.sent.push({ thread, to, body });
+    return () => {
+      this.announced.push(thread);
+    };
+  }
+
+  quiet(): OwnerThreadState {
+    return this.state;
+  }
+}
+
+export function runWorld() {
+  const shapes = new InMemoryShapeRepository();
+  const runs = new InMemoryRunRepository();
+  const ownerTasks = new InMemoryOwnerTasks();
+  const nodeTasks = new FakeNodeTasks();
+  const ownerThreads = new FakeOwnerThreads();
+  /** The agents that have special powers. */
+  const special = new Set<string>();
+  const powers: AgentPowerReader = {
+    hasSpecialPowers: (agent) => special.has(agent),
+  };
+  /** The agents a shape may name; take one out to make it gone. */
+  const agents = new Set(["builder", "reviewer", "writer"]);
+  const parts: ShapePartsReader = {
+    usableBy: () => ({ agents: [...agents], teams: ["team:dev"] }),
+  };
+  let made = 0;
+  const ids = { uuid: () => `id-${++made}` };
+  const clock = { now: () => Date.parse("2027-01-01T00:00:00.000Z") };
+  const unitOfWork = new ImmediateUnitOfWork();
+  const check = new CheckShapeUseCase(shapes, parts);
+  const define = new DefineShapeUseCase(
+    shapes,
+    json,
+    check,
+    unitOfWork,
+    ids,
+    clock,
+  );
+  const draft = new DefineShapeUseCase(
+    new DraftShapeRepository(shapes),
+    json,
+    check,
+    unitOfWork,
+    ids,
+    clock,
+  );
+  ownerTasks.put();
+  return {
+    shapes,
+    runs,
+    ownerTasks,
+    nodeTasks,
+    ownerThreads,
+    special,
+    agents,
+    /** Stores an ephemeral shape of the tree of `t1`, made by `agent`. */
+    shape: (content: unknown, agent = "builder") =>
+      define.execute(
+        new DefineShapeCommand(
+          by({ kind: "agent", agent, topTask: "t1", project: "p1" }),
+          content,
+        ),
+      ),
+    start: new StartRunUseCase(
+      runs,
+      shapes,
+      json,
+      draft,
+      check,
+      ownerTasks,
+      nodeTasks,
+      powers,
+      unitOfWork,
+      ids,
+      clock,
+      10,
+    ),
+    cancel: new CancelRunUseCase(
+      runs,
+      ownerTasks,
+      nodeTasks,
+      ownerThreads,
+      unitOfWork,
+      clock,
+    ),
+  };
+}
