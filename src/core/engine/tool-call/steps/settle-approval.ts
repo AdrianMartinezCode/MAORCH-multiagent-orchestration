@@ -9,11 +9,15 @@ export const settleApproval: Interceptor<ApprovalContext> = {
   id: "core:approvals",
   core: true,
   async run(state, next) {
+    const label = labelOf(state);
+    const shown = state.whole
+      ? { ...label, args: { ...label.args, ...state.whole } }
+      : label;
     const settled = state.ctx.approvals.settle.execute(
       new SettleApprovalCommand(
         required(state.input, "input"),
         required(state.gateResult, "gateResult"),
-        labelOf(state),
+        shown,
         state.ctx.trigger,
       ),
     );

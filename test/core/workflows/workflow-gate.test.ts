@@ -58,6 +58,43 @@ describe("the gate on workflow", () => {
     expect(shown).not.toContain("nodes");
   });
 
+  it("shows every text in full in the approval, and not in the audit row", async () => {
+    const world = turns();
+    const turn = world.turn({ task: world.task() });
+    const [step, end] = content().nodes;
+    const graph = content({
+      nodes: [
+        {
+          ...step,
+          instructions: "First line\nsecond instruction line",
+          acceptance: "Accept one\naccept two",
+          documents: ["rules"],
+        },
+        end,
+      ],
+      documents: [{ name: "rules", text: "Rule one\nrule two" }],
+    });
+
+    await turn.call(define({ graph, persistent: true, scope: "global" }));
+
+    const pending = world.store.approvals.pending()[0];
+    expect(pending?.args.texts).toEqual([
+      "step a, instructions:",
+      "  First line",
+      "  second instruction line",
+      "step a, acceptance:",
+      "  Accept one",
+      "  accept two",
+      "step a attaches: rules",
+      "document rules:",
+      "  Rule one",
+      "  rule two",
+    ]);
+    expect(JSON.stringify(turn.effects.audit)).not.toContain(
+      "second instruction line",
+    );
+  });
+
   it("makes a granted define once, and asks again for a changed graph", async () => {
     const world = turns();
     const turn = world.turn({ task: world.task() });
