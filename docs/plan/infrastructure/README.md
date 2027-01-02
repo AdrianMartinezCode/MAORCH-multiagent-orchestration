@@ -40,14 +40,14 @@ The orchestrator is the outside Claude session that runs this plan. It works on 
 | E4 | Thin slice, [`e4-thin-slice.md`](e4-thin-slice.md) | The same port on Postgres with NATS and on ExtendDB with ElasticMQ, with injected failures; the guard against real AWS; not wired to `serve` | E2, slice 3a | Waits | No (new adapters only) | No | The rest of E3 |
 | E5 | The other ports, [`e5-other-ports.md`](e5-other-ports.md) | The remaining transactions become asynchronous ports; `UnitOfWork` goes | E3, E4 | Not started | Yes | No | |
 | E6 | Open stack, [`e6-open-stack.md`](e6-open-stack.md) | Postgres for all data, NATS events, Garage files, one file per stack | E4, E5 | Not started | Yes (store) | No | E12 |
-| E7 | API and workers, `e7-api-and-workers.md` | Several processes on one machine; the one-process assumptions go | E6 | Not started | Yes | No | E9 |
-| E8 | Container per task, `e8-task-containers.md` | Docker adapter, snapshots, a waiting task frees its slot, several machines | E7 | Not started | Yes | No | E9 |
-| E9 | AWS stack, `e9-aws-stack.md` | DynamoDB for all data, read copies, ElasticMQ; emulators only | E5, E6 | Not started | Yes (store) | No | E7, E8 |
+| E7 | API and workers, [`e7-api-and-workers.md`](e7-api-and-workers.md) | Several processes on one machine; the one-process assumptions go | E6 | Not started | Yes | No | E9 |
+| E8 | Container per task, [`e8-task-containers.md`](e8-task-containers.md) | Docker adapter, snapshots, a waiting task frees its slot, several machines | E7 | Not started | Yes | No | E9 |
+| E9 | AWS stack, [`e9-aws-stack.md`](e9-aws-stack.md) | DynamoDB for all data, read copies, ElasticMQ; emulators only | E5, E6 | Not started | Yes (store) | No | E7, E8 |
 | E10 | Dropped | Was a run on a real AWS test account. The human decided never to go to real AWS; the other numbers stay | | Dropped | | | |
-| E11 | Channels on both stacks, `e11-channels-on-both-stacks.md` | The storage port and adapters for the channels that the separate work has built by then | E6, E9, the channels work | Waits for the channels work | Yes (store) | No | |
-| E12 | Definitions folder, `e12-definitions-folder.md` | `agents/`, `teams/` and the like under one folder (decision 6) | E1, W7 | Waits for W7 | No (path code only) | No | E6 |
+| E11 | Channels on both stacks, [`e11-channels-on-both-stacks.md`](e11-channels-on-both-stacks.md) | The storage port and adapters for the channels that the separate work has built by then | E6, E9, the channels work | Waits for the channels work | Yes (store) | No | |
+| E12 | Definitions folder, [`e12-definitions-folder.md`](e12-definitions-folder.md) | `agents/`, `teams/` and the like under one folder (decision 6) | E1, W7 | Waits for W7 | No (path code only) | No | Nothing: runs alone |
 
-E1 and E2 can start now. Both edit `package.json` and `CLAUDE.md`, so E2 follows E1. W7 edits `CLAUDE.md` and the README too: whoever merges second rebases those lines. No other epic depends on E12.
+E1 and E2 can start now. Both edit `package.json` and `CLAUDE.md`, so E2 follows E1. W7 edits `CLAUDE.md` and the README too: whoever merges second rebases those lines. No other epic depends on E12. It moves files all over the repo, so nothing runs beside it: its plan names [the window](e12-definitions-folder.md#slices). E9 runs beside E7 and E8 only where they [share no file](e9-aws-stack.md#running-beside-e7-and-e8).
 
 ## The check after the thin slice
 
