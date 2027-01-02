@@ -13,13 +13,14 @@ import {
 import { SqliteDatabase } from "../../../src/adapters/out/sqlite/sqlite-database.ts";
 import { SqliteUnitOfWork } from "../../../src/adapters/out/sqlite/sqlite-unit-of-work.ts";
 import { syncDefaultsAtStart } from "../../../src/features/workflows/adapters/in/server/sync-defaults.ts";
+import { DefineShapeCommand } from "../../../src/features/workflows/commands/define-shape/define-shape.command.ts";
 import { SwitchDefaultShapesCommand } from "../../../src/features/workflows/commands/switch-default-shapes/switch-default-shapes.command.ts";
 import { SyncDefaultShapesCommand } from "../../../src/features/workflows/commands/sync-default-shapes/sync-default-shapes.command.ts";
 import { wireFeatures } from "../../../src/main/features.ts";
 import { fsProject } from "../../support/agents.ts";
 import { featuresApi } from "../../support/tasks.ts";
 import { defaultsWorld } from "./support/default-shapes.ts";
-import { content, human } from "./support/shape-use-cases.ts";
+import { by, content, human, nesting } from "./support/shape-use-cases.ts";
 
 describe("the life of a default", () => {
   let store: SqliteDatabase;
@@ -128,6 +129,88 @@ describe("the life of a default", () => {
 
     expect(() => syncDefaultsAtStart(failing)).not.toThrow();
     expect(logged()).toBeGreaterThan(0);
+  });
+
+  it("answers a sync and a switch in words for the human", () => {
+    w.files.write("review-loop");
+    w.files.write("starter", content({ name: "starter" }), { system: true });
+    w.files.write("typo", content({ name: "typo", max_time: 3 }));
+
+    expect(w.run()).toMatchInlineSnapshot(`
+      {
+        "defaults": [
+          {
+            "changes": [
+              "added",
+            ],
+            "name": "review-loop",
+            "status": "active",
+            "system": false,
+            "version": 1,
+          },
+          {
+            "changes": [
+              "added",
+            ],
+            "name": "starter",
+            "status": "active",
+            "system": true,
+            "version": 1,
+          },
+        ],
+        "problems": [
+          {
+            "name": "typo",
+            "problem": "\`typo\`: its file is broken, so its content is left as it was. graph: \`max_time\` is not a field of a shape; remove it.",
+          },
+        ],
+      }
+    `);
+
+    w.define.execute(
+      new DefineShapeCommand(by(human), nesting("review-loop"), "persistent"),
+    );
+
+    expect(w.turn(null, false)).toMatchInlineSnapshot(`
+      {
+        "kept": [],
+        "name": null,
+        "on": false,
+        "sync": {
+          "defaults": [
+            {
+              "changes": [
+                "archived",
+              ],
+              "name": "review-loop",
+              "status": "archived",
+              "system": false,
+              "version": 1,
+            },
+            {
+              "changes": [],
+              "name": "starter",
+              "status": "active",
+              "system": true,
+              "version": 1,
+            },
+          ],
+          "problems": [
+            {
+              "name": "typo",
+              "problem": "\`typo\`: its file is broken, so its content is left as it was. graph: \`max_time\` is not a field of a shape; remove it.",
+            },
+            {
+              "name": "outer-flow",
+              "problem": "\`outer-flow\` (global) no longer passes its checks, and its start is refused until it is changed: node n: No shape is named \`review-loop\`; use a listed name, or the id of an ephemeral one.",
+            },
+          ],
+        },
+        "system": [
+          "starter",
+        ],
+      }
+    `);
   });
 
   it("is synced and switched by the wired use cases", () => {
