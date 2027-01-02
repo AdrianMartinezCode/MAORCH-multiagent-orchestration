@@ -19,6 +19,7 @@ import type {
 } from "../../ports/in/post-message.port.ts";
 import type { ChannelRepository } from "../../ports/out/channel.repository.ts";
 import type { ChannelSettingReader } from "../../ports/out/channel-setting.reader.ts";
+import type { RunningTurnsReader } from "../../ports/out/running-turns.reader.ts";
 import { FindChannelsQuery } from "../../queries/find-channels/find-channels.query.ts";
 import type { PostMessageCommand } from "./post-message.command.ts";
 
@@ -28,6 +29,7 @@ export class PostMessageUseCase implements PostMessagePort {
     private readonly channels: Pick<ChannelRepository, "messages" | "post">,
     private readonly checkAgentExists: CheckAgentExistsPort,
     private readonly settings: ChannelSettingReader,
+    private readonly turns: RunningTurnsReader,
     private readonly ids: Pick<IdGenerator, "uuid">,
     private readonly clock: Pick<Clock, "now">,
     private readonly events?: EventPublisher,
@@ -35,13 +37,16 @@ export class PostMessageUseCase implements PostMessagePort {
 
   async execute(command: PostMessageCommand): Promise<PostedMessage> {
     const { by, to } = command;
+    const channelId = this.openChannel(by.taskId, to.channel).channel.id;
+    const replyTo = await this.postNumbered(channelId, to.replyTo);
+    // Read again: the owner may have ended during the await.
     const joined = this.openChannel(by.taskId, to.channel);
     const { channel, members } = joined;
     const author = members.find((task) => task.id === by.taskId) as Task;
     const fields = ChannelMessage.create({
       id: this.ids.uuid(),
       channelId: channel.id,
-      replyTo: await this.postNumbered(channel.id, to.replyTo),
+      replyTo,
       authorTaskId: by.taskId,
       authorAgent: author.agent,
       text: command.text,
@@ -105,7 +110,7 @@ export class PostMessageUseCase implements PostMessagePort {
 
   private reach(
     { by, text, created }: PostMessageCommand,
-    { owner, members }: JoinedChannel,
+    { owner, members, ownsChannel }: JoinedChannel,
   ): MentionReach[] {
     const words = mentionsIn(text, by.taskId);
     const scope = {
@@ -116,8 +121,10 @@ export class PostMessageUseCase implements PostMessagePort {
           taskId: id,
           agent,
           state,
+          running: this.turns.runsTurn(id),
         })),
-        ...created,
+        // New subtasks are only in the channel that their author owns.
+        ...(ownsChannel ? created : []),
       ],
       takesPart: (agent: string) => this.settings.takesPart(agent),
       agents: new Set(

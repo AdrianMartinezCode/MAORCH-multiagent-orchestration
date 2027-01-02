@@ -6,7 +6,7 @@ import { TakeStepUseCase } from "../../../src/features/channels/commands/take-st
 import { ChannelRefusedError } from "../../../src/features/channels/domain/errors/channel-refused.error.ts";
 import { UnknownPostError } from "../../../src/features/channels/domain/errors/unknown-post.error.ts";
 import { FindChannelsUseCase } from "../../../src/features/channels/queries/find-channels/find-channels.use-case.ts";
-import { channelWorld } from "./channel-world.ts";
+import { CHANNEL, channelWorld, refuseReadStates } from "./channel-world.ts";
 
 function setup() {
   const world = channelWorld();
@@ -41,6 +41,25 @@ describe("ReadChannelUseCase", () => {
     expect(await seqs()).toEqual([]);
   });
 
+  it("does not move the numbers back when a step ran during the read", async () => {
+    const { world, read, step } = setup();
+    await world.seed("b", "@a first\nbody one");
+    const messages = world.repo.messages.bind(world.repo);
+    let racing = true;
+    let newest = 0;
+    world.repo.messages = async (...args) => {
+      const snapshot = await messages(...args);
+      if (racing) {
+        racing = false;
+        newest = (await world.seed("b", "@a second\nbody two")).seq;
+        await step();
+      }
+      return snapshot;
+    };
+    await read();
+    expect((await world.repo.readState(CHANNEL, "a"))?.given).toBe(newest);
+  });
+
   it("reads every message with all", async () => {
     const { world, seqs } = setup();
     await world.seed("a", "mine");
@@ -73,5 +92,21 @@ describe("ReadChannelUseCase", () => {
       ChannelRefusedError,
     );
     await expect(read({ thread: 9 })).rejects.toThrow(UnknownPostError);
+  });
+
+  it("reads a reply to own post that a step only counted, then not again", async () => {
+    const { world, seqs, step } = setup();
+    const mine = await world.seed("a", "my question");
+    await world.seed("b", "an answer", { replyTo: mine.id });
+    expect((await step())?.text).toContain("new replies to your posts: 1");
+    expect(await seqs()).toEqual([2]);
+    expect(await step()).toBeNull();
+  });
+
+  it("still answers a read when storing its read state is refused three times", async () => {
+    const { world, seqs } = setup();
+    await world.seed("b", "news");
+    refuseReadStates(world.repo, 3);
+    expect(await seqs()).toEqual([1]);
   });
 });

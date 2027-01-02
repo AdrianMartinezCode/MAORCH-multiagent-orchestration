@@ -53,6 +53,7 @@ const state = (over: Partial<ReadState> = {}): ReadState => ({
   before: 0,
   shown: 0,
   replies: 0,
+  repliesRead: 0,
   delivery: null,
   line: null,
   ...over,
@@ -299,15 +300,20 @@ describe("nextStep: old messages", () => {
     });
   });
 
-  it.each(["@all", "@t_me"])(
-    "keeps an old %s old for the first instance of an agent",
-    (mention) => {
-      const first = reader({ firstOfAgent: true });
-      expect(nextStep(first, at(), null, old(mention))?.addition.kind).toBe(
-        "line",
-      );
-    },
-  );
+  it("keeps an old @all old for the first instance of an agent", () => {
+    const first = reader({ firstOfAgent: true });
+    expect(nextStep(first, at(), null, old("@all"))?.addition.kind).toBe(
+      "line",
+    );
+  });
+
+  it("gives an old post naming the reader's own task id in full", () => {
+    const messages = [message(1, { text: "@t_me", createdAt: OLD })];
+    expect(nextStep(reader(), at(), null, messages)?.addition).toEqual({
+      kind: "full",
+      messages,
+    });
+  });
 });
 
 describe("nextStep: tainted messages", () => {

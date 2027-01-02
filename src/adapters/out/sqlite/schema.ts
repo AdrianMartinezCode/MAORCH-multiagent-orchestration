@@ -5,8 +5,10 @@ import { adapterRegistry } from "../../../features/adapter-registry.ts";
 
 /**
  * The version the core schema below reaches (ADR 0153). Feature migrations hold
- * 16-18, 20-28, 30 and 32, and the core took 29 and 31, so the next one of
- * either must use 33.
+ * 16-18, 20-28, 30, 32 and the one of channels (its `migration.ts`), and the
+ * core took 29 and 31. 33 (weekly judging) and 34 (skill store) are reserved
+ * and must merge before channels: a database past a number skips its migration.
+ * The next free one is above that of channels.
  */
 export const CORE_SCHEMA_VERSION = 31;
 

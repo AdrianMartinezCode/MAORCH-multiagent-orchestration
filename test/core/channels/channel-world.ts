@@ -4,6 +4,22 @@ import { InMemoryChannelRepository } from "../fakes/in-memory-channel.repository
 
 export const CHANNEL = "task:lead";
 
+/** The next `times` stores of a read state report that the state moved. */
+export function refuseReadStates(
+  repo: InMemoryChannelRepository,
+  times: number,
+) {
+  const save = repo.saveReadState.bind(repo);
+  let left = times;
+  repo.saveReadState = async (...args) => {
+    if (left > 0) {
+      left -= 1;
+      return false;
+    }
+    return save(...args);
+  };
+}
+
 /**
  * `lead` (boss, leads `crew`) has the children `a` (worker), `b` (writer) and
  * `sub` (head, leads `inner`), which has the child `leaf` (worker).
@@ -60,28 +76,38 @@ export function channelWorld() {
     execute: ({ id }: { id: string }) => agents.has(id),
   };
   const repo = new InMemoryChannelRepository();
+  /** The tasks that have a turn running. */
+  const running = new Set<string>();
+  const turns = { runsTurn: (id: string) => running.has(id) };
 
   /** Stores a message directly, past the use case that posts. */
   let count = 0;
   const seed = async (
     author: string,
     text: string,
-    over: { replyTo?: string; tainted?: boolean; createdAt?: string } = {},
+    over: {
+      replyTo?: string;
+      tainted?: boolean;
+      createdAt?: string;
+      channel?: string;
+    } = {},
   ) => {
     count += 1;
+    const { channel = CHANNEL, ...fields } = over;
+    const owner = channel === CHANNEL ? "lead" : channel.slice("task:".length);
     const { message } = await repo.post({
-      channel: { id: CHANNEL, owner: { kind: "task", taskId: "lead" } },
+      channel: { id: channel, owner: { kind: "task", taskId: owner } },
       trigger: `seed-${count}`,
       message: {
         id: `m${count}`,
-        channelId: CHANNEL,
+        channelId: channel,
         replyTo: null,
         authorTaskId: author,
         authorAgent: tasks.get(author)?.agent ?? "worker",
         text,
         tainted: false,
         createdAt: "2026-01-02T00:00:00.000Z",
-        ...over,
+        ...fields,
       },
     });
     return message;
@@ -104,6 +130,8 @@ export function channelWorld() {
     settings,
     checkAgentExists,
     repo,
+    running,
+    turns,
     seed,
   };
 }

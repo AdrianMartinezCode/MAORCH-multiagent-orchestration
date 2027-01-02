@@ -39,6 +39,8 @@ export type ReadState = {
   readonly shown: number;
   /** The last message whose replies to own posts were counted. */
   readonly replies: number;
+  /** Up to here the replies to own posts were read; counting is not reading. */
+  readonly repliesRead: number;
   /** A delivery in full that has not ended: the last message it gives. */
   readonly delivery: number | null;
   /** Where the last pending line was added. */
@@ -91,7 +93,7 @@ export function unread(
   const { relevant, answers } = sortFor(reader, messages);
   const wanted = new Set([
     ...relevant.filter((m) => m.seq > read.given),
-    ...answers.filter((m) => m.seq > read.replies),
+    ...answers.filter((m) => m.seq > read.repliesRead),
   ]);
   return messages.filter((m) => wanted.has(m));
 }
@@ -115,13 +117,13 @@ export function afterReading(
     return missed ? missed.seq - 1 : (messages.at(-1)?.seq ?? from);
   };
   const given = upTo(read.given, relevant);
-  const replies = upTo(read.replies, answers);
-  if (given === read.given && replies === read.replies) return null;
+  const repliesRead = upTo(read.repliesRead, answers);
+  if (given === read.given && repliesRead === read.repliesRead) return null;
   const ended = read.delivery !== null && given >= read.delivery;
   return {
     ...read,
     given,
-    replies,
+    repliesRead,
     delivery: ended ? null : read.delivery,
   };
 }
@@ -135,6 +137,7 @@ function readIn(context: string, stored: ReadState | null): ReadState {
     before: stored?.given ?? 0,
     shown: 0,
     replies: stored?.replies ?? 0,
+    repliesRead: stored?.repliesRead ?? 0,
     delivery: stored?.delivery ?? null,
     line: null,
   };
@@ -184,13 +187,18 @@ export function nextStep(
   const read = readIn(at.context, stored);
   const last = messages.at(-1)?.seq ?? 0;
   const { mentionsReader, relevant, answers } = sortFor(reader, messages);
-  /** Older than the task: it is only ever a headline and starts nothing. */
-  const isOld = (message: ChannelMessage) =>
-    message.createdAt < reader.since &&
-    !(
-      reader.firstOfAgent &&
-      mentionsIn(message.text, message.authorTaskId).includes(reader.agent)
+  /**
+   * Older than the task: it is only ever a headline and starts nothing, unless
+   * it names this task, or its agent and this is the first instance of it.
+   */
+  const isOld = (message: ChannelMessage) => {
+    if (message.createdAt >= reader.since) return false;
+    const words = mentionsIn(message.text, message.authorTaskId);
+    return !(
+      words.includes(reader.taskId) ||
+      (reader.firstOfAgent && words.includes(reader.agent))
     );
+  };
 
   const pending = relevant.filter((m) => m.seq > read.given && !isOld(m));
 
@@ -221,7 +229,9 @@ export function nextStep(
     };
   }
 
-  const count = answers.filter((m) => m.seq > read.replies).length;
+  // A reply is counted once, and not when it was read before.
+  const counted = Math.max(read.replies, read.repliesRead);
+  const count = answers.filter((m) => m.seq > counted).length;
   if (count === 0) return null;
   return {
     addition: { kind: "replies", count },

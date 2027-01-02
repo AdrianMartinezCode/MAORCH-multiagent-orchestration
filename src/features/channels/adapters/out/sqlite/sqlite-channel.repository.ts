@@ -34,6 +34,7 @@ type ReadRow = {
   before_seq: number;
   shown: number;
   replies: number;
+  replies_read: number;
   delivery: number | null;
   line_turn: string | null;
   line_tool_call: number | null;
@@ -43,7 +44,7 @@ const MESSAGE_COLUMNS = `id, channel_id, seq, reply_to, author_task_id,
   author_agent, text, tainted, created_at`;
 
 const READ_COLUMNS = `task_id, context, given, before_seq, shown, replies,
-  delivery, line_turn, line_tool_call`;
+  replies_read, delivery, line_turn, line_tool_call`;
 
 const toMessage = (row: MessageRow): ChannelMessage => ({
   id: row.id,
@@ -63,6 +64,7 @@ const toState = (row: ReadRow): ReadState => ({
   before: row.before_seq,
   shown: row.shown,
   replies: row.replies,
+  repliesRead: row.replies_read,
   delivery: row.delivery,
   line:
     row.line_turn === null || row.line_tool_call === null
@@ -77,6 +79,7 @@ const stateValues = (state: ReadState) => [
   state.before,
   state.shown,
   state.replies,
+  state.repliesRead,
   state.delivery,
   state.line?.turn ?? null,
   state.line?.toolCall ?? null,
@@ -136,8 +139,8 @@ export class SqliteChannelRepository implements ChannelRepository {
         ? this.db
             .prepare(
               `INSERT INTO channel_reads (channel_id, ${READ_COLUMNS})
-               SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
-                WHERE NOT EXISTS (SELECT 1 FROM channel_reads
+               SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+WHERE NOT EXISTS (SELECT 1 FROM channel_reads
                   WHERE channel_id = ? AND task_id = ?)`,
             )
             .run(channelId, taskId, ...stateValues(next), channelId, taskId)
@@ -145,11 +148,12 @@ export class SqliteChannelRepository implements ChannelRepository {
             .prepare(
               `UPDATE channel_reads
                   SET context = ?, given = ?, before_seq = ?, shown = ?,
-                      replies = ?, delivery = ?, line_turn = ?,
-                      line_tool_call = ?
+                      replies = ?, replies_read = ?, delivery = ?,
+                      line_turn = ?, line_tool_call = ?
                 WHERE channel_id = ? AND task_id = ? AND context = ?
                   AND given = ? AND before_seq = ? AND shown = ?
-                  AND replies = ? AND delivery IS ? AND line_turn IS ?
+                  AND replies = ? AND replies_read = ? AND delivery IS ?
+                  AND line_turn IS ?
                   AND line_tool_call IS ?`,
             )
             .run(...stateValues(next), channelId, taskId, ...stateValues(was));

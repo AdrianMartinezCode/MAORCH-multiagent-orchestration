@@ -44,7 +44,7 @@ An instance in several channels posts to the one it owns by its task, otherwise 
 
 - For an instance, pending are the posts after its read number, without its own, and the replies that mention it.
 - **Other replies are never pending.** The author of a post sees only how many new replies it got.
-- Posts older than the instance's task are **old**: they are shown once as headlines, and start nothing. Two mentions are the exception and are pending in full: that of an agent that had no instance before, for the first one that starts; and that of the instance's own task id, since a task made in a turn is stored after the post that names it.
+- Posts older than the instance's task are **old**: they are shown once as headlines, and start nothing. Two mentions are the exception and are pending in full: one of an agent that had no instance before, for the first one that starts, and one of the reader's own task id (a task mentioned in the turn that created it is younger than the post). An old `@all` or `@lead` stays old.
 - Mentions are kept as written and matched when an instance reads.
 
 ## When an instance reads

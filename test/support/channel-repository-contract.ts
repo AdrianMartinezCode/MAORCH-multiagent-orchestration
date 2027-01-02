@@ -72,6 +72,7 @@ const state: ReadState = {
   before: 2,
   shown: 3,
   replies: 1,
+  repliesRead: 1,
   delivery: 5,
   line: { turn: "t1", toolCall: 3 },
 };
@@ -388,6 +389,7 @@ export function channelRepositoryContract(
         ["before", state, { ...state, before: 1 }],
         ["shown", state, { ...state, shown: 2 }],
         ["replies", state, { ...state, replies: 0 }],
+        ["replies read", state, { ...state, repliesRead: 0 }],
         ["delivery", state, { ...state, delivery: 6 }],
         ["delivery, null for a number", state, { ...state, delivery: null }],
         ["delivery, a number for null", empty, { ...empty, delivery: 0 }],
