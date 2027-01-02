@@ -48,6 +48,8 @@ All problems are returned at once, each naming its node or edge.
 | | Most |
 |---|---|
 | Nodes in a graph | 40 |
+| Edges in a graph | 200 |
+| Outcomes of a node | 10 |
 | `max_times` of a loop edge, `max_runs` of a node | 10 |
 | Node executions in a run, nested ones and retries included | 100 |
 | Items of a `for_each` | 20 |
@@ -55,6 +57,8 @@ All problems are returned at once, each naming its node or edge.
 | Runs started by one task | 5, and their budgets count together for approval |
 | Retries of a node | 3 |
 | One output | 16 KB; larger results are passed as a path or a branch |
+
+The check runs in the server's only thread; the caps on nodes, edges and outcomes keep it quick. A graph with more edges or outcomes is told only its limits until it has shrunk.
 
 The caps on revisions and runs matter: without them an owner could loop for ever by revising or starting again.
 

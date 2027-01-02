@@ -36,6 +36,18 @@ describe("checkGraph of instructions and inputs", () => {
     },
   );
 
+  it.each(["{{undeclared}}", "{{a.b}}"])(
+    "reports acceptance with %s",
+    (acceptance) => {
+      const g = changed(line, "b", { acceptance });
+      expectOne(g, "node b", /acceptance/);
+    },
+  );
+
+  it("finds nothing in acceptance that names a declared parameter", () => {
+    expectValid(withP("text", { acceptance: "{{p}}" }));
+  });
+
   it("reports an input that names an unknown node", () => {
     const inputs = [{ node: "ghost", output: "x" }];
     expectOne(changed(line, "b", { inputs }), "node b");

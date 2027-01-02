@@ -105,6 +105,16 @@ const running = (run: WorkflowRun): string[] =>
     .map((e) => e.node)
     .sort();
 
+/** `graph` with a loop into `b`, which `max_runs` on `b` needs. */
+const loopedAtB = (graph: Graph): Graph => ({
+  ...graph,
+  edges: [
+    ...graph.edges,
+    edge("b", "b", "done", { maxTimes: 1 }),
+    edge("b", "done", "exhausted"),
+  ],
+});
+
 /** `line` without its node `a`. */
 const fromB: Graph = {
   start: "b",
@@ -268,6 +278,7 @@ describe("reviseRun", () => {
       outputs: [],
       depth: 0,
       agentParameters: [],
+      effortParameters: [],
     };
     const parts: KnownParts = {
       ...known,
@@ -328,7 +339,8 @@ describe("reviseRun", () => {
       e.maxTimes === undefined ? e : { ...e, maxTimes },
     ),
   });
-  const runsOfB = (maxRuns?: number): Graph => changed(line, "b", { maxRuns });
+  const runsOfB = (maxRuns?: number): Graph =>
+    loopedAtB(changed(line, "b", { maxRuns }));
   const executions = (maxExecutions?: number): Graph => ({
     ...line,
     limits: maxExecutions === undefined ? {} : { maxExecutions },
@@ -462,9 +474,9 @@ describe("reviseRun", () => {
   );
 
   it("reports all problems at once", () => {
-    const old = changed(line, "b", { maxRuns: 3 });
+    const old = loopedAtB(changed(line, "b", { maxRuns: 3 }));
     const run = done(begin(old), "a");
-    const next = changed(fromB, "b", { maxRuns: 4 });
+    const next = loopedAtB(changed(fromB, "b", { maxRuns: 4 }));
 
     const found = problemsOf(run, next, { reason: "" });
 

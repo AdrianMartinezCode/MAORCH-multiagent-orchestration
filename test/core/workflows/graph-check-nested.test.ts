@@ -4,7 +4,10 @@ import type {
   KnownParts,
   KnownShape,
 } from "../../../src/features/workflows/domain/model/graph-check.ts";
-import { agentParameters } from "../../../src/features/workflows/domain/model/graph-check-nested.ts";
+import {
+  agentParameters,
+  effortParameters,
+} from "../../../src/features/workflows/domain/model/graph-check-nested.ts";
 import { changed, expectOne, expectValid, line } from "./support/check.ts";
 import { known } from "./support/graphs.ts";
 
@@ -20,6 +23,7 @@ const sub: KnownShape = {
   outputs: [{ name: "report", type: "text" }],
   depth: 0,
   agentParameters: [],
+  effortParameters: [],
 };
 
 function parts(shape: Partial<KnownShape> = {}, self?: string): KnownParts {
@@ -122,6 +126,80 @@ describe("checkGraph of the with of a workflow node", () => {
     ["an item without forEach", { title: { item: true } }],
   ])("reports %s", (_name, values) => {
     expectOne(nesting({ with: values }), "node b", undefined, parts());
+  });
+});
+
+describe("checkGraph of a with that looks like a reference", () => {
+  const json: Partial<KnownShape> = {
+    parameters: [{ ...parameter, name: "title", type: "json" }],
+  };
+  const forms = /(?=.*"parameter")(?=.*"output")(?=.*"item")/s;
+
+  it.each([
+    { node: "a", outptu: "x" },
+    { parameter: "p", extra: 1 },
+    { item: 1 },
+  ])("reports %j and shows the three forms", (title) => {
+    expectOne(nesting({ with: { title } }), "node b", forms, parts(json));
+  });
+
+  it("finds nothing in an object without the fields of a reference", () => {
+    expectValid(nesting({ with: { title: { other: 1 } } }), parts(json));
+  });
+});
+
+describe("checkGraph of efforts", () => {
+  const chooses = parts({ effortParameters: ["title"] });
+  const huge = { name: "e", type: "text" as const, description: "" };
+
+  it.each<[string, Record<string, unknown>]>([
+    ["an output", { with: { title: { node: "a", output: "text" } } }],
+    [
+      "an item",
+      {
+        with: { title: { item: true } },
+        forEach: { over: { parameter: "items" } },
+      },
+    ],
+  ])("reports an effort from %s without allowed values", (_name, fields) => {
+    const both = /(?=.*effort)(?=.*allowed)/s;
+    expectOne(nesting(fields), "node b", both, chooses);
+  });
+
+  it("reports a fixed value in with that is no effort", () => {
+    const g = nesting({ with: { title: "huge" } });
+    expectOne(g, "node b", /effort/, chooses);
+  });
+
+  it.each<[string, Record<string, unknown>]>([
+    ["a default", { default: "huge" }],
+    ["an allowed value", { allowed: ["low", "huge"] }],
+  ])("reports %s of a node's effort that is no effort", (_name, extra) => {
+    const parameters = [{ ...huge, required: false, ...extra }];
+    const g = changed(line, "a", { effort: { parameter: "e" } });
+    expectOne({ ...g, parameters }, "parameter e");
+  });
+
+  it("reports a default passed on as an effort that is no effort", () => {
+    const g = nesting({ with: { title: { parameter: "name" } } });
+    const parameters = (g.parameters ?? []).map((p) =>
+      p.name === "name" ? { ...p, default: "huge" } : p,
+    );
+    expectOne({ ...g, parameters }, "parameter name", undefined, chooses);
+  });
+});
+
+describe("effortParameters", () => {
+  it("names the parameters that choose the effort of a node, each once", () => {
+    const fields = { effort: { parameter: "e" } };
+    const graph = changed(changed(line, "a", fields), "b", fields);
+    expect(effortParameters(graph, {})).toEqual(["e"]);
+  });
+
+  it("names a parameter passed on to one that chooses an effort", () => {
+    const graph = nesting({ with: { title: { parameter: "name" } } });
+    const shapes = { sub: { ...sub, effortParameters: ["title"] } };
+    expect(effortParameters(graph, shapes)).toEqual(["name"]);
   });
 });
 

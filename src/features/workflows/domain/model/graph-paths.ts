@@ -25,6 +25,19 @@ export function targetsBy(graph: Graph, edges: readonly GraphEdge[]): Targets {
   return targets;
 }
 
+/**
+ * `make`, worked out once for each key. The check runs in the server's only
+ * thread, and asks for the same walks of a graph many times.
+ */
+export function once<T>(make: (key: string) => T): (key: string) => T {
+  const made = new Map<string, { readonly value: T }>();
+  return (key) => {
+    const found = made.get(key) ?? { value: make(key) };
+    made.set(key, found);
+    return found.value;
+  };
+}
+
 /** The nodes of `from` and all they lead to, never entering one of `without`. */
 export function walk(
   targets: Targets,
@@ -32,12 +45,15 @@ export function walk(
   without: ReadonlySet<string> = new Set(),
 ): Set<string> {
   const seen = new Set<string>();
-  const queue = [...from];
-  for (const id of queue) {
-    const next = targets.get(id);
-    if (!next || seen.has(id) || without.has(id)) continue;
-    seen.add(id);
-    queue.push(...next);
+  const queue: (readonly string[])[] = [from];
+  for (const ids of queue) {
+    for (const id of ids) {
+      if (seen.has(id) || without.has(id)) continue;
+      const next = targets.get(id);
+      if (!next) continue;
+      seen.add(id);
+      queue.push(next);
+    }
   }
   return seen;
 }
@@ -86,19 +102,22 @@ export function nodesThatReachAnEnd(graph: Graph): ReadonlySet<string> {
   return walk(targetsBy(graph, back), ends);
 }
 
-/** The nodes that every path from the start to `node` passes before it. */
-function passedBefore(graph: Graph, node: string): ReadonlySet<string> {
-  const targets = targetsBy(graph, graph.edges);
+/** For each node, those that every path from the start to it passes before it. */
+function passedBeforeOf(
+  graph: Graph,
+  targets: Targets,
+): (node: string) => readonly string[] {
   const reached = walk(targets, [graph.start]);
-  if (node === graph.start || !reached.has(node)) return new Set();
-  // A node is on every path when, without it, no path is left.
-  return new Set(
-    [...reached].filter(
-      (other) =>
-        other !== node &&
-        !walk(targets, [graph.start], new Set([other])).has(node),
-    ),
+  const without = once((other) =>
+    walk(targets, [graph.start], new Set([other])),
   );
+  return (node) => {
+    if (node === graph.start || !reached.has(node)) return [];
+    // A node is on every path when, without it, no path is left.
+    return [...reached].filter(
+      (other) => other !== node && !without(other).has(node),
+    );
+  };
 }
 
 /**
@@ -136,25 +155,30 @@ type BranchPair = {
 
 function branchPairs(graph: Graph): readonly BranchPair[] {
   const targets = targetsBy(graph, graph.edges);
+  const passedBefore = passedBeforeOf(graph, targets);
   const pairs: BranchPair[] = [];
   for (const { id } of graph.nodes) {
     const edges = graph.edges.filter((e) => e.from === id);
     const loops = edges.filter((e) => e.maxTimes !== undefined);
-    const earlier = new Set([id, ...passedBefore(graph, id)]);
-    const branch = (head: string, without?: string) =>
-      walk(
-        targets,
-        [head],
-        without === undefined ? earlier : new Set([...earlier, without]),
-      );
+    const earlier = new Set([id, ...passedBefore(id)]);
+    const branch = once((head) => walk(targets, [head], earlier));
+    const branchWithout = once((head) =>
+      once((node) => walk(targets, [head], new Set([...earlier, node]))),
+    );
+    // Edges of several outcomes may lead to the same two heads.
+    const paired = new Set<string>();
     for (const [i, a] of edges.entries()) {
       for (const b of edges.slice(i + 1)) {
         if (a.to === b.to || !takenTogether(a, b, loops)) continue;
+        const key = JSON.stringify([a.to, b.to].sort());
+        if (paired.has(key)) continue;
+        paired.add(key);
         pairs.push({
           heads: [a.to, b.to],
           reached: [branch(a.to), branch(b.to)],
           share: (first, second, node) =>
-            !branch(a.to, node).has(first) && !branch(b.to, node).has(second),
+            !branchWithout(a.to)(node).has(first) &&
+            !branchWithout(b.to)(node).has(second),
         });
       }
     }
@@ -168,6 +192,8 @@ export function sideBySideMeetings(graph: Graph): ReadonlySet<string> {
   for (const { reached, share } of branchPairs(graph)) {
     const common = [...reached[0]].filter((node) => reached[1].has(node));
     for (const node of common) {
+      // One pair that meets there is enough.
+      if (meetings.has(node)) continue;
       const later = common.some(
         (other) => other !== node && share(node, node, other),
       );
@@ -184,17 +210,15 @@ export function sideBySideMeetings(graph: Graph): ReadonlySet<string> {
  */
 export function sideBySideOf(graph: Graph): (x: string, y: string) => boolean {
   const pairs = branchPairs(graph);
+  const ahead = once((node) => forwardReach(graph, node));
   return (x, y) => {
     if (x === y) return false;
-    if (forwardReach(graph, x).has(y) || forwardReach(graph, y).has(x)) {
-      return false;
-    }
+    if (ahead(x).has(y) || ahead(y).has(x)) return false;
     return pairs.some(({ reached: [a, b], share }) => {
-      const both = [...a].filter((node) => b.has(node));
       const apart = (first: string, second: string) =>
         a.has(first) &&
         b.has(second) &&
-        !both.some((node) => share(first, second, node));
+        ![...a].some((node) => b.has(node) && share(first, second, node));
       return apart(x, y) || apart(y, x);
     });
   };

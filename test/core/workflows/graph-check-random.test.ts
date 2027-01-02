@@ -24,6 +24,7 @@ const parts: KnownParts = {
       depth: 3,
       nests: ["me"],
       agentParameters: [],
+      effortParameters: [],
     },
   },
 };

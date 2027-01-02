@@ -1,5 +1,6 @@
 // The values of a graph against their types, and what a reference names.
 
+import { EFFORTS } from "../../../../core/agent/domain/model/agent-fields.ts";
 import {
   type Graph,
   GraphNode,
@@ -24,6 +25,12 @@ export function fits(value: GraphValue, type: ValueType): boolean {
     case "json":
       return true;
   }
+}
+
+export const EFFORT_LIST = EFFORTS.join(", ");
+
+export function isEffort(value: GraphValue): boolean {
+  return (EFFORTS as readonly GraphValue[]).includes(value);
 }
 
 export function isOneOf(

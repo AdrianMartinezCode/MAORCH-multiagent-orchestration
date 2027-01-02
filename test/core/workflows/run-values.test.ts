@@ -5,6 +5,10 @@ import {
   OWNER,
   type WorkflowNode,
 } from "../../../src/features/workflows/domain/model/graph.ts";
+import type {
+  KnownParts,
+  KnownShape,
+} from "../../../src/features/workflows/domain/model/graph-check.ts";
 import { finishNode } from "../../../src/features/workflows/domain/model/run-finish.ts";
 import { nestedParameters } from "../../../src/features/workflows/domain/model/run-parameters.ts";
 import {
@@ -40,8 +44,12 @@ const graph = (...parameters: GraphParameter[]): Graph => ({
   parameters,
 });
 
-const refused = (g: Graph, values: Parameters<typeof startValues>[1]) =>
-  startValues(g, values)
+const refused = (
+  g: Graph,
+  values: Parameters<typeof startValues>[1],
+  shapes: KnownParts["shapes"] = {},
+) =>
+  startValues(g, values, shapes)
     .problems.map((p) => p.at)
     .sort();
 
@@ -86,7 +94,7 @@ describe("startValues", () => {
       parameter("depth", { type: "number", default: 1 }),
       parameter("note"),
     );
-    const found = startValues(g, { repo: "web", depth: 2 });
+    const found = startValues(g, { repo: "web", depth: 2 }, {});
     expect(found.problems).toEqual([]);
     expect(found.values).toStrictEqual({
       repo: "web",
@@ -97,10 +105,43 @@ describe("startValues", () => {
 
   it("takes a required parameter that is absent but has a default", () => {
     const g = graph(parameter("repo", { required: true, default: "web" }));
-    expect(startValues(g, {})).toEqual({
+    expect(startValues(g, {}, {})).toEqual({
       values: { repo: "web" },
       problems: [],
     });
+  });
+
+  it("refuses a value that is no effort for the effort of a node", () => {
+    const g = graph(parameter("effort"));
+    const nodes = g.nodes.map((n) => ({
+      ...n,
+      effort: { parameter: "effort" },
+    }));
+    expect(refused({ ...g, nodes }, { effort: "huge" })).toEqual([
+      "parameter effort",
+    ]);
+  });
+
+  it("refuses a value that is no effort for a shape's effort", () => {
+    const node: WorkflowNode = {
+      id: "a",
+      kind: "workflow",
+      shape: "sub",
+      with: { level: { parameter: "effort" } },
+      outcomes: ["done"],
+    };
+    const g = { ...graph(parameter("effort")), nodes: [node] };
+    const sub: KnownShape = {
+      parameters: [parameter("level")],
+      ends: ["done"],
+      outputs: [],
+      depth: 0,
+      agentParameters: [],
+      effortParameters: ["level"],
+    };
+    expect(refused(g, { effort: "huge" }, { sub })).toEqual([
+      "parameter effort",
+    ]);
   });
 
   it("refuses an output that a nested shape does not allow", () => {

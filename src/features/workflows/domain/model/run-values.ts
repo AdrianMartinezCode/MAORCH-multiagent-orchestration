@@ -2,8 +2,19 @@
 // same for a run that is started and for one that is nested.
 
 import type { Graph, GraphParameter, GraphValue } from "./graph.ts";
-import { atParameter, type GraphProblem } from "./graph-check-problem.ts";
-import { fits, isOneOf, parameterOf } from "./graph-check-values.ts";
+import { effortParameters } from "./graph-check-nested.ts";
+import {
+  atParameter,
+  type GraphProblem,
+  type KnownParts,
+} from "./graph-check-problem.ts";
+import {
+  EFFORT_LIST,
+  fits,
+  isEffort,
+  isOneOf,
+  parameterOf,
+} from "./graph-check-values.ts";
 import type { RunValues } from "./run.ts";
 
 export type StartValues = {
@@ -16,17 +27,27 @@ export type StartValues = {
 function valueProblem(
   { name, type, required, allowed }: GraphParameter,
   value: GraphValue | undefined,
+  effort: boolean,
 ): string | undefined {
   if (value === undefined) {
     return required ? `\`${name}\` is required; give it a value.` : undefined;
   }
   if (!fits(value, type)) return `\`${name}\` needs ${type}.`;
+  if (effort && !isEffort(value)) {
+    return `\`${name}\` chooses an effort; use one of ${EFFORT_LIST}.`;
+  }
   return allowed && !isOneOf(value, allowed)
     ? `\`${name}\` is not an allowed value; use one of ${JSON.stringify(allowed)}.`
     : undefined;
 }
 
-export function startValues(graph: Graph, given: RunValues): StartValues {
+/** `shapes` are those that the graph may nest. */
+export function startValues(
+  graph: Graph,
+  given: RunValues,
+  shapes: KnownParts["shapes"],
+): StartValues {
+  const efforts = effortParameters(graph, shapes);
   const unknown = Object.keys(given)
     .filter((name) => !parameterOf(graph, name))
     .map((name) => ({
@@ -39,7 +60,8 @@ export function startValues(graph: Graph, given: RunValues): StartValues {
     return { parameter, value };
   });
   const wrong = declared.flatMap(({ parameter, value }) => {
-    const problem = valueProblem(parameter, value);
+    const effort = efforts.includes(parameter.name);
+    const problem = valueProblem(parameter, value, effort);
     return problem ? [{ at: atParameter(parameter.name), problem }] : [];
   });
   const values = declared.flatMap(({ parameter, value }) =>

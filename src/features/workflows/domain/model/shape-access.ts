@@ -54,20 +54,32 @@ export function startProblem(
     : `\`${shape.name}\` is ${shape.status}; only an active shape starts.`;
 }
 
-/**
- * Why a start needs approval. `specialPowers` says whether the agent manages
- * tasks or plugins, or runs evals.
- */
+export type ApprovalRequest = {
+  readonly actor: ShapeActor;
+  /** The agent manages tasks or plugins, or runs evals. */
+  readonly specialPowers: boolean;
+  /** Every shape the graph nests, at any level. */
+  readonly nested: readonly Shape[];
+};
+
+/** Why a start needs approval: it names every shape that does. */
 export function approvalReason(
   shape: Shape,
-  actor: ShapeActor,
-  specialPowers: boolean,
+  { actor, specialPowers, nested }: ApprovalRequest,
 ): string | undefined {
   if (actor.kind === "human" || !specialPowers) return undefined;
-  const { kind, id } = shape.origin;
-  if (kind === "maorch" || kind === "human") return undefined;
-  if (kind === "agent" && id === actor.agent) return undefined;
-  return `\`${shape.name}\` was made by the ${kind} \`${id}\`, and an agent with special powers needs approval to start it.`;
+  const trusted = ({ origin: { kind, id } }: Shape) =>
+    kind === "maorch" ||
+    kind === "human" ||
+    (kind === "agent" && id === actor.agent);
+  const unique = new Map([shape, ...nested].map((s) => [s.id, s]));
+  const others = [...unique.values()].filter((s) => !trusted(s));
+  if (others.length === 0) return undefined;
+  const names = others.map(
+    (s) =>
+      `\`${s.name}\` (${s.id}), made by the ${s.origin.kind} \`${s.origin.id}\``,
+  );
+  return `\`${shape.name}\` needs approval: an agent with special powers starts it, and it runs ${names.join("; ")}.`;
 }
 
 /** A persistent shape cannot nest an ephemeral one, which would expire. */

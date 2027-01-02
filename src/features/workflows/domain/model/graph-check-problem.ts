@@ -21,6 +21,8 @@ export type KnownShape = {
   readonly nests?: readonly string[];
   /** The parameters that choose the agent of a node, at any level. */
   readonly agentParameters: readonly string[];
+  /** The parameters that choose the effort of a node, at any level. */
+  readonly effortParameters: readonly string[];
 };
 
 /** What exists outside a graph. */

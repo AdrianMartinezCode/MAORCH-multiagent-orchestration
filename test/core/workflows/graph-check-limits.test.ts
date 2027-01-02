@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import type { Graph } from "../../../src/features/workflows/domain/model/graph.ts";
+import {
+  GRAPH_CAPS,
+  type Graph,
+} from "../../../src/features/workflows/domain/model/graph.ts";
 import { checkGraph } from "../../../src/features/workflows/domain/model/graph-check.ts";
 import {
   added,
@@ -43,7 +46,7 @@ function each(max: number): Graph {
 describe("checkGraph of the caps", () => {
   it("finds nothing at the caps", () => {
     expectValid(loopedTimes(10));
-    expectValid(changed(line, "b", { maxRuns: 10 }));
+    expectValid(changed(looped, "a", { maxRuns: 10 }));
     expectValid(chain(39));
     expectValid(each(20));
     expectValid({ ...line, limits: { maxExecutions: 100 } });
@@ -54,7 +57,23 @@ describe("checkGraph of the caps", () => {
   });
 
   it("reports maxRuns of 11", () => {
-    expectOne(changed(line, "b", { maxRuns: 11 }), "node b");
+    expectOne(changed(looped, "a", { maxRuns: 11 }), "node a");
+  });
+
+  it("reports maxRuns on a node that no loop edge enters", () => {
+    expectOne(changed(line, "b", { maxRuns: 2 }), "node b", /loop edge/);
+  });
+
+  it("caps the retries of a node at 3", () => {
+    expect(GRAPH_CAPS.retries).toBe(3);
+  });
+
+  it("finds nothing in a retry of 3", () => {
+    expectValid(changed(line, "b", { retry: 3 }));
+  });
+
+  it("reports a retry of 4", () => {
+    expectOne(changed(line, "b", { retry: 4 }), "node b", /from 0 to 3/);
   });
 
   it("reports 41 nodes", () => {
@@ -67,6 +86,51 @@ describe("checkGraph of the caps", () => {
 
   it("reports maxExecutions of 101", () => {
     expectOne({ ...line, limits: { maxExecutions: 101 } }, "graph");
+  });
+});
+
+/** `line` with `count` edges in all. */
+function withEdges(count: number): Graph {
+  const more = Array.from({ length: count - line.edges.length }, () =>
+    edge("a", "b"),
+  );
+  return added(line, [], more);
+}
+
+/** `line` with `count` outcomes on b, each with its edge. */
+function withOutcomes(count: number): Graph {
+  const outcomes = Array.from({ length: count }, (_, i) => `o${i}`);
+  const edges = [edge("a", "b"), ...outcomes.map((o) => edge("b", "done", o))];
+  return { ...changed(line, "b", { outcomes }), edges };
+}
+
+describe("checkGraph of the caps on edges and outcomes", () => {
+  const tooMany = (at: string, text: RegExp) => ({
+    at,
+    problem: expect.stringMatching(text),
+  });
+  const edges = tooMany("graph", /at most 200 edges/);
+  const outcomes = tooMany("node b", /at most 10 outcomes/);
+
+  it("caps a graph at 200 edges and a node at 10 outcomes", () => {
+    expect(GRAPH_CAPS.edges).toBe(200);
+    expect(GRAPH_CAPS.outcomes).toBe(10);
+  });
+
+  it("reports 201 edges", () => {
+    expect(checkGraph(withEdges(201), known)).toContainEqual(edges);
+  });
+
+  it("reports nothing about 200 edges", () => {
+    expect(checkGraph(withEdges(200), known)).not.toContainEqual(edges);
+  });
+
+  it("reports a node with 11 outcomes", () => {
+    expect(checkGraph(withOutcomes(11), known)).toContainEqual(outcomes);
+  });
+
+  it("reports nothing about 10 outcomes", () => {
+    expect(checkGraph(withOutcomes(10), known)).not.toContainEqual(outcomes);
   });
 });
 

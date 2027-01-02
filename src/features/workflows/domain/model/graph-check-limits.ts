@@ -28,14 +28,21 @@ function positive(name: string, value: number | undefined): readonly string[] {
 
 function nodeLimits(node: GraphNode): readonly string[] {
   if (node.kind === "end") return [];
-  const ofAll = count("max_runs", node.maxRuns, 1, GRAPH_CAPS.maxRuns);
+  const ofAll = [
+    ...(node.outcomes.length > GRAPH_CAPS.outcomes
+      ? [
+          `A node has at most ${GRAPH_CAPS.outcomes} outcomes; this has ${node.outcomes.length}.`,
+        ]
+      : []),
+    ...count("max_runs", node.maxRuns, 1, GRAPH_CAPS.maxRuns),
+  ];
   if (node.kind === "human") return ofAll;
   const most = GRAPH_CAPS.forEachItems;
   return [
     ...ofAll,
     ...count("for_each.max", node.forEach?.max, 1, most),
     ...count("for_each.at_once", node.forEach?.atOnce, 1, most),
-    ...count("retry", node.retry, 0),
+    ...count("retry", node.retry, 0, GRAPH_CAPS.retries),
     ...positive("budget_usd", node.budgetUsd),
     ...positive("timeout", node.timeout),
   ];
@@ -47,6 +54,11 @@ export function limitProblems(graph: Graph): readonly GraphProblem[] {
     ...(nodes.length > GRAPH_CAPS.nodes
       ? [
           `A graph has at most ${GRAPH_CAPS.nodes} nodes; this has ${nodes.length}.`,
+        ]
+      : []),
+    ...(graph.edges.length > GRAPH_CAPS.edges
+      ? [
+          `A graph has at most ${GRAPH_CAPS.edges} edges; this has ${graph.edges.length}.`,
         ]
       : []),
     ...count("max_executions", limits?.maxExecutions, 1, GRAPH_CAPS.executions),
