@@ -96,7 +96,7 @@ export function told<T>(run: () => T): T {
 export const drawn = (graph: unknown): string =>
   graphLines(graph as JsonGraph)
     .join("\n")
-    .replaceAll("[asks you]", "[asks the human]");
+    .replaceAll("[asks you]", "[asks the caller or the human]");
 
 type Texts = {
   nodes?: readonly {
