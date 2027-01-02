@@ -1,6 +1,6 @@
 # W8: proof
 
-After the cutover (W7). Real runs, eval cases, use counted by kind, guides, and `same_as` built or dropped. The plan of these follows when W7 is done.
+After the cutover (W7). Real runs, eval cases, use counted by kind, guides, and `same_as` built or dropped.
 
 ## Reads for the new page
 
@@ -21,3 +21,11 @@ All seven are built.
 `use` and `nodes` are only in what the human reads, not in the `list` of the agents' tool.
 
 **The event is a hint to read the run again.** Every write of a run and of its attempts passes through `PublishingRunRepository`, which speaks in a microtask: a transaction is synchronous, so that is always after its commit. Several writes of one commit give one event for each run. An event may also come for a write that was undone. `counter` grows only when the run's own state is saved, so an event with the same counter still means that a step changed: a step that was given its task, or that reported. Only the server's own process speaks, so a run that is changed from the terminal shows at the page's next read.
+
+## Use counted by kind
+
+`pnpm cli shapes use` counts, for each agent, the runs it owned by how it came by their shape: `used` (a stored one as it is), `adapted`, `drawn`; and the persistent shapes it `kept`. Nested runs are not counted. Before this, over the whole life of the old system, agents made no workflow at all: a folder could only come from a person.
+
+## `same_as` for other agents: dropped
+
+It would continue the conversation and the worktree of a finished task in a new one. No default needs it, and none of the runs with real models did: a step says which branch to go on with, and the next builder did so. It stays in the format with the meaning it has now: the brief names the earlier task and its outputs, and the step starts a new conversation. Steps of the owner do share one conversation.

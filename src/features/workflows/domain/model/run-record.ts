@@ -83,6 +83,16 @@ export type AttemptRecord = Omit<Attempt, "runId" | "node" | "item"> & {
   readonly item?: number;
 };
 
+/** How many runs an agent has owned, by how it came by their shape. */
+export type AgentWorkflowUse = {
+  readonly agent: string;
+  readonly used: number;
+  readonly adapted: number;
+  readonly drawn: number;
+  /** Persistent shapes whose latest version is the agent's. */
+  readonly kept: number;
+};
+
 export type EndResult = {
   readonly end: string;
   readonly result: RunResult;

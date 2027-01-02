@@ -52,6 +52,7 @@ import { RUN_APPROVAL_LIMIT_USD } from "./domain/model/run-money.ts";
 import type { AdvanceOpenRunsPort } from "./ports/in/advance-open-runs.port.ts";
 import type { AdvanceRunPort } from "./ports/in/advance-run.port.ts";
 import type { CancelRunPort } from "./ports/in/cancel-run.port.ts";
+import type { CountWorkflowUsePort } from "./ports/in/count-workflow-use.port.ts";
 import type { DecideNodePort } from "./ports/in/decide-node.port.ts";
 import type { FinishNodePort } from "./ports/in/finish-node.port.ts";
 import type { GetRunPort } from "./ports/in/get-run.port.ts";
@@ -64,6 +65,7 @@ import type { StartServerRunPort } from "./ports/in/start-server-run.port.ts";
 import type { RunRepository } from "./ports/out/run.repository.ts";
 import type { ShapeRepository } from "./ports/out/shape.repository.ts";
 import { CheckShapeUseCase } from "./queries/check-shape/check-shape.use-case.ts";
+import { CountWorkflowUseUseCase } from "./queries/count-workflow-use/count-workflow-use.use-case.ts";
 import { GetRunUseCase } from "./queries/get-run/get-run.use-case.ts";
 import { ListRunsUseCase } from "./queries/list-runs/list-runs.use-case.ts";
 import { ReadStepUseCase } from "./queries/read-step/read-step.use-case.ts";
@@ -78,6 +80,7 @@ export type RunUseCases = {
   advance: AdvanceRunPort;
   advanceOpen: AdvanceOpenRunsPort;
   list: ListRunsPort;
+  countUse: CountWorkflowUsePort;
   get: GetRunPort;
   readStep: ReadStepPort;
   revise: ReviseRunPort;
@@ -189,6 +192,7 @@ export function runModule(deps: RunModuleDeps): RunUseCases {
   const advance = new AdvanceRunUseCase(steps, runs, nodeTasks);
   const context = new CoreRunContextReader(shapes, nodeTasks, questions);
   return {
+    countUse: new CountWorkflowUseUseCase(runs, shapes),
     list: new ListRunsUseCase(runs, ownerTasks, context),
     get: new GetRunUseCase(runs, ownerTasks, context, json),
     readStep: new ReadStepUseCase(runs, ownerTasks),

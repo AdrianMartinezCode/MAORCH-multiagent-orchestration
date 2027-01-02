@@ -13,6 +13,7 @@ import {
   listRunsCommand,
   reviseRunCommand,
   showRunCommand,
+  workflowUseCommand,
 } from "./runs.cli.ts";
 import { exportShapeCommand, showShapeCommand } from "./show-shape.cli.ts";
 
@@ -28,6 +29,7 @@ export const SHAPES_CLI: CliCommand = {
     "shapes defaults [--json]                the MAORCH defaults and their state",
     "    defaults on|off [<name>]            switch all of them, or one",
     "shapes runs [--shape <id>] [--task <id>] [--all] [--json]  runs, the 20 newest unless --all; * marks the open ones",
+    "shapes use [--json]                     runs of each agent: of a stored shape, adapted, drawn; and shapes it kept",
     "shapes run <id> [--json]                a run's whole record: revisions, attempts, outputs",
     "shapes cancel-run <id> [--reason <text>]  cancel a run and its tasks",
     "shapes decide <run> <step> <decision> [<outcome>]  take, again, skip, end or fail a held step",
@@ -53,6 +55,8 @@ export const SHAPES_CLI: CliCommand = {
         return defaultShapesCommand(ctx, args);
       case "runs":
         return listRunsCommand(ctx, args);
+      case "use":
+        return workflowUseCommand(ctx, args);
       case "run":
         return showRunCommand(ctx, args);
       case "cancel-run":
@@ -63,7 +67,7 @@ export const SHAPES_CLI: CliCommand = {
         return reviseRunCommand(ctx, args);
       default:
         throw new UsageError(
-          "shapes needs: list | show | export | import | archive | restore | defaults | runs | run | cancel-run | decide | revise",
+          "shapes needs: list | show | export | import | archive | restore | defaults | runs | use | run | cancel-run | decide | revise",
         );
     }
   },

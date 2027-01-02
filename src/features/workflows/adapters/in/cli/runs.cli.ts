@@ -8,6 +8,7 @@ import { DecideNodeCommand } from "../../../commands/decide-node/decide-node.com
 import { ReviseRunCommand } from "../../../commands/revise-run/revise-run.command.ts";
 import type { StepDecision } from "../../../domain/model/engine-decide.ts";
 import { sentRecord } from "../../../domain/model/run-record.ts";
+import { CountWorkflowUseQuery } from "../../../queries/count-workflow-use/count-workflow-use.query.ts";
 import { GetRunQuery } from "../../../queries/get-run/get-run.query.ts";
 import { ListRunsQuery } from "../../../queries/list-runs/list-runs.query.ts";
 import { type Ctx, one, table } from "./format.cli.ts";
@@ -71,6 +72,20 @@ export function listRunsCommand(ctx: Ctx, args: string[]): void {
   ]);
   for (const line of table(rows)) ctx.out(harmless(line));
   if (list.more > 0) ctx.out(`and ${list.more} more; --all shows them`);
+}
+
+export function workflowUseCommand(ctx: Ctx, args: string[]): void {
+  if (args.length > 0) throw new UsageError("shapes use takes no argument");
+  const use = ctx.features.runs.countUse.execute(new CountWorkflowUseQuery());
+  if (ctx.json) {
+    ctx.out(asJson(use));
+    return;
+  }
+  const counts = ["used", "adapted", "drawn", "kept"] as const;
+  const rows = use.map((u) => [u.agent, ...counts.map((c) => String(u[c]))]);
+  for (const line of table([["agent", ...counts], ...rows])) {
+    ctx.out(harmless(line));
+  }
 }
 
 export function showRunCommand(ctx: Ctx, args: string[]): void {
