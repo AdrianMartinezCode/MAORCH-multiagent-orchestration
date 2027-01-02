@@ -1,5 +1,6 @@
 import type { Attempt } from "../../domain/model/attempt.ts";
 import type { GraphRevision } from "../../domain/model/graph-revision.ts";
+import type { ShapeUse } from "../../domain/model/shape-request.ts";
 import type {
   RunStatus,
   RunSummary,
@@ -63,6 +64,8 @@ export interface RunRepository {
   list(filter: RunFilter): readonly RunSummary[];
   /** Whether such a run is stored, readable or not. */
   has(id: string): boolean;
+  /** The use of every shape that ran or was adapted, by shape id. */
+  shapeUse(): ReadonlyMap<string, ShapeUse>;
   attemptOfTask(taskId: string): Attempt | null;
   attemptOfQuestion(questionId: string): Attempt | null;
   /** The attempt that the nested run carries out. */

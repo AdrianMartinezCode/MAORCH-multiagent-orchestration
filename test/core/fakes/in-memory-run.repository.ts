@@ -6,6 +6,7 @@ import type {
   AttemptWork,
 } from "../../../src/features/workflows/domain/model/attempt.ts";
 import type { GraphRevision } from "../../../src/features/workflows/domain/model/graph-revision.ts";
+import type { ShapeUse } from "../../../src/features/workflows/domain/model/shape-request.ts";
 import type {
   RunSummary,
   StoredRun,
@@ -156,6 +157,27 @@ export class InMemoryRunRepository implements RunRepository {
           (status === undefined || r.status === status),
       )
       .slice(0, limit);
+  }
+
+  shapeUse(): Map<string, ShapeUse> {
+    const use = new Map<string, ShapeUse>();
+    const count = (shape: string, own: boolean, r: RunSummary) => {
+      const had = use.get(shape) ?? { runs: 0, open: 0, adapted: 0 };
+      const last = had.lastStartedAt ?? "";
+      use.set(shape, {
+        runs: had.runs + (own ? 1 : 0),
+        open: had.open + (own && r.status === "open" ? 1 : 0),
+        adapted: had.adapted + (own ? 0 : 1),
+        lastStartedAt: r.startedAt > last ? r.startedAt : last,
+      });
+    };
+    for (const r of this.summaries(() => true)) {
+      count(r.shape.id, true, r);
+      if (r.madeFrom && r.madeFrom.id !== r.shape.id) {
+        count(r.madeFrom.id, false, r);
+      }
+    }
+    return use;
   }
 
   has(id: string): boolean {

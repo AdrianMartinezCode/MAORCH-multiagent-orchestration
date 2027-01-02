@@ -372,6 +372,24 @@ describe.each(stores)("%s", (_, open) => {
       ]);
     });
 
+    it("shapeUse counts runs, open ones and adapted ones apart", () => {
+      add(
+        storedRun({
+          id: "adapted",
+          startedAt: at(6),
+          made: "adapted",
+          shape: { id: "s3", version: 1 },
+          madeFrom: { id: "s2", version: 1 },
+        }),
+      );
+
+      expect(Object.fromEntries(repo.shapeUse())).toStrictEqual({
+        s1: { runs: 3, open: 2, adapted: 0, lastStartedAt: at(3) },
+        s2: { runs: 1, open: 0, adapted: 1, lastStartedAt: at(6) },
+        s3: { runs: 1, open: 1, adapted: 0, lastStartedAt: at(6) },
+      });
+    });
+
     it("has tells whether a run is stored", () => {
       expect(repo.has("late")).toBe(true);
       expect(repo.has("nope")).toBe(false);

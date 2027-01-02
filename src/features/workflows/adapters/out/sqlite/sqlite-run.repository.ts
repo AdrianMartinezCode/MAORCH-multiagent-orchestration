@@ -11,6 +11,7 @@ import type {
 } from "../../../domain/model/attempt.ts";
 import type { GraphRevision } from "../../../domain/model/graph-revision.ts";
 import type { RunResult, RunValues } from "../../../domain/model/run.ts";
+import type { ShapeUse } from "../../../domain/model/shape-request.ts";
 import type {
   RunMade,
   RunStatus,
@@ -86,6 +87,23 @@ const COLUMNS = `id, owner_agent, owner_task, shape_id, shape_version, made,
   from_shape, from_version, parent_run, parent_node, parent_execution,
   parent_item, parent_try, status, result, budget_usd, counter, started_at,
   ended_at`;
+
+/**
+ * A run counts for its own shape, and for the one it was adapted from when that
+ * is another.
+ */
+export const USE_OF_SHAPES = `
+  SELECT shape, SUM(own) AS runs, SUM(open) AS open,
+         SUM(1 - own) AS adapted, MAX(started_at) AS last_started_at
+    FROM (
+      SELECT shape_id AS shape, 1 AS own, status = 'open' AS open, started_at
+        FROM workflow_runs
+      UNION ALL
+      SELECT from_shape, 0, 0, started_at
+        FROM workflow_runs
+       WHERE from_shape <> shape_id
+    )
+   GROUP BY shape`;
 
 /** Runs that started at the same time keep the order they were stored in. */
 const OLDEST_FIRST = "ORDER BY started_at, rowid";
@@ -433,6 +451,22 @@ export class SqliteRunRepository implements RunRepository {
     return (
       this.db.prepare("SELECT 1 FROM workflow_runs WHERE id = ?").get(id) !==
       undefined
+    );
+  }
+
+  shapeUse(): Map<string, ShapeUse> {
+    const rows = this.db.prepare(USE_OF_SHAPES).all() as {
+      shape: string;
+      runs: number;
+      open: number;
+      adapted: number;
+      last_started_at: string;
+    }[];
+    return new Map(
+      rows.map(({ shape, runs, open, adapted, last_started_at }) => [
+        shape,
+        { runs, open, adapted, lastStartedAt: last_started_at },
+      ]),
     );
   }
 
