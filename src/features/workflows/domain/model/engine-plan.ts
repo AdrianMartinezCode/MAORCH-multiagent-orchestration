@@ -343,6 +343,10 @@ export class EngineDraft {
         : this.state.graph.edges
             .filter((e) => e.from === node.id && e.to !== OWNER)
             .filter((e) => !person || (attempt.outcome ?? e.on) === e.on)
+            // No person can have meant that a loop is spent.
+            .filter(
+              (e) => reason.kind !== "unclear-answer" || e.on !== "exhausted",
+            )
             .map((e) => e.on);
     const of = this.executionOf(attempt)?.items?.length ?? 0;
     const { ownerReminded: _, approved: __, askedRule, ...rest } = attempt;
