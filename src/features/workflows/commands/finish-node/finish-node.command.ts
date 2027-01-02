@@ -7,5 +7,12 @@ export class FinishNodeCommand {
     readonly by: { readonly agent: AgentId; readonly task: string },
     readonly outcome: string,
     readonly outputs: RunValues = {},
+    /** Which step, when more than one could be meant. */
+    readonly step: {
+      readonly run?: string;
+      readonly node?: string;
+      /** For a `for_each`, which is not built yet. */
+      readonly item?: number;
+    } = {},
   ) {}
 }

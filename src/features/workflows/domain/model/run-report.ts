@@ -35,7 +35,14 @@ export type Report = {
     readonly count: number;
   }[];
   /** Why the run was cut short. */
-  readonly cutShort?: "cap" | "owner" | "budget" | "hours" | "turns" | "errors";
+  readonly cutShort?:
+    | "cap"
+    | "owner"
+    | "budget"
+    | "hours"
+    | "turns"
+    | "unanswered"
+    | "errors";
   readonly dropped: readonly DroppedJoin[];
   readonly costUsd: number;
   readonly tasks: readonly string[];
@@ -49,6 +56,7 @@ const CUT: Cut = { chars: 600, lines: 12 };
 const WHY: Readonly<Record<NonNullable<Report["cutShort"]>, string>> = {
   cap: "it reached the cap on executions",
   owner: "you ended it",
+  unanswered: "you did not act on what waited for you",
   budget: "its budget was used up",
   hours: "its time was over",
   turns: "your conversation had too few turns left",

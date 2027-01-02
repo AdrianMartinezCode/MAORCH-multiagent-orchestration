@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { CoreRunStepGateway } from "../../../src/features/workflows/adapters/out/core/core-run-step.gateway.ts";
 import { AdvanceRunUseCase } from "../../../src/features/workflows/commands/advance-run/advance-run.use-case.ts";
+import { DecideNodeCommand } from "../../../src/features/workflows/commands/decide-node/decide-node.command.ts";
+import { DecideNodeUseCase } from "../../../src/features/workflows/commands/decide-node/decide-node.use-case.ts";
+import { FinishNodeCommand } from "../../../src/features/workflows/commands/finish-node/finish-node.command.ts";
 import { FinishNodeUseCase } from "../../../src/features/workflows/commands/finish-node/finish-node.use-case.ts";
 import { runWorld } from "./support/engine-fakes.ts";
 import {
@@ -48,7 +52,8 @@ function snapshot(value: object): () => void {
 const WRITES = [
   ["runs", ["save", "addAttempt", "changeAttempt"]],
   ["nodeTasks", ["create", "cancel", "taint"]],
-  ["ownerThreads", ["send"]],
+  // `send` goes through `post`.
+  ["ownerThreads", ["post"]],
 ] as const;
 
 /**
@@ -83,7 +88,7 @@ function crashAt(w: World, at: number) {
     },
   };
   const build = () => {
-    w.advance = new AdvanceRunUseCase(
+    const steps = new CoreRunStepGateway(
       w.runs,
       w.shapes,
       w.ownerTasks,
@@ -92,7 +97,9 @@ function crashAt(w: World, at: number) {
       unitOfWork,
       w.clock,
     );
-    w.finishNode = new FinishNodeUseCase(w.runs, w.nodeTasks, unitOfWork);
+    w.advance = new AdvanceRunUseCase(steps, w.runs, w.nodeTasks);
+    w.finishNode = new FinishNodeUseCase(steps, w.runs, w.nodeTasks);
+    w.decide = new DecideNodeUseCase(steps, w.runs);
   };
   build();
   return {
@@ -141,7 +148,110 @@ async function drive(at: number) {
   };
 }
 
+/** A step of the owner, then an agent whose answer the owner has to decide. */
+const owned = {
+  nodes: [
+    step("a", { agent: "$owner" }),
+    step("b", { outcomes: ["done", "no"] }),
+    endStep("done"),
+  ],
+  edges: [edge("a", "b"), edge("b", "done"), edge("b", "$owner", "no")],
+};
+
+/** The owner does what waits for it; `b` answers `no` until decided. */
+async function driveOwned(at: number) {
+  const w = runWorld();
+  await startIn(w, owned);
+  // The owner is at work, so that no reminder depends on where the crash was.
+  w.ownerThreads.states.set("th1", { quiet: false, openSubtasks: false });
+  const engine = crashAt(w, at);
+  const id = run(w).id;
+  let again = true;
+  const owner = { agent: "builder", task: "t1" };
+  for (let i = 0; i < 20 && run(w).status === "open"; i++) {
+    await engine.advance();
+    for (const [task, state] of w.nodeTasks.states) {
+      const attempt = w.runs.attemptOfTask(task);
+      if (state.state !== "working" || !attempt) continue;
+      engine.restarting(() => done(w, attempt.node, "no"));
+    }
+    for (const attempt of w.runs.attempts(id)) {
+      if (attempt.state === "running" && attempt.by?.kind === "message") {
+        engine.restarting(() => {
+          w.finishNode.execute(new FinishNodeCommand(owner, "done"));
+        });
+      }
+      if (attempt.state !== "held") continue;
+      engine.restarting(() => {
+        const decision = again
+          ? ({ kind: "again" } as const)
+          : ({ kind: "take", on: "done" } as const);
+        const answer = w.decide.execute(
+          new DecideNodeCommand(owner, id, attempt.node, decision),
+        );
+        expect(answer).toEqual({ kind: "decided" });
+        again = false;
+      });
+    }
+  }
+  return {
+    crashed: engine.seen.crashed,
+    status: run(w).status,
+    result: run(w).result,
+    tasks: [...w.nodeTasks.states.keys()],
+    attempts: w.runs.attempts(id).map((a) => `${a.node} ${a.state}`),
+    briefs: toOwner(w).filter((m) => m.body.includes("has a step for you"))
+      .length,
+    messages: toOwner(w).length,
+  };
+}
+
 describe("advance-run: crashes and calls at once", () => {
+  it("ends the same with owner steps and decisions", async () => {
+    const whole = {
+      status: "ended",
+      result: "success",
+      tasks: ["task-1", "task-2"],
+      attempts: ["a ended", "b ended", "b ended"],
+      briefs: 1,
+      // The brief, two held steps and the report.
+      messages: 4,
+    };
+    let at = 1;
+    for (; at < 100; at++) {
+      const { crashed, ...end } = await driveOwned(at);
+      expect(end, `crash at write ${at}`).toEqual(whole);
+      if (!crashed) break;
+    }
+    expect(at).toBeGreaterThan(6);
+  });
+
+  it("sends a step of the owner once when two calls run at once", async () => {
+    const w = runWorld();
+    await startIn(w, owned);
+    w.ownerThreads.states.set("th1", { quiet: false, openSubtasks: false });
+    await Promise.all([advance(w), advance(w)]);
+    expect(toOwner(w)).toHaveLength(1);
+  });
+
+  it("decides a held step once when asked twice", async () => {
+    const w = runWorld();
+    await startIn(w, {
+      nodes: [step("a", { retry: 0 }), endStep("done")],
+      edges: [edge("a", "done")],
+    });
+    await advance(w);
+    w.nodeTasks.set("task-1", { state: "failed", error: "boom" });
+    await advance(w);
+    const decide = () =>
+      w.decide.execute(
+        new DecideNodeCommand("human", run(w).id, "a", { kind: "again" }),
+      ).kind;
+    expect([decide(), decide()]).toEqual(["decided", "refused"]);
+    await Promise.all([advance(w), advance(w)]);
+    expect(w.nodeTasks.states.size).toBe(2);
+  });
+
   it("ends the same after a crash at any write", async () => {
     const whole = {
       status: "ended",

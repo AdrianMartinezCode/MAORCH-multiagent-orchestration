@@ -1,9 +1,11 @@
 // In-memory fakes of the engine's ports, and `runWorld()` for its use cases.
 
+import { CoreRunStepGateway } from "../../../../src/features/workflows/adapters/out/core/core-run-step.gateway.ts";
 import { DraftShapeRepository } from "../../../../src/features/workflows/adapters/out/draft/draft-shape.repository.ts";
 import { AdvanceOpenRunsUseCase } from "../../../../src/features/workflows/commands/advance-open-runs/advance-open-runs.use-case.ts";
 import { AdvanceRunUseCase } from "../../../../src/features/workflows/commands/advance-run/advance-run.use-case.ts";
 import { CancelRunUseCase } from "../../../../src/features/workflows/commands/cancel-run/cancel-run.use-case.ts";
+import { DecideNodeUseCase } from "../../../../src/features/workflows/commands/decide-node/decide-node.use-case.ts";
 import { DefineShapeCommand } from "../../../../src/features/workflows/commands/define-shape/define-shape.command.ts";
 import { DefineShapeUseCase } from "../../../../src/features/workflows/commands/define-shape/define-shape.use-case.ts";
 import { FinishNodeUseCase } from "../../../../src/features/workflows/commands/finish-node/finish-node.use-case.ts";
@@ -48,6 +50,7 @@ export class InMemoryOwnerTasks implements OwnerTaskReader {
       leftUsd: 5,
       humanBudget: false,
       tainted: false,
+      turns: 0,
       ...extra,
     } as OwnerTask;
     this.tasks.set(task.id, task);
@@ -131,9 +134,16 @@ export class FakeOwnerThreads implements OwnerThreadGateway {
   readonly words = new Map<string, string>();
 
   send(thread: string, to: string, body: string) {
+    return this.post(thread, to, body).announce;
+  }
+
+  post(thread: string, to: string, body: string) {
     this.sent.push({ thread, to, body });
-    return () => {
-      this.announced.push(thread);
+    return {
+      messageId: `message-${this.sent.length}`,
+      announce: () => {
+        this.announced.push(thread);
+      },
     };
   }
 
@@ -194,7 +204,7 @@ export function runWorld() {
     ids,
     clock,
   );
-  const advance = new AdvanceRunUseCase(
+  const steps = new CoreRunStepGateway(
     runs,
     shapes,
     ownerTasks,
@@ -203,6 +213,7 @@ export function runWorld() {
     unitOfWork,
     clock,
   );
+  const advance = new AdvanceRunUseCase(steps, runs, nodeTasks);
   /** The lines the timer logged. */
   const logged: string[] = [];
   ownerTasks.put();
@@ -246,7 +257,8 @@ export function runWorld() {
       unitOfWork,
       clock,
     ),
-    finishNode: new FinishNodeUseCase(runs, nodeTasks, unitOfWork),
+    finishNode: new FinishNodeUseCase(steps, runs, nodeTasks),
+    decide: new DecideNodeUseCase(steps, runs),
     advance,
     advanceOpen: new AdvanceOpenRunsUseCase(runs, advance, (line) => {
       logged.push(line);

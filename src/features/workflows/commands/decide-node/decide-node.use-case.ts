@@ -1,0 +1,52 @@
+// `decide-node`: what the owner, or the human, decides on a held step, in the
+// transaction and with the counter of `advance-run`. What follows starts with
+// the next step of the engine.
+import { type Decided, decideStep } from "../../domain/model/engine-decide.ts";
+import { EngineDraft } from "../../domain/model/engine-plan.ts";
+import { begin } from "../../domain/model/engine-settle.ts";
+import type { DecideNodePort } from "../../ports/in/decide-node.port.ts";
+import type { RunRepository } from "../../ports/out/run.repository.ts";
+import type { RunStepGateway } from "../../ports/out/run-step.gateway.ts";
+import type { DecideNodeCommand } from "./decide-node.command.ts";
+
+const refused = (problem: string): Decided => ({
+  kind: "refused",
+  problems: [problem],
+});
+
+export class DecideNodeUseCase implements DecideNodePort {
+  constructor(
+    private readonly steps: RunStepGateway,
+    private readonly runs: Pick<RunRepository, "get">,
+  ) {}
+
+  execute(command: DecideNodeCommand): Decided {
+    const { by, runId, node, decision, options } = command;
+    return this.steps.transact((announcements) => {
+      const run = this.runs.get(runId);
+      if (!run) return refused(`There is no run \`${runId}\`.`);
+      if (
+        by !== "human" &&
+        (by.agent !== run.ownerAgent || by.task !== run.ownerTask)
+      ) {
+        return refused(
+          `Only the owner of the run \`${runId}\`, from its task, or the human decides its steps.`,
+        );
+      }
+      const view = this.steps.read(runId);
+      if (!view) return refused(`The run \`${runId}\` is over.`);
+      if (options.item !== undefined) {
+        return refused("Items of a `for_each` are not built yet.");
+      }
+      const draft = new EngineDraft(view, begin);
+      const answer = decideStep(draft, node, decision, {
+        who: by === "human" ? "the human" : "the owner",
+        approved: options.approved === true,
+      });
+      if (answer.kind === "decided") {
+        this.steps.write(view, draft.plan(), announcements);
+      }
+      return answer;
+    });
+  }
+}

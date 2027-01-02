@@ -24,18 +24,21 @@ import { CoreAgentPowerReader } from "./adapters/out/core/core-agent-power.reade
 import { CoreNodeTaskGateway } from "./adapters/out/core/core-node-task.gateway.ts";
 import { CoreOwnerTaskReader } from "./adapters/out/core/core-owner-task.reader.ts";
 import { CoreOwnerThreadGateway } from "./adapters/out/core/core-owner-thread.gateway.ts";
+import { CoreRunStepGateway } from "./adapters/out/core/core-run-step.gateway.ts";
 import { CoreShapePartsReader } from "./adapters/out/core/core-shape-parts.reader.ts";
 import { DraftShapeRepository } from "./adapters/out/draft/draft-shape.repository.ts";
 import { ZodShapeJsonGateway } from "./adapters/out/json/zod-shape-json.gateway.ts";
 import { AdvanceOpenRunsUseCase } from "./commands/advance-open-runs/advance-open-runs.use-case.ts";
 import { AdvanceRunUseCase } from "./commands/advance-run/advance-run.use-case.ts";
 import { CancelRunUseCase } from "./commands/cancel-run/cancel-run.use-case.ts";
+import { DecideNodeUseCase } from "./commands/decide-node/decide-node.use-case.ts";
 import { DefineShapeUseCase } from "./commands/define-shape/define-shape.use-case.ts";
 import { FinishNodeUseCase } from "./commands/finish-node/finish-node.use-case.ts";
 import { StartRunUseCase } from "./commands/start-run/start-run.use-case.ts";
 import type { AdvanceOpenRunsPort } from "./ports/in/advance-open-runs.port.ts";
 import type { AdvanceRunPort } from "./ports/in/advance-run.port.ts";
 import type { CancelRunPort } from "./ports/in/cancel-run.port.ts";
+import type { DecideNodePort } from "./ports/in/decide-node.port.ts";
 import type { FinishNodePort } from "./ports/in/finish-node.port.ts";
 import type { StartRunPort } from "./ports/in/start-run.port.ts";
 import type { RunRepository } from "./ports/out/run.repository.ts";
@@ -46,6 +49,7 @@ export type RunUseCases = {
   start: StartRunPort;
   cancel: CancelRunPort;
   finishNode: FinishNodePort;
+  decideNode: DecideNodePort;
   advance: AdvanceRunPort;
   advanceOpen: AdvanceOpenRunsPort;
 };
@@ -114,7 +118,7 @@ export function runModule(deps: RunModuleDeps): RunUseCases {
     deps.checkThreadQuiet,
     deps.events,
   );
-  const advance = new AdvanceRunUseCase(
+  const steps = new CoreRunStepGateway(
     runs,
     shapes,
     ownerTasks,
@@ -123,8 +127,10 @@ export function runModule(deps: RunModuleDeps): RunUseCases {
     unitOfWork,
     clock,
   );
+  const advance = new AdvanceRunUseCase(steps, runs, nodeTasks);
   return {
-    finishNode: new FinishNodeUseCase(runs, nodeTasks, unitOfWork),
+    finishNode: new FinishNodeUseCase(steps, runs, nodeTasks),
+    decideNode: new DecideNodeUseCase(steps, runs),
     advance,
     advanceOpen: new AdvanceOpenRunsUseCase(runs, advance, (line) =>
       console.error(line),

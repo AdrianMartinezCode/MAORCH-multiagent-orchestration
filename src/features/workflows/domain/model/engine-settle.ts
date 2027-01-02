@@ -9,6 +9,13 @@ import type { Attempt, AttemptKey } from "./attempt.ts";
 import { type BudgetState, budgetShares } from "./budget-shares.ts";
 import { collectTask, effortOf, isAgentStep } from "./engine-agent-step.ts";
 import {
+  KEPT_TURNS,
+  THREAD_TURNS,
+  USED,
+  type UsedUpLimit,
+} from "./engine-limits.ts";
+import { handOutOwnerSteps, isOwnerStep } from "./engine-owner-step.ts";
+import {
   type BeginStep,
   EngineDraft,
   type EngineView,
@@ -17,21 +24,15 @@ import {
   type Plan,
 } from "./engine-plan.ts";
 import { beginUnbuilt } from "./engine-unbuilt-step.ts";
+import { remind } from "./engine-wait.ts";
 import { usedUpMessage } from "./owner-messages.ts";
 import { inputsOf } from "./run-inputs.ts";
 import { type Report, runReport } from "./run-report.ts";
 import { isOver, runResult } from "./run-result.ts";
 
-const begin: BeginStep = (draft, node, key) => {
-  if (isAgentStep(node)) draft.put(fresh(key));
+export const begin: BeginStep = (draft, node, key) => {
+  if (isAgentStep(node) || isOwnerStep(node)) draft.put(fresh(key));
   else beginUnbuilt(draft, node, key);
-};
-
-type UsedUp = "budget" | "hours";
-
-const USED: Readonly<Record<UsedUp, string>> = {
-  budget: "the budget of the run is used up",
-  hours: "the time of the run is over",
 };
 
 /** What the run has spent, promised and still has to hand out. */
@@ -50,9 +51,10 @@ function money(draft: EngineDraft): BudgetState {
     if (task && !Task.isFinal(task.state)) {
       promisedUsd += Math.max(0, (task.budgetUsd ?? 0) - cost);
     }
-    if (attempt.state !== "waiting") continue;
+    // A step of the owner takes no share: its turns are paid by its task.
     const node = draft.node(attempt.node);
-    const budgetUsd = isAgentStep(node) ? node.budgetUsd : undefined;
+    if (attempt.state !== "waiting" || !isAgentStep(node)) continue;
+    const { budgetUsd } = node;
     waiting.push({
       id: keyOf(attempt),
       ...(budgetUsd !== undefined && { budgetUsd }),
@@ -67,7 +69,7 @@ function money(draft: EngineDraft): BudgetState {
   };
 }
 
-function usedUp(draft: EngineDraft): UsedUp | undefined {
+function usedUp(draft: EngineDraft): UsedUpLimit | undefined {
   const { run, now } = draft.view;
   const hours = draft.run.graph.limits?.hours;
   if (hours !== undefined && now - Date.parse(run.startedAt) > hours * 3.6e6) {
@@ -122,7 +124,7 @@ function report(
 }
 
 /** Ends every attempt that has not, and cancels the tasks that go on. */
-function endAttempts(draft: EngineDraft, why: string): void {
+export function endAttempts(draft: EngineDraft, why: string): void {
   const { tasks, owner, now } = draft.view;
   let tainted = false;
   for (const attempt of draft.all()) {
@@ -144,10 +146,15 @@ function endAttempts(draft: EngineDraft, why: string): void {
   if (tainted && !owner?.tainted) draft.send({ kind: "taint-owner" });
 }
 
-function stop(draft: EngineDraft, why: "errors" | UsedUp): void {
-  const text =
-    why === "errors" ? "the engine failed too many times in a row" : USED[why];
-  endAttempts(draft, text);
+const STOPS = {
+  ...USED,
+  errors: "the engine failed too many times in a row",
+  turns: "the turns of the owner's thread are nearly used up",
+  unanswered: "the owner did not act on what waited for it",
+} as const;
+
+function stop(draft: EngineDraft, why: keyof typeof STOPS): void {
+  endAttempts(draft, STOPS[why]);
   draft.close("ended", "stopped");
   draft.tell(report(draft, "stopped", why));
 }
@@ -205,12 +212,23 @@ export function settle(view: EngineView, giveUp = false): Plan {
     if (attempt.state !== "running" || attempt.by?.kind !== "task") continue;
     collectTask(draft, attempt, attempt.by.id);
   }
+  const lastTurns = view.owner.turns >= THREAD_TURNS - KEPT_TURNS;
+  // The report is the one message that still has to reach the owner.
+  if (lastTurns) draft.silence();
+  const over = isOver(draft.run) ? runResult(draft.run) : undefined;
+  if (lastTurns && !over) {
+    stop(draft, "turns");
+    return draft.plan();
+  }
   limits(draft);
+  if (!draft.isClosed && !usedUp(draft)) handOutOwnerSteps(draft);
   const result = runResult(draft.run);
   if (isOver(draft.run) && result) {
     draft.close("ended", result);
     const cap = draft.run.arrivals.length > 0 ? "cap" : undefined;
     draft.tell(report(draft, result, draft.run.stopped ?? cap));
+  } else if (!draft.isClosed && remind(draft) === "give-up") {
+    stop(draft, "unanswered");
   }
   return draft.plan();
 }
@@ -225,6 +243,7 @@ export type Gate =
       readonly decision: "wait" | "ask" | "never";
       readonly reason: string;
       readonly rule?: string;
+      readonly draft?: unknown;
     };
 
 export type HandOut = Plan & {
@@ -263,11 +282,17 @@ export function handOut(
     return draft.plan();
   };
   if (gate.decision === "wait") return waits(gate.reason);
-  if (gate.decision !== "allow") {
+  // An approval that was given holds for the rule that asked for it.
+  const approved =
+    gate.decision === "ask" &&
+    attempt.approved === true &&
+    gate.rule === attempt.askedRule &&
+    gate.draft !== undefined;
+  if (gate.decision !== "allow" && !approved) {
     draft.hold(attempt, {
       kind: gate.decision === "ask" ? "approval" : "refused",
-      rule: gate.rule ?? "unknown",
-      why: gate.reason,
+      rule: ("rule" in gate ? gate.rule : undefined) ?? "unknown",
+      why: "reason" in gate ? gate.reason : "",
     });
     return draft.plan();
   }

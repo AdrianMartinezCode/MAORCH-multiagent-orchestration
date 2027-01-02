@@ -10,7 +10,7 @@ import {
   heldMessage,
 } from "./owner-messages.ts";
 import type { RunResult, WorkflowRun } from "./run.ts";
-import { holdNode } from "./run-hold.ts";
+import { holdNode, releaseNode } from "./run-hold.ts";
 import { missingInputs } from "./run-inputs.ts";
 import { startDue } from "./run-start.ts";
 import type { RunStatus, StoredRun } from "./stored-run.ts";
@@ -21,6 +21,19 @@ export type OwnerSeen = {
   readonly thread: string;
   readonly leftUsd?: number;
   readonly tainted: boolean;
+  /** Committed turns of its thread. */
+  readonly turns: number;
+};
+
+/** What the engine reads of the owner to know whether it is due to act. */
+export type OwnerWait = {
+  /**
+   * Nothing is queued, and it waits for no person, subtask of its own or hold
+   * of another feature. The tasks of its runs' steps do not count.
+   */
+  readonly quiet: boolean;
+  /** Another open run of its task has work that goes on. */
+  readonly othersWork: boolean;
 };
 
 /** A node's task, with what its thread does. */
@@ -52,11 +65,18 @@ export type EngineView = {
   readonly owner: OwnerSeen | null;
   /** By task id, of the attempts that have not ended. */
   readonly tasks: ReadonlyMap<string, TaskSeen>;
+  readonly wait: OwnerWait;
   readonly now: number;
 };
 
 export type Effect =
   | { readonly kind: "tell"; readonly body: string }
+  /** The brief of a step of the owner; its message carries the attempt out. */
+  | {
+      readonly kind: "step";
+      readonly attempt: Attempt;
+      readonly body: string;
+    }
   | {
       readonly kind: "remind";
       readonly thread: string;
@@ -131,6 +151,26 @@ export class EngineDraft {
     this.send({ kind: "tell", body });
   }
 
+  /** Whether this step sends the owner something to act on. */
+  speaks(): boolean {
+    return this.effects.some((e) => e.kind === "tell" || e.kind === "step");
+  }
+
+  /** Takes back what was to be told: a report replaces it. */
+  silence(): void {
+    const kept = this.effects.filter((e) => e.kind !== "tell");
+    this.effects.splice(0, this.effects.length, ...kept);
+  }
+
+  /** The owner acted, so what still waits is reminded of again. */
+  beginAnew(): void {
+    for (const attempt of this.all()) {
+      if (!attempt.ownerReminded) continue;
+      const { ownerReminded: _, ...rest } = attempt;
+      this.put(rest);
+    }
+  }
+
   node(id: string): GraphNode {
     const found = this.state.graph.nodes.find((n) => n.id === id);
     if (!found) throw new Error(`there is no node ${id}`);
@@ -170,6 +210,10 @@ export class EngineDraft {
 
   /** The attempt and its node wait for the owner, who is told at once. */
   hold(attempt: Attempt, reason: HeldReason, task?: string): void {
+    // A step whose task ended while it asked now waits for a decision instead.
+    if (this.executionOf(attempt)?.heldFor === "answer") {
+      this.state = releaseNode(this.state, attempt.node);
+    }
     if (this.executionOf(attempt)?.state === "running") {
       this.state = holdNode(this.state, attempt.node, "owner");
     }
@@ -178,7 +222,14 @@ export class EngineDraft {
     const takeable = this.state.graph.edges
       .filter((e) => e.from === node.id && e.to !== OWNER)
       .map((e) => e.on);
-    this.put({ ...attempt, state: "held", reason: why(reason), told: true });
+    const { ownerReminded: _, approved: __, askedRule, ...rest } = attempt;
+    this.put({
+      ...rest,
+      ...(reason.kind === "approval" && { askedRule: reason.rule }),
+      state: "held",
+      reason: why(reason),
+      told: true,
+    });
     this.tell(
       heldMessage({
         ...this.ref(),
@@ -189,6 +240,10 @@ export class EngineDraft {
         reason,
       }),
     );
+  }
+
+  get isClosed(): boolean {
+    return this.closed !== undefined;
   }
 
   close(status: RunStatus, result?: RunResult): void {

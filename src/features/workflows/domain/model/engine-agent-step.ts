@@ -11,7 +11,7 @@ import {
   type TaskSeen,
 } from "./engine-plan.ts";
 import { type AgentNode, type GraphNode, OWNER } from "./graph.ts";
-import { nodeBrief } from "./node-brief.ts";
+import type { Brief } from "./node-brief.ts";
 import { nodeReminder } from "./node-reminder.ts";
 import { heldMessage } from "./owner-messages.ts";
 import { atCap, countExecutions, returnedExecutions } from "./run.ts";
@@ -55,11 +55,12 @@ function sameAs(view: EngineView, node: AgentNode) {
   return { step, task, outputs: last?.outputs ?? {} };
 }
 
+/** What the brief of a step says, whoever does it. */
 export function briefOf(
   view: EngineView,
   node: AgentNode,
   attempt: Attempt,
-): string {
+): Brief {
   const { state } = view.run;
   const previous = view.attempts.find(
     (a) =>
@@ -69,7 +70,7 @@ export function briefOf(
   )?.error;
   const same = sameAs(view, node);
   const acceptance = acceptanceOf(state, node);
-  return nodeBrief({
+  return {
     workflow: view.workflow,
     step: node.id,
     instructions: instructionsOf(state, node),
@@ -83,7 +84,7 @@ export function briefOf(
     ...(same && { sameAs: same }),
     outcomes: node.outcomes,
     outputs: node.outputs ?? [],
-  });
+  };
 }
 
 /** Why a running attempt has a `reason` that is no question. */
@@ -106,7 +107,12 @@ function answered(draft: EngineDraft, attempt: Attempt): void {
   }
 }
 
-function finished(draft: EngineDraft, attempt: Attempt, task: string): void {
+/** The step of `attempt` returned what is stored on it. */
+export function finished(
+  draft: EngineDraft,
+  attempt: Attempt,
+  task?: string,
+): void {
   const { node, outcome = "", outputs = {} } = attempt;
   answered(draft, attempt);
   draft.move(finishNode(draft.run, node, outcome, outputs));
@@ -183,7 +189,8 @@ function asks(
   if (attempt.reason === question) return;
   const task = draft.view.tasks.get(id);
   if (task) taintBack(draft, task);
-  draft.put({ ...attempt, reason: question, told: true });
+  const { ownerReminded: _, ...rest } = attempt;
+  draft.put({ ...rest, reason: question, told: true });
   draft.tell(
     // The attempt stays `running`: the owner answers, it does not decide.
     questionMessage(draft, attempt, id, question),
@@ -212,10 +219,12 @@ function questionMessage(
  */
 function resumed(draft: EngineDraft, attempt: Attempt): Attempt {
   if (attempt.reason === undefined) return attempt;
-  const { reason: _, ...rest } = attempt;
+  const { reason: _, ownerReminded, ...rest } = attempt;
   const startedAt = new Date(draft.view.now).toISOString();
   const next = { ...rest, startedAt, told: false };
   draft.put(next);
+  // A question that was answered: the owner acted.
+  if (ownerReminded) draft.beginAnew();
   return next;
 }
 

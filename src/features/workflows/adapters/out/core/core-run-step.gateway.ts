@@ -1,0 +1,180 @@
+// How the use cases of a run's steps read the world and write a plan: in one
+// transaction, with everything announced after the commit.
+import type { Clock } from "../../../../../core/shared/clock.ts";
+import type { UnitOfWork } from "../../../../../core/shared/unit-of-work.ts";
+import { RunConflictError } from "../../../domain/errors/run-conflict.error.ts";
+import type {
+  Effect,
+  EngineView,
+  OwnerWait,
+  TaskSeen,
+} from "../../../domain/model/engine-plan.ts";
+import type { HandOut } from "../../../domain/model/engine-settle.ts";
+import { workGoesOn } from "../../../domain/model/engine-wait.ts";
+import { runsHold } from "../../../domain/model/run-tree.ts";
+import type { StoredRun } from "../../../domain/model/stored-run.ts";
+import type {
+  Announce,
+  NodeTaskGateway,
+} from "../../../ports/out/node-task.gateway.ts";
+import type {
+  OwnerTask,
+  OwnerTaskReader,
+} from "../../../ports/out/owner-task.reader.ts";
+import type { OwnerThreadGateway } from "../../../ports/out/owner-thread.gateway.ts";
+import type { RunRepository } from "../../../ports/out/run.repository.ts";
+import type { RunStepGateway } from "../../../ports/out/run-step.gateway.ts";
+import type { ShapeRepository } from "../../../ports/out/shape.repository.ts";
+
+/** Who the core is told canceled a task of the engine's. */
+const ENGINE = "server";
+
+type Runs = Pick<
+  RunRepository,
+  "get" | "save" | "attempts" | "addAttempt" | "changeAttempt" | "ofOwnerTask"
+>;
+
+export class CoreRunStepGateway implements RunStepGateway {
+  constructor(
+    private readonly runs: Runs,
+    private readonly shapes: Pick<ShapeRepository, "get">,
+    private readonly ownerTasks: OwnerTaskReader,
+    private readonly nodeTasks: NodeTaskGateway,
+    private readonly ownerThreads: OwnerThreadGateway,
+    private readonly unitOfWork: UnitOfWork,
+    private readonly clock: Pick<Clock, "now">,
+  ) {}
+
+  /** Runs `work` in one transaction, and announces what it wrote after it. */
+  transact<T>(work: (announcements: Announce[]) => T): T {
+    const announcements: Announce[] = [];
+    const result = this.unitOfWork.run(() => work(announcements));
+    for (const announce of announcements) announce();
+    return result;
+  }
+
+  /** What there is of an open run. */
+  read(runId: string): EngineView | undefined {
+    const run = this.runs.get(runId);
+    if (run?.status !== "open") return;
+    const attempts = this.runs.attempts(runId);
+    const tasks = new Map<string, TaskSeen>();
+    for (const { by, state } of attempts) {
+      if (state === "ended" || by?.kind !== "task") continue;
+      const seen = this.seen(by.id);
+      if (seen) tasks.set(by.id, seen);
+    }
+    const shape = this.shapes.get(run.shape.id, run.shape.version);
+    const owner = this.ownerTasks.find(run.ownerTask);
+    return {
+      run,
+      workflow: shape?.name ?? run.shape.id,
+      attempts,
+      owner,
+      tasks,
+      wait: this.ownerWait(run, owner),
+      now: this.clock.now(),
+    };
+  }
+
+  write(view: EngineView, plan: HandOut, announcements: Announce[]): void {
+    for (const attempt of plan.changed) this.runs.changeAttempt(attempt);
+    for (const attempt of plan.added) this.runs.addAttempt(attempt);
+    if (plan.run && !this.runs.save(plan.run)) {
+      throw new RunConflictError(`The run \`${view.run.id}\` changed.`);
+    }
+    for (const effect of plan.effects) {
+      announcements.push(this.send(view, effect));
+    }
+    if (!plan.create) return;
+    const { attempt, ...task } = plan.create;
+    const { taskId, announce } = this.nodeTasks.create(task);
+    const { reason: _, ...rest } = attempt;
+    this.runs.changeAttempt({
+      ...rest,
+      state: "running",
+      by: { kind: "task", id: taskId },
+      startedAt: new Date(view.now).toISOString(),
+    });
+    announcements.push(announce);
+  }
+
+  private send(view: EngineView, effect: Effect): Announce {
+    const { owner } = view;
+    switch (effect.kind) {
+      case "tell":
+        return owner
+          ? this.ownerThreads.send(owner.thread, owner.agent, effect.body)
+          : () => {};
+      case "step": {
+        if (!owner) return () => {};
+        const { announce, messageId } = this.ownerThreads.post(
+          owner.thread,
+          owner.agent,
+          effect.body,
+        );
+        if (messageId !== undefined) {
+          const by = { kind: "message", id: messageId } as const;
+          this.runs.changeAttempt({ ...effect.attempt, by });
+        }
+        return announce;
+      }
+      case "remind":
+        return this.ownerThreads.send(effect.thread, effect.agent, effect.body);
+      case "cancel":
+        return this.nodeTasks.cancel(effect.taskId, ENGINE, effect.reason);
+      case "taint-owner":
+        return this.nodeTasks.taint(view.run.ownerTask);
+    }
+  }
+
+  /**
+   * Whether the owner is due to act: the tasks of the steps of its runs are
+   * not subtasks it waits for, and what the other runs do is told apart.
+   */
+  private ownerWait(run: StoredRun, owner: OwnerTask | null): OwnerWait {
+    if (!owner) return { quiet: false, othersWork: false };
+    const stepTasks: string[] = [];
+    let othersWork = false;
+    const open = this.runs
+      .ofOwnerTask(run.ownerTask)
+      .filter((r) => r.status === "open");
+    for (const { id } of open) {
+      const attempts = this.runs.attempts(id);
+      const tasks = new Map<string, TaskSeen>();
+      for (const { by, state } of attempts) {
+        if (by?.kind !== "task") continue;
+        stepTasks.push(by.id);
+        if (state !== "running" || id === run.id) continue;
+        const seen = this.seen(by.id);
+        if (seen) tasks.set(by.id, seen);
+      }
+      if (id === run.id) continue;
+      const nodes = this.runs.get(id)?.state.graph.nodes ?? [];
+      othersWork ||= workGoesOn(attempts, tasks, nodes);
+    }
+    const thread = this.ownerThreads.quiet(owner.thread, stepTasks);
+    const quiet =
+      thread.quiet &&
+      !thread.openSubtasks &&
+      !thread.waitsOnHuman &&
+      owner.state !== "input-required" &&
+      this.nodeTasks.state(owner.id)?.heldElsewhere !== true;
+    return { quiet, othersWork };
+  }
+
+  private seen(taskId: string): TaskSeen | undefined {
+    const task = this.nodeTasks.state(taskId);
+    if (!task) return;
+    const thread = this.ownerThreads.quiet(task.thread);
+    const idle = thread.quiet && !thread.openSubtasks;
+    return {
+      ...task,
+      ...thread,
+      ownRuns: runsHold(this.runs.ofOwnerTask(taskId)) !== undefined,
+      lastWords: idle
+        ? this.ownerThreads.lastWords(task.thread, task.agent)
+        : "",
+    };
+  }
+}
