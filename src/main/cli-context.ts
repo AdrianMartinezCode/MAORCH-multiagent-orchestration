@@ -119,6 +119,12 @@ export function openCliContext(
         checkTaskCreation: {
           execute: () => Promise.reject(new Error("the CLI starts no run")),
         },
+        resolveTaskWorkspace: {
+          execute: () => {
+            throw new Error("the CLI starts no run");
+          },
+        },
+        checkAgentFolder: { execute: () => false },
         checkThreadQuiet: tasks.checkThreadQuiet,
         checkThreadEnded: tasks.checkThreadEnded,
         checkApprovalGrant: approvals.checkGrant,

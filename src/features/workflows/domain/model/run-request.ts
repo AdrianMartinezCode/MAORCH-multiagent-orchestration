@@ -90,6 +90,8 @@ export type StartAnswer =
       readonly run: StoredRun;
       /** The task that the start opened for the run, outside a task. */
       readonly task?: string;
+      /** The repo of that task, when the start named one. */
+      readonly workspace?: string;
       /**
        * A start of the server: the first step, which no message carries yet.
        * Whoever words it records the message that does.
@@ -113,6 +115,8 @@ export type StartAnswer =
       readonly title: string;
       /** Of the stored shape that was checked; absent for a drawn graph. */
       readonly version?: number;
+      /** The repo the start named, resolved to its top. */
+      readonly workspace?: string;
       readonly parameters: RunValues;
       /** As JSON, with the chosen agents. */
       readonly graph: Readonly<Record<string, unknown>>;

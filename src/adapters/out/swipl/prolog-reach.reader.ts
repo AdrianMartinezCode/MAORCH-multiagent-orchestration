@@ -45,6 +45,25 @@ export class PrologReachReader implements ReachReader {
     }
   }
 
+  /**
+   * The gate's own clause on a task's folder, asked of a task of the agent for
+   * itself: its other rules on a task are about handing one to another.
+   */
+  mayWorkIn(agent: AgentId, folder: string): boolean {
+    const { rules, agents } = this.opts;
+    try {
+      rules.load();
+      rules.engine.assertFacts(agentFacts(agents()));
+      const goal =
+        "atom_string(A, Id), atom_string(Ws, Folder), " +
+        "\\+ feature_rule(tasks, A, create_task(A, Ws), deny, 'workspace_allowed/2')";
+      return rules.engine.once(goal, { Id: agent, Folder: folder }) !== null;
+    } catch (err) {
+      reportRulesError(err);
+      return false;
+    }
+  }
+
   /** Empty while the rules do not load or the query fails. */
   private pairs(goal: string): Record<AgentId, AgentId[]> {
     const { rules, agents } = this.opts;

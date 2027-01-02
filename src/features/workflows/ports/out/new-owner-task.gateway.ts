@@ -15,14 +15,25 @@ export interface NewOwnerTaskGateway {
   /** The tasks already opened for the conversation, oldest first. */
   openedFrom(thread: string): readonly Task[];
   /**
-   * The task as it would be: asked for by the human, with the agent's own
-   * workspace and budget. `cause` is the message the turn answers.
+   * The repo that a task of the agent would have for `folder`, or for the
+   * agent's default workspace without one; the problem when there is none.
+   */
+  repo(
+    agent: string,
+    folder: string | undefined,
+  ): { readonly repo: string } | { readonly problem: string };
+  /** The gate's answer on a task of the agent that names the repo. */
+  mayWorkIn(agent: string, repo: string): boolean;
+  /**
+   * The task as it would be: asked for by the human, with the agent's budget
+   * and, when given, the repo. `cause` is the message the turn answers.
    */
   toBe(ask: {
     readonly agent: string;
     readonly thread: string;
     readonly cause: string;
     readonly tainted: boolean;
+    readonly workspace?: string;
   }): NewOwnerTask;
   /**
    * Stores it and sends its first message, in the caller's transaction.

@@ -1,7 +1,13 @@
 // A run begun outside a task, on the real stack: the weekly schedule of
 // `eval-lead`, and a person who writes to `ops`.
-import { expect, it } from "vitest";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { expect, it, onTestFinished } from "vitest";
 import { enqueue } from "../../support/messages.ts";
+import { seedTask } from "../../support/seed-task.ts";
+import { edge, endStep, step } from "./support/engine-run.ts";
 import {
   type Finish,
   type ShapeStack,
@@ -176,44 +182,197 @@ it(
   },
 );
 
+/** A graph with one step of `builder`. */
+const oneStep = {
+  name: "change",
+  title: "Change",
+  description: "One change.",
+  when_to_use: "Always.",
+  not_for: "Nothing.",
+  start: "a",
+  nodes: [step("a"), endStep("done")],
+  edges: [edge("a", "done")],
+  limits: { budget_usd: 3 },
+};
+
+/** A git repo with one commit. */
+function repoAt(dir: string): string {
+  mkdirSync(dir, { recursive: true });
+  const git = (...args: string[]) =>
+    execFileSync(
+      "git",
+      ["-c", "user.name=t", "-c", "user.email=t@localhost", ...args],
+      { cwd: dir, stdio: "pipe" },
+    );
+  git("init", "-q");
+  git("commit", "-q", "--allow-empty", "-m", "other");
+  return realpathSync(dir);
+}
+
 it(
-  "waits for an approval without a task, and starts when granted, tainted",
+  "a person names a repo to lead, and builder's step works in it",
   SLOW,
   async () => {
     const answers: string[] = [];
     const told: string[] = [];
+    const folders: string[] = [];
     const h: ShapeStack = await shapeStack({
-      steps: health,
+      steps: { a: { outcome: "done" } },
+      other: async ({ prompt, tool }) => {
+        if (prompt.includes(ENDED)) {
+          told.push(prompt);
+          return "Changed.";
+        }
+        // The first turn of the new task starts nothing more.
+        if (answers.length > 0) return "Noted.";
+        for (const workspace of folders) {
+          answers.push(
+            await tool("workflow", {
+              action: "start",
+              graph: oneStep,
+              workspace,
+            }),
+          );
+        }
+        const id = /Opened the task `(t_\w+)`/.exec(answers.at(-1) ?? "")?.[1];
+        if (id) h.follow(id);
+        return "Ok.";
+      },
+    });
+    const other = repoAt(join(h.root, "data", "other"));
+    const plain = mkdtempSync(join(tmpdir(), "no-repo-"));
+    const outside = mkdtempSync(join(tmpdir(), "not-allowed-"));
+    onTestFinished(() => {
+      rmSync(plain, { recursive: true, force: true });
+      rmSync(outside, { recursive: true, force: true });
+    });
+    // Refused first, so that the last one shows they stored nothing.
+    folders.push(plain, repoAt(outside), other);
+
+    write(h, "human", "lead", "Change this in the other repo.");
+    await h.drive({ done: () => told.length > 0 });
+
+    expect(answers[0]).toContain("is not in a git repository");
+    expect(answers[1]).toContain(
+      "`lead` may not work in `" + realpathSync(outside) + "`",
+    );
+    expect(answers[1]).toContain("workspace_allowed/2");
+    expect(answers[2]).toContain(`Its repo is \`${other}\``);
+    expect(h.sql("SELECT agent, workspace FROM tasks ORDER BY rowid")).toEqual([
+      { agent: "lead", workspace: other },
+      { agent: "builder", workspace: other },
+    ]);
+    expect(h.runs()).toHaveLength(1);
+  },
+);
+
+it("refuses another repo in a task, and takes its own", SLOW, async () => {
+  const answers: string[] = [];
+  const folders: string[] = [];
+  const h: ShapeStack = await shapeStack({
+    steps: { a: { outcome: "done" } },
+    other: async ({ prompt, tool }) => {
+      if (!prompt.includes("Work on it.")) return "Noted.";
+      const nodes = [step("a", { agent: "$owner" }), endStep("done")];
+      for (const workspace of folders) {
+        answers.push(
+          await tool("workflow", {
+            action: "start",
+            graph: { ...oneStep, nodes },
+            workspace,
+          }),
+        );
+      }
+      return "Ok.";
+    },
+  });
+  folders.push(repoAt(join(h.root, "data", "other")), h.root);
+  const task = seedTask(h.store.tasks, {
+    agent: "lead",
+    requestedBy: "human",
+    input: "Work on it.",
+  }).id;
+  h.follow(task);
+  enqueue(h.store, {
+    thread: `task:${task}`,
+    from: "human",
+    to: "lead",
+    kind: "task",
+    body: "Work on it.",
+    hops: 0,
+  });
+
+  await h.drive({ done: () => answers.length === 2 });
+
+  expect(answers[0]).toContain("the repo of a run is that of its task");
+  expect(answers[0]).toContain("create_task");
+  expect(answers[1]).toContain("Started the run");
+  expect(h.runs()).toHaveLength(1);
+});
+
+// A drawn graph of 12 dollars: above the limit that a start needs approval
+// over, which no default shape with a limit of its own reaches.
+const dear = {
+  ...oneStep,
+  nodes: [step("a", { agent: "$owner" }), endStep("done")],
+  limits: { budget_usd: 12 },
+};
+
+it.each([false, true])(
+  "waits for an approval without a task, and starts when granted, tainted (repo: %s)",
+  SLOW,
+  async (named) => {
+    const told: string[] = [];
+    const answers: string[] = [];
+    const repos: string[] = [];
+    let granted = false;
+    const h: ShapeStack = await shapeStack({
+      steps: { a: { outcome: "done" } },
       other: async ({ prompt, tool }) => {
         if (prompt.includes(ENDED)) {
           told.push(prompt);
           return "Done.";
         }
         if (prompt.includes("web hook")) return "Noted.";
-        const answer = await tool("workflow", startHealth(12));
-        answers.push(answer);
-        const id = /Opened the task `(t_\w+)`/.exec(answer)?.[1];
-        if (id) h.follow(id);
+        // Once granted, first the same call for another repo.
+        for (const workspace of granted ? repos : repos.slice(-1)) {
+          const answer = await tool("workflow", {
+            action: "start",
+            graph: dear,
+            ...(named && { workspace }),
+          });
+          answers.push(answer);
+          const id = /Opened the task `(t_\w+)`/.exec(answer)?.[1];
+          if (id) h.follow(id);
+        }
         return "Ok.";
       },
     });
+    const other = repoAt(join(h.root, "data", "other"));
+    repos.push(...(named ? [repoAt(join(h.root, "data", "second"))] : []));
+    repos.push(other);
     const pending = () =>
-      h.sql<{ id: string }>(
-        "SELECT id FROM approvals WHERE status = 'pending'",
+      h.sql<{ id: string; args_json: string }>(
+        "SELECT id, args_json FROM approvals WHERE status = 'pending'",
       );
 
     write(h, "source:github", "ops", "web hook");
-    write(h, "human", "ops", "Run server-health with 12 dollars.");
+    write(h, "human", "ops", "Change it with 12 dollars.");
     await h.drive({ done: () => pending().length > 0 });
     expect(h.tasks()).toEqual([]);
     expect(h.sql("SELECT id FROM workflow_runs")).toEqual([]);
+    expect(pending()[0]?.args_json.includes(other)).toBe(named);
 
+    granted = true;
     await h.post(`/api/approvals/${pending()[0]?.id}`, { approve: true });
     await h.drive({ done: () => told.length > 0 });
 
     const [task] = opened(h);
     expect(task?.tainted).toBe(true);
-    expect(task?.input).toContain("> Run server-health with 12 dollars.");
+    expect(task?.input).toContain("> Change it with 12 dollars.");
+    expect(task?.workspace).toBe(named ? other : undefined);
     expect(opened(h)).toHaveLength(1);
+    // The grant was for one repo: the call for the other one waits again.
+    expect(pending()).toHaveLength(named ? 1 : 0);
   },
 );

@@ -30,6 +30,18 @@ export type Looking = {
   thread: { tainted?: boolean };
 };
 
+/** The project of the shapes and notes of a turn of the agent on `repo`. */
+export function projectOfRepo(
+  ctx: Pick<Looking, "features" | "spec" | "agent">,
+  repo: string,
+): string | null {
+  return (
+    ctx.features.memory.findProject.execute(
+      new FindMemoryProjectQuery(ctx.spec.id, repo, ctx.agent.memoryRoot),
+    )?.key ?? null
+  );
+}
+
 export function requesterOf(ctx: Looking) {
   const task = ctx.tasks.findThreadTask.execute(
     new FindThreadTaskQuery(ctx.trigger.thread),
@@ -38,11 +50,7 @@ export function requesterOf(ctx: Looking) {
     ? ctx.tasks.findTaskChain.execute(new FindTaskChainQuery(task.id)).at(-1)
     : undefined;
   const repo = workspaceOf(task, ctx.spec)?.repo;
-  const project = repo
-    ? (ctx.features.memory.findProject.execute(
-        new FindMemoryProjectQuery(ctx.spec.id, repo, ctx.agent.memoryRoot),
-      )?.key ?? null)
-    : null;
+  const project = repo ? projectOfRepo(ctx, repo) : null;
   return {
     actor: {
       kind: "agent",

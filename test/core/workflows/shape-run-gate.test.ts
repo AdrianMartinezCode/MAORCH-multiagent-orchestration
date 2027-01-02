@@ -82,6 +82,7 @@ it("allows every agent step of every default shape to its owner", {
     checkApprovalGrant: built.approvals.checkGrant,
     store,
     gate,
+    reach: { mayWorkIn: () => false },
   });
   const check = (owner: string, to: string) => {
     const task = seedTask(store.tasks, {
