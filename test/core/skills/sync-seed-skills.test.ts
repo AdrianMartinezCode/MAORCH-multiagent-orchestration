@@ -155,6 +155,54 @@ describe("the seed rule, applied", () => {
     });
     expect(skills.versions(skill.id)).toHaveLength(2);
   });
+
+  it.each([
+    ["another seed text", "A new seed."],
+    ["the original seed text", undefined],
+  ])("drafts %s over a human's edit that was marked", (_, body) => {
+    const { skills, reader, change } = seeded();
+    change({ by: human });
+    reader.seed = { skills: [seedOf("demo", undefined, "Do it better.")] };
+    sync(skills, reader);
+    reader.seed = { skills: [seedOf("demo", undefined, body)] };
+
+    const done = sync(skills, reader);
+
+    expect(done.changes).toEqual([{ name: "demo", step: "draft", version: 3 }]);
+    expect(only(skills).publishedVersion).toBe(2);
+  });
+
+  it("drafts a new seed after a human put the first seed's text back", () => {
+    const { skills, reader, change } = seeded();
+    change({ by: human });
+    reader.seed = { skills: [seedOf("demo", undefined, "Do it better.")] };
+    sync(skills, reader);
+    change({ by: human, basedOn: 2, files: filesOf("demo") });
+    reader.seed = { skills: [seedOf()] };
+    expect(sync(skills, reader).changes).toEqual([
+      { name: "demo", step: "mark", version: 3 },
+    ]);
+    reader.seed = { skills: [seedOf("demo", undefined, "A new seed.")] };
+
+    const done = sync(skills, reader);
+
+    expect(done.changes).toEqual([{ name: "demo", step: "draft", version: 4 }]);
+    expect(only(skills).publishedVersion).toBe(3);
+  });
+
+  it("publishes each new seed over a skill only the seed wrote", () => {
+    const { skills, reader } = seeded();
+    reader.seed = { skills: [seedOf("demo", undefined, "A second seed.")] };
+    sync(skills, reader);
+    reader.seed = { skills: [seedOf("demo", undefined, "A third seed.")] };
+
+    const done = sync(skills, reader);
+
+    expect(done.changes).toEqual([
+      { name: "demo", step: "publish", version: 3 },
+    ]);
+    expect(only(skills).publishedVersion).toBe(3);
+  });
 });
 
 describe("the problems of a seed", () => {

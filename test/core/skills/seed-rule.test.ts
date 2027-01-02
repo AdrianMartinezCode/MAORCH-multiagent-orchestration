@@ -11,14 +11,15 @@ import {
 } from "../../../src/features/skills/domain/model/skill-version.ts";
 
 const by = { kind: "human", id: "owner", task: null } as const;
+const seedAuthor = { kind: "seed", id: "seed", task: null } as const;
 const at = "2027-01-02T00:00:00.000Z";
 
-function content(hash: string): SkillContent {
+function content(hash: string, author: SkillContent["by"] = by): SkillContent {
   return {
     description: "Writes tests",
     files: [{ path: "SKILL.md", text: hash }],
     contentHash: hash,
-    by,
+    by: author,
     why: "because",
     tainted: false,
     at,
@@ -33,7 +34,8 @@ type Stored = {
 
 function seeded(): Stored {
   const input = { id: "s1", name: "vitest", scope: "global", seedHash: "h1" };
-  const { skill, version, decision } = Skill.create(input, content("h1"), true);
+  const first = content("h1", seedAuthor);
+  const { skill, version, decision } = Skill.create(input, first, true);
   return { skill, versions: [version], decisions: decision ? [decision] : [] };
 }
 
@@ -44,7 +46,9 @@ function added(
   seedHash?: string,
 ): Stored {
   const { skill, versions, decisions } = stored;
-  const next = Skill.nextVersion(skill, content(hash), {
+  // A version that moves the seed hash is one the seed wrote.
+  const author = seedHash === undefined ? by : seedAuthor;
+  const next = Skill.nextVersion(skill, content(hash, author), {
     basedOn: skill.latestVersion,
     publish,
     decisions,
@@ -90,6 +94,19 @@ describe("seedStep", () => {
     expect(seedStep(seeded(), "h2")).toBe("publish");
   });
 
+  it.each(["h1", "h3"])(
+    "drafts the seed %s over a human's edit that was marked",
+    (hash) => {
+      const stored = edited();
+      const marked = { ...stored, skill: Skill.seen(stored.skill, "edit") };
+      expect(seedStep(marked, hash)).toBe("draft");
+    },
+  );
+
+  it("publishes a changed seed over versions the seed alone wrote", () => {
+    expect(seedStep(added(seeded(), "h2", true, "h2"), "h3")).toBe("publish");
+  });
+
   it.each<[string, () => Stored]>([
     ["was edited", edited],
     [
@@ -105,7 +122,7 @@ describe("seedStep", () => {
     ],
     [
       "has a draft waiting",
-      () => added(added(seeded(), "edit", false), "h1", true),
+      () => added(added(seeded(), "edit", false), "h1", true, "h1"),
     ],
     [
       "was never published",

@@ -17,7 +17,10 @@ export type SeedStep = "create" | "nothing" | "mark" | "publish" | "draft";
 
 export type StoredSeed = {
   readonly skill: Skill;
-  readonly versions: readonly Pick<SkillVersion, "version" | "contentHash">[];
+  readonly versions: readonly Pick<
+    SkillVersion,
+    "version" | "contentHash" | "by"
+  >[];
   readonly decisions: readonly Pick<SkillDecision, "version">[];
 };
 
@@ -28,10 +31,12 @@ export function seedStep(stored: StoredSeed | null, hash: string): SeedStep {
   if (skill.seedHash === hash) return "nothing";
   const published = versions.find((v) => v.version === skill.publishedVersion);
   if (published?.contentHash === hash) return "mark";
+  // The hashes alone do not tell: `mark` gives `seedHash` to an exported edit.
   const untouched =
     skill.status === "active" &&
     !versions.some((v) => isDraft(v.version, decisions)) &&
     skill.publishedVersion === skill.latestVersion &&
-    published?.contentHash === skill.seedHash;
+    published?.by.kind === "seed" &&
+    published.contentHash === skill.seedHash;
   return untouched ? "publish" : "draft";
 }
