@@ -42,6 +42,10 @@ export class CoreStepQuestionGateway implements StepQuestionGateway {
       : this.askHuman(owner, question);
   }
 
+  askedOf(id: string): "human" | "caller" {
+    return id.startsWith(CALLER) ? "caller" : "human";
+  }
+
   read(ownerTask: string, id: string): QuestionSeen {
     if (!id.startsWith(CALLER)) {
       const found = this.findQuestion.execute(new FindQuestionQuery(id));

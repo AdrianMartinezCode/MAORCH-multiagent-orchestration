@@ -1,5 +1,6 @@
 // In-memory fakes of the engine's ports, and `runWorld()` for its use cases.
 
+import { CoreRunContextReader } from "../../../../src/features/workflows/adapters/out/core/core-run-context.reader.ts";
 import { CoreRunStepGateway } from "../../../../src/features/workflows/adapters/out/core/core-run-step.gateway.ts";
 import { DraftShapeRepository } from "../../../../src/features/workflows/adapters/out/draft/draft-shape.repository.ts";
 import { AdvanceOpenRunsUseCase } from "../../../../src/features/workflows/commands/advance-open-runs/advance-open-runs.use-case.ts";
@@ -28,6 +29,8 @@ import type {
 } from "../../../../src/features/workflows/ports/out/owner-thread.gateway.ts";
 import type { ShapePartsReader } from "../../../../src/features/workflows/ports/out/shape-parts.reader.ts";
 import { CheckShapeUseCase } from "../../../../src/features/workflows/queries/check-shape/check-shape.use-case.ts";
+import { GetRunUseCase } from "../../../../src/features/workflows/queries/get-run/get-run.use-case.ts";
+import { ListRunsUseCase } from "../../../../src/features/workflows/queries/list-runs/list-runs.use-case.ts";
 import { ImmediateUnitOfWork } from "../../fakes/immediate-unit-of-work.ts";
 import { InMemoryRunRepository } from "../../fakes/in-memory-run.repository.ts";
 import { InMemoryShapeRepository } from "../../fakes/in-memory-shape.repository.ts";
@@ -218,6 +221,7 @@ export function runWorld() {
     ids,
   );
   const advance = new AdvanceRunUseCase(steps, runs, nodeTasks);
+  const context = new CoreRunContextReader(shapes, nodeTasks, questions);
   /** The lines the timer logged. */
   const logged: string[] = [];
   ownerTasks.put();
@@ -264,6 +268,8 @@ export function runWorld() {
     ),
     questions,
     ids,
+    listRuns: new ListRunsUseCase(runs, ownerTasks, context),
+    getRun: new GetRunUseCase(runs, ownerTasks, context),
     finishNode: new FinishNodeUseCase(steps, runs, nodeTasks),
     decide: new DecideNodeUseCase(steps, runs),
     advance,

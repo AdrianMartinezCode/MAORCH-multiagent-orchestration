@@ -29,6 +29,7 @@ import { CoreAgentPowerReader } from "./adapters/out/core/core-agent-power.reade
 import { CoreNodeTaskGateway } from "./adapters/out/core/core-node-task.gateway.ts";
 import { CoreOwnerTaskReader } from "./adapters/out/core/core-owner-task.reader.ts";
 import { CoreOwnerThreadGateway } from "./adapters/out/core/core-owner-thread.gateway.ts";
+import { CoreRunContextReader } from "./adapters/out/core/core-run-context.reader.ts";
 import { CoreRunStepGateway } from "./adapters/out/core/core-run-step.gateway.ts";
 import { CoreShapePartsReader } from "./adapters/out/core/core-shape-parts.reader.ts";
 import { CoreStepQuestionGateway } from "./adapters/out/core/core-step-question.gateway.ts";
@@ -46,10 +47,14 @@ import type { AdvanceRunPort } from "./ports/in/advance-run.port.ts";
 import type { CancelRunPort } from "./ports/in/cancel-run.port.ts";
 import type { DecideNodePort } from "./ports/in/decide-node.port.ts";
 import type { FinishNodePort } from "./ports/in/finish-node.port.ts";
+import type { GetRunPort } from "./ports/in/get-run.port.ts";
+import type { ListRunsPort } from "./ports/in/list-runs.port.ts";
 import type { StartRunPort } from "./ports/in/start-run.port.ts";
 import type { RunRepository } from "./ports/out/run.repository.ts";
 import type { ShapeRepository } from "./ports/out/shape.repository.ts";
 import { CheckShapeUseCase } from "./queries/check-shape/check-shape.use-case.ts";
+import { GetRunUseCase } from "./queries/get-run/get-run.use-case.ts";
+import { ListRunsUseCase } from "./queries/list-runs/list-runs.use-case.ts";
 
 export type RunUseCases = {
   start: StartRunPort;
@@ -58,6 +63,8 @@ export type RunUseCases = {
   decideNode: DecideNodePort;
   advance: AdvanceRunPort;
   advanceOpen: AdvanceOpenRunsPort;
+  list: ListRunsPort;
+  get: GetRunPort;
 };
 
 declare module "../types.ts" {
@@ -152,7 +159,10 @@ export function runModule(deps: RunModuleDeps): RunUseCases {
     ids,
   );
   const advance = new AdvanceRunUseCase(steps, runs, nodeTasks);
+  const context = new CoreRunContextReader(shapes, nodeTasks, questions);
   return {
+    list: new ListRunsUseCase(runs, ownerTasks, context),
+    get: new GetRunUseCase(runs, ownerTasks, context),
     finishNode: new FinishNodeUseCase(steps, runs, nodeTasks),
     decideNode: new DecideNodeUseCase(steps, runs),
     advance,

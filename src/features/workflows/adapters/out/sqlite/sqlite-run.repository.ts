@@ -410,7 +410,8 @@ export class SqliteRunRepository implements RunRepository {
     return this.summaries(
       `WHERE ${where} ORDER BY started_at DESC, rowid DESC LIMIT ?`,
       ...named.map(([, v]) => v),
-      filter.limit,
+      // SQLite reads a negative limit as none.
+      filter.limit ?? -1,
     );
   }
 
