@@ -31,10 +31,14 @@ export type TaskChange =
       effort?: Effort;
       /** False when the creator follows the task itself: no notices. */
       notifiesCaller?: boolean;
+      /** The task's thread is tainted from the start. */
+      tainted?: boolean;
       /** Absent for the human and outside callers: they read tasks instead. */
       replyThread?: string;
       cause?: string;
     }
+  /** Marks an existing task's thread as tainted, for good. */
+  | { op: "taint"; taskId: string }
   | {
       op: "update";
       taskId: string;
