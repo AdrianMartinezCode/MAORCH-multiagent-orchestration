@@ -12,7 +12,7 @@ subagents: [test-writer]
 skills: [frontend-design, web-design-guidelines, shared:architecture-fit, shared:follow-conventions, shared:incremental-restructure, shared:architecture-guardrails, shared:test-driven-development, shared:verification-before-completion, vitest, review-fixes, shared:reporting-behaviour]
 accepts_tasks_from: ["*"]
 max_budget_usd: 6
-max_concurrent_tasks: 2
+max_concurrent_tasks: 3
 capabilities: [browser]
 can_message: []
 bash:
