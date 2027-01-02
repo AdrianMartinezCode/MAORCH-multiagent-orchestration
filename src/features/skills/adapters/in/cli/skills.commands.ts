@@ -29,7 +29,7 @@ const skills: CliCommand = {
     "skills export [<name>] --to <dir> [--force]  published global skills as folders",
     "skills sync                            bring the seed skills into the store",
   ].join("\n  "),
-  async run(ctx, rest) {
+  run(ctx, rest) {
     const [sub, ...args] = rest;
     switch (sub) {
       case "list":

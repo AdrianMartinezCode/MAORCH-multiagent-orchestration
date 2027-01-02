@@ -28,7 +28,9 @@ export function decideSkillCommand(
   );
   const data = { skill, version: Number(version) };
   ctx.out(
-    ctx.json ? JSON.stringify(data) : `${kind} ${skill.name} version ${version}`,
+    ctx.json
+      ? JSON.stringify(data)
+      : `${kind} ${skill.name} version ${version}`,
   );
 }
 

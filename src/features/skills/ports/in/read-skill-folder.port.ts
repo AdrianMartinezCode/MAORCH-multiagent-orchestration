@@ -1,6 +1,6 @@
 import type { UseCase } from "../../../../core/shared/use-case.ts";
-import type { ReadSkillFolderQuery } from "../../queries/read-skill-folder/read-skill-folder.query.ts";
 import type { SkillFile } from "../../domain/model/skill-version.ts";
+import type { ReadSkillFolderQuery } from "../../queries/read-skill-folder/read-skill-folder.query.ts";
 
 export type SkillFolderRead = {
   /** Sorted by path. */

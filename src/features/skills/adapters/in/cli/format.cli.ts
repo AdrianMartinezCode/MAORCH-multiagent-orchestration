@@ -3,9 +3,9 @@
 
 import { UsageError } from "../../../../../adapters/in/cli/usage-error.ts";
 import type { CliCommand } from "../../../../adapter-types.ts";
-import { ListSkillsQuery } from "../../../queries/list-skills/list-skills.query.ts";
-import { skillNamed } from "../../../domain/model/skill-named.ts";
 import type { Skill } from "../../../domain/model/skill.ts";
+import { skillNamed } from "../../../domain/model/skill-named.ts";
+import { ListSkillsQuery } from "../../../queries/list-skills/list-skills.query.ts";
 
 export type Ctx = Parameters<CliCommand["run"]>[0];
 

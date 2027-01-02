@@ -282,9 +282,7 @@ describe("cli skills", () => {
     await refused("export", "demo", "--to", to);
     expect(read(join(to, "demo/SKILL.md"))).toBe("edited");
     await ok("export", "demo", "--to", to, "--force");
-    expect(read(join(to, "demo/SKILL.md"))).toBe(
-      skillMd("demo", "Does demo."),
-    );
+    expect(read(join(to, "demo/SKILL.md"))).toBe(skillMd("demo", "Does demo."));
   });
 
   it("exports only published global skills", async () => {

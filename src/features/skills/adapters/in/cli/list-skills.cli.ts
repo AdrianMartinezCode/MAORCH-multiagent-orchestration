@@ -1,5 +1,6 @@
 import { UsageError } from "../../../../../adapters/in/cli/usage-error.ts";
 import type { SkillListing } from "../../../domain/model/skill-detail.ts";
+import type { SkillScope } from "../../../domain/model/skill-scope.ts";
 import { SKILL_TAGS, type SkillTag } from "../../../domain/model/skill-tag.ts";
 import { ListSkillsQuery } from "../../../queries/list-skills/list-skills.query.ts";
 import { answer, args, type Ctx, table, textFlag } from "./format.cli.ts";
@@ -40,15 +41,14 @@ export function listSkillsCommand(ctx: Ctx, rest: string[]): void {
   const skills = list.execute(
     new ListSkillsQuery({
       all,
-      ...(scope !== undefined && { scope: scope as never }),
+      ...(scope !== undefined && { scope: scope as SkillScope }),
       ...(tag !== undefined && { tag }),
       ...(agent !== undefined && { agent }),
       ...(ctx.flags.drafts === true && { drafts: true }),
     }),
   );
   answer(ctx, { skills }, () => {
-    if (skills.length > 0)
-      return table(skills.map((s) => row(s, all)));
+    if (skills.length > 0) return table(skills.map((s) => row(s, all)));
     return list.execute(new ListSkillsQuery({ all: true })).length === 0
       ? [
           "no skills yet; `pnpm cli skills sync` fills the store from the seed folders",
