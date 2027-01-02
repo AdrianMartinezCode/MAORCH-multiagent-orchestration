@@ -7,6 +7,7 @@ import { Task } from "../../../../core/task/domain/model/task.ts";
 import { ShapeRefusedError } from "../../domain/errors/shape-refused.error.ts";
 import { UnreadableShapeError } from "../../domain/errors/unreadable-shape.error.ts";
 import { USED } from "../../domain/model/engine-limits.ts";
+import { money } from "../../domain/model/engine-money.ts";
 import { EngineDraft } from "../../domain/model/engine-plan.ts";
 import {
   budgetChange,
@@ -20,7 +21,12 @@ import {
 import { begin, collect } from "../../domain/model/engine-settle.ts";
 import type { Graph } from "../../domain/model/graph.ts";
 import type { GraphProblem } from "../../domain/model/graph-check-problem.ts";
-import { togetherUsd } from "../../domain/model/run-money.ts";
+import {
+  freeUsd,
+  type RunMoney,
+  shortAbove,
+  togetherUsd,
+} from "../../domain/model/run-money.ts";
 import {
   agentTargets,
   chooseAgents,
@@ -353,6 +359,9 @@ export class ReviseRunUseCase implements ReviseRunPort {
       ...prepared.problems,
       ...("problems" in result ? result.problems : []),
       ...budget.problems,
+      ...(budget.addedUsd > 0 && budget.usd !== undefined
+        ? this.nestedMoneyProblems(run, budget.usd)
+        : []),
       ...("run" in result
         ? executionProblems(draft.run, result.run, run.parent !== undefined)
         : []),
@@ -408,6 +417,41 @@ export class ReviseRunUseCase implements ReviseRunPort {
     );
   }
 
+  /** What an open run has spent and what its open steps may still spend. */
+  private moneyOf(run: StoredRun): RunMoney | undefined {
+    const view = this.steps.read(run.id);
+    if (!view) return;
+    const { spentUsd, promisedUsd } = money(new EngineDraft(view, begin));
+    const { id, budgetUsd } = run;
+    return { id, budgetUsd, spentUsd, promisedUsd };
+  }
+
+  /**
+   * Why a nested run cannot have `usd`: what it may still spend then has to
+   * be money that no run above has spent or promised to another step.
+   */
+  private nestedMoneyProblems(
+    run: StoredRun,
+    usd: number,
+  ): readonly GraphProblem[] {
+    const chain: RunMoney[] = [];
+    for (let below = run; below.parent; ) {
+      const above = this.runs.get(below.parent.runId);
+      if (!above) break;
+      const held = this.moneyOf(above);
+      if (held) {
+        const rest = (below.budgetUsd ?? 0) - this.spentUsd(below.id);
+        const promisedUsd = held.promisedUsd - Math.max(0, rest);
+        chain.push({ ...held, promisedUsd });
+      }
+      below = above;
+    }
+    const short = shortAbove(Math.max(0, usd - this.spentUsd(run.id)), chain);
+    if (!short) return [];
+    const problem = `The run \`${short.id}\` above has $${short.usd.toFixed(2)} too little to spare for this: raise its budget by $${short.usd.toFixed(2)} first.`;
+    return [{ at: "budget", problem }];
+  }
+
   /** Why a budget of `usd` needs an approval, as at the start. */
   private money(
     run: StoredRun,
@@ -446,7 +490,8 @@ export class ReviseRunUseCase implements ReviseRunPort {
 
   /**
    * The nested runs below the revised one: what waited for a limit asks again,
-   * and those that ran out of money get what was added above them.
+   * and those that ran out of money get what was added above them, as far as
+   * the run above each has it free.
    */
   private below(run: StoredRun, addedUsd: number): void {
     const all = this.runs
@@ -457,12 +502,21 @@ export class ReviseRunUseCase implements ReviseRunPort {
       all.some((r) => r.parent?.runId === id && ranOut(r.id));
     const give = (parent: string, usd: number) => {
       const out = all.filter((r) => r.parent?.runId === parent && ranOut(r.id));
+      const above = out.length > 0 ? this.runs.get(parent) : null;
+      const held = above && this.moneyOf(above);
+      if (!held) return;
+      let free = freeUsd(held);
       for (const { id } of out) {
         const child = this.runs.get(id);
         if (child?.budgetUsd === undefined) continue;
-        const share = usd / out.length;
-        give(id, share);
+        const cost = this.spentUsd(id);
+        // What it spent past its budget is counted already, so it adds nothing.
+        const past = Math.max(0, cost - child.budgetUsd);
+        const share = Math.min(usd / out.length, free + past);
+        if (share <= 0) continue;
+        free -= Math.max(0, share - past);
         this.runs.save({ ...child, budgetUsd: child.budgetUsd + share });
+        give(id, share);
       }
     };
     if (addedUsd > 0) give(run.id, addedUsd);
