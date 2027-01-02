@@ -187,10 +187,10 @@ function specFacts(specs: AgentSpec[]): Fact[] {
       { name: "own_tool", args: [s.id, t.name] },
       ...(t.risky ? [{ name: "risky_tool", args: [s.id, t.name] }] : []),
     ]),
-    ...(s.workflows ?? []).map((w) => ({
-      name: "own_workflow",
-      args: [s.id, w.name],
-    })),
+    // A name without a folder gives access to none.
+    ...(s.workflows ?? [])
+      .filter((w) => w.dir)
+      .map((w) => ({ name: "own_workflow", args: [s.id, w.name] })),
     ...(s.workflows ?? [])
       .filter((w) => w.kind === "adaptive")
       .map((w) => ({ name: "adaptive_workflow", args: [s.id, w.name] })),

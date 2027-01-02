@@ -40,6 +40,7 @@ export function workflowModule({
   const shapeRuns = store.shapeRuns ?? {
     shapes: () => [],
     shape: () => null,
+    names: () => [],
   };
   return {
     annotateTasks: new AnnotateTasksUseCase(findRunSteps, places),

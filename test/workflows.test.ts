@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { FsAgentFolderReader as Agent } from "../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import { loadTeams } from "../src/adapters/out/definitions/teams.ts";
+import { agentFacts } from "../src/adapters/out/swipl/facts.ts";
 import {
   loadWorkflow,
   readWorkflowFile,
@@ -324,9 +325,33 @@ describe("attaching", () => {
   });
 
   it("fails only the agent whose workflow is broken", () => {
-    agent("c", "workflows: [missing]\n");
+    wf("workflows", "bad");
+    put("workflows/bad/WORKFLOW.md", "---\nname: bad\n---\nNo description.\n");
+    agent("c", "workflows: [bad]\n");
     expect(() => spec("c")).toThrow(AgentConfigError);
     expect(() => spec("a")).not.toThrow();
+  });
+
+  it("loads an agent that names a shape without a folder, and gives it no folder", () => {
+    agent("c", "workflows: [quick-change]\n");
+    team("t", "a", ["b"], "workflows: [y, verify-shape]\n");
+    expect(spec("c").workflows).toStrictEqual([
+      {
+        name: "quick-change",
+        description: "",
+        owner: "agent",
+        inPrompt: true,
+      },
+    ]);
+    expect(spec("c").workflowContext).toBeUndefined();
+    expect(spec("b").workflows?.find((w) => w.name === "verify-shape")).toEqual({
+      name: "verify-shape",
+      description: "",
+      owner: "team",
+      inPrompt: false,
+    });
+    const facts = agentFacts([spec("c")]).map((f) => f.name);
+    expect(facts).not.toContain("own_workflow");
   });
 
   it("rejects a bad name in agent.md and team.md", () => {
@@ -519,7 +544,8 @@ describe("cli workflows", () => {
   };
 
   it("--json lists owner, attached-by and errors", async () => {
-    agent("a", "workflows: [mine, ghost]\n");
+    // `quick-change` is a default shape: no folder, and no warning.
+    agent("a", "workflows: [mine, ghost, quick-change]\n");
     agent("b");
     team("t", "b", [], "workflows: [shared-one]\n");
     wf("workflows", "shared-one");
@@ -595,7 +621,8 @@ describe("cli workflows", () => {
       expect.objectContaining({
         name: "adaptive-change",
         owner: "shared",
-        attachedBy: ["team:dev"],
+        // No team names it since the switch; its folder stays until 7f.
+        attachedBy: [],
       }),
       expect.objectContaining({
         name: "bug-hunt",

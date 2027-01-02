@@ -12,6 +12,7 @@ import { runRoutes } from "./adapters/in/http/run.routes.ts";
 import { shapeRoutes } from "./adapters/in/http/shape.routes.ts";
 import { startRunTimer } from "./adapters/in/server/run-timer.ts";
 import { syncDefaultsAtStart } from "./adapters/in/server/sync-defaults.ts";
+import { FsDefaultShapeReader } from "./adapters/out/fs/fs-default-shape.reader.ts";
 import { startPluginShapeSync } from "./adapters/in/server/sync-plugins.ts";
 import { FINISH_NODE_TOOL } from "./adapters/in/turn/finish-node.tool.ts";
 import { WORKFLOW_TOOL } from "./adapters/in/turn/workflow.tool.ts";
@@ -45,7 +46,9 @@ export const workflows = defineFeature({
     shapes: new SqliteShapeRepository(db),
     workflowRuns: new SqliteRunRepository(db),
     taskPlaces: new SqliteTaskPlaceReader(db),
-    shapeRuns: new SqliteShapeRunsReader(db),
+    shapeRuns: new SqliteShapeRunsReader(db, () =>
+      new FsDefaultShapeReader().all().map((file) => file.name),
+    ),
   }),
   tools: [...WORKFLOWS_TOOLS, WORKFLOW_TOOL, FINISH_NODE_TOOL],
   // A task is not over while it has an open run.

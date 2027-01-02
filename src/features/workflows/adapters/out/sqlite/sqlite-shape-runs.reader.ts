@@ -117,7 +117,18 @@ function stateOf({ status, result, state }: RunRow): Task["state"] {
 }
 
 export class SqliteShapeRunsReader implements ShapeRunsReader {
-  constructor(private readonly db: Database.Database) {}
+  constructor(
+    private readonly db: Database.Database,
+    /** Shapes that ship with the server, which a store not yet synced lacks. */
+    private readonly shipped: () => readonly string[] = () => [],
+  ) {}
+
+  names(): readonly string[] {
+    const stored = this.db
+      .prepare("SELECT name FROM workflow_shapes WHERE status != 'archived'")
+      .all() as { name: string }[];
+    return [...stored.map((s) => s.name), ...this.shipped()];
+  }
 
   shapes(): readonly ShapeSummary[] {
     return this.summaries(null);

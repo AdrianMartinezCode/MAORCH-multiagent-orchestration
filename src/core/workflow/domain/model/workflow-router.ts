@@ -51,7 +51,8 @@ export function renderRouter(wf: Workflow, address: string): string {
 
 /** The `## Workflows` block for an agent's system message; empty without any in the prompt. */
 export function workflowBlock(defs: WorkflowDef[]): string | undefined {
-  const listed = defs.filter((d) => d.inPrompt);
+  // A name without a folder has nothing to read here.
+  const listed = defs.filter((d) => d.inPrompt && d.dir);
   if (listed.length === 0) return undefined;
   return [
     "## Workflows",

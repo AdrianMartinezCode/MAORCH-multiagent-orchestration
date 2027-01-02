@@ -214,7 +214,7 @@ function compact(v: PlanView): string {
 export function runPlanTool(action: PlanAction, ctx: PlanToolContext): string {
   const { spec, features } = ctx;
   const def = spec.workflows?.find((w) => w.name === action.workflow);
-  if (!def) return `error: no workflow '${action.workflow}'`;
+  if (!def?.dir) return `error: no workflow '${action.workflow}'`;
   const { taskId, workflow, settings, view } = features.plans.get.execute(
     new GetPlanQuery(def.dir, ctx.thread, spec.id, action.taskId),
   );

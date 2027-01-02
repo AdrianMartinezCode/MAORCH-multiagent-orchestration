@@ -131,8 +131,11 @@ export type SkillDef = {
 export type WorkflowDef = {
   name: string;
   description: string;
-  /** Absolute folder of the workflow. */
-  dir: string;
+  /**
+   * Absolute folder of the workflow. Absent for a name that has none: a shape's,
+   * recommended to the agent, with no description and no file to read.
+   */
+  dir?: string;
   owner: "agent" | "team" | "shared";
   /** Listed in the agent's prompt (its own, or its team's for the lead). */
   inPrompt: boolean;
