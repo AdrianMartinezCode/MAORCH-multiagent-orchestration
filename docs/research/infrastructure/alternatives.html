@@ -35,7 +35,7 @@ code{font-size:.9em;overflow-wrap:anywhere}
 @media(max-width:860px){.hero,.opt,.two{grid-template-columns:minmax(0,1fr)}.nums{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){table{font-size:15px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em}.stack tr.pick td{padding-left:8em}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;font-weight:400}.stack tr{border-bottom:1px solid var(--line)}}
 </style>
-<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0;for(let p=c.previousElementSibling;p;p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head><body>
 
 <header class="band sea"><div class="in"><div class="hero">
@@ -312,12 +312,12 @@ if(d.box){const[x,y,w,h,l]=d.box;s+=`<rect x="${x}" y="${y}" width="${w}" height
 for(const[x1,y1,x2,y2,l,dy=0,hot,vert]of d.e){const c=hot?'hot':'ink',mx=(x1+x2)/2,my=(y1+y2)/2;
 s+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="var(--${c})" stroke-width="${hot?3:1.6}" marker-end="url(#${k+c})" style="--m:1"/>`;
 s+=vert?`<text x="${mx+10}" y="${my+4}" font-size="13" fill="var(--${c})">${l}</text>`:`<text x="${mx}" y="${my+(dy||-7)}" font-size="13" text-anchor="middle" fill="var(--${c})">${l}</text>`}
-for(const[c,r,l,sub,f='']of d.n){const x=X[c],y=Y[r],h=ht[f]||H,st=f[0]=='s',hot=f.includes('h'),fill=st?'var(--brown)':hot?'var(--hot)':'var(--bg)',tx=st||hot?'var(--bg)':'var(--ink)',b=hot?'var(--hot)':st?'var(--brown)':'var(--ink)';
-if(f[0]=='n')s+=`<rect x="${x+8}" y="${y-7}" width="${W}" height="${h}" fill="var(--bg)" stroke="${b}" stroke-width="1.5"/>`;
-const cy=y+h/2;s+=`<rect x="${x}" y="${y}" width="${W}" height="${h}" fill="${fill}" stroke="${b}" stroke-width="1.5"/><text x="${x+W/2}" y="${cy+(sub?-3:6)}" font-size="17" font-weight="800" text-anchor="middle" fill="${tx}">${l}${f[0]=='n'?' × N':''}</text>${sub?`<text x="${x+W/2}" y="${cy+17}" font-size="13" text-anchor="middle" fill="${tx}">${sub}</text>`:''}`}
+for(const[c,r,l,sub,f='']of d.n){const x=X[c],y=Y[r],h=ht[f]||H,st=f[0]==='s',hot=f.includes('h'),fill=st?'var(--brown)':hot?'var(--hot)':'var(--bg)',tx=st||hot?'var(--bg)':'var(--ink)',b=hot?'var(--hot)':st?'var(--brown)':'var(--ink)';
+if(f[0]==='n')s+=`<rect x="${x+8}" y="${y-7}" width="${W}" height="${h}" fill="var(--bg)" stroke="${b}" stroke-width="1.5"/>`;
+const cy=y+h/2;s+=`<rect x="${x}" y="${y}" width="${W}" height="${h}" fill="${fill}" stroke="${b}" stroke-width="1.5"/><text x="${x+W/2}" y="${cy+(sub?-3:6)}" font-size="17" font-weight="800" text-anchor="middle" fill="${tx}">${l}${f[0]==='n'?' × N':''}</text>${sub?`<text x="${x+W/2}" y="${cy+17}" font-size="13" text-anchor="middle" fill="${tx}">${sub}</text>`:''}`}
 return s+'</svg>'};
 for(const e of document.querySelectorAll('[data-d]'))e.innerHTML=draw(e.dataset.d);
-const lanes=(id,rows)=>document.getElementById(id).innerHTML=rows.map((r,i)=>`<div class="lane"><span>Runner ${i+1}</span><div class="track">${r.map(([n,a,b])=>`<i class="${n==1?'long':n==3?'wait':''}" style="left:${a/13*100}%;width:${(b-a)/13*100}%">${n}</i>`).join('')}</div></div>`).join('')+'<div class="lane"><span></span><span style="display:flex;justify-content:space-between"><span>0</span><span>13 minutes</span></span></div>';
+const lanes=(id,rows)=>document.getElementById(id).innerHTML=rows.map((r,i)=>`<div class="lane"><span>Runner ${i+1}</span><div class="track">${r.map(([n,a,b])=>`<i class="${n===1?'long':n===3?'wait':''}" style="left:${a/13*100}%;width:${(b-a)/13*100}%">${n}</i>`).join('')}</div></div>`).join('')+'<div class="lane"><span></span><span style="display:flex;justify-content:space-between"><span>0</span><span>13 minutes</span></span></div>';
 lanes('k',[[[1,0,11],[3,11,12],[5,12,13]],[[2,0,1],[4,1,3],[6,3,4]]]);
 lanes('p',[[[1,0,11]],[[2,0,1],[3,1,2],[4,2,4],[5,4,5],[6,5,6]]]);
 }</script></body></html>
