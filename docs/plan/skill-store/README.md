@@ -91,7 +91,7 @@ In this order; the slices and what collides with other work are in [epics.md](ep
 | S1 | The store: versions, checks, seed from today's folders, CLI, read routes | | Being built |
 | S2 | Core agents load from the store; versions fixed per task, recorded per turn | S1; slices 2d and 2f after the two roots of E12 | Spec done, 2a built |
 | S4 | Changes: agentbus tools, `skill-editor`, approvals | S2 | |
-| S5a | Skills tab, read only | S1, the navigation agreed with the workflow page | |
+| S5a | Skills tab, read only | S1 | Place agreed with the workflow page: the tab right after Agents, and its scope filter reused when it is on main |
 | S5b | Edit, publish, roll back and archive on the page | S4, S5a | |
 | S3 | Move the skills to `skills/`, give them tags, remove the copies, refuse writes around the store | S2, the folder move of E12 | |
 | S7 | Plugin skills in the store, read only | S2 | |
