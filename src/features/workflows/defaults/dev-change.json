@@ -6,6 +6,7 @@
     "when_to_use": "A code change that needs a spec and an approval before it is built: take a change from request to a reviewed branch.",
     "not_for": "A small clear fix (use quick-change). A change with an approved spec or clear acceptance criteria that must be checked until it passes (use verify-change). A question that changes no code.",
     "start": "spec",
+    "limits": { "budget_usd": 10 },
     "parameters": [
       {
         "name": "request",

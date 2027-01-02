@@ -1,5 +1,6 @@
 import type { FeatureAction } from "../../../features/types.ts";
 import { FindAgentQuery } from "../../agent/queries/find-agent/find-agent.query.ts";
+import { ResolveAddressQuery } from "../../agent/queries/resolve-address/resolve-address.query.ts";
 import {
   actionLabel,
   auditEntry,
@@ -87,16 +88,16 @@ export class CheckTaskCreationUseCase implements CheckTaskCreationPort {
   ) {}
 
   async execute(query: CheckTaskCreationQuery): Promise<TaskCreationCheck> {
-    const { agent, to, input, workspace } = query;
+    const { agent, to, input } = query;
     const spec = this.agents.find.execute(new FindAgentQuery(agent));
     if (!spec) return refused(`unknown agent '${agent}'`);
     const tasks = query.opens
       ? withOpened(this.tasks, query.opens)
       : this.tasks;
-    const chain = new FindTaskChainQuery(query.taskId);
-    if (tasks.findTaskChain.execute(chain).length === 0) {
-      return refused(`no task ${query.taskId}`);
-    }
+    const [parent] = tasks.findTaskChain.execute(
+      new FindTaskChainQuery(query.taskId),
+    );
+    if (!parent) return refused(`no task ${query.taskId}`);
     const thread = Task.threadOf(query.taskId);
     // The message the agent's turns in this thread answer.
     const latest = this.threads
@@ -111,6 +112,7 @@ export class CheckTaskCreationUseCase implements CheckTaskCreationPort {
     };
     let prepared: ReturnType<typeof prepareTask>;
     try {
+      const workspace = query.workspace ?? this.inherited(parent, to);
       const asked = { kind: "create_task", agent: to, input };
       prepared = prepareTask(
         {
@@ -152,5 +154,18 @@ export class CheckTaskCreationUseCase implements CheckTaskCreationPort {
       return { decision: "ask", ...answer, passes, task };
     }
     return { decision: "allow", ...answer, task };
+  }
+
+  /**
+   * The repo that the parent task names, for an agent that works in repos other
+   * than its own; any other agent stays in its own.
+   */
+  private inherited(parent: Task, to: string): string | undefined {
+    if (!parent.workspace) return undefined;
+    const address = this.agents.resolveAddress.execute(
+      new ResolveAddressQuery(to),
+    );
+    const spec = this.agents.find.execute(new FindAgentQuery(address.agent));
+    return spec?.workspaces?.length ? parent.workspace : undefined;
   }
 }
