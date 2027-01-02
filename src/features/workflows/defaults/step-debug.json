@@ -1,0 +1,39 @@
+{
+  "shape": {
+    "name": "step-debug",
+    "title": "Find a bug's cause and fix it",
+    "description": "One step: the debugger finds the root cause of a bug and fixes it on its own branch with a test that reproduces it. Use it instead of a build step, not with one. Costs a lot.",
+    "when_to_use": "A bug or a failing check whose cause is not known. To nest in a graph, or to copy the node from.",
+    "not_for": "A new feature, or a fix whose cause is already known (use step-build).",
+    "start": "debug",
+    "parameters": [
+      { "name": "symptom", "type": "text", "description": "The error, the failing test or the steps that show the bug.", "required": true },
+      { "name": "earlier", "type": "text", "description": "Earlier results it needs: a branch, a map, findings or answers.", "required": false, "default": "none" },
+      { "name": "acceptance", "type": "text", "description": "What must hold for the step to be done.", "required": false, "default": "" }
+    ],
+    "nodes": [
+      {
+        "id": "debug",
+        "kind": "agent",
+        "agent": "debugger",
+        "instructions": { "$file": "step-debug/debug.md" },
+        "acceptance": "{{acceptance}}",
+        "outcomes": ["fixed"],
+        "outputs": [
+          { "name": "cause", "type": "text" },
+          { "name": "branch", "type": "text" },
+          { "name": "test", "type": "text" }
+        ],
+        "retry": 1,
+        "tags": ["writes"]
+      },
+      { "id": "done", "kind": "end", "name": "done", "result": "success",
+        "outputs": [
+          { "name": "cause", "node": "debug", "output": "cause" },
+          { "name": "branch", "node": "debug", "output": "branch" },
+          { "name": "test", "node": "debug", "output": "test" }
+        ] }
+    ],
+    "edges": [{ "from": "debug", "to": "done", "on": "fixed" }]
+  }
+}

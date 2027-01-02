@@ -1,0 +1,32 @@
+{
+  "shape": {
+    "name": "step-scout",
+    "title": "Map the code a change touches",
+    "description": "One step: the scout answers one question about where and how a change lands, with entry points, flow and files to read. Costs little.",
+    "when_to_use": "The change is in code the team has not mapped, or touches more than one area. To put in front of a graph, or to copy the node from.",
+    "not_for": "Code you already know. A question about an outside library or standard (use step-research).",
+    "start": "scout",
+    "parameters": [
+      {
+        "name": "question",
+        "type": "text",
+        "description": "One precise question about where and how the change lands.",
+        "required": true
+      }
+    ],
+    "nodes": [
+      {
+        "id": "scout",
+        "kind": "agent",
+        "agent": "scout",
+        "instructions": { "$file": "step-scout/scout.md" },
+        "outcomes": ["mapped"],
+        "outputs": [{ "name": "map", "type": "text" }],
+        "retry": 1
+      },
+      { "id": "done", "kind": "end", "name": "done", "result": "success",
+        "outputs": [{ "name": "map", "node": "scout", "output": "map" }] }
+    ],
+    "edges": [{ "from": "scout", "to": "done", "on": "mapped" }]
+  }
+}

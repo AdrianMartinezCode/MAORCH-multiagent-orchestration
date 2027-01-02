@@ -1,0 +1,40 @@
+{
+  "shape": {
+    "name": "step-spec",
+    "title": "Write the spec of a change",
+    "description": "One step: the architect writes the spec. Your caller approves it before anything is built: put a human step after it, as dev-change does. Costs a medium amount.",
+    "when_to_use": "There is a design choice, a schema, API or data change, or more than a few files. To nest in a graph before a build, or to copy the node from.",
+    "not_for": "A small clear fix (use step-build). The whole way from request to branch (use dev-change).",
+    "start": "spec",
+    "parameters": [
+      { "name": "request", "type": "text", "description": "The change to make, in full.", "required": true },
+      {
+        "name": "findings",
+        "type": "text",
+        "description": "The scout's map or research about it, if any.",
+        "required": false,
+        "default": "none"
+      }
+    ],
+    "nodes": [
+      {
+        "id": "spec",
+        "kind": "agent",
+        "agent": "architect",
+        "instructions": { "$file": "step-spec/spec.md" },
+        "outcomes": ["written"],
+        "outputs": [
+          { "name": "spec", "type": "text" },
+          { "name": "summary", "type": "text" }
+        ],
+        "retry": 1
+      },
+      { "id": "done", "kind": "end", "name": "done", "result": "success",
+        "outputs": [
+          { "name": "spec", "node": "spec", "output": "spec" },
+          { "name": "summary", "node": "spec", "output": "summary" }
+        ] }
+    ],
+    "edges": [{ "from": "spec", "to": "done", "on": "written" }]
+  }
+}

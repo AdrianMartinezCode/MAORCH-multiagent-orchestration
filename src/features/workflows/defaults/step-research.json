@@ -1,0 +1,28 @@
+{
+  "shape": {
+    "name": "step-research",
+    "title": "Answer a question about the outside world",
+    "description": "One step: the researcher answers one question about an outside library, API or standard, with sources. Costs a medium amount.",
+    "when_to_use": "A change depends on an outside library, API or standard that nobody on the team has checked. To put in front of a graph, or to copy the node from.",
+    "not_for": "A question about this repo's code (use step-scout).",
+    "start": "research",
+    "parameters": [
+      { "name": "question", "type": "text", "description": "The one question.", "required": true },
+      { "name": "why", "type": "text", "description": "Why it matters for the change.", "required": true }
+    ],
+    "nodes": [
+      {
+        "id": "research",
+        "kind": "agent",
+        "agent": "researcher",
+        "instructions": { "$file": "step-research/research.md" },
+        "outcomes": ["answered"],
+        "outputs": [{ "name": "report", "type": "text" }],
+        "retry": 1
+      },
+      { "id": "done", "kind": "end", "name": "done", "result": "success",
+        "outputs": [{ "name": "report", "node": "research", "output": "report" }] }
+    ],
+    "edges": [{ "from": "research", "to": "done", "on": "answered" }]
+  }
+}

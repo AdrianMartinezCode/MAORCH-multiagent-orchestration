@@ -1,0 +1,39 @@
+{
+  "shape": {
+    "name": "step-build",
+    "title": "Build a change with tests first",
+    "description": "One step: the builder writes tests first, then the change, on its own branch. Costs a lot.",
+    "when_to_use": "The task changes code: an approved spec, or a clear request that needs no spec. To nest in a graph, or to copy the node from.",
+    "not_for": "A question or an audit that changes no code. A bug or failing check whose cause is not known (use step-debug).",
+    "start": "build",
+    "parameters": [
+      { "name": "request", "type": "text", "description": "The approved spec, or the request itself, in full.", "required": true },
+      { "name": "earlier", "type": "text", "description": "Earlier results it needs: a branch, a map, findings or answers.", "required": false, "default": "none" },
+      { "name": "acceptance", "type": "text", "description": "What must hold for the step to be done.", "required": false, "default": "" }
+    ],
+    "nodes": [
+      {
+        "id": "build",
+        "kind": "agent",
+        "agent": "builder",
+        "instructions": { "$file": "step-build/build.md" },
+        "acceptance": "{{acceptance}}",
+        "outcomes": ["built"],
+        "outputs": [
+          { "name": "branch", "type": "text" },
+          { "name": "done", "type": "text" },
+          { "name": "evidence", "type": "text" }
+        ],
+        "retry": 1,
+        "tags": ["writes"]
+      },
+      { "id": "done", "kind": "end", "name": "done", "result": "success",
+        "outputs": [
+          { "name": "branch", "node": "build", "output": "branch" },
+          { "name": "done", "node": "build", "output": "done" },
+          { "name": "evidence", "node": "build", "output": "evidence" }
+        ] }
+    ],
+    "edges": [{ "from": "build", "to": "done", "on": "built" }]
+  }
+}
