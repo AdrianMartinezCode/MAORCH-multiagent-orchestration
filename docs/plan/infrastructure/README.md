@@ -39,7 +39,7 @@ The orchestrator is the outside Claude session that runs this plan. It works on 
 | E3 | Turn steps as ports, [`e3-turn-steps.md`](e3-turn-steps.md) | The port for claim, renew, records, finish and release, its contract tests, SQLite first, the engine on it | W7 | Waits for W7 | Yes | No | E4, once slice 3a is merged |
 | E4 | Thin slice, [`e4-thin-slice.md`](e4-thin-slice.md) | The same port on Postgres with NATS and on ExtendDB with ElasticMQ, with injected failures; the guard against real AWS; not wired to `serve` | E2, slice 3a | Waits | No (new adapters only) | No | The rest of E3 |
 | E5 | The other ports, [`e5-other-ports.md`](e5-other-ports.md) | The remaining transactions become asynchronous ports; `UnitOfWork` goes | E3, E4 | Not started | Yes | No | |
-| E6 | Open stack, `e6-open-stack.md` | Postgres for all data, NATS events, Garage files, one file per stack | E4, E5 | Not started | Yes (store) | No | E12 |
+| E6 | Open stack, [`e6-open-stack.md`](e6-open-stack.md) | Postgres for all data, NATS events, Garage files, one file per stack | E4, E5 | Not started | Yes (store) | No | E12 |
 | E7 | API and workers, `e7-api-and-workers.md` | Several processes on one machine; the one-process assumptions go | E6 | Not started | Yes | No | E9 |
 | E8 | Container per task, `e8-task-containers.md` | Docker adapter, snapshots, a waiting task frees its slot, several machines | E7 | Not started | Yes | No | E9 |
 | E9 | AWS stack, `e9-aws-stack.md` | DynamoDB for all data, read copies, ElasticMQ; emulators only | E5, E6 | Not started | Yes (store) | No | E7, E8 |

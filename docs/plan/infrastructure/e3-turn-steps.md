@@ -257,3 +257,4 @@ Also:
 - The number of changes per turn (from E2).
 - Lease time and renewal interval. Start with 60 s renewed every 20 s; E4 and E7 revisit them.
 - The order with the channels work.
+- [E5](e5-other-ports.md#what-e3-and-e4-must-answer) needs three answers from here, best settled in slices 3a and 3b: where the plain change types live so that a port outside the engine can import them, how the synchronous and asynchronous shapes of a repository are kept apart, and whether the SQLite write of the changes can run inside another transaction.
