@@ -29,6 +29,8 @@ import type { ListTaskEventsOfTypePort } from "../core/task/ports/in/list-task-e
 import type { ListTasksPort } from "../core/task/ports/in/list-tasks.port.ts";
 import type { RecordTaskEventPort } from "../core/task/ports/in/record-task-event.port.ts";
 import type { WaitForTaskPort } from "../core/task/ports/in/wait-for-task.port.ts";
+import type { TaskRepository } from "../core/task/ports/out/task.repository.ts";
+import { ListOpenedTasksUseCase } from "../core/task/queries/list-opened-tasks/list-opened-tasks.use-case.ts";
 import type { WorkflowRepository } from "../core/workflow/ports/out/workflow.repository.ts";
 import { installFeatures } from "../features/adapter-registry.ts";
 import { WorkflowsInvestigationRunGateway } from "../features/evals/adapters/out/workflows/workflows-investigation-run.gateway.ts";
@@ -77,7 +79,7 @@ export type FeatureUseCasesDeps = EntityDeps & {
   workflows: WorkflowRepository;
   /** The features' repositories and what their units of work open on. */
   store: ConstructorParameters<typeof SqliteUnitOfWork>[0] &
-    FeatureRepositories;
+    FeatureRepositories & { tasks: Pick<TaskRepository, "openedFrom"> };
   clock: Clock;
   ids: IdGenerator;
   events?: EventPublisher | undefined;
@@ -220,6 +222,8 @@ export function featureUseCases(deps: FeatureUseCasesDeps): FeatureUseCases {
     listAgents: agents.list,
     listTeams: agents.listTeams,
     findTaskChain: deps.findTaskChain,
+    findMessage: deps.findMessage,
+    listOpenedTasks: new ListOpenedTasksUseCase(store.tasks),
     listTaskEventsOfType: deps.listTaskEventsOfType,
     applyTaskChanges: deps.applyTaskChanges,
     announceEndedThreads: deps.announceEndedThreads,

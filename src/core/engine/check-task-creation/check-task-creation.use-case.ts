@@ -38,6 +38,40 @@ const refused = (reason: string): TaskCreationCheck => ({
 });
 
 /**
+ * The task reads as they will be once `opens` is stored: a top task that the
+ * human asked for, with nothing under it yet.
+ */
+function withOpened(
+  tasks: TaskCheckContext["tasks"],
+  opens: Task,
+): TaskCheckContext["tasks"] {
+  return {
+    ...tasks,
+    findTaskChain: {
+      execute: (q) =>
+        q.id === opens.id ? [opens] : tasks.findTaskChain.execute(q),
+    },
+    findThreadTask: {
+      execute: (q) =>
+        q.thread === opens.thread ? opens : tasks.findThreadTask.execute(q),
+    },
+    findDelegationFacts: {
+      execute: (q) => {
+        const facts = tasks.findDelegationFacts.execute(q);
+        if (q.thread !== opens.thread) return facts;
+        const left = opens.budgetUsd;
+        return {
+          ...facts,
+          depth: 1,
+          chainAgents: [opens.agent, opens.requestedBy],
+          ...(left !== undefined && { budgetLeft: left }),
+        };
+      },
+    },
+  };
+}
+
+/**
  * The answer an in-turn `create_task` of the agent would get, for server code:
  * the same checks and gate facts, its thread's included, and it is audited.
  * Nothing is created; what was created before is counted from the store.
@@ -56,8 +90,11 @@ export class CheckTaskCreationUseCase implements CheckTaskCreationPort {
     const { agent, to, input, workspace } = query;
     const spec = this.agents.find.execute(new FindAgentQuery(agent));
     if (!spec) return refused(`unknown agent '${agent}'`);
+    const tasks = query.opens
+      ? withOpened(this.tasks, query.opens)
+      : this.tasks;
     const chain = new FindTaskChainQuery(query.taskId);
-    if (this.tasks.findTaskChain.execute(chain).length === 0) {
+    if (tasks.findTaskChain.execute(chain).length === 0) {
       return refused(`no task ${query.taskId}`);
     }
     const thread = Task.threadOf(query.taskId);
@@ -69,7 +106,7 @@ export class CheckTaskCreationUseCase implements CheckTaskCreationPort {
       spec,
       trigger: { thread },
       agents: this.agents,
-      tasks: this.tasks,
+      tasks,
       taskOps: [],
     };
     let prepared: ReturnType<typeof prepareTask>;
@@ -89,13 +126,14 @@ export class CheckTaskCreationUseCase implements CheckTaskCreationPort {
     if ("error" in prepared) return refused(prepared.error);
     const { action, team } = prepared;
     const facts = taskGateFacts(action, ctx);
+    const context = this.getThreadContext.execute(
+      new GetThreadContextQuery({ thread, hops: latest?.hops ?? 0 }),
+    );
     const result = await this.policy.decide({
       agent,
       action,
       spec,
-      thread: this.getThreadContext.execute(
-        new GetThreadContextQuery({ thread, hops: latest?.hops ?? 0 }),
-      ),
+      thread: query.opens?.tainted ? { ...context, tainted: true } : context,
       ...(facts && { task: facts }),
       ...(team && { team }),
     });

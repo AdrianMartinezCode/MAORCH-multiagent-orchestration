@@ -2,6 +2,7 @@
 // caller may not see does not exist for it.
 
 import type { ChainContext } from "../../../../../core/engine/tool-call/interceptor.ts";
+import { ListOpenedTasksQuery } from "../../../../../core/task/queries/list-opened-tasks/list-opened-tasks.query.ts";
 import { RunNotFoundError } from "../../../domain/errors/run-not-found.error.ts";
 import {
   runLine,
@@ -37,10 +38,37 @@ function onePart(
   return `${text}\nPart ${part} of ${parts.length}.${note}${next}`;
 }
 
+/** The tasks opened for this conversation for its agent, newest first. */
+const openedHere = (ctx: ChainContext): string[] =>
+  ctx.features.runs.opened
+    .execute(new ListOpenedTasksQuery(ctx.trigger.thread))
+    .filter((t) => t.agent === ctx.spec.id)
+    .map((t) => t.id)
+    .reverse();
+
+const runsOf = (ctx: ChainContext, task: string) =>
+  ctx.features.runs.list.execute(
+    new ListRunsQuery(ctx.spec.id, { task }, SHOWN, task),
+  );
+
+/**
+ * Who looks, and from which task: a thread that is no task looks from the task
+ * that was opened for it and holds `run`.
+ */
+function lookingAt(ctx: ChainContext, run: unknown) {
+  const { actor, task } = requesterOf(ctx);
+  const from =
+    task ??
+    openedHere(ctx).find((id) =>
+      runsOf(ctx, id).runs.some((entry) => entry.id === run),
+    );
+  return { actor, task: from };
+}
+
 /** What one step returned. */
 function step(values: Values, ctx: ChainContext): string {
   const { run, node, item, execution, part = 1 } = values;
-  const { actor, task } = requesterOf(ctx);
+  const { actor, task } = lookingAt(ctx, run);
   const parts = ctx.features.runs.readStep.execute(
     new ReadStepQuery(run as string, actor.agent, task, {
       ...(node !== undefined && { node }),
@@ -59,7 +87,7 @@ function step(values: Values, ctx: ChainContext): string {
 /** The graph that the run follows now, as the JSON that `revise` takes. */
 function presentGraph(values: Values, ctx: ChainContext): string {
   const { run, part = 1 } = values;
-  const { actor, task } = requesterOf(ctx);
+  const { actor, task } = lookingAt(ctx, run);
   const { revisions } = ctx.features.runs.get.execute(
     new GetRunQuery(run as string, actor.agent, task),
   );
@@ -108,9 +136,9 @@ export const STATUS: Verb = {
   run(values, ctx) {
     const { run, node, graph } = values;
     if (node !== undefined) return step(values, ctx);
-    const { actor, task } = requesterOf(ctx);
+    const { actor, task } = lookingAt(ctx, run);
     const viewer: Viewer = { agent: actor.agent, ...(task && { task }) };
-    const { get, list } = ctx.features.runs;
+    const { get } = ctx.features.runs;
     if (run !== undefined) {
       const look = (id: string) =>
         get.execute(new GetRunQuery(id, actor.agent, task));
@@ -127,14 +155,20 @@ export const STATUS: Verb = {
         throw e;
       }
     }
-    const found = task
-      ? list.execute(new ListRunsQuery(actor.agent, { task }, SHOWN, task))
-      : { runs: [], more: 0 };
-    if (found.runs.length === 0) return "This task has no runs.";
+    // Without a run, `task` is that of the thread, if it is one.
+    const own = requesterOf(ctx).task;
+    const pages = (own ? [own] : openedHere(ctx)).map((id) => runsOf(ctx, id));
+    const runs = pages.flatMap((page) => page.runs);
+    const more =
+      pages.reduce((sum, page) => sum + page.more, 0) +
+      Math.max(0, runs.length - SHOWN);
+    if (runs.length === 0) return "This task has no runs.";
     return [
-      "Runs of this task, newest first:",
-      ...found.runs.map((entry) => runLine(entry, viewer, true)),
-      ...(found.more > 0 ? [`and ${found.more} more.`] : []),
+      own
+        ? "Runs of this task, newest first:"
+        : "Runs started from this conversation, newest first:",
+      ...runs.slice(0, SHOWN).map((entry) => runLine(entry, viewer, !!own)),
+      ...(more > 0 ? [`and ${more} more.`] : []),
     ].join("\n");
   },
 };

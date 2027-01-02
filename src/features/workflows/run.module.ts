@@ -7,6 +7,7 @@ import type { ListTeamsPort } from "../../core/agent/ports/in/list-teams.port.ts
 import type { CheckApprovalGrantPort } from "../../core/approval/ports/in/check-approval-grant.port.ts";
 import type { CheckTaskCreationPort } from "../../core/engine/check-task-creation/check-task-creation.port.ts";
 import type { AnnounceEndedThreadsPort } from "../../core/message/ports/in/announce-ended-threads.port.ts";
+import type { FindMessagePort } from "../../core/message/ports/in/find-message.port.ts";
 import type { GetThreadContextPort } from "../../core/message/ports/in/get-thread-context.port.ts";
 import type { SendMessagePort } from "../../core/message/ports/in/send-message.port.ts";
 import type { ThreadReader } from "../../core/message/ports/out/thread.reader.ts";
@@ -22,11 +23,13 @@ import type { CheckThreadEndedPort } from "../../core/task/ports/in/check-thread
 import type { CheckThreadQuietPort } from "../../core/task/ports/in/check-thread-quiet.port.ts";
 import type { FindQuietQuestionPort } from "../../core/task/ports/in/find-quiet-question.port.ts";
 import type { FindTaskChainPort } from "../../core/task/ports/in/find-task-chain.port.ts";
+import type { ListOpenedTasksPort } from "../../core/task/ports/in/list-opened-tasks.port.ts";
 import type { ListTaskEventsOfTypePort } from "../../core/task/ports/in/list-task-events-of-type.port.ts";
 import type { WithdrawTaskQuestionPort } from "../../core/task/ports/in/withdraw-task-question.port.ts";
 import type { TaskHoldReader } from "../../core/task/ports/out/task-hold.reader.ts";
 import type { TurnReader } from "../../core/turn/ports/out/turn.reader.ts";
 import { CoreAgentPowerReader } from "./adapters/out/core/core-agent-power.reader.ts";
+import { CoreNewOwnerTaskGateway } from "./adapters/out/core/core-new-owner-task.gateway.ts";
 import { CoreNodeTaskGateway } from "./adapters/out/core/core-node-task.gateway.ts";
 import { CoreOwnerTaskReader } from "./adapters/out/core/core-owner-task.reader.ts";
 import { CoreOwnerThreadGateway } from "./adapters/out/core/core-owner-thread.gateway.ts";
@@ -55,6 +58,7 @@ import type { GetRunPort } from "./ports/in/get-run.port.ts";
 import type { ListRunsPort } from "./ports/in/list-runs.port.ts";
 import type { ReadStepPort } from "./ports/in/read-step.port.ts";
 import type { ReviseRunPort } from "./ports/in/revise-run.port.ts";
+import type { StartConversationRunPort } from "./ports/in/start-conversation-run.port.ts";
 import type { StartRunPort } from "./ports/in/start-run.port.ts";
 import type { StartServerRunPort } from "./ports/in/start-server-run.port.ts";
 import type { RunRepository } from "./ports/out/run.repository.ts";
@@ -65,7 +69,9 @@ import { ListRunsUseCase } from "./queries/list-runs/list-runs.use-case.ts";
 import { ReadStepUseCase } from "./queries/read-step/read-step.use-case.ts";
 
 export type RunUseCases = {
-  start: StartRunPort & StartServerRunPort;
+  start: StartRunPort & StartServerRunPort & StartConversationRunPort;
+  /** The tasks opened for a conversation, whose runs it may look at. */
+  opened: ListOpenedTasksPort;
   cancel: CancelRunPort;
   finishNode: FinishNodePort;
   decideNode: DecideNodePort;
@@ -90,6 +96,8 @@ export type RunModuleDeps = {
   listAgents: ListAgentsPort;
   listTeams: ListTeamsPort;
   findTaskChain: FindTaskChainPort;
+  findMessage: FindMessagePort;
+  listOpenedTasks: ListOpenedTasksPort;
   listTaskEventsOfType: ListTaskEventsOfTypePort;
   checkTaskCreation: CheckTaskCreationPort;
   applyTaskChanges: ApplyTaskChangesPort;
@@ -220,7 +228,17 @@ export function runModule(deps: RunModuleDeps): RunUseCases {
       ids,
       clock,
       deps.approvalLimitUsd,
+      new CoreNewOwnerTaskGateway(
+        deps.findMessage,
+        deps.listOpenedTasks,
+        deps.findAgent,
+        deps.applyTaskChanges,
+        ids,
+        clock,
+        deps.events,
+      ),
     ),
+    opened: deps.listOpenedTasks,
     cancel: new CancelRunUseCase(
       runs,
       ownerTasks,

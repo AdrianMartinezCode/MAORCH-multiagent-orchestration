@@ -3,12 +3,15 @@
 
 import type { ChainContext } from "../../../../../core/engine/tool-call/interceptor.ts";
 import { Task } from "../../../../../core/task/domain/model/task.ts";
-import { StartRunCommand } from "../../../commands/start-run/start-run.command.ts";
+import {
+  ConversationStartRunCommand,
+  StartRunCommand,
+} from "../../../commands/start-run/start-run.command.ts";
 import type {
   RunSource,
   StartAnswer,
 } from "../../../domain/model/run-request.ts";
-import { drawn, lines, textsInFull, writerOf } from "./actor.args.ts";
+import { drawn, lines, requesterOf, textsInFull } from "./actor.args.ts";
 import { GET } from "./get.args.ts";
 import type { Checked, Values, Verb } from "./verb.args.ts";
 
@@ -25,23 +28,43 @@ function start(
   ctx: ChainContext,
   { approved = false, dryRun = false },
 ): Promise<StartAnswer> {
-  const { actor, task } = writerOf(ctx, "start");
-  return ctx.features.runs.start.execute(
-    new StartRunCommand(
-      { agent: actor.agent, task: task as string, project: actor.project },
-      sourceOf(values),
-      values.parameters as StartRunCommand["parameters"],
-      values.budget_usd,
-      values.agents as StartRunCommand["agents"],
-      approved,
-      dryRun,
-    ),
-  );
+  const { actor, task, tainted } = requesterOf(ctx);
+  const { agent, project } = actor;
+  const asked = [
+    sourceOf(values),
+    values.parameters as StartRunCommand["parameters"],
+    values.budget_usd,
+    values.agents as StartRunCommand["agents"],
+    approved,
+    dryRun,
+  ] as const;
+  const { start } = ctx.features.runs;
+  // Outside a task, the start opens one for the run.
+  return task
+    ? start.execute(new StartRunCommand({ agent, task, project }, ...asked))
+    : start.execute(
+        new ConversationStartRunCommand(
+          { agent, project },
+          ctx.trigger,
+          tainted,
+          ...asked,
+        ),
+      );
 }
+
+const openedBefore = ({
+  task,
+  run,
+}: Extract<StartAnswer, { kind: "opened-before" }>): string =>
+  `Not started: this message already opened the task \`${task}\`${run ? ` for the run \`${run}\`` : ""}, and one message opens one task. Its result is told here. Tell the person, then end your turn.`;
+
+const inNewTask = (task: string, run: string): string =>
+  `Opened the task \`${task}\` and started the run \`${run}\` in it. You go on with it in that task, not here, and its result is told in this conversation when it ends. Tell the person now that it has started, then end your turn.`;
 
 /** Why this turn starts nothing any more: it has ended its task. */
 function ended(ctx: ChainContext): string | undefined {
-  const { task } = writerOf(ctx, "start");
+  const { task } = requesterOf(ctx);
+  if (!task) return undefined;
   const last = ctx.taskOps.findLast(
     (o) => o.op === "update" && o.taskId === task,
   );
@@ -131,6 +154,9 @@ export const START: Verb = {
     if (over) return { error: over };
     const answer = await start(values, ctx, { dryRun: true });
     if (answer.kind === "refused") return { error: lines(answer.problems) };
+    if (answer.kind === "opened-before") {
+      return { error: openedBefore(answer) };
+    }
     return answer.kind === "approval"
       ? approvalOf(values, answer)
       : { reach: "ephemeral" };
@@ -141,9 +167,12 @@ export const START: Verb = {
       approved: reach === "approval",
     });
     if (answer.kind === "refused") return lines(answer.problems);
+    if (answer.kind === "opened-before") return openedBefore(answer);
     if (answer.kind !== "started") {
       return "Not started: since it was checked it needs an approval. Call `start` again with the same arguments.";
     }
-    return `Started the run \`${answer.run.id}\`. ${WAIT}`;
+    return answer.task
+      ? inNewTask(answer.task, answer.run.id)
+      : `Started the run \`${answer.run.id}\`. ${WAIT}`;
   },
 };
