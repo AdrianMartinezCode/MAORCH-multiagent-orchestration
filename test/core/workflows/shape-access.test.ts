@@ -85,8 +85,39 @@ describe("approvalReason", () => {
     ["none for the agent's own", persistent(), builder, true, yes],
     ["one for another agent's", others, builder, true, no],
     ["one for a plugin's", plugins, builder, true, no],
-  ])("gives %s", (_name, shape, actor, powers, result) => {
-    expect(approvalReason(shape, actor, powers)).toEqual(result);
+  ])("gives %s", (_name, shape, actor, specialPowers, result) => {
+    const request = { actor, specialPowers, nested: [] };
+    expect(approvalReason(shape, request)).toEqual(result);
+  });
+
+  const helper = persistent({
+    id: "s2",
+    name: "helper",
+    origin: { kind: "agent", id: "reviewer" },
+  });
+  const ask = (
+    nested: readonly Shape[],
+    actor = builder,
+    specialPowers = true,
+  ) => approvalReason(persistent(), { actor, specialPowers, nested });
+
+  it("names a nested shape that another agent made", () => {
+    const reason = ask([helper]);
+    expect(reason).toMatch(/helper/);
+    expect(reason).toMatch(/s2/);
+  });
+
+  it("gives none when every nested shape may be started", () => {
+    expect(ask([persistent(), maorchs, humans])).toBe(yes);
+  });
+
+  it("names a nested shape given twice once", () => {
+    expect(ask([helper, helper])?.match(/helper/g)).toHaveLength(1);
+  });
+
+  it("gives none for nested shapes to a human or without powers", () => {
+    expect(ask([helper], human)).toBe(yes);
+    expect(ask([helper], builder, false)).toBe(yes);
   });
 });
 
