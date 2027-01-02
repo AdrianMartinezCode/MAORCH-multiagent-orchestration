@@ -34,6 +34,17 @@ export const TOOL_SPECS: ToolSpec[] = [
  * the feature tools offered to it (ADR 0128), and its code tools (ADR 0082).
  */
 export function agentToolSpecs(spec: AgentSpec): ToolSpec[] {
+  // A tool that a server option hands out is no agent's by itself: only a turn
+  // of a server that names the agent lists it.
+  return specsOf(spec).filter((t) => !registry.tools.get(t.name)?.optIn);
+}
+
+/** `agentToolSpecs` and the opt-in tools the agent could be given. */
+export function possibleToolSpecs(spec: AgentSpec): ToolSpec[] {
+  return specsOf(spec);
+}
+
+function specsOf(spec: AgentSpec): ToolSpec[] {
   // An agent that answers in text only: offered no tool, a model cannot turn
   // its answer into a call to a tool that does not exist.
   if (isToolless(spec)) return [];
@@ -57,7 +68,7 @@ export function turnToolSpecs(
   offers: ToolOfferReader,
 ): ToolSpec[] {
   const turn = { agent: spec.id, thread };
-  return agentToolSpecs(spec).filter((t) => offers.isOffered(t.name, turn));
+  return possibleToolSpecs(spec).filter((t) => offers.isOffered(t.name, turn));
 }
 
 /** Why a call to a name that is no tool of this turn is refused. */

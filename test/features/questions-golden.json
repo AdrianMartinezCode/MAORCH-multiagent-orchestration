@@ -1363,8 +1363,7 @@
     "send_message",
     "set_plan",
     "update_plan",
-    "update_task",
-    "workflow"
+    "update_task"
   ],
   "native.askHuman": [
     {
