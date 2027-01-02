@@ -172,6 +172,7 @@ describe("registry", () => {
       FEATURES.flatMap((f) => (f.migrations ?? []).map(() => f.id)).sort(),
     );
     expect(adapterRegistry.stores.map((s) => s.feature)).toEqual([
+      "workflows",
       "plans",
       "memory",
       "feedback",
