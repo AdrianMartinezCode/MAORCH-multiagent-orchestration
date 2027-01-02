@@ -30569,7 +30569,16 @@
             "feedback": null,
             "judgedAt": "<time>"
           }
-        ]
+        ],
+        "judging": {
+          "week": null,
+          "items": 0,
+          "done": 0,
+          "failed": 0,
+          "finished": false,
+          "capped": false,
+          "nextAt": "<time>"
+        }
       }
     },
     {

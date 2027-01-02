@@ -5,7 +5,7 @@
 // again (ADR 0183). A call's judge cost and new judge tasks are capped.
 import { isEvalCaller } from "../../../../core/shared/caller.ts";
 import { neverJudged } from "./eval-item.ts";
-import type { RealJudgeRow } from "./eval-result.ts";
+import type { EvalResult, RealJudgeRow } from "./eval-result.ts";
 import { weekOf } from "./iso-week.ts";
 import {
   JUDGE_BUDGET_USD,
@@ -65,14 +65,21 @@ function judgeable(
   );
 }
 
-/** The task and rubric pairs to judge. Rated tasks all, unrated ones up to `perTarget` per target and week. */
+/**
+ * The task and rubric pairs to judge. Rated tasks all, unrated ones up to
+ * `perTarget` per target and week. `until` leaves out the tasks created at or
+ * after it.
+ */
 export function pickSample(
   tasks: SampleTask[],
-  opts: { since: string; perTarget?: number },
+  opts: { since: string; until?: string; perTarget?: number },
 ): { taskId: string; rubric: string }[] {
   const perTarget = opts.perTarget ?? PER_TARGET;
   const eligible = tasks.filter(
-    (t) => t.createdAt >= opts.since && judgeable(t),
+    (t) =>
+      t.createdAt >= opts.since &&
+      (opts.until === undefined || t.createdAt < opts.until) &&
+      judgeable(t),
   );
   const picked = eligible.filter((t) => t.rated);
   const buckets = new Map<string, SampleTask[]>();
@@ -107,13 +114,14 @@ export type ItemPick = { task: SampleCandidate; rubric: string; dim: string };
 /**
  * The pairs `pickSample` takes from the candidates created since `since`.
  * `profiles` holds the eval profile of each agent that has one, `labellers` the
- * agents that label judged items.
+ * agents that label judged items. With `until`, only those created before it.
  */
 export function periodPicks(
   candidates: readonly SampleCandidate[],
   since: string,
   profiles: ReadonlyMap<string, Profile>,
   labellers: ReadonlySet<string>,
+  until?: string,
 ): ItemPick[] {
   const byId = new Map(candidates.map((c) => [c.id, c]));
   const picks = pickSample(
@@ -127,7 +135,7 @@ export function periodPicks(
       profileRubrics: profiles.get(c.agent)?.rubrics ?? [],
       labeller: labellers.has(c.agent),
     })),
-    { since },
+    { since, ...(until !== undefined && { until }) },
   );
   return picks.flatMap(({ taskId, rubric }) => {
     const task = byId.get(taskId);
@@ -259,6 +267,28 @@ export function capReached(
 /** What a starting judge task may spend; `inflight` counts it too. */
 export const leftForJudge = (report: SampleReport, inflight: number): number =>
   SAMPLE_CAP_USD - reserved(report, inflight) + JUDGE_BUDGET_USD;
+
+/** The row of no run that a grade of a real task is stored as. */
+export const realRow = (
+  g: JudgeGrade,
+  taskId: string,
+  id: string,
+  createdAt: string,
+): EvalResult => ({
+  id,
+  runId: null,
+  caseId: "real",
+  trial: 0,
+  taskId,
+  dimension: g.dim,
+  verdict: g.verdict,
+  value: g.value ?? null,
+  grader: g.grader,
+  reason: g.reason,
+  createdAt,
+  judgeModel: g.judgeModel,
+  resultHash: g.resultHash,
+});
 
 /** The report with one more grade counted. */
 export const withGrade = (

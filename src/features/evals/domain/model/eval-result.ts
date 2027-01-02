@@ -17,8 +17,8 @@ export type EvalResult = {
   readonly resultHash: string | null;
 };
 
-/** A judge row of a real task (a row of no run), for the stale sample (ADR 0183). */
+/** A judge row of a real task (a row of no run), for the stale sample (ADR 0183) and the weekly judging. */
 export type RealJudgeRow = Pick<
   EvalResult,
-  "taskId" | "dimension" | "grader" | "verdict"
+  "taskId" | "dimension" | "grader" | "verdict" | "reason" | "createdAt"
 >;

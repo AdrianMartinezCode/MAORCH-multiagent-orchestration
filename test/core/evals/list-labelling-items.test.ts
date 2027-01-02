@@ -4,7 +4,7 @@ import { ListLabellingItemsQuery } from "../../../src/features/evals/queries/lis
 import { ListLabellingItemsUseCase } from "../../../src/features/evals/queries/list-labelling-items/list-labelling-items.use-case.ts";
 import { aTask } from "../fakes/a-task.ts";
 import { anAgentSpec } from "../fakes/an-agent-spec.ts";
-import { FakeRubrics } from "./fakes.ts";
+import { FakeRubrics, FakeUseCase } from "./fakes.ts";
 import {
   aHeldOutTask,
   aJob,
@@ -19,10 +19,21 @@ import {
 } from "./label-fakes.ts";
 import { FakeAgents } from "./report-fakes.ts";
 
+const JUDGING = {
+  week: "2026-02-23",
+  items: 3,
+  done: 1,
+  failed: 0,
+  finished: false,
+  capped: false,
+  nextAt: "2026-03-09T00:00:00.000Z",
+};
+
 function setup(
   judged: ReturnType<typeof aJudged>[],
   jobs = new FakeLabelJobs(),
   labels = new FakeLabels(),
+  judging = new FakeUseCase((_query: object) => JUDGING),
 ) {
   const chains = new FakeChains(
     aTask({ id: "t_label", costUsd: 0.25 }),
@@ -38,6 +49,7 @@ function setup(
     new IsHeldOutUseCase(chains, holdoutRuns()),
     new FakeAgents([anAgentSpec()]),
     clock,
+    judging,
   );
   return (filter?: ConstructorParameters<typeof ListLabellingItemsQuery>[0]) =>
     useCase.execute(new ListLabellingItemsQuery(filter));
@@ -106,5 +118,22 @@ describe("ListLabellingItemsUseCase", () => {
     expect(list().items).toHaveLength(50);
     expect(list({ limit: 500 }).items).toHaveLength(200);
     expect(list({ limit: "all" }).items).toHaveLength(210);
+  });
+
+  it("says in judging how far the weekly judging is", () => {
+    expect(setup([aJudged()])().judging).toEqual(JUDGING);
+  });
+
+  it("neither asks nor gives judging for all the items, as labelling's own calls do", () => {
+    const judging = new FakeUseCase((_query: object) => JUDGING);
+    const list = setup(
+      [aJudged()],
+      new FakeLabelJobs(),
+      new FakeLabels(),
+      judging,
+    );
+    expect(list({ limit: 1 })).toHaveProperty("judging");
+    expect(list({ limit: "all" })).not.toHaveProperty("judging");
+    expect(judging.asked).toHaveLength(1);
   });
 });
