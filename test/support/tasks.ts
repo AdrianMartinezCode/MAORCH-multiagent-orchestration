@@ -23,6 +23,7 @@ import type { EffectSink } from "../../src/core/engine/tool-call/interceptor.ts"
 import type { AuthorizeActionPort } from "../../src/core/gate/ports/in/authorize-action.port.ts";
 import type { Message } from "../../src/core/message/domain/model/message.ts";
 import { FindMessageUseCase } from "../../src/core/message/queries/find-message/find-message.use-case.ts";
+import { CheckAnswerTrustUseCase } from "../../src/core/question/queries/check-answer-trust/check-answer-trust.use-case.ts";
 import type { Caller } from "../../src/core/shared/caller.ts";
 import type { Clock } from "../../src/core/shared/clock.ts";
 import type { EventPublisher } from "../../src/core/shared/event.publisher.ts";
@@ -197,6 +198,7 @@ export const taskApi = ({
     withdrawTaskQuestion: lifecycle.withdrawTaskQuestion,
     confirmAnswer: lifecycle.confirmAnswer,
     relayAnswer: lifecycle.relayAnswer,
+    checkAnswerTrust: lifecycle.checkAnswerTrust,
     listPendingQuestions: lifecycle.listPendingQuestions,
   };
   const { store } = deps;
@@ -272,6 +274,9 @@ export const subscriptionsApi = (
     createTask,
     getLatestCursor: new GetLatestCursorUseCase(store.tasks),
     listTasks: new ListTasksUseCase(store.tasks),
+    checkAnswerTrust: new CheckAnswerTrustUseCase(
+      externalCallerApi(store).find,
+    ),
   });
 
 /** The approval use cases, as `main` wires them; same `events` as `taskPorts`. */
