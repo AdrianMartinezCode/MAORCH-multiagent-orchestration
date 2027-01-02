@@ -14,5 +14,7 @@ export class StartRunCommand {
     readonly agents: Readonly<Record<string, string>> = {},
     /** Whether the approval that the start needs was given. */
     readonly approved = false,
+    /** Only checks: answers as it would, and stores nothing. */
+    readonly dryRun = false,
   ) {}
 }

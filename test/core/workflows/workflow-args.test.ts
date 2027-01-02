@@ -55,13 +55,17 @@ describe("readWorkflowCall", () => {
     }
   });
 
-  it.each([{}, { action: "start" }])(
-    "lists the five actions for %o",
-    (args) => {
-      const error = problem(args);
-      for (const action of ["list", "get", "check", "define", "persist"]) {
-        expect(error).toContain(action);
-      }
-    },
-  );
+  it.each([{}, { action: "status" }])("lists the actions for %o", (args) => {
+    const error = problem(args);
+    for (const action of [
+      "list",
+      "get",
+      "check",
+      "define",
+      "persist",
+      "start",
+    ]) {
+      expect(error).toContain(action);
+    }
+  });
 });

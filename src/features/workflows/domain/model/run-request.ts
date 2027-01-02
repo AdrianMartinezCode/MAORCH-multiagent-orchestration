@@ -2,6 +2,7 @@
 // "Use cases").
 
 import type { GraphProblem } from "./graph-check-problem.ts";
+import type { RunValues } from "./run.ts";
 import type { StoredRun } from "./stored-run.ts";
 
 /** An agent in a task. */
@@ -42,4 +43,19 @@ export type StartAnswer =
       /** What the run may spend. */
       readonly usd: number;
       readonly agents: readonly string[];
-    };
+      /** What the human is shown: all that the run would do. */
+      readonly title: string;
+      /** Of the stored shape that was checked; absent for a drawn graph. */
+      readonly version?: number;
+      readonly parameters: RunValues;
+      /** As JSON, with the chosen agents. */
+      readonly graph: Readonly<Record<string, unknown>>;
+      readonly nested: readonly {
+        readonly key: string;
+        readonly id: string;
+        readonly version: number;
+        readonly graph: Readonly<Record<string, unknown>>;
+      }[];
+    }
+  /** A dry run that would start. */
+  | { readonly kind: "checked" };

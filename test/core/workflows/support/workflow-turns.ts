@@ -20,7 +20,7 @@ import { prolog } from "../../../prolog.ts";
 import { fsProject, projectDeps } from "../../../support/agents.ts";
 import { enqueue } from "../../../support/messages.ts";
 import { moveTask, seedTask } from "../../../support/seed-task.ts";
-import { approvalApi, featuresApi, taskApi } from "../../../support/tasks.ts";
+import { withTasks } from "../../../support/tasks.ts";
 
 export type TurnOptions = {
   agent?: string;
@@ -53,6 +53,7 @@ export function turns(
   agent("builder", "model: m");
   agent("reviewer", `runner: claude-cli\nworkspace: ${repo("alpha")}`);
   agent("blocked", "model: m");
+  agent("judge", "model: m\njudges_evals: true");
   writeFileSync(
     join(agentsDir, "blocked", "rules", "own.pl"),
     "uses(no_workflows).\n",
@@ -71,6 +72,16 @@ export function turns(
   const toolOffers = new RegistryToolOfferReader(store, optedIn ?? undefined);
   const memoryRoot = join(root, "data", "memory");
   const written: AuditEntry[] = [];
+  // With the run engine's ports: a start asks the gate for each agent.
+  const deps = withTasks({
+    store,
+    gate,
+    project,
+    events,
+    clock: systemClock,
+    ...hostPorts,
+    memoryRoot,
+  });
   const useCase = new RunToolCallUseCase({
     toolOffers,
     auditLog: { audit: (e) => void written.push(e) },
@@ -78,17 +89,10 @@ export function turns(
     events,
     clock: systemClock,
     ...hostPorts,
-    features: featuresApi({ store, project, memoryRoot }),
+    features: deps.features,
     ...projectDeps(project),
-    approvals: approvalApi({ store, events }),
-    tasks: taskApi({
-      store,
-      gate,
-      project,
-      events,
-      clock: systemClock,
-      ...hostPorts,
-    }),
+    approvals: deps.approvals,
+    tasks: deps.tasks,
   });
 
   /** A working task of `agent` in the repo `name`. */
@@ -143,10 +147,13 @@ export function turns(
       },
     };
     const effects = newEffects();
-    const call = async (args: Record<string, unknown>): Promise<string> => {
+    const call = async (
+      args: Record<string, unknown>,
+      name = "workflow",
+    ): Promise<string> => {
       const result: unknown = await useCase.execute(
         new RunToolCallCommand(
-          { id: `c${++calls}`, name: "workflow", args },
+          { id: `c${++calls}`, name, args },
           effects,
           scope,
           options.path ?? "native",

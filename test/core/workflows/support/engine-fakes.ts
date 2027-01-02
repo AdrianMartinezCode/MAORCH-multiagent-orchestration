@@ -172,6 +172,7 @@ export function runWorld() {
   const special = new Set<string>();
   const powers: AgentPowerReader = {
     hasSpecialPowers: (agent) => special.has(agent),
+    hasNoTools: () => false,
   };
   /** The agents a shape may name; take one out to make it gone. */
   const agents = new Set(["builder", "reviewer", "writer"]);

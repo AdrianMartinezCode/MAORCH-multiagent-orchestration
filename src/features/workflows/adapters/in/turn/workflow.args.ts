@@ -6,9 +6,17 @@ import { DEFINE } from "./define.args.ts";
 import { GET } from "./get.args.ts";
 import { LIST } from "./list.args.ts";
 import { PERSIST } from "./persist.args.ts";
+import { START } from "./start.args.ts";
 import type { FieldType, Values, Verb } from "./verb.args.ts";
 
-export const VERBS: readonly Verb[] = [LIST, GET, CHECK, DEFINE, PERSIST];
+export const VERBS: readonly Verb[] = [
+  LIST,
+  GET,
+  CHECK,
+  DEFINE,
+  PERSIST,
+  START,
+];
 
 export type WorkflowCall = Values & { readonly action: string };
 
@@ -40,14 +48,19 @@ const TYPES: Record<
     expected: "a boolean, true or false",
     read: (v) => (typeof v === "boolean" ? v : undefined),
   },
-  graph: {
-    expected: "an object",
-    read: (v) => {
-      const graph = parsed(v);
-      return isObject(graph) ? graph : undefined;
-    },
+  amount: {
+    expected: "a number above 0",
+    read: (v) =>
+      typeof v === "number" && Number.isFinite(v) && v > 0 ? v : undefined,
   },
+  graph: { expected: "an object", read: readObject },
+  object: { expected: "an object", read: readObject },
 };
+
+function readObject(v: unknown): unknown {
+  const made = parsed(v);
+  return isObject(made) ? made : undefined;
+}
 
 export const verbOf = (action: unknown): Verb | undefined =>
   VERBS.find((v) => v.name === action);
