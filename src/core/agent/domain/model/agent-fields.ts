@@ -197,7 +197,7 @@ const featureField = (spec: FieldSpec): Field => {
   };
 };
 
-/** Workflows the agent may read, by folder name or `<plugin>.<name>` (ADR 0108, 0154). */
+/** The shapes recommended to the agent, as `<name>` or `<plugin>.<name>` (ADR 0154, 0221). */
 const WORKFLOW_NAME = qualified("[a-z0-9-]+");
 const workflows: Field = {
   key: "workflows",

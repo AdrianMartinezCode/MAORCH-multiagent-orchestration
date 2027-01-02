@@ -149,7 +149,6 @@ export function createApp(deps: AppDeps): Hono {
   const entities: EntityDeps = {
     agents: deps.agents,
     listPlugins: deps.listPlugins,
-    readWorkflow: deps.readWorkflow,
     projectRoot: deps.projectRoot,
     agentsDir,
   };

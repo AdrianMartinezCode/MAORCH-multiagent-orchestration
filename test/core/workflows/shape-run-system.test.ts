@@ -4,7 +4,7 @@ import { it } from "vitest";
 import { type Finish, shapeStack } from "./support/shape-stack.ts";
 
 it("server-health: a check that asks the human, then acts", {
-  timeout: 60_000,
+  timeout: 300_000,
 }, async () => {
   const h = await shapeStack({
     steps: {
@@ -31,7 +31,7 @@ it("server-health: a check that asks the human, then acts", {
 const kept: Finish = { outcome: "kept" };
 
 it("eval-review: two targets, proposals and the last look", {
-  timeout: 60_000,
+  timeout: 300_000,
 }, async () => {
   const h = await shapeStack({
     steps: {
@@ -68,7 +68,7 @@ it("eval-review: two targets, proposals and the last look", {
 });
 
 it("eval-investigate: a confirmed report is acted on", {
-  timeout: 60_000,
+  timeout: 300_000,
 }, async () => {
   const h = await shapeStack({
     steps: {

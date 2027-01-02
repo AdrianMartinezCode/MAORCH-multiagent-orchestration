@@ -28,7 +28,7 @@ export type Team = {
   lead: AgentId;
   /** Every member, the lead first. */
   members: AgentId[];
-  /** Workflows readable by every member, in the lead's prompt (ADR 0108). */
+  /** The shapes recommended to the lead, as written (ADR 0221). */
   workflowNames: string[];
   /** `rules:` as written when the file has a non-empty one (not yet known to be a list); checked against the catalogue later (ADR 0154). */
   rules?: unknown;

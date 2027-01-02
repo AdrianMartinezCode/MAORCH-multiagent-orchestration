@@ -4,11 +4,11 @@ import {
   parseAgentConfig,
 } from "../../../src/core/agent/domain/model/agent-config.ts";
 import { commonFields } from "../../../src/core/agent/domain/model/agent-fields.ts";
+import { recommendedNames } from "../../../src/core/agent/domain/model/agent-spec.ts";
 import {
   checkPluginKeys,
   pluginDefaultWorkspace,
 } from "../../../src/core/agent/domain/model/plugin-agent.ts";
-import { readableWorkflows } from "../../../src/core/workflow/domain/model/resolve-workflow.ts";
 import { registry } from "../../../src/features/registry.ts";
 
 const config = (data: object = {}) =>
@@ -127,25 +127,12 @@ describe("checkSubagentSkills", () => {
   });
 });
 
-describe("readableWorkflows", () => {
-  const agent = { kind: "agent", id: "x" } as const;
-  const team = { kind: "team", id: "t" } as const;
-
-  it("lists an agent's own, from its folder then its team's", () => {
-    expect(readableWorkflows(agent, ["a"])).toEqual([
-      { owners: [agent], name: "a", inPrompt: true },
-    ]);
-  });
-
-  it.each([
-    ["lead", true],
-    ["member", false],
-  ] as const)("gives a %s the team's too", (role, inPrompt) => {
-    expect(
-      readableWorkflows(agent, ["a"], { owner: team, role, names: ["b"] }),
-    ).toEqual([
-      { owners: [agent, team], name: "a", inPrompt: true },
-      { owners: [team], name: "b", inPrompt },
+describe("recommendedNames", () => {
+  it("lists the agent's own names, then its team's, each once", () => {
+    expect(recommendedNames(["a", "b", "a"], ["b", "c"])).toEqual([
+      { name: "a", from: "agent" },
+      { name: "b", from: "agent" },
+      { name: "c", from: "team" },
     ]);
   });
 });

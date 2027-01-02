@@ -33,6 +33,7 @@ import {
   chooseAgents,
   everyNested,
   fixedShapes,
+  keptNested,
   knownShapes,
   type NestedShape,
   nestedShapes,
@@ -40,6 +41,7 @@ import {
 } from "../../domain/model/run-nodes.ts";
 import type {
   ReviseAnswer,
+  RevisionSeen,
   RunRequester,
 } from "../../domain/model/run-request.ts";
 import { reviseRun } from "../../domain/model/run-revision.ts";
@@ -91,15 +93,20 @@ type Prepared = {
   readonly drafted?: Shape;
   readonly nested: readonly NestedShape[];
   readonly versions: Readonly<Record<string, ShapeVersionRef>>;
+  /** What the run nests now. */
+  readonly old: readonly NestedShape[];
   /** The nested shapes that the run did not have. */
   readonly added: readonly NestedShape[];
   readonly targets: ReadonlyMap<string, readonly string[]>;
   readonly problems: readonly GraphProblem[];
 };
 
+// The check of the graph as a shape and that of the revision find the same.
 const refused = (problems: readonly GraphProblem[]): Refusal => ({
   kind: "refused",
-  problems,
+  problems: [
+    ...new Map(problems.map((p) => [`${p.at}: ${p.problem}`, p])).values(),
+  ],
 });
 
 const no = (problem: string, at = "run"): Refusal => refused([{ at, problem }]);
@@ -197,10 +204,10 @@ export class ReviseRunUseCase implements ReviseRunPort {
             versions: stored,
             problems: [],
           }
-        : this.drawn(run, change.graph, actor, owner);
+        : this.drawn(run, change.graph, actor, owner, old);
     const { graph, nested } = drawn;
     if (!graph) {
-      return { run, actor, ...drawn, added: [], targets: new Map() };
+      return { run, actor, ...drawn, old, added: [], targets: new Map() };
     }
     const had = new Set(everyNested(old).map((n) => n.shape.id));
     const values = valuesOn(graph, {
@@ -211,6 +218,7 @@ export class ReviseRunUseCase implements ReviseRunPort {
       run,
       actor,
       ...drawn,
+      old,
       added: everyNested(nested).filter((n) => !had.has(n.shape.id)),
       targets: newTargets(
         agentTargets(run.state.graph, run.state.parameters, old),
@@ -225,7 +233,9 @@ export class ReviseRunUseCase implements ReviseRunPort {
     given: Readonly<Record<string, unknown>>,
     actor: ShapeActor,
     owner: OwnerTask,
+    old: readonly NestedShape[],
   ): Pick<Prepared, "graph" | "drafted" | "nested" | "versions" | "problems"> {
+    const before = { graph: run.state.graph, nested: old };
     const none = { nested: [], versions: {} };
     const shape = this.readable(run.shape.id, run.shape.version);
     if (!shape) {
@@ -244,6 +254,9 @@ export class ReviseRunUseCase implements ReviseRunPort {
     let drafted: Shape | undefined;
     let graph: Graph | undefined;
     let problems: readonly GraphProblem[] = [];
+    const read = this.json.read(content);
+    const stays =
+      "draft" in read ? keptNested(before, read.draft.graph, []) : [];
     try {
       drafted = this.draft.execute(
         new DefineShapeCommand(
@@ -254,6 +267,10 @@ export class ReviseRunUseCase implements ReviseRunPort {
             workspace: owner.workspace,
           },
           content,
+          "ephemeral",
+          undefined,
+          false,
+          everyNested(stays).map((n) => n.shape),
         ),
       );
       graph = drafted.graph;
@@ -261,15 +278,16 @@ export class ReviseRunUseCase implements ReviseRunPort {
       if (!(e instanceof ShapeRefusedError)) throw e;
       // The rest is still checked, as far as the graph can be read.
       problems = e.problems;
-      const read = this.json.read(content);
       if ("draft" in read) graph = read.draft.graph;
     }
     if (!graph) return { ...none, problems };
     const chosen = chooseAgents(graph, keptChoices(run.state.graph, graph));
     const visible = this.shapes.list().filter((s) => !seeProblem(s, actor));
     const holder = drafted ?? shape;
-    const nested = nestedShapes(chosen.graph, holder, visible, (id) =>
-      this.readable(id),
+    const nested = keptNested(
+      before,
+      chosen.graph,
+      nestedShapes(chosen.graph, holder, visible, (id) => this.readable(id)),
     );
     return {
       graph: chosen.graph,
@@ -332,7 +350,9 @@ export class ReviseRunUseCase implements ReviseRunPort {
     collect(draft);
     // A refused revision still keeps what was collected.
     const keep = <A extends ReviseAnswer>(answer: A): A => {
-      this.steps.write(view, draft.plan(), announcements);
+      if (!command.dryRun) {
+        this.steps.write(view, draft.plan(), announcements);
+      }
       return answer;
     };
     const { graph, nested } = prepared;
@@ -370,6 +390,7 @@ export class ReviseRunUseCase implements ReviseRunPort {
     if (problems.length > 0 || !("run" in result)) {
       return keep(refused(problems));
     }
+    const seen = this.seen(prepared, graph, budget.usd);
     if (by !== "human" && !command.approved) {
       const raised = budget.addedUsd > 0 ? budget.usd : undefined;
       const reasons = [
@@ -378,9 +399,11 @@ export class ReviseRunUseCase implements ReviseRunPort {
       ].filter((r): r is string => r !== undefined);
       if (reasons.length > 0) {
         const usd = budget.usd ?? owner.leftUsd ?? 0;
-        return keep({ kind: "approval", reason: reasons.join(" "), usd });
+        const reason = reasons.join(" ");
+        return keep({ kind: "approval", reason, usd, seen });
       }
     }
+    if (command.dryRun) return { kind: "checked", seen };
 
     goOn(draft, result.run, run.parent !== undefined);
     const plan = draft.plan();
@@ -407,7 +430,35 @@ export class ReviseRunUseCase implements ReviseRunPort {
     });
     this.below(run, budget.addedUsd);
     const stored = this.runs.get(runId);
-    return stored ? { kind: "revised", run: stored } : over(runId);
+    return stored ? { kind: "revised", run: stored, seen } : over(runId);
+  }
+
+  private seen(
+    { run, old, nested }: Prepared,
+    graph: Graph,
+    usd: number | undefined,
+  ): RevisionSeen {
+    const shown = (of: Graph, inner: readonly NestedShape[]) => ({
+      graph: this.json.write(of),
+      nested: everyNested(inner).map(({ key, shape }) => ({
+        key,
+        id: shape.id,
+        version: shape.version,
+        graph: this.json.write(shape.graph),
+      })),
+    });
+    const before = run.budgetUsd;
+    const after = usd ?? before;
+    return {
+      title: this.readable(run.shape.id, run.shape.version)?.title ?? "",
+      revision: run.state.revision,
+      budgetUsd: {
+        ...(before !== undefined && { before }),
+        ...(after !== undefined && { after }),
+      },
+      before: shown(run.state.graph, old),
+      after: shown(graph, nested),
+    };
   }
 
   private spentUsd(runId: string): number {

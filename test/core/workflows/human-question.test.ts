@@ -185,6 +185,28 @@ describe("readAnswer", () => {
     });
   });
 
+  it("reads the lines under the choice as the text", () => {
+    expect(readAnswer(options, false, "bad\nit leaks\nbadly")).toEqual(
+      read("bad", ["bad"], "it leaks\nbadly"),
+    );
+    expect(readAnswer(options, false, "good \r\n\r\nship it")).toEqual(
+      read("good", ["good"], "ship it"),
+    );
+    expect(readAnswer(options, true, "good, bad\nboth")).toEqual(
+      read("bad", ["good", "bad"], "both"),
+    );
+  });
+
+  it("finds an option on a line under the choice unclear", () => {
+    expect(readAnswer(options, false, "good\nbad")).toEqual(unclear);
+    expect(readAnswer(options, true, "good\nwhy\nbad")).toEqual(unclear);
+  });
+
+  it("finds a first line that is more than an option unclear", () => {
+    expect(readAnswer(options, false, "good but\nnot that")).toEqual(unclear);
+    expect(readAnswer(options, false, "good, bad\nboth")).toEqual(unclear);
+  });
+
   it("finds free text alone unclear", () => {
     expect(readAnswer(options, false, "not sure yet")).toEqual(unclear);
   });

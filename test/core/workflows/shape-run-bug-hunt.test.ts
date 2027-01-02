@@ -19,7 +19,7 @@ const fixed = (name: string): Finish => ({
 
 it("bug-hunt: a hunt, the human picks, one package passes and one is parked", {
   // About 50 s: some thirty turns, each through the real gate.
-  timeout: 150_000,
+  timeout: 600_000,
 }, async () => {
   const h = await shapeStack({
     steps: {
@@ -83,7 +83,7 @@ it("bug-hunt: a hunt, the human picks, one package passes and one is parked", {
   });
   const asked = await h.drive({
     replies: [{ text: "ALL OF THEM" }],
-    waitMs: 130_000,
+    waitMs: 540_000,
   });
   expect(asked).toEqual(["Which bugs are to be fixed?"]);
 

@@ -14,6 +14,7 @@ import { FinishNodeUseCase } from "../../../../src/features/workflows/commands/f
 import { ReviseRunUseCase } from "../../../../src/features/workflows/commands/revise-run/revise-run.use-case.ts";
 import { StartRunUseCase } from "../../../../src/features/workflows/commands/start-run/start-run.use-case.ts";
 import type { AgentPowerReader } from "../../../../src/features/workflows/ports/out/agent-power.reader.ts";
+import type { NewOwnerTaskGateway } from "../../../../src/features/workflows/ports/out/new-owner-task.gateway.ts";
 import type {
   NewNodeTask,
   NodeTaskAsk,
@@ -168,7 +169,7 @@ export class FakeOwnerThreads implements OwnerThreadGateway {
   }
 }
 
-export function runWorld() {
+export function runWorld(newTasks?: NewOwnerTaskGateway) {
   const shapes = new InMemoryShapeRepository();
   const runs = new InMemoryRunRepository();
   const ownerTasks = new InMemoryOwnerTasks();
@@ -250,6 +251,7 @@ export function runWorld() {
       ),
     start: new StartRunUseCase(
       runs,
+      steps,
       shapes,
       json,
       draft,
@@ -261,6 +263,7 @@ export function runWorld() {
       ids,
       clock,
       10,
+      newTasks,
     ),
     cancel: new CancelRunUseCase(
       runs,

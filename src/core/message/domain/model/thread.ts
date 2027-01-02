@@ -3,11 +3,11 @@
 
 import type { Task } from "../../../task/domain/model/task.ts";
 import { withoutTaskHeader } from "../../../task/domain/model/task-notice.ts";
-import type { TurnMetrics } from "../../../turn/domain/model/turn-metrics.ts";
 import {
   runWorkflowName,
   workflowRequest,
-} from "../../../workflow/domain/model/workflow-title.ts";
+} from "../../../task/domain/model/workflow-title.ts";
+import type { TurnMetrics } from "../../../turn/domain/model/turn-metrics.ts";
 import { CANCELLED } from "./message.ts";
 
 /** A `failed` message of a thread, without its body. */
@@ -69,6 +69,14 @@ export function threadTitle(
   }
   const asked = taskInput ?? withoutTaskHeader(firstBody);
   return asked.trimStart().split("\n", 1)[0] ?? "";
+}
+
+/**
+ * The thread of a step of a run: its brief reads alike from step to step, so the
+ * step and the workflow name it.
+ */
+export function stepTitle(step: string, workflow: string): string {
+  return `${step} · ${workflow}`;
 }
 
 export const Thread = {

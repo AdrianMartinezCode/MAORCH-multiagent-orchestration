@@ -104,8 +104,8 @@ function readings(
       }
       const choices = [...before, option];
       const after = rest.slice(written.length);
-      const text = after.startsWith(" — ") ? after.slice(3) : "";
-      if (after === "" || (text !== "" && text === text.trim())) {
+      const text = remarkOf(options, after);
+      if (text !== undefined) {
         const key = JSON.stringify([[...choices].sort(), text]);
         found.set(key, { choices, text });
       }
@@ -114,6 +114,26 @@ function readings(
   };
   walk(answer, []);
   return [...found.values()];
+}
+
+/**
+ * The text after the picks: none, ` — text`, or the lines under them. Undefined
+ * when `after` is neither, or when a line under the picks is itself an option.
+ */
+function remarkOf(
+  options: readonly string[],
+  after: string,
+): string | undefined {
+  if (after === "") return "";
+  if (after.startsWith(" — ")) {
+    const text = after.slice(3);
+    return text !== "" && text === text.trim() ? text : undefined;
+  }
+  if (!/^[ \t\r]*\n/.test(after)) return undefined;
+  const text = after.trim();
+  const written = new Set(options.map((o) => o.trim()));
+  const another = text.split("\n").some((line) => written.has(line.trim()));
+  return another ? undefined : text;
 }
 
 /**

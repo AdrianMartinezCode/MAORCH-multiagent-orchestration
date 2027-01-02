@@ -25,5 +25,7 @@ export function reportResponse(r: Report): ReportResponse {
           }
         : null,
     created_at: r.createdAt,
+    ...(r.closedAt === null &&
+      r.summary !== null && { workflow_note: r.summary }),
   };
 }

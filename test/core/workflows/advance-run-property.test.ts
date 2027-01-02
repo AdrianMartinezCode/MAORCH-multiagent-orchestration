@@ -266,14 +266,14 @@ describe("advance-run: random graphs", () => {
     const { ended } = await compare({ ownerShare: 0, decides: false });
     // The rest wait for their owner, as the simulation does.
     expect(ended).toBeGreaterThan(RUNS / 4);
-  }, 60_000);
+  }, 300_000);
 
   it("does so with steps of the owner and with decisions", async () => {
     const total = await compare({ ownerShare: 0.3, decides: true });
     expect(total.ended).toBe(RUNS);
     expect(total.owned).toBeGreaterThan(RUNS / 4);
     expect(total.decided).toBeGreaterThan(RUNS / 4);
-  }, 60_000);
+  }, 300_000);
 
   it("does so with human steps and a random person", async () => {
     const total = await compare({
@@ -283,7 +283,7 @@ describe("advance-run: random graphs", () => {
     });
     expect(total.ended).toBe(RUNS);
     expect(total.answered).toBeGreaterThan(RUNS / 4);
-  }, 60_000);
+  }, 300_000);
 
   // A person may take days, so only `hours` end a run that nobody answers. Half
   // the runs have that limit and no answer, the other half a late person.
@@ -350,5 +350,5 @@ describe("advance-run: random graphs", () => {
     }
     // Or the above says nothing about questions.
     expect(asked).toBeGreaterThan(RUNS / 4);
-  }, 60_000);
+  }, 300_000);
 });

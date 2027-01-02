@@ -78,6 +78,8 @@ export function openReadOnlyDatabase(path: string) {
   if (!existsSync(path)) throw new Error(`no database at ${path}`);
   const db = new Database(path, { readonly: true, fileMustExist: true });
   return {
+    /** For the read-only reader of a feature, which `main` builds. */
+    db,
     tasks: new SqliteTaskRepository(db),
     threadMessages: (thread: string) => threadMessages(db, thread),
     close: () => void db.close(),

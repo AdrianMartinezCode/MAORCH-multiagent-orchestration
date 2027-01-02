@@ -27,7 +27,12 @@ const worker = anAgentSpec({
   bash: ["ls"],
   acceptsTasksFrom: ["*"],
 });
-const specs = [boss, worker];
+const roaming = anAgentSpec({
+  ...worker,
+  id: "roaming",
+  workspaces: ["/repos"],
+});
+const specs = [boss, worker, roaming];
 
 function creation(tainted = false, budgeted = true) {
   const s = setup();
@@ -53,7 +58,9 @@ function creation(tainted = false, budgeted = true) {
         new ListPendingQuestionsUseCase(s.questions),
         s.holds,
       ),
-      resolveTaskWorkspace: { execute: () => ({}) },
+      resolveTaskWorkspace: {
+        execute: ({ workspace }) => (workspace ? { workspace } : {}),
+      },
       findDelegationFacts: new FindDelegationFactsUseCase(s.tasks),
       findThreadTask: new FindThreadTaskUseCase(s.tasks),
       listTaskEventsOfType: new ListTaskEventsOfTypeUseCase(s.tasks),
@@ -133,6 +140,29 @@ describe("CheckTaskCreationUseCase", () => {
       reason: "no task gone",
       passes: false,
     });
+  });
+
+  it("gives the repo of the owner's task to an agent that works in others than its own", async () => {
+    const { s, check } = creation();
+    const inRepo = (workspace: string) => ({
+      agent: "boss",
+      requestedBy: "human" as const,
+      workspace,
+    });
+    s.task("repo", "working", inRepo("/repos/lib"));
+    s.task("far", "working", inRepo("/elsewhere"));
+    expect(await check("roaming", "repo")).toMatchObject({
+      decision: "allow",
+      task: { workspace: "/repos/lib" },
+    });
+    expect(await check("roaming", "far")).toMatchObject({
+      decision: "deny",
+      rule: "workspace_allowed/2",
+      passes: false,
+    });
+    const own = await check("worker", "repo");
+    expect(own).toMatchObject({ decision: "allow" });
+    expect(own).not.toHaveProperty("task.workspace");
   });
 
   it("asks in a tainted thread", async () => {

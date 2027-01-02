@@ -9,7 +9,10 @@ import {
 } from "../../../core/agent/domain/model/agent-config.ts";
 import { commonFields } from "../../../core/agent/domain/model/agent-fields.ts";
 import type { AgentId } from "../../../core/agent/domain/model/agent-id.ts";
-import type { AgentSpec } from "../../../core/agent/domain/model/agent-spec.ts";
+import {
+  type AgentSpec,
+  recommendedNames,
+} from "../../../core/agent/domain/model/agent-spec.ts";
 import { pluginDefaultWorkspace } from "../../../core/agent/domain/model/plugin-agent.ts";
 import { RUNNER_KINDS } from "../../../core/agent/domain/model/runner-kind.ts";
 import type { AgentFolderReader } from "../../../core/agent/ports/out/agent-folder.reader.ts";
@@ -43,7 +46,6 @@ import { readSoul, readUser } from "./prompt-files.ts";
 import { loadSkills } from "./skills.ts";
 import { loadSubagents } from "./subagents.ts";
 import { teamFields } from "./teams.ts";
-import { workflowFields } from "./workflows.ts";
 
 export type AgentOptions = {
   dir: string;
@@ -176,16 +178,9 @@ export class FsAgentFolderReader implements AgentFolderReader {
       checkSubagentSkills(def, config.skillNames, subagentFile);
     }
     const team = teamFields(agentsDirOf(this.dir), this.id, scope);
-    const wf = workflowFields(
-      root.definitionsDir,
-      this.id,
+    const workflows = recommendedNames(
       config.workflowNames,
-      team && {
-        id: team.team,
-        role: team.teamRole,
-        workflowNames: team.workflowNames,
-      },
-      scope,
+      team?.workflowNames,
     );
     // A short agent name in a plugin's frontmatter means its own agent, else core's.
     const names = agentNamesFor(agentsDirOf(this.dir), scope);
@@ -239,8 +234,7 @@ export class FsAgentFolderReader implements AgentFolderReader {
         teamRole: team.teamRole,
         teamContext: team.teamContext,
       }),
-      ...(wf.workflows.length > 0 && { workflows: wf.workflows }),
-      ...(wf.workflowContext && { workflowContext: wf.workflowContext }),
+      ...(workflows.length > 0 && { workflows }),
       systemPrompt: body,
       ...(soul && { soul }),
       ...(user && { user }),

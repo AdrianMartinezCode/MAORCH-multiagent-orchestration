@@ -26,6 +26,8 @@ export type TurnOptions = {
   agent?: string;
   /** The task the turn works on; without one the thread is no task. */
   task?: string;
+  /** Who the turn answers; the human by default. */
+  from?: string;
   tainted?: boolean;
   recommended?: string[];
   path?: "native" | "agentbus";
@@ -123,7 +125,7 @@ export function turns(
     const { folder, spec: loaded } = spec(id);
     const trigger = enqueue(store, {
       thread,
-      from: "human",
+      from: (options.from ?? "human") as "human",
       to: id,
       kind: options.task ? "task" : "tell",
       body: "go",

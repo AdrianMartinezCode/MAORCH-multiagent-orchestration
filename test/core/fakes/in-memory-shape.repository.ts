@@ -6,6 +6,7 @@ import type {
   ShapeStatus,
   ShapeSummary,
 } from "../../../src/features/workflows/domain/model/shape.ts";
+import type { ShapeVersion } from "../../../src/features/workflows/domain/model/shape-request.ts";
 import type {
   DefaultSwitches,
   FoundShapes,
@@ -73,6 +74,12 @@ export class InMemoryShapeRepository implements ShapeRepository {
     return held && asked
       ? structuredClone({ ...asked, status: held.status } as Shape)
       : null;
+  }
+
+  versions(id: string): ShapeVersion[] {
+    return (this.rows.get(id) ?? [])
+      .map(({ version, origin, madeBy }) => ({ version, origin, madeBy }))
+      .reverse();
   }
 
   findByName(name: string, scope?: ShapeScope): FoundShapes {

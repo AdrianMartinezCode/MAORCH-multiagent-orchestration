@@ -1,20 +1,17 @@
-// Records what the definitions on disk (agents/, teams/, workflows/,
+// Records what the definitions on disk (agents/, teams/,
 // config/models.json) produce today, before they are read through a
 // Definitions repository (hexagonal phase 6, ADR 0142). The repo's own
 // folders are copied to a temp root (no node_modules, no user/USER.md), so the
 // golden does not depend on the machine; paths are masked as <root>.
 // GOLDEN_RECORD=1 rewrites test/features/definitions-golden.json (then run
 // pnpm format); otherwise any difference fails. Editing a definition in
-// agents/, teams/, workflows/ or config/models.json changes this golden on
+// agents/, teams/ or config/models.json changes this golden on
 // purpose: re-record it with `pnpm golden:record`.
 //
 // Import surface (retarget these when the modules move):
 //   FsAgentFolderReader        src/adapters/out/definitions/fs-agent-folder.reader.ts
 //   loadAgents                 src/adapters/out/definitions/agents.ts
 //   loadTeams                  src/adapters/out/definitions/teams.ts
-//   listWorkflows              src/adapters/out/definitions/workflow-listing.ts
-//   loadWorkflow               src/adapters/out/definitions/workflows.ts
-//   renderRouter               src/core/workflow/domain/model/workflow-router.ts
 //   loadModelsConfig           src/adapters/out/definitions/models.ts
 //   CatalogModelGatewayFactory (view)        src/adapters/out/models/catalog-model-gateway.factory.ts
 //   systemMessage, buildContext src/core/engine/turn-context.ts
@@ -26,15 +23,12 @@ import { loadAgents } from "../../src/adapters/out/definitions/agents.ts";
 import { FsAgentFolderReader as Agent } from "../../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import { loadModelsConfig } from "../../src/adapters/out/definitions/models.ts";
 import { loadTeams } from "../../src/adapters/out/definitions/teams.ts";
-import { listWorkflows } from "../../src/adapters/out/definitions/workflow-listing.ts";
-import { loadWorkflow } from "../../src/adapters/out/definitions/workflows.ts";
 import { CatalogModelGatewayFactory } from "../../src/adapters/out/models/catalog-model-gateway.factory.ts";
 import {
   buildContext,
   systemMessage,
 } from "../../src/core/engine/turn-context.ts";
 import type { Message } from "../../src/core/message/domain/model/message.ts";
-import { renderRouter } from "../../src/core/workflow/domain/model/workflow-router.ts";
 import { systemClock } from "../clock.ts";
 import { golden, Masker } from "./golden.ts";
 
@@ -50,7 +44,7 @@ beforeAll(() => {
   root = mkdtempSync(join(tmpdir(), "definitions-golden-"));
   agentsDir = join(root, "agents");
   memoryRoot = join(root, "data", "memory");
-  for (const dir of ["agents", "teams", "workflows", "config", "shared"]) {
+  for (const dir of ["agents", "teams", "config", "shared"]) {
     cpSync(join(REPO, dir), join(root, dir), {
       recursive: true,
       filter: (src) => !src.split("/").includes("node_modules"),
@@ -114,18 +108,7 @@ describe("definitions golden (before a Definitions repository)", () => {
     check("teams", m.mask(loadTeams(agentsDir)));
   });
 
-  it("3. the workflows list and each router", () => {
-    const listing = listWorkflows(agentsDir);
-    check("workflows.list", m.mask(listing));
-    for (const w of listing.workflows) {
-      check(
-        `workflows.router.${w.owner}.${w.ownerId ?? "-"}.${w.name}`,
-        m.mask(renderRouter(loadWorkflow(w.dir, 1, agentsDir), w.name)),
-      );
-    }
-  });
-
-  it("4. the models catalog view, without and with provider keys", () => {
+  it("3. the models catalog view, without and with provider keys", () => {
     const config = loadModelsConfig(join(root, "config", "models.json"));
     const factory = {
       create: () => {
@@ -148,7 +131,7 @@ describe("definitions golden (before a Definitions repository)", () => {
     );
   });
 
-  it("5. one native turn's system prompt and context", () => {
+  it("4. one native turn's system prompt and context", () => {
     // builder: a team member with skills, subagents and rules, no notes yet.
     // lead: the team's lead, with the workflows block and role notes.
     for (const id of ["builder", "lead"]) {

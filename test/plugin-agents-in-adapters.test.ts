@@ -22,8 +22,9 @@ import { prolog } from "./prolog.ts";
 import { fsProject } from "./support/agents.ts";
 import { createApp } from "./support/app.ts";
 import { enqueue } from "./support/messages.ts";
-import { addRevision } from "./support/plans.ts";
+import { storeOldPlan } from "./support/plans.ts";
 import { seedTask } from "./support/seed-task.ts";
+import { syncPluginShapes } from "./support/tasks.ts";
 import { listInstances } from "./support/worktrees.ts";
 
 const FIXTURE = join(
@@ -140,6 +141,7 @@ describe("GET /api/agents/:id workflows", () => {
 
   it("lists the workflows its team attaches to a plugin agent", async () => {
     const { plugin } = audioRepo();
+    syncPluginShapes(store, fsProject(coreAgents(), [plugin]), [plugin]);
     const get = appWith(plugin);
     expect((await get<Details>("/api/agents/audio.mixer")).workflows).toEqual([
       "audio.change",
@@ -152,6 +154,7 @@ describe("GET /api/agents/:id workflows", () => {
       join(repo, ".agentbus", "agents", "reviewer", "agent.md"),
       "---\nname: Reviewer\nrunner: claude-sdk\nmodel: sonnet\nworkspace: .\nworkflows: [change]\n---\nYou review.\n",
     );
+    syncPluginShapes(store, fsProject(coreAgents(), [plugin]), [plugin]);
     const get = appWith(plugin);
     expect(
       (await get<Details>("/api/agents/audio.reviewer")).workflows,
@@ -164,6 +167,7 @@ describe("GET /api/agents/:id workflows", () => {
       join(repo, ".agentbus", "agents", "reviewer", "agent.md"),
       "---\nrunner: nonsense\n---\nBroken.\n",
     );
+    syncPluginShapes(store, fsProject(coreAgents(), [plugin]), [plugin]);
     const get = appWith(plugin);
     const details = await get<Details & { definition: { error?: string } }>(
       "/api/agents/audio.reviewer",
@@ -326,14 +330,26 @@ describe("pnpm cli with a registered plugin", () => {
     expect(err.join("\n")).toContain("unknown agent 'audio.mixer'");
   });
 
-  it("lists the plugin's workflows with core's in `workflows`", async () => {
-    register();
+  it("lists the plugin's workflows, and who names them, in `workflows`", async () => {
+    const repoDir = register();
+    const db = new SqliteDatabase(join(root, "data", "agents.db"));
+    const plugin = {
+      definitionsDir: join(repoDir, ".agentbus"),
+      repoDir,
+      serverRoot: root,
+    };
+    syncPluginShapes(db, fsProject(coreAgents(), [plugin]), [plugin]);
+    db.close();
     const { code, out } = await cli("workflows", "--json");
     expect(code).toBe(0);
-    const { workflows } = JSON.parse(out.join("\n")) as {
-      workflows: { name: string }[];
-    };
-    expect(workflows.map((w) => w.name)).toContain("audio.change");
+    const { workflows, unresolved } = JSON.parse(out.join("\n"));
+    expect(workflows).toContainEqual(
+      expect.objectContaining({
+        name: "audio.change",
+        attachedBy: ["team:audio.dev"],
+      }),
+    );
+    expect(unresolved).toEqual([]);
   });
 
   it("keeps core working, with one warning, when the registry file is corrupt", async () => {
@@ -356,48 +372,42 @@ describe("pnpm cli with a registered plugin", () => {
     expect(plugin.err.join("\n")).toContain("unknown agent 'audio.mixer'");
   });
 
-  it("shows a plugin workflow's step agents in `plan`", async () => {
-    const repo = register();
-    const flow = join(repo, ".agentbus", "workflows", "flow");
-    mkdirSync(flow, { recursive: true });
-    writeFileSync(
-      join(flow, "WORKFLOW.md"),
-      "---\nname: flow\ndescription: A planned change\nkind: adaptive\nplanner: mixer\n---\nPlan it.\n",
-    );
-    writeFileSync(
-      join(flow, "build.md"),
-      "---\nname: build\ndescription: Build it\nwhen: always\nagent: mixer\nwrites: true\n---\n",
-    );
-    const db = new SqliteDatabase(join(root, "data", "agents.db"));
+  it("shows who did a step of a plugin's stored plan, with no folder", async () => {
+    const path = join(root, "data", "agents.db");
+    const db = new SqliteDatabase(path);
     const task = seedTask(db.tasks, {
       agent: "audio.mixer",
       requestedBy: "human",
       input: "Workflow: audio.flow\n\nAdd a filter",
     });
-    addRevision(
-      db.plans,
-      task.id,
-      "audio.flow",
-      {
-        size: "small",
-        rationale: "Because.",
-        risks: [],
-        by: "audio.mixer",
-        steps: [
-          {
-            id: "build",
-            template: "build",
-            title: "Build it",
-            dependsOn: [],
-            acceptance: [],
-          },
-        ],
-      },
-      { approval: "not-required" },
-    );
+    seedTask(db.tasks, {
+      agent: "audio.reviewer",
+      requestedBy: "audio.mixer",
+      parentTaskId: task.id,
+      input: "Workflow: audio.flow, step: build\n\nBuild it",
+    });
     db.close();
+    const step = { template: "build", dependsOn: [], acceptance: [] };
+    storeOldPlan(path, {
+      taskId: task.id,
+      workflow: "audio.flow",
+      approval: "not-required",
+      revisions: [
+        {
+          size: "small",
+          rationale: "Because.",
+          risks: [],
+          by: "audio.mixer",
+          steps: [
+            { ...step, id: "build", title: "Build it" },
+            { ...step, id: "check", title: "Check it" },
+          ],
+        },
+      ],
+    });
     const { code, out } = await cli("plan", task.id);
     expect(code).toBe(0);
-    expect(out.join("\n")).toContain("build  pending  agent audio.mixer");
+    expect(out.join("\n")).toMatch(/build {2}\w+ {2}agent audio\.reviewer/);
+    expect(out.join("\n")).toContain("check  pending  agent not named");
   });
 });

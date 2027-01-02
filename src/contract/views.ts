@@ -5,7 +5,6 @@ import type { AgentSpec } from "../core/agent/domain/model/agent-spec.ts";
 import type { Approval } from "../core/approval/domain/model/approval.ts";
 import type { AgentActivity } from "../core/turn/domain/model/agent-activity.ts";
 import type { LiveTurn } from "../core/turn/domain/model/live-turn.ts";
-import type { WorkflowKind } from "../core/workflow/domain/model/kinds/workflow-kind.ts";
 import type { WorkflowStep } from "../core/workflow/domain/model/workflow-listing.ts";
 import type { WorkflowRun as WorkflowRunView } from "../core/workflow/domain/model/workflow-run.ts";
 import type { WorktreeInstance } from "../core/worktree/domain/model/worktree-instance.ts";
@@ -56,7 +55,7 @@ export type TeamView = {
   workflows: string[];
 };
 
-/** A workflow as the page lists it: counts, who attaches it, its own errors (ADR 0108). */
+/** A workflow shape, or a name that only old runs have, as the page lists it. */
 export type WorkflowRowView = {
   name: string;
   /** The plugin the workflow comes from (ADR 0158); absent for core's. */
@@ -64,8 +63,8 @@ export type WorkflowRowView = {
   owner: "shared" | "agent" | "team";
   ownerId?: string;
   description?: string;
-  /** `kind:` of `WORKFLOW.md` (ADR 0122); absent when the folder fails to load. */
-  kind?: WorkflowKind;
+  /** Left from when a workflow was a folder of some kind: every shape is this one. */
+  kind?: "sequence";
   files: number;
   subWorkflows: number;
   attachedBy: string[];
@@ -75,7 +74,7 @@ export type WorkflowRowView = {
   running: number;
 };
 
-/** One step of a workflow: a file at its root. */
+/** One step of a workflow: a node of its graph that is not an end. */
 export type WorkflowStepView = WorkflowStep;
 
 /** `GET /api/workflows`. */
@@ -87,13 +86,11 @@ export type WorkflowListingView = {
 
 export type WorkflowDetailView = WorkflowRowFields & {
   dir: string;
-  /** `WORKFLOW.md` without its frontmatter; empty when the folder fails to load. */
+  /** Empty: a shape says all of itself in `description` and its steps. */
   body: string;
   steps: WorkflowStepView[];
-  /** Tasks whose input starts `Workflow: <name>`, newest first (ADR 0115). */
+  /** The runs of its shape, and older tasks whose input starts `Workflow: <name>`; newest first. */
   runs: WorkflowRunView[];
-  /** What the workflow's kind adds for the page (ADR 0122); absent when nothing. */
-  kindView?: unknown;
 };
 
 /** The detail's `runs` is the list itself; the row's `runs` is its count. */

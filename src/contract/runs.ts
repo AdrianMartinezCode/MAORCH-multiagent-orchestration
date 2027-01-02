@@ -4,7 +4,7 @@ import type {
   SentRunRecord,
 } from "../features/workflows/domain/model/run-record.ts";
 
-/** `GET /api/workflow-runs?task=&limit=`. */
+/** `GET /api/workflow-runs?task=&shape=&before=&limit=`. */
 export type RunListResponse = RunList;
 
 /** `GET /api/workflow-runs/:id`, and what `…/decide` answers. */

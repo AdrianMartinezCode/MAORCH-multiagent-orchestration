@@ -8,7 +8,7 @@ export const PLANS_CLI: CliCommand[] = [
   {
     name: "plan",
     usage:
-      "plan <task_id> [--json]                 an adaptive run's plan: steps, status, agents, revisions",
+      "plan <task_id> [--json]                 the stored plan of an old adaptive run: steps, status, agents, revisions",
     run: (ctx, rest) => {
       const [taskId] = rest;
       if (!taskId || rest.length > 1) {
@@ -24,7 +24,7 @@ export const PLANS_CLI: CliCommand[] = [
 ];
 
 /**
- * Prints the stored plan of an adaptive workflow run (ADR 0120), as
+ * Prints the stored plan of an old adaptive workflow run (ADR 0120), as
  * `GET /api/tasks/:id/plan` returns it. False when the task has no plan.
  */
 function plan(
@@ -52,7 +52,7 @@ function plan(
   for (const s of view.steps) {
     const deps = s.dependsOn.length > 0 ? s.dependsOn.join(", ") : "none";
     ctx.out(
-      `  ${s.id}  ${s.status}  agent ${s.agent ?? "lead"}  depends on ${deps}`,
+      `  ${s.id}  ${s.status}  agent ${s.agent ?? "not named"}  depends on ${deps}`,
     );
   }
   ctx.out("revisions:");

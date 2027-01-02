@@ -1,11 +1,17 @@
 // The real `teams/` folder next to `agents/`: every team loads, reads well and
 // names agents that exist.
-import { existsSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { FsAgentFolderReader as Agent } from "../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import { loadTeams } from "../src/adapters/out/definitions/teams.ts";
-import { loadWorkflow } from "../src/adapters/out/definitions/workflows.ts";
 import { readRules } from "../src/adapters/out/swipl/rules.ts";
 import { engine } from "./prolog.ts";
 
@@ -68,16 +74,6 @@ describe("teams/", () => {
     }
   });
 
-  it.each(["dev-change", "adaptive-change", "verify-change"])(
-    "points %s to the charter's list of risky changes",
-    (name) => {
-      const { body } = loadWorkflow(join(ROOT, "workflows", name), 1, AGENTS);
-      const text = body.replace(/\s+/g, " ");
-      expect(text).toMatch(/risky change/i);
-      expect(text).toContain("charter");
-    },
-  );
-
   it.each(["ops", "researcher"])("keeps %s out of every team", (id) => {
     const spec = load(id);
     expect(spec.team).toBeUndefined();
@@ -125,4 +121,19 @@ describe("teams/", () => {
       }
     });
   });
+});
+
+it("reports a bad workflow name in team.md", () => {
+  const root = mkdtempSync(join(tmpdir(), "team-workflows-"));
+  const dir = join(root, "teams", "dev");
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(
+    join(dir, "team.md"),
+    "---\nname: Dev\ndescription: d\nlead: lead\nworkflows: [Bad_Name]\n---\n",
+  );
+  mkdirSync(join(root, "agents", "lead"), { recursive: true });
+  writeFileSync(join(root, "agents", "lead", "agent.md"), "");
+  const [bad] = loadTeams(join(root, "agents")).errors;
+  rmSync(root, { recursive: true, force: true });
+  expect(bad?.field).toBe("workflows");
 });

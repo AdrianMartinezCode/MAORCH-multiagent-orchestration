@@ -50,19 +50,19 @@
       },
       {
         "name": "tasks",
-        "rows": 215
+        "rows": 191
       },
       {
         "name": "task_events",
-        "rows": 652
+        "rows": 581
       },
       {
         "name": "plans",
-        "rows": 3
+        "rows": 1
       },
       {
         "name": "plan_revisions",
-        "rows": 4
+        "rows": 2
       },
       {
         "name": "plan_steps",
@@ -400,7 +400,7 @@
           "action": "tool('Bash',bash('pnpm test && rm -rf build','pnpm test && rm -rf build'))",
           "actionKind": "tool:Bash",
           "agent": "builder",
-          "at": "2026-12-21T12:03:48.000Z",
+          "at": "2026-12-21T12:03:24.000Z",
           "base": {
             "decision": "deny",
             "rule": "bash_simple/1"
@@ -427,7 +427,7 @@
           "action": "tool('Bash',bash('git push --force origin fix/greet-typo','git push --force origin fix/greet-typo'))",
           "actionKind": "tool:Bash",
           "agent": "builder",
-          "at": "2026-12-21T12:03:48.000Z",
+          "at": "2026-12-21T12:03:24.000Z",
           "base": {
             "decision": "allow",
             "rule": "bash_allowed/2"
@@ -461,7 +461,7 @@
           "action": "tool('Bash',bash('git diff','git diff'))",
           "actionKind": "tool:Bash",
           "agent": "builder",
-          "at": "2026-12-21T12:03:48.000Z",
+          "at": "2026-12-21T12:03:24.000Z",
           "base": {
             "decision": "allow",
             "rule": "bash_allowed/2"
@@ -489,7 +489,7 @@
           "action": "tool('Bash',bash('pnpm test && rm -rf build','pnpm test && rm -rf build'))",
           "actionKind": "tool:Bash",
           "agent": "builder",
-          "at": "2026-12-21T12:03:48.000Z",
+          "at": "2026-12-21T12:03:24.000Z",
           "base": {
             "decision": "deny",
             "rule": "bash_simple/1"
@@ -516,7 +516,7 @@
           "action": "tool('Bash',bash('git push --force origin fix/greet-typo','git push --force origin fix/greet-typo'))",
           "actionKind": "tool:Bash",
           "agent": "builder",
-          "at": "2026-12-21T12:03:48.000Z",
+          "at": "2026-12-21T12:03:24.000Z",
           "base": {
             "decision": "allow",
             "rule": "bash_allowed/2"
@@ -543,7 +543,7 @@
           "action": "tool('Bash',bash('git status','git status'))",
           "actionKind": "tool:Bash",
           "agent": "builder",
-          "at": "2026-12-21T12:03:48.000Z",
+          "at": "2026-12-21T12:03:24.000Z",
           "base": {
             "decision": "allow",
             "rule": "bash_allowed/2"
@@ -571,7 +571,7 @@
           "action": "tool('Bash',bash('git status','git status'))",
           "actionKind": "tool:Bash",
           "agent": "builder",
-          "at": "2026-12-21T12:03:48.000Z",
+          "at": "2026-12-21T12:03:24.000Z",
           "base": {
             "decision": "allow",
             "rule": "bash_allowed/2"
@@ -811,7 +811,7 @@
       "action": "tool('Bash',bash('git diff','git diff'))",
       "actionKind": "tool:Bash",
       "agent": "builder",
-      "at": "2026-12-21T12:03:48.000Z",
+      "at": "2026-12-21T12:03:24.000Z",
       "base": {
         "decision": "allow",
         "rule": "bash_allowed/2"
@@ -1158,7 +1158,7 @@
       },
       {
         "<more>": 32,
-        "<digest>": "25add84dbeceb602"
+        "<digest>": "ee34acbe688d3f63"
       }
     ],
     "status": 200
@@ -1166,7 +1166,7 @@
   "GET /api/log :: limit 2": {
     "body": [
       {
-        "at": "2026-12-21T12:03:48.000Z",
+        "at": "2026-12-21T12:03:24.000Z",
         "entry": {
           "action": "tool:Bash",
           "agent": "builder",
@@ -1179,7 +1179,7 @@
         "type": "audit"
       },
       {
-        "at": "2026-12-21T12:03:48.000Z",
+        "at": "2026-12-21T12:03:24.000Z",
         "entry": {
           "action": "tool:Bash",
           "agent": "builder",
@@ -1599,7 +1599,7 @@
         {
           "agents": 1,
           "attempts": 0,
-          "budgetUsd": 85,
+          "budgetUsd": 47,
           "configured": "opus",
           "context": {
             "used": 11200,
@@ -1626,7 +1626,7 @@
         {
           "agents": 1,
           "attempts": 2,
-          "budgetUsd": 135,
+          "budgetUsd": 128,
           "configured": "sonnet",
           "context": {
             "used": 22400,
@@ -1681,8 +1681,8 @@
       "summary": {
         "agents": 5,
         "attempts": 6,
-        "budgetUsd": 434,
-        "costUsd": 183.7400000000004,
+        "budgetUsd": 375,
+        "costUsd": 169.94000000000034,
         "cpuSeconds": 15.200000000000003,
         "durationMs": {
           "p50": 4000,
@@ -1707,8 +1707,8 @@
       "summary": {
         "agents": 5,
         "attempts": 6,
-        "budgetUsd": 434,
-        "costUsd": 183.7400000000004,
+        "budgetUsd": 375,
+        "costUsd": 169.94000000000034,
         "cpuSeconds": 15.200000000000003,
         "durationMs": {
           "p50": 4000,
@@ -2160,6 +2160,14 @@
               "strength": "firm"
             }
           ],
+          "shapes": [
+            {
+              "name": "change",
+              "path": "test/fixtures/plugins/audio/.agentbus/workflows/change",
+              "problems": [],
+              "shape": "audio.change"
+            }
+          ],
           "skills": ["shared:audio.eq"],
           "teams": ["audio.dev"],
           "trust": "current",
@@ -2269,117 +2277,115 @@
       {
         "agent": "builder",
         "costUsd": 0.4,
-        "createdAt": "2026-12-21T12:03:48.000Z",
+        "createdAt": "2026-12-21T12:03:24.000Z",
         "id": "<task0>",
         "input": "Workflow: adaptive-change, step: build\n\nDo build.",
         "parentTaskId": "<task1>",
         "requestedBy": "lead",
         "state": "working",
         "thread": "task:<task0>",
-        "updatedAt": "2026-12-21T12:03:48.000Z",
-        "workflow": "adaptive-change"
-      },
-      {
-        "agent": "architect",
-        "costUsd": 0.4,
-        "createdAt": "2026-12-21T12:03:47.000Z",
-        "id": "<task2>",
-        "input": "Workflow: adaptive-change, step: spec\n\nDo spec.",
-        "parentTaskId": "<task1>",
-        "requestedBy": "lead",
-        "result": "Done.",
-        "state": "completed",
-        "thread": "task:<task2>",
-        "updatedAt": "2026-12-21T12:03:47.000Z",
+        "updatedAt": "2026-12-21T12:03:24.000Z",
         "workflow": "adaptive-change"
       },
       {
         "agent": "scout",
         "costUsd": 0.4,
-        "createdAt": "2026-12-21T12:03:46.000Z",
-        "id": "<task3>",
+        "createdAt": "2026-12-21T12:03:23.000Z",
+        "id": "<task2>",
         "input": "Workflow: adaptive-change, step: scout\n\nDo scout.",
         "parentTaskId": "<task1>",
         "requestedBy": "lead",
         "result": "Done.",
         "state": "completed",
-        "thread": "task:<task3>",
-        "updatedAt": "2026-12-21T12:03:46.000Z",
+        "thread": "task:<task2>",
+        "updatedAt": "2026-12-21T12:03:23.000Z",
         "workflow": "adaptive-change"
       },
       {
         "agent": "lead",
         "budgetUsd": 14,
-        "costUsd": 2.1,
-        "createdAt": "2026-12-21T12:03:45.000Z",
+        "costUsd": 0,
+        "createdAt": "2026-12-21T12:03:22.000Z",
         "id": "<task1>",
-        "input": "Workflow: adaptive-change\nWorkspace: ~/multi-agent-orquestration\n\nAdd GET /api/health with uptime and queue depth, and show it in the page header.",
+        "input": "Workflow: adaptive-change\nWorkspace: /home/demo/app\n\nAdd GET /api/health with uptime and queue depth, and show it in the page header.",
         "requestedBy": "human",
         "state": "working",
-        "step": "build",
         "thread": "task:<task1>",
-        "updatedAt": "2026-12-21T12:03:48.000Z",
-        "workflow": "adaptive-change"
-      },
-      {
-        "agent": "builder",
-        "costUsd": 0.4,
-        "createdAt": "2026-12-21T12:03:44.000Z",
-        "id": "<task4>",
-        "input": "Workflow: adaptive-change, step: build\n\nDo build.",
-        "parentTaskId": "<task5>",
-        "requestedBy": "lead",
-        "result": "Done.",
-        "state": "completed",
-        "thread": "task:<task4>",
-        "updatedAt": "2026-12-21T12:03:44.000Z",
-        "workflow": "adaptive-change"
-      },
-      {
-        "agent": "lead",
-        "budgetUsd": 14,
-        "costUsd": 0,
-        "createdAt": "2026-12-21T12:03:43.000Z",
-        "id": "<task5>",
-        "input": "Workflow: adaptive-change\nWorkspace: ~/multi-agent-orquestration\n\nFix the typo 'recieve' in the tasks guide.",
-        "requestedBy": "human",
-        "result": "Branch claude/fix-typo.",
-        "state": "completed",
-        "thread": "task:<task5>",
-        "updatedAt": "2026-12-21T12:03:44.000Z",
-        "workflow": "adaptive-change"
-      },
-      {
-        "agent": "lead",
-        "budgetUsd": 14,
-        "costUsd": 0,
-        "createdAt": "2026-12-21T12:03:42.000Z",
-        "id": "<task6>",
-        "input": "Workflow: adaptive-change\nWorkspace: ~/multi-agent-orquestration\n\nLet a team carry its own budget: team.md gets max_budget_usd and every task to the team draws from it.",
-        "requestedBy": "human",
-        "state": "working",
-        "thread": "task:<task6>",
-        "updatedAt": "2026-12-21T12:03:42.000Z",
+        "updatedAt": "2026-12-21T12:03:22.000Z",
         "workflow": "adaptive-change"
       },
       {
         "agent": "reviewer",
-        "budgetUsd": 1,
-        "costUsd": 0.5,
-        "createdAt": "2026-12-21T12:03:41.000Z",
-        "id": "<task7>",
-        "input": "Workflow: verify-change, file: review.md, iteration: 3/3\nWorkspace: /home/demo/app\n\nCheck branch claude/demo against the criteria.",
-        "parentTaskId": "<task8>",
+        "costUsd": 0.4,
+        "createdAt": "2026-12-21T12:03:21.000Z",
+        "id": "<task3>",
+        "input": "Workflow: verify-change, file: review.md, iteration: 1/3\n\nDo review.md.",
+        "parentTaskId": "<task4>",
         "requestedBy": "lead",
-        "result": "Verdict: fail\n- [blocking] src/webhooks.ts:91 — the stored attempt count is never reset after a success (criterion 2)",
+        "result": "Verdict: pass",
         "state": "completed",
-        "thread": "task:<task7>",
-        "updatedAt": "2026-12-21T12:03:41.000Z",
+        "thread": "task:<task3>",
+        "updatedAt": "2026-12-21T12:03:21.000Z",
         "workflow": "verify-change"
       },
       {
-        "<more>": 10,
-        "<digest>": "8c9405a53d87ff62"
+        "agent": "verifier",
+        "costUsd": 0.4,
+        "createdAt": "2026-12-21T12:03:20.000Z",
+        "id": "<task5>",
+        "input": "Workflow: verify-change, file: run-checks.md, iteration: 1/3\n\nDo run-checks.md.",
+        "parentTaskId": "<task4>",
+        "requestedBy": "lead",
+        "result": "Verdict: pass\nChecked: pnpm check exit 0",
+        "state": "completed",
+        "thread": "task:<task5>",
+        "updatedAt": "2026-12-21T12:03:20.000Z",
+        "workflow": "verify-change"
+      },
+      {
+        "agent": "builder",
+        "costUsd": 0.4,
+        "createdAt": "2026-12-21T12:03:19.000Z",
+        "id": "<task6>",
+        "input": "Workflow: verify-change, file: make.md, iteration: 1/3\n\nDo make.md.",
+        "parentTaskId": "<task4>",
+        "requestedBy": "lead",
+        "result": "Branch `claude/teams-json`.",
+        "state": "completed",
+        "thread": "task:<task6>",
+        "updatedAt": "2026-12-21T12:03:19.000Z",
+        "workflow": "verify-change"
+      },
+      {
+        "agent": "lead",
+        "budgetUsd": 14,
+        "costUsd": 0,
+        "createdAt": "2026-12-21T12:03:18.000Z",
+        "id": "<task4>",
+        "input": "Workflow: verify-change\nWorkspace: /home/demo/app\n\nAdd a --json flag to `pnpm cli teams`.",
+        "requestedBy": "human",
+        "result": "Passed in 1 iteration on `claude/teams-json`.",
+        "state": "completed",
+        "thread": "task:<task4>",
+        "updatedAt": "2026-12-21T12:03:21.000Z",
+        "workflow": "verify-change"
+      },
+      {
+        "agent": "audio.reviewer",
+        "budgetUsd": 1,
+        "costUsd": 0,
+        "createdAt": "2026-12-21T12:03:17.000Z",
+        "id": "<task7>",
+        "input": "Review the gain ramp for clicks at the clip edges.",
+        "parentTaskId": "<task8>",
+        "requestedBy": "audio.mixer",
+        "state": "working",
+        "thread": "task:<task7>",
+        "updatedAt": "2026-12-21T12:03:17.000Z"
+      },
+      {
+        "<more>": 6,
+        "<digest>": "6d100caaf44ce9b8"
       }
     ],
     "status": 200
@@ -2525,30 +2531,29 @@
     "body": {
       "approval": "approved",
       "approvalBy": "lead",
-      "approvalNote": "human approved v2",
       "approvedVersion": 2,
       "current": ["build"],
-      "done": 2,
-      "rationale": "A new route plus a header change: two areas and a design choice (what counts as healthy), so a spec with your approval. The header badge needs a look in a browser.",
+      "done": 1,
+      "rationale": "A new route plus a header change: two areas.",
       "requestedBy": "human",
       "revisions": [
         {
           "added": [],
           "by": "planner",
-          "createdAt": "2026-12-21T12:03:45.000Z",
+          "createdAt": "2026-12-21T12:03:23.000Z",
           "removed": [],
           "size": "medium",
-          "steps": 4,
+          "steps": 2,
           "version": 1
         },
         {
           "added": ["ui-check"],
           "by": "lead",
-          "createdAt": "2026-12-21T12:03:47.000Z",
-          "reason": "The scout found the header is shared by every view: add a UI check beside the review.",
+          "createdAt": "2026-12-21T12:03:23.000Z",
+          "reason": "The scout found the header is shared by every view.",
           "removed": [],
           "size": "medium",
-          "steps": 5,
+          "steps": 3,
           "version": 2
         }
       ],
@@ -2558,6 +2563,7 @@
       "steps": [
         {
           "acceptance": [],
+          "agent": "scout",
           "dependsOn": [],
           "id": "scout",
           "level": 0,
@@ -2568,52 +2574,29 @@
         },
         {
           "acceptance": [],
-          "dependsOn": ["scout"],
-          "gate": "human",
-          "id": "spec",
-          "level": 1,
-          "status": "done",
-          "subtask": "<task2>",
-          "template": "spec",
-          "title": "Spec the endpoint and the header badge"
-        },
-        {
-          "acceptance": [
-            "pnpm check passes",
-            "GET /api/health answers 200 with uptime"
-          ],
           "agent": "builder",
-          "dependsOn": ["spec"],
+          "dependsOn": ["scout"],
           "id": "build",
-          "level": 2,
+          "level": 1,
           "status": "running",
-          "subtask": "<task3>",
+          "subtask": "<task2>",
           "template": "build",
           "title": "Build the endpoint and badge"
         },
         {
-          "acceptance": ["no findings left"],
-          "dependsOn": ["build"],
-          "id": "review",
-          "level": 3,
-          "status": "pending",
-          "template": "review",
-          "title": "Review the branch"
-        },
-        {
-          "acceptance": ["badge readable at 375 px"],
+          "acceptance": [],
           "dependsOn": ["build"],
           "id": "ui-check",
-          "level": 3,
+          "level": 2,
           "status": "pending",
           "template": "ui-check",
-          "title": "Check the header badge at desktop and phone width"
+          "title": "Check the badge"
         }
       ],
       "task": "<task0>",
       "title": "Add GET /api/health with uptime and queue depth, and show it in the page header.",
-      "total": 5,
-      "updatedAt": "2026-12-21T12:03:47.000Z",
+      "total": 3,
+      "updatedAt": "2026-12-21T12:03:23.000Z",
       "version": 2,
       "workflow": "adaptive-change"
     },
@@ -2655,7 +2638,7 @@
         "lead": "lead",
         "members": ["lead", "architect", "builder", "reviewer", "planner"],
         "name": "Software development",
-        "workflows": ["adaptive-change", "verify-change"]
+        "workflows": []
       },
       {
         "description": "Changes audio code and reviews it.",
@@ -2664,7 +2647,7 @@
         "members": ["audio.mixer", "audio.reviewer"],
         "name": "Audio development",
         "plugin": "audio",
-        "workflows": ["audio.change"]
+        "workflows": []
       }
     ],
     "status": 200
@@ -3093,6 +3076,19 @@
     },
     "status": 200
   },
+  "GET /api/workflow-runs :: of a shape": {
+    "body": {
+      "more": 0,
+      "runs": []
+    },
+    "status": 200
+  },
+  "GET /api/workflow-runs :: unknown before": {
+    "body": {
+      "error": "`before` is not the id of a run: `none`."
+    },
+    "status": 400
+  },
   "GET /api/workflow-runs/:id :: unknown id": {
     "body": {
       "error": "No run of yours is `none`."
@@ -3106,6 +3102,12 @@
     "status": 200
   },
   "GET /api/workflow-shapes/:ref :: unknown id": {
+    "body": {
+      "error": "No shape is named `none`; use a listed name, or an id."
+    },
+    "status": 404
+  },
+  "GET /api/workflow-shapes/:ref/versions :: unknown id": {
     "body": {
       "error": "No shape is named `none`; use a listed name, or an id."
     },

@@ -3,7 +3,8 @@
 
 import type { AgentId } from "../../../agent/domain/model/agent-id.ts";
 import { Task } from "../../../task/domain/model/task.ts";
-import { WORKFLOW_PREFIX } from "../../../workflow/domain/model/workflow-title.ts";
+import type { TaskPlace } from "../../../task/domain/model/task-place.ts";
+import { WORKFLOW_PREFIX } from "../../../task/domain/model/workflow-title.ts";
 
 /** A URL with a host: `scheme://[user@]host/path` or `user@host:path`. */
 const HOSTED =
@@ -222,6 +223,23 @@ const HUNT_TEXT = new RegExp(
   String.raw`(?<![\w-])bughunt\/[\w-]|^\s*${WORKFLOW_PREFIX}bug-hunt(?![\w-])|\b(?:reproduc|refut)\w*[^\n]{0,80}\bbug reports?\b|\bbug reports?\b[^\n]{0,80}\b(?:reproduc|refut)`,
   "i",
 );
+
+const HUNT_SHAPES: ReadonlySet<string> = new Set([
+  "bug-hunt",
+  "bug-hunt-package",
+]);
+
+/**
+ * Whether a task is a step of a bug hunt's run, at any depth, or owns one. The
+ * run tables say so whatever its text says.
+ */
+export function ofHuntRun(place: TaskPlace): boolean {
+  const shapes =
+    place.kind === "step"
+      ? [place.shape, ...place.within]
+      : place.runs.map((r) => r.shape);
+  return shapes.some((shape) => HUNT_SHAPES.has(shape));
+}
 
 /**
  * Whether a task or message is a bug hunt's: by who got it or asked for it, or

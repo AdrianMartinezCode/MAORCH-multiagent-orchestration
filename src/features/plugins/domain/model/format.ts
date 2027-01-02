@@ -58,8 +58,12 @@ export const pluginFormat = (
       what: "A team: a lead and members, all from this plugin. Its id is team:<plugin>.<name>.",
     },
     {
+      path: ".agentbus/workflows/<name>.json",
+      what: "A workflow shape, as the workflow tool's `define` takes it: name (equal to <name>), title, description, when_to_use, not_for, start, nodes and edges. Its name is <plugin>.<name>. A node's agent, or a nested shape, may be written by its short name in this plugin. \"$owner\" is who runs it.",
+    },
+    {
       path: ".agentbus/workflows/<name>/",
-      what: "A workflow folder in the same format as this server's own. Its id is <plugin>.<name>.",
+      what: "The older form: a folder of markdown files with WORKFLOW.md. It is also read as a shape, one step for whoever runs it per file, a verification-loop as a loop; an adaptive one or one with sub-workflows gives none. Do not write a new one, and do not use one name for both forms.",
     },
     {
       path: ".agentbus/shared/skills/<name>/SKILL.md",

@@ -229,7 +229,7 @@ describe("markdown marks and the host path in workflows", () => {
     const { container } = render(
       <WorkflowDetailPane name="dev-change" onOpen={() => {}} />,
     );
-    await waitFor(() => expect(container.textContent).toContain("2 files"));
+    await waitFor(() => expect(container.textContent).toContain("2 steps"));
     expect(container.textContent).toContain("Use pnpm check and ship.");
     expect(container.textContent).not.toContain("/home/someone");
   });

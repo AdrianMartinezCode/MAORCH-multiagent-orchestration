@@ -1,7 +1,5 @@
 // No text of a default shape names something that does not exist for the one
-// who reads it: a parameter, an input, a document, a file or a tool.
-import { existsSync, readdirSync } from "node:fs";
-import { basename, join } from "node:path";
+// who reads it: a parameter, an input, a document, a folder or a tool.
 import { describe, expect, it } from "vitest";
 import { FsDefaultShapeReader } from "../../../src/features/workflows/adapters/out/fs/fs-default-shape.reader.ts";
 import type {
@@ -9,29 +7,6 @@ import type {
   Graph,
   HumanNode,
 } from "../../../src/features/workflows/domain/model/graph.ts";
-
-const root = join(import.meta.dirname, "../../..");
-
-/** Files that the agents of a run write, so a text may name them. */
-const RUN_FILES = ["map.md", "bugs.md", "report.md", "run.md", "findings.md"];
-
-const namesIn = (path: string): string[] =>
-  existsSync(join(root, path))
-    ? readdirSync(join(root, path), { recursive: true, encoding: "utf8" })
-    : [];
-
-/** The files of the old workflow folders, which no reader of a shape has. */
-const OLD_FILES = new Set(
-  [
-    "workflows",
-    ...namesIn("agents")
-      .filter((path) => /^[^/]+\/workflows$/.test(path))
-      .map((path) => `agents/${path}`),
-  ]
-    .flatMap(namesIn)
-    .map((path) => basename(path))
-    .filter((file) => file.endsWith(".md") && !RUN_FILES.includes(file)),
-);
 
 type Reader = AgentNode | HumanNode;
 
@@ -88,9 +63,6 @@ function unattachedDocuments(
 }
 
 function oldThings(text: string): string[] {
-  const files = found(text, /`([^`\s]+\.md)`/g).filter((path) =>
-    OLD_FILES.has(basename(path)),
-  );
   const mentions = found(
     text,
     /(WORKFLOW\.md|\btemplates\/|\bprotocols\/|^Workflow: )/gm,
@@ -99,7 +71,7 @@ function oldThings(text: string): string[] {
     text,
     /\b(create_task|read_workflow|get_plan|set_plan|update_plan)\b/g,
   );
-  return [...files, ...mentions, ...tools].map((x) => `names ${x.trim()}`);
+  return [...mentions, ...tools].map((x) => `names ${x.trim()}`);
 }
 
 function offences(shape: string, graph: Graph): string[] {
