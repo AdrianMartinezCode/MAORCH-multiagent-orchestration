@@ -83,7 +83,7 @@ function attemptLines(
     ...(a.reason === undefined
       ? []
       : ["   reason:", ...indented(a.reason, "     ")]),
-    ...(a.outputs === undefined
+    ...(Object.keys(a.outputs ?? {}).length === 0 || a.outputs === undefined
       ? []
       : ["   outputs:", ...values(a.outputs, "     ")]),
     ...(a.error === undefined
@@ -98,7 +98,7 @@ function executionLines(run: RunRecord): string[] {
     `step ${e.node}, execution ${e.number}: ${e.state}${e.outcome === undefined ? "" : ` with ${e.outcome}`}`,
     ...(e.outputs === undefined ? [] : values(e.outputs, "  ")),
     ...(e.error === undefined ? [] : indented(e.error, "  error: ")),
-    ...(e.leftOut === undefined
+    ...(!e.leftOut?.length
       ? []
       : ["  left out:", ...indented(value(e.leftOut), "    ")]),
     ...(e.items ?? []).flatMap((item, i) => [
