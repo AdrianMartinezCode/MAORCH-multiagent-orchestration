@@ -108,7 +108,10 @@ function sameAsSection({ sameAs }: Brief): readonly string[] {
   ];
 }
 
-function inputSection({ inputs }: Brief): readonly string[] {
+/** The inputs as data, under a heading that says whose words they are. */
+export function inputSection({
+  inputs,
+}: Pick<Brief, "inputs">): readonly string[] {
   const blocks = inputs.flatMap(inputBlocks);
   if (blocks.length === 0) return [];
   return [
