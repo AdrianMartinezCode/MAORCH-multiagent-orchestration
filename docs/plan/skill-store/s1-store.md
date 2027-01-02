@@ -136,9 +136,10 @@ The roots are found from the project's definitions folder, not the working direc
 | No such skill | Create it, publish version 1, `seedHash` = H |
 | `seedHash` is H | Nothing, also when the store was edited since |
 | The published version's hash is H | Only set `seedHash` = H (the edit was exported) |
-| Active, no drafts, and published = latest with the hash `seedHash` (never edited) | New version, published, `seedHash` = H |
+| Active, no drafts, and published = latest, **written by the seed**, with the hash `seedHash` (never edited) | New version, published, `seedHash` = H |
 | Anything else: edited, rolled back, archived, or a draft waits | New version **as a draft**, `seedHash` = H |
 
+- **Written by the seed** matters after `mark`: an exported edit has the hash `seedHash` too, and a start from a folder without that export would publish over it. A later seed for such a skill comes in as a draft.
 - Setting `seedHash` with the draft stops the next start from making the same draft again.
 - A seed that is gone changes nothing.
 - A broken seed is reported and skipped.
