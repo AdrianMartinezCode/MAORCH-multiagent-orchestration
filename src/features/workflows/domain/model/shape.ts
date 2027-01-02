@@ -22,6 +22,12 @@ export type ShapeMadeBy = {
   readonly at: string;
 };
 
+/** One version of one shape. */
+export type ShapeVersionRef = {
+  readonly id: string;
+  readonly version: number;
+};
+
 export type ShapeLifetime = "ephemeral" | "persistent";
 
 export type ShapeStatus = "draft" | "active" | "archived" | "expired";
@@ -52,6 +58,10 @@ export type ShapeFields = ShapeContent &
     readonly status: ShapeStatus;
     /** The top task of the tree an ephemeral shape was made in. */
     readonly topTask?: string;
+    /** The server itself starts it: switching the defaults off leaves it. */
+    readonly system?: true;
+    /** The ephemeral shape a persistent one was made from. */
+    readonly madeFrom?: ShapeVersionRef;
   };
 
 type Versioned = ShapeFields & { readonly version: number };
@@ -71,6 +81,9 @@ export type PersistentShape = Versioned & {
 
 export type Shape = EphemeralShape | PersistentShape;
 
+/** A shape without its graph: enough for lists and for changes of status. */
+export type ShapeSummary = Omit<Versioned, "graph">;
+
 /** A new version: who changes the shape, and what changes. */
 export type ShapeChange = ShapeAuthor & Partial<ShapeContent>;
 
@@ -78,32 +91,57 @@ export type ShapeChange = ShapeAuthor & Partial<ShapeContent>;
 export type ShapeCopy = Omit<ShapeFields, "name" | keyof ShapeContent> &
   Partial<ShapeContent & { readonly name: string }>;
 
-function mixProblem(fields: ShapeFields): string | undefined {
-  const { lifetime, status, origin, topTask } = fields;
-  if (lifetime === "persistent") {
-    if (status === "expired") {
-      return "A persistent shape does not expire; archive it.";
-    }
-    return topTask === undefined
-      ? undefined
-      : "A persistent shape has no top task; leave it out.";
-  }
+function ephemeralProblem(fields: ShapeFields): string | undefined {
+  const { status, origin, topTask, system, madeFrom } = fields;
   if (status === "archived") {
     return "An ephemeral shape is not archived; expire it.";
   }
   if (origin.kind !== "agent") {
     return "Only an agent makes an ephemeral shape; make a persistent one.";
   }
+  if (system) {
+    return "The server starts no ephemeral shape; make a persistent one.";
+  }
+  if (madeFrom) {
+    return "Only a persistent shape is made from an ephemeral one; leave it out.";
+  }
   return topTask
     ? undefined
     : "An ephemeral shape needs the top task of the tree it was made in.";
 }
 
+function persistentProblem(fields: ShapeFields): string | undefined {
+  const { status, origin, topTask, system } = fields;
+  if (status === "expired") {
+    return "A persistent shape does not expire; archive it.";
+  }
+  if (system && origin.kind !== "maorch") {
+    return "The server starts only shapes of maorch; leave `system` out.";
+  }
+  return topTask === undefined
+    ? undefined
+    : "A persistent shape has no top task; leave it out.";
+}
+
 function made(fields: ShapeFields, version: number): Shape {
-  const problem = mixProblem(fields);
+  const problem =
+    fields.lifetime === "ephemeral"
+      ? ephemeralProblem(fields)
+      : persistentProblem(fields);
   if (problem) throw new InvalidShapeError(problem);
   return { ...fields, version } as Shape;
 }
+
+type Changed<S> = { readonly shape: S } | { readonly problem: string };
+
+type Stateful = Pick<ShapeSummary, "name" | "lifetime" | "status">;
+
+const withStatus = <S extends Stateful>(
+  shape: S,
+  status: ShapeStatus,
+): Changed<S> => ({
+  shape: shape.status === status ? shape : { ...shape, status },
+});
 
 export const Shape = {
   /** The first version of a shape. */
@@ -142,17 +180,34 @@ export const Shape = {
   },
 
   /** For when the top task of its tree ends. The version stays the same. */
-  expire(
-    shape: Shape,
-  ): { readonly shape: EphemeralShape } | { readonly problem: string } {
+  expire<S extends Stateful>(shape: S): Changed<S> {
     if (shape.lifetime === "persistent") {
       return {
         problem: `\`${shape.name}\` is persistent and does not expire; archive it.`,
       };
     }
-    return {
-      shape:
-        shape.status === "expired" ? shape : { ...shape, status: "expired" },
-    };
+    return withStatus(shape, "expired");
+  },
+
+  /** Takes a persistent shape out of use. The version stays the same. */
+  archive<S extends Stateful>(shape: S): Changed<S> {
+    if (shape.lifetime === "ephemeral") {
+      return {
+        problem: `\`${shape.name}\` is ephemeral and is not archived; it expires with its tree.`,
+      };
+    }
+    return withStatus(shape, "archived");
+  },
+
+  /** An archived shape is active again. An expired one does not come back. */
+  restore<S extends Stateful>(shape: S): Changed<S> {
+    if (shape.lifetime === "ephemeral") {
+      return {
+        problem: `\`${shape.name}\` is ephemeral and does not come back once expired; draw your own graph.`,
+      };
+    }
+    return shape.status === "archived"
+      ? withStatus(shape, "active")
+      : { shape };
   },
 };

@@ -2,7 +2,7 @@
 // (docs/plan/workflow-graphs/semantics.md, "Shapes written by agents"). Each
 // answers with the reason when it is no, and `undefined` when it is yes.
 
-import type { Shape, ShapeScope } from "./shape.ts";
+import type { Shape, ShapeScope, ShapeSummary } from "./shape.ts";
 
 export type ShapeActor =
   | { readonly kind: "human" }
@@ -19,7 +19,7 @@ const isOwnProject = (scope: ShapeScope, project: string | null): boolean =>
 
 /** The human sees every shape, the expired and archived ones included. */
 export function seeProblem(
-  shape: Shape,
+  shape: ShapeSummary,
   actor: ShapeActor,
 ): string | undefined {
   if (actor.kind === "human") return undefined;
@@ -100,7 +100,7 @@ export type ChangeRequest = {
 
 /** Why `actor` may not make a new version of the shape. */
 export function changeProblem(
-  shape: Shape,
+  shape: ShapeSummary,
   { actor, tainted, nested }: ChangeRequest,
 ): string | undefined {
   const hidden = seeProblem(shape, actor);
@@ -127,6 +127,27 @@ export function changeProblem(
     }
   }
   return nestingProblem(nested);
+}
+
+/**
+ * Why `actor` may not archive the shape or bring it back: the human may for any
+ * persistent one, an agent for one it may change, archived or not.
+ */
+export function archiveProblem(
+  shape: ShapeSummary,
+  { actor, tainted }: Pick<ChangeRequest, "actor" | "tainted">,
+): string | undefined {
+  // An archived shape is hidden from agents, which would keep it from restoring.
+  const inUse: ShapeSummary =
+    shape.status === "archived" ? { ...shape, status: "active" } : shape;
+  const hidden = seeProblem(inUse, actor);
+  if (hidden) return hidden;
+  if (shape.lifetime === "ephemeral") {
+    return `\`${shape.name}\` is ephemeral and is not archived; it expires with its tree.`;
+  }
+  return actor.kind === "human"
+    ? undefined
+    : changeProblem(inUse, { actor, tainted, nested: [] });
 }
 
 export type PersistRequest = {
