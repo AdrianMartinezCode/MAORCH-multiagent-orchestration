@@ -34,6 +34,7 @@ Changed: `package.json`, `CLAUDE.md`. No port changes.
 ## Fixed points
 
 - Every port is published on `127.0.0.1` only. ExtendDB has no login.
+- [Never real AWS](../../decisions/0223-one-core-two-stacks.md#never-real-aws): no file here reads `~/.aws` or a real credential, mounts it into a container or names an AWS endpoint. An emulator that wants a key gets a dummy one from `infra/`.
 - Every image is pinned to a version. Read the product's docs for names and settings; they were not tried.
 - The server listens on `127.0.0.1` in code (`src/adapters/in/http/start.ts:18`), so a published port would not reach it. The server's container uses host networking until E7.
 - `data/` is a volume.

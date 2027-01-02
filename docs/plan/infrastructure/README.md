@@ -14,6 +14,8 @@ Nothing is built. Accepting the ADR decides its decisions 1 to 5. Each epic has 
 6. **Migration numbers are taken at merge.** None after 32 is reserved.
 7. **No personal data and no private names.** The repo is public.
 8. **Work on the engine and the store starts after W7**, the cutover of the [workflow graphs](../workflow-graphs/README.md).
+9. **Never real AWS** (decided by the human on 2027-01-02, see the [ADR](../../decisions/0223-one-core-two-stacks.md#never-real-aws)). No epic, slice, test or script contacts an AWS endpoint, needs an AWS account or uses real credentials. The AWS stack runs only against ExtendDB, ElasticMQ and Garage.
+10. **Every AWS SDK client is built through the guard** of [E4](e4-thin-slice.md#the-endpoint-guard): an explicit endpoint and dummy credentials from our own config, never from `~/.aws`, `AWS_*` variables or a metadata service. With no endpoint, or an `amazonaws.com` host, the adapter refuses to start. This includes the S3 client used with Garage.
 
 ## How an epic runs
 
@@ -28,31 +30,30 @@ The orchestrator is the outside Claude session that runs this plan. It works on 
 
 ## Epics
 
-"Stop" is the human's decision point below. "Core" says whether the epic touches the engine or the store.
+"Core" says whether the epic touches the engine or the store.
 
-| # | Epic and file | Contents | Needs | State | Core | Can start before W7 | Runs beside | Before or after the stop |
-|---|---|---|---|---|---|---|---|---|
-| E1 | Clean root, [`e1-clean-root.md`](e1-clean-root.md) | Three files leave the root; `infra/` is the place for new ones | | Can start | No | Yes | W7 | Before |
-| E2 | Containers and baseline, [`e2-containers-baseline.md`](e2-containers-baseline.md) | Compose files, an image of today's server, the local products, a measured baseline, Claude's login in a container | E1 | Can start after E1 | No | Yes | W7 | Before |
-| E3 | Turn steps as ports, [`e3-turn-steps.md`](e3-turn-steps.md) | The port for claim, renew, records, finish and release, its contract tests, SQLite first, the engine on it | W7 | Waits for W7 | Yes | No | E4, once slice 3a is merged | Before |
-| E4 | Thin slice, [`e4-thin-slice.md`](e4-thin-slice.md) | The same port on Postgres with NATS and on ExtendDB with ElasticMQ, with injected failures; not wired to `serve` | E2, slice 3a | Waits | No (new adapters only) | No | The rest of E3 | Before |
-| | **Stop: the human decides on DynamoDB** | | E3, E4 | | | | | |
-| E5 | The other ports, `e5-other-ports.md` | The remaining transactions become asynchronous ports; `UnitOfWork` goes | E3, the stop | Not started | Yes | No | | After |
-| E6 | Open stack, `e6-open-stack.md` | Postgres for all data, NATS events, Garage files, one file per stack | E4, E5 | Not started | Yes (store) | No | E12 | After |
-| E7 | API and workers, `e7-api-and-workers.md` | Several processes on one machine; the one-process assumptions go | E6 | Not started | Yes | No | E9 | After |
-| E8 | Container per task, `e8-task-containers.md` | Docker adapter, snapshots, a waiting task frees its slot, several machines | E7 | Not started | Yes | No | E9 | After |
-| E9 | AWS stack, `e9-aws-stack.md` | DynamoDB for all data, read copies, ElasticMQ | E5, E6 | Only if chosen at the stop | Yes (store) | No | E7, E8 | After |
-| E10 | Real AWS, `e10-real-aws.md` | ECS, S3, SQS, secrets and login adapters, on a test account | E8, E9 | Not started | No | No | E11 | After |
-| E11 | Channels on both stacks, `e11-channels-on-both-stacks.md` | The storage port and adapters for the channels that the separate work has built by then | E6, the channels work, E9 if chosen | Waits for the channels work | Yes (store) | No | E10 | After |
-| E12 | Definitions folder, `e12-definitions-folder.md` | `agents/`, `teams/` and the like under one folder (decision 6) | E1, W7 | Waits for W7 | No (path code only) | No | E6 | After; the stop does not change it |
+| # | Epic and file | Contents | Needs | State | Core | Can start before W7 | Runs beside |
+|---|---|---|---|---|---|---|---|
+| E1 | Clean root, [`e1-clean-root.md`](e1-clean-root.md) | Three files leave the root; `infra/` is the place for new ones | | Can start | No | Yes | W7 |
+| E2 | Containers and baseline, [`e2-containers-baseline.md`](e2-containers-baseline.md) | Compose files, an image of today's server, the local products, a measured baseline, Claude's login in a container | E1 | Can start after E1 | No | Yes | W7 |
+| E3 | Turn steps as ports, [`e3-turn-steps.md`](e3-turn-steps.md) | The port for claim, renew, records, finish and release, its contract tests, SQLite first, the engine on it | W7 | Waits for W7 | Yes | No | E4, once slice 3a is merged |
+| E4 | Thin slice, [`e4-thin-slice.md`](e4-thin-slice.md) | The same port on Postgres with NATS and on ExtendDB with ElasticMQ, with injected failures; the guard against real AWS; not wired to `serve` | E2, slice 3a | Waits | No (new adapters only) | No | The rest of E3 |
+| E5 | The other ports, `e5-other-ports.md` | The remaining transactions become asynchronous ports; `UnitOfWork` goes | E3, E4 | Not started | Yes | No | |
+| E6 | Open stack, `e6-open-stack.md` | Postgres for all data, NATS events, Garage files, one file per stack | E4, E5 | Not started | Yes (store) | No | E12 |
+| E7 | API and workers, `e7-api-and-workers.md` | Several processes on one machine; the one-process assumptions go | E6 | Not started | Yes | No | E9 |
+| E8 | Container per task, `e8-task-containers.md` | Docker adapter, snapshots, a waiting task frees its slot, several machines | E7 | Not started | Yes | No | E9 |
+| E9 | AWS stack, `e9-aws-stack.md` | DynamoDB for all data, read copies, ElasticMQ; emulators only | E5, E6 | Not started | Yes (store) | No | E7, E8 |
+| E10 | Dropped | Was a run on a real AWS test account. The human decided never to go to real AWS; the other numbers stay | | Dropped | | | |
+| E11 | Channels on both stacks, `e11-channels-on-both-stacks.md` | The storage port and adapters for the channels that the separate work has built by then | E6, E9, the channels work | Waits for the channels work | Yes (store) | No | |
+| E12 | Definitions folder, `e12-definitions-folder.md` | `agents/`, `teams/` and the like under one folder (decision 6) | E1, W7 | Waits for W7 | No (path code only) | No | E6 |
 
 E1 and E2 can start now. Both edit `package.json` and `CLAUDE.md`, so E2 follows E1. W7 edits `CLAUDE.md` and the README too: whoever merges second rebases those lines. No other epic depends on E12.
 
-## The stop after the thin slice
+## The check after the thin slice
 
-From E4 the human gets, for each stack: lines of code and hours of work per adapter, the contract cases each passes, round trips and time of each step, what had to be taken out of one transaction for DynamoDB alone, and the list of read copies E9 would need.
+E4 writes a report, for each stack: lines of code and hours of work per adapter, the contract cases each passes, round trips and time of each step, what had to be taken out of one transaction for DynamoDB alone, and the list of read copies E9 needs.
 
-The choice (decision 12): complete DynamoDB, or run the Postgres adapter on RDS. In the second case E9 shrinks to SQS, S3 and RDS settings.
+It is an engineering check, and nobody waits for the human. Where the ports do not fit both databases, they are changed in E3 or E4 before E5 starts.
 
 ## Channels
 
@@ -62,17 +63,16 @@ The two efforts meet in the store and the turn cycle, which are E3 and E5 here. 
 
 ## Open decisions
 
-Decisions 1 to 5 are proposed in the ADR and are decided when it is accepted; they block E3, and decision 3 also E5. Decision 6 is decided: the definition folders move. The rest is open.
+Decisions 1 to 5 are proposed in the ADR and are decided when it is accepted; they block E3, and decision 3 also E5. Decision 6 is decided: the definition folders move. Decision 12 is decided too: the AWS stack uses DynamoDB. Of decision 7, containers are Docker on both stacks. The rest is open.
 
 | # | Question | Recommended | Blocks |
 |---|---|---|---|
 | 6 | The name of the folder for the definitions (a proposal only) | `agentbus/`, like a plugin's `.agentbus/`; or `definitions/` | E12 |
-| 7 | A waiting task on ECS or on another machine | A new container from a snapshot. Whether a stopped ECS task can be started again is not checked | E8 (other machines), E10 |
+| 7 | A task that resumes on another machine | A new container from a snapshot, with the same folder and session | E8 (several machines) |
 | 8 | Whether SQLite stays at the end | Decide after E6, leaning to keep it | E6 |
 | 9 | The data now in SQLite | Start empty; the old file stays readable | E6 |
-| 10 | Login and users | Their own ADR before E10, or before anyone else uses the server | E10 |
-| 11 | Who pays for Claude when others use the server | Each user brings their own key | E10 |
-| 12 | DynamoDB, or Postgres on RDS | Decide at the stop, from the report of E4 | E9 |
+| 10 | Login and users | Their own ADR before anyone else uses the server | No epic here |
+| 11 | Who pays for Claude when others use the server | Each user brings their own key | No epic here |
 
 ## Coverage of the brief
 
@@ -81,8 +81,8 @@ Decisions 1 to 5 are proposed in the ADR and are decided when it is accepted; th
 | Table: task data and queue | E3, E4, E5, E6, E9 |
 | Table: channels | The separate work, then E11 |
 | Table: wake-ups, files, live events | E4; E6 and E8; E6 |
-| Table: task containers | E8, E10 |
-| Table: login, secrets | E7 keeps the startup token; E10, after the login ADR |
+| Table: task containers | E8 (Docker on both stacks; no ECS) |
+| Table: login, secrets | E7 keeps the startup token; no AWS adapter |
 | Decided 1 and 2: two stacks, swappable parts | E2, E4, E6, E9 |
 | Decided 3: one container per task | E8 |
 | Decided 4: clean root | E1, E2, E12 |
@@ -100,11 +100,11 @@ Decisions 1 to 5 are proposed in the ADR and are decided when it is accepted; th
 | Obstacle: SQL joins | E9 |
 | Obstacle: transaction limits, transaction conflicts | E3 and E4; E4 |
 | Obstacle: one process; Claude's login | E7; E2 |
-| Order proposed 1 to 4 | E1 and E2; E3; E4; the stop |
-| Order proposed 5 to 7 | E6, E7, E8; E9, E10; E11 |
-| Tests: contract, whole system, failure, real AWS | E3 and E4; E6 and E9; E4 and E7; E10 |
+| Order proposed 1 to 4 | E1 and E2; E3; E4; its report |
+| Order proposed 5 to 7 | E6, E7, E8; E9; E11 |
+| Tests: contract, whole system, failure, real AWS | E3 and E4; E6 and E9; E4 and E7; not done (E10 dropped) |
 | Open: SQLite and its data | E6 (decisions 8, 9) |
-| Open: login, payment | Their own ADR, needed by E10 (decisions 10, 11) |
+| Open: login, payment | Their own ADR (decisions 10, 11) |
 
 ## The root folder
 

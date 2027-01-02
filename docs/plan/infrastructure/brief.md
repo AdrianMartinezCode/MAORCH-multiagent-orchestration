@@ -1,6 +1,6 @@
 # Brief: one core, two stacks
 
-Where this brief differs from [ADR 0223](../../decisions/0223-one-core-two-stacks.md) or the epic plans, they replace it.
+Where this brief differs from [ADR 0223](../../decisions/0223-one-core-two-stacks.md) or the epic plans, they replace it. In particular, decided by the human on 2027-01-02: the AWS stack uses DynamoDB, and nothing here ever runs on real AWS.
 
 What the human decided about running MAORCH in containers and scaling it, and what is still open. This is the input of the ADR and the epic plans. The picture is [alternatives.html](../../research/infrastructure/alternatives.html). Where they differ, this file wins.
 
@@ -10,14 +10,14 @@ Nothing here is built. Statements about outside products were read in their docs
 
 The core does not know which products it runs on. It calls ports, and one file per stack picks the adapters. Two complete stacks exist and pass the same tests:
 
-| Part | Open stack | AWS stack, emulated locally | On real AWS |
-|---|---|---|---|
-| Task data, queue, channels | Postgres | ExtendDB (`extenddb/extenddb-dev`) | DynamoDB, same adapter |
-| Wake-ups | NATS | ElasticMQ (`softwaremill/elasticmq-native`) | SQS, same adapter |
-| Files | Garage | Garage | S3, same adapter |
-| Live events | NATS | NATS | NATS in a container |
-| Task containers | Docker | Docker | ECS adapter, tested only there |
-| Login, secrets | Local | Local | AWS adapters, tested only there |
+| Part | Open stack | AWS stack, emulated locally |
+|---|---|---|
+| Task data, queue, channels | Postgres | DynamoDB adapter on ExtendDB (`extenddb/extenddb-dev`) |
+| Wake-ups | NATS | SQS adapter on ElasticMQ (`softwaremill/elasticmq-native`) |
+| Files | Garage | S3 adapter on Garage |
+| Live events | NATS | NATS |
+| Task containers | Docker | Docker |
+| Login, secrets | Local | Local |
 
 Not chosen: MinIO (its community edition is archived), LocalStack (needs an account token), DynamoDB Local (AWS now points new local work to ExtendDB), Kafka as the work queue (at most an event history, later).
 
@@ -55,9 +55,9 @@ Not chosen: MinIO (its community edition is archived), LocalStack (needs an acco
 1. Root folder, containers and a measured baseline for today's server.
 2. Ports as whole steps with contract tests, passed first by today's SQLite.
 3. One thin slice on both stacks: claim, renew, finish and release, with wake-ups.
-4. **Stop.** The human decides from the slice whether DynamoDB is worth completing. The other choice is the Postgres adapter on RDS.
+4. A check of the ports against the slice. (DynamoDB is decided; Postgres on RDS is rejected.)
 5. The open stack complete, then the worker split from the API, then a container per task.
-6. The AWS stack complete, then a run on a real test account.
+6. The AWS stack complete, on the emulators only.
 7. Task messages and channels, written once against the ports.
 
 Today's SQLite stack keeps working on `main` throughout. Whether it stays for good is open.
@@ -69,7 +69,7 @@ Another session is building the workflow graphs ([plan](../workflow-graphs/READM
 1. **Contract:** the same cases against every adapter of a port.
 2. **Whole system:** one batch of tasks with scripted agents on both stacks, with the same tasks, results and events at the end.
 3. **Failure:** kill a worker, freeze it past its lease, lose and repeat wake-ups.
-4. **Real AWS:** the contract cases, plus ECS, permissions and throttling, on a small test account.
+4. **Real AWS:** dropped. No test runs there.
 
 Local `pnpm check` must not need Docker. The tests that do have their own command.
 

@@ -42,7 +42,8 @@ code{font-size:.9em;overflow-wrap:anywhere}
 <div><h1>One core, two stacks</h1>
 <p>The API talks to people. Workers take jobs and supervise them. Each task gets its own container, kept until the task ends.</p>
 <p>One database holds the work queue, the tasks and the shared channels, so a message and the state it changes are saved together. Each machine runs one worker, so you grow by adding machines.</p>
-<p>An open stack and an AWS stack plug into the same ports. Both run on your machine in Docker, and both must pass the same tests.</p></div>
+<p>An open stack and an AWS stack plug into the same ports. Both run on your machine in Docker, and both must pass the same tests.</p>
+<p><b>Decided on 2 January 2027, after this page:</b> the AWS stack uses DynamoDB, and nothing ever runs on real AWS. What this page says about ECS, AWS secrets, AWS login or a test account is not planned. Task containers are Docker on both stacks. <a href="../../decisions/0223-one-core-two-stacks.md">ADR 0223</a> wins.</p></div>
 <figure><div class="scroll" data-d="E"></div><figcaption><b>Proposed target.</b> Agents never touch the database. They ask their worker, and the worker asks the gate.</figcaption></figure>
 </div><nav class="scroll" aria-label="Sections"><a href="#ports">Ports</a><a href="#both">Both locally</a><a href="#stages">Stages</a><a href="#parts">Who does what</a><a href="#claim">Claiming</a><a href="#files">Files</a><a href="#talk">How tasks talk</a><a href="#load">Worst case</a><a href="#kafka">Kafka</a><a href="#code">Code changes</a><a href="#order">Order</a></nav></div></header>
 
@@ -55,9 +56,9 @@ code{font-size:.9em;overflow-wrap:anywhere}
 
 <section class="band sea" id="ports"><div class="in">
 <h2>Swap the infrastructure, keep the core</h2>
-<div class="opt" style="border:0;padding-top:10px"><div><p>Each outside part sits behind a port written in the project's own words. An adapter translates it to one product.</p><p>A stack is a choice of adapters. Mixed ones work too, such as AWS with Postgres on RDS.</p></div><figure><div class="scroll" data-d="P"></div></figure></div>
+<div class="opt" style="border:0;padding-top:10px"><div><p>Each outside part sits behind a port written in the project's own words. An adapter translates it to one product.</p><p>A stack is a choice of adapters.</p></div><figure><div class="scroll" data-d="P"></div></figure></div>
 <table class="stack"><thead><tr><th>Port</th><th>Open stack</th><th>AWS stack</th><th>What every adapter must promise</th></tr></thead><tbody>
-<tr><td>Task data: queue, repositories, timers</td><td>Postgres</td><td>DynamoDB. Or RDS, with the Postgres adapter</td><td>One valid owner per task. A turn's result, messages and state save together</td></tr>
+<tr><td>Task data: queue, repositories, timers</td><td>Postgres</td><td>DynamoDB</td><td>One valid owner per task. A turn's result, messages and state save together</td></tr>
 <tr><td>Events: publisher, subscriber</td><td><code>NOTIFY</code>, then NATS</td><td>NATS in a container, or Redis pub/sub</td><td>Fast, but may lose or repeat. Readers catch up by event number</td></tr>
 <tr><td>Wake-ups for workers</td><td><code>NOTIFY</code>, then NATS</td><td>SQS</td><td>Only a hint. A lost or repeated one does no harm</td></tr>
 <tr><td>Task containers</td><td>Docker</td><td>ECS</td><td>Start, stop, limits, find by task id, connect input and output</td></tr>
@@ -130,7 +131,6 @@ services:
 <tr><td>Contract</td><td>The same cases against every adapter of a port</td><td>Both stacks</td><td>A change to a port or adapter</td></tr>
 <tr><td>Whole system</td><td>One batch of tasks with scripted agents, so no model cost. Both stacks must end with the same tasks, results and events</td><td>Both stacks</td><td>Before a merge to the engine</td></tr>
 <tr><td>Failure</td><td>Kill a worker, freeze it past its lease, drop wake-ups, repeat them</td><td>Both stacks</td><td>Before a release</td></tr>
-<tr><td>Real AWS</td><td>The contract cases, plus ECS, permissions and throttling</td><td>A small test account</td><td>Before a release. It costs money</td></tr>
 </tbody></table>
 <h3 style="margin-top:30px">What the emulators will not show</h3>
 <ul><li><b>Conflicts.</b> When two transactions touch one item, DynamoDB can cancel one with <code>TransactionConflict</code>. ExtendDB <a href="https://github.com/ExtendDB/extenddb/blob/main/docs/differences-from-dynamodb.md">makes the second wait</a>, so both normally succeed. The tests must inject this error, and the adapter must retry.</li>
@@ -286,9 +286,9 @@ RETURNING *;</code></pre><p style="margin-top:12px">Finding and claiming are one
 <li><b>Finish the workflow graphs cutover (W7).</b> It changes the same engine and store.</li>
 <li><b>Define the ports as whole steps,</b> asynchronous, with contract tests. Today's SQLite must pass them first.</li>
 <li><b>Build one thin slice on both stacks:</b> claim, renew, finish and release a task, with wake-ups. Postgres and NATS on one side, ExtendDB and ElasticMQ on the other.</li>
-<li><b>Stop and decide.</b> The slice shows whether the ports really fit both, before the large part is built twice.</li>
+<li><b>Check the slice.</b> It shows whether the ports really fit both, before the large part is built twice. Where they do not, change them.</li>
 <li><b>Complete the open stack:</b> all task data, timers, events and files. Then split the worker from the API, and give each task its container.</li>
-<li><b>Complete the AWS stack:</b> the rest of the DynamoDB adapters, then the read copies for reports, then ECS and login on a test account.</li>
+<li><b>Complete the AWS stack:</b> the rest of the DynamoDB adapters, then the read copies for reports, on the emulators only.</li>
 <li><b>Task messages and channels</b> come after step 3, so they are written once against the ports.</li>
 </ol>
 <p style="margin-top:18px">Steps 3 to 7 reverse the decision for SQLite and one process (ADR 0002), so they need a new ADR. Messages and channels need one each. Keeping ports on <code>127.0.0.1</code> leaves the local-only rule (ADR 0005) in place.</p>

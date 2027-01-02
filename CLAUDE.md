@@ -91,7 +91,7 @@ Decided on 2026-12-19 ([ADR 0162](docs/decisions/0162-evals.md), [plan](docs/pla
 
 ## One core, two stacks (proposed)
 
-[ADR 0223](docs/decisions/0223-one-core-two-stacks.md) ([plan](docs/plan/infrastructure/README.md), [brief](docs/plan/infrastructure/brief.md)): the core will call ports, and one file per stack will pick the adapters, for an open stack (Postgres, NATS, Garage, Docker) and an AWS one (DynamoDB, SQS, S3, run locally through emulators), in epics E1 to E12. Nothing is built, the ADR is not accepted, and SQLite stays the only stack. Work on the engine and the store waits for the workflow graphs cutover (W7).
+[ADR 0223](docs/decisions/0223-one-core-two-stacks.md) ([plan](docs/plan/infrastructure/README.md), [brief](docs/plan/infrastructure/brief.md)): the core will call ports, and one file per stack will pick the adapters, for an open stack (Postgres, NATS, Garage, Docker) and an AWS one (DynamoDB, SQS, S3, run only through local emulators, never on real AWS), in epics E1 to E12 (E10 dropped). Nothing is built, the ADR is not accepted, and SQLite stays the only stack. Work on the engine and the store waits for the workflow graphs cutover (W7).
 
 ## Antigravity agents (built)
 

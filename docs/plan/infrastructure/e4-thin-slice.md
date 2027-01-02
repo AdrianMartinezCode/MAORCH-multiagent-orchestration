@@ -6,14 +6,15 @@ From the brief: task data and the queue, and wake-ups, on both stacks (the table
 
 ## Goal
 
-The contract cases of `WorkQueue` pass on Postgres and on ExtendDB, and a wake-up reaches a waiting worker on NATS and on ElasticMQ. Then the human decides about DynamoDB from real numbers.
+The contract cases of `WorkQueue` pass on Postgres and on ExtendDB, and a wake-up reaches a waiting worker on NATS and on ElasticMQ. A report then checks, from real numbers, that the port fits both databases.
 
 ## What is out
 
 - `serve`, the page, every other table and repository.
 - Loading a draft from these stores: the cases build `TurnChanges` themselves.
-- `max_concurrent_tasks` on DynamoDB, which needs a counter. It goes in the report as a cost of E9.
+- `max_concurrent_tasks` on DynamoDB, which needs a counter. It goes in the report as work for E9.
 - Files (Garage), live events, containers.
+- Real AWS ([ADR](../../decisions/0223-one-core-two-stacks.md#never-real-aws)). The DynamoDB and SQS adapters talk only to ExtendDB and ElasticMQ.
 
 ## Ports and files
 
@@ -35,15 +36,32 @@ New adapters, each in its own folder, named by technology and port: `PostgresWor
 | | Files | After |
 |---|---|---|
 | 4a Dependencies, test command, wake-up ports | `package.json` (one client per product: Postgres, DynamoDB, SQS, NATS; script `test:stacks`), `pnpm-lock.yaml`, `CLAUDE.md`; new `test/stacks/vitest.config.ts`, `src/core/shared/wake-up.publisher.ts`, `wake-up.subscriber.ts`, `test/support/wake-up-cases.ts` | 3a, E2 |
-| 4b Postgres | New `src/adapters/out/postgres/`, `test/stacks/postgres-work-queue.stack.ts` | 4a |
-| 4c DynamoDB | New `src/adapters/out/dynamodb/`, `test/stacks/dynamodb-work-queue.stack.ts`, `test/dynamodb-errors.test.ts` (stubbed client, part of `pnpm test`) | 4a, beside 4b |
-| 4d NATS | New `src/adapters/out/nats/`, `test/stacks/nats-wake-up.stack.ts` | 4a, beside the other adapters |
-| 4e SQS | New `src/adapters/out/sqs/`, `test/stacks/sqs-wake-up.stack.ts` | 4a, beside the other adapters |
-| 4f Report for the stop | New `docs/plan/infrastructure/slice-report.md` | All |
+| 4b Endpoint guard, **before any AWS adapter** | New `src/adapters/out/aws/aws-client-config.ts`, `test/support/aws-client-cases.ts`, `test/aws-client-config.contract.test.ts` | 4a |
+| 4c Postgres | New `src/adapters/out/postgres/`, `test/stacks/postgres-work-queue.stack.ts` | 4a, beside 4b |
+| 4d DynamoDB | New `src/adapters/out/dynamodb/`, `test/stacks/dynamodb-work-queue.stack.ts`, `test/dynamodb-errors.test.ts` (stubbed client, part of `pnpm test`) | 4b, beside 4c |
+| 4e NATS | New `src/adapters/out/nats/`, `test/stacks/nats-wake-up.stack.ts` | 4a, beside the other adapters |
+| 4f SQS | New `src/adapters/out/sqs/`, `test/stacks/sqs-wake-up.stack.ts`, `test/sqs-client.test.ts` (part of `pnpm test`) | 4b, beside the other adapters |
+| 4g Report | New `docs/plan/infrastructure/slice-report.md` | All |
 
 `*.stack.ts` is not matched by the `include` of `vitest.config.ts`, so `pnpm check` never needs Docker. `pnpm test:stacks` needs the products of E2 running; the `builder` agent may not run `docker`, so a person or the outside session starts them.
 
 Check the current package names and the product docs before coding: nothing here was tried.
+
+## The endpoint guard
+
+No test or script of this plan may reach AWS. One function builds the settings of **every** AWS SDK client, and no adapter builds them itself:
+
+- It takes the endpoint, the region and a dummy key and secret from our own config, and passes all of them to the client. Nothing comes from `~/.aws`, from `AWS_*` variables or from a metadata service.
+- With no endpoint, or an endpoint that is not a URL, it refuses with a named error, and the adapter does not start.
+- A host that is `amazonaws.com` or ends in `.amazonaws.com` is refused the same way. Proposed: also `amazonaws.com.cn` and `api.aws`, which are AWS too.
+
+Its contract test (`test/support/aws-client-cases.ts`) runs against the function in 4b and against the client of each AWS adapter as it is built (4d, 4f, later S3):
+
+1. With no endpoint, or an `amazonaws.com` host, it refuses before any request.
+2. With `AWS_ENDPOINT_URL`, `AWS_ACCESS_KEY_ID` and `AWS_PROFILE` set to other values, and a home folder with its own `.aws` files, the built client still uses our endpoint and our credentials.
+3. Without our credentials it refuses, and asks no metadata service.
+
+4b also checks that no file outside the AWS adapter folders imports the AWS SDK. Check in the SDK's docs which settings it still reads from `~/.aws` or the environment when they are passed explicitly, and set those too. Check that `test/layers.test.ts` lets the adapter folders import `src/adapters/out/aws/`, and move the file where it does if not.
 
 ## Postgres
 
@@ -148,11 +166,12 @@ Injected failures:
 | The answer is lost after the commit | Stub throws after sending | The repeat finds its own turn and answers `written` |
 | Stop between records and finish | The test stops calling | Taken over; case 9 |
 | Throttling | Stub | Tried again |
+| The index on `ready` lags | Stub returns an old or empty result | A later check finds the work; the claim decides on a strong read |
 | More than 100 items, 4 MB or 400 KB | Large input | Our named error before sending |
 | A wake-up lost, late, twice | Drop, delay, repeat | The regular check finds the work; one claim |
 | The connection to Postgres is cut during finish | Close it from the test | All or nothing; the repeat answers correctly |
 
-## The report for the stop
+## The report
 
 `slice-report.md`, for each stack:
 
@@ -161,19 +180,19 @@ Injected failures:
 - Round trips and time of claim, renew, finish and release.
 - What had to be taken out of one transaction for DynamoDB alone.
 - How often claims and finishes of one tree collide on the tasks above.
-- The read copies E9 would need (task trees, scorecards, totals), and the counter for `max_concurrent_tasks`.
-
-The choice (decision 12): complete DynamoDB, or run the Postgres adapter on RDS.
+- The read copies E9 needs (task trees, scorecards, totals), and the counter for `max_concurrent_tasks`.
+- **Every place where the port did not fit one of the databases,** and the change made. It is an engineering check, not a question for the human: such a port is changed in E3 or E4 before E5 starts.
 
 ## Done
 
 - `pnpm check` passes with no Docker.
 - `pnpm test:stacks` passes on both stacks.
-- The report has the numbers above. The human has read it and chosen.
+- The guard's cases pass for every AWS client.
+- The report has the numbers above, and no port is left that does not fit both databases.
 
 ## Risks
 
-- ExtendDB hides conflicts and differs from DynamoDB in other ways not yet known.
+- ExtendDB hides conflicts and differs from DynamoDB in other ways not yet known. Behaviour on real AWS stays unproven.
 - Slice 3f or 3g may change the port after E4 has started. The contract cases say what an adapter must do; rerun them after each change.
 - `test/layers.test.ts` should accept the new folders: read it before adding them.
 - New dependencies: pin them, and keep them out of `src/core/`.

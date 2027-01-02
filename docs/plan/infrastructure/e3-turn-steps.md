@@ -144,7 +144,7 @@ export type RunCharge = {
 
 Use the type names that exist when E3 starts.
 
-**`startTurn`, `chargeRun` and `endRun` are more than the five steps the ADR names.** Places 1, 7, 8, 9 and 10 write outside `finishTurn` and `releaseTask`: a task starts working before the turn, a run that failed is charged with no turn, and the watchdog and the failed-run rules write after the claim is gone. The ADR's list must gain them when it is accepted.
+**`startTurn`, `chargeRun` and `endRun` are more than the five steps of a turn** (the ADR lists them, as proposed). Places 1, 7, 8, 9 and 10 write outside `finishTurn` and `releaseTask`: a task starts working before the turn, a run that failed is charged with no turn, and the watchdog and the failed-run rules write after the claim is gone.
 
 ## Rules of the port
 
@@ -250,6 +250,7 @@ Also:
 - `stale` can repeat while a busy thread gets messages. After 5 times the turn is released with the error.
 - A write that adds a wait or a hold and forgets to raise the version goes unseen. Holds come from features (`src/adapters/out/registry/registry-task-hold.reader.ts`): check each that exists after W7.
 - SQLite's migration number is taken at merge.
+- [E4](e4-thin-slice.md) may show that the port does not fit Postgres or DynamoDB. The port is then changed, here or in E4, before E5 starts.
 
 ## Open questions
 
