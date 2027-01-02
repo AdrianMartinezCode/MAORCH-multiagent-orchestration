@@ -88,12 +88,13 @@ export class AdvanceRunUseCase implements AdvanceRunPort {
       plan.effects.flatMap((e) => (e.kind === "tell" ? [e.body] : [])),
     );
     for (const [index, { view, plan }] of stopped.entries()) {
-      const effects: Plan["effects"][number][] = plan.effects.filter(
-        (e) => e.kind !== "tell",
-      );
-      if (index === stopped.length - 1 && reports.length > 0) {
-        effects.push({ kind: "tell", body: reports.join("\n\n") });
-      }
+      // The last write tells them all.
+      const told: Plan["effects"] =
+        index === stopped.length - 1 && reports.length > 0
+          ? [{ kind: "tell", body: reports.join("\n\n") }]
+          : [];
+      const kept = plan.effects.filter((e) => e.kind !== "tell");
+      const effects = [...kept, ...told];
       this.steps.write(view, { ...plan, effects }, announcements);
     }
   }
