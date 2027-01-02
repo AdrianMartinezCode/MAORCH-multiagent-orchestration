@@ -6,6 +6,7 @@ import { cancelRunRoute } from "./cancel-run.route.ts";
 import { decideNodeRoute } from "./decide-node.route.ts";
 import { getRunRoute } from "./get-run.route.ts";
 import { listRunsRoute } from "./list-runs.route.ts";
+import { reviseRunRoute } from "./revise-run.route.ts";
 
 export function runRoutes(
   app: Hono,
@@ -15,4 +16,5 @@ export function runRoutes(
   getRunRoute(app, deps);
   cancelRunRoute(app, deps);
   decideNodeRoute(app, deps);
+  reviseRunRoute(app, deps);
 }

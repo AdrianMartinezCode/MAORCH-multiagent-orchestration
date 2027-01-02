@@ -11,7 +11,11 @@ export const CANCEL: Verb = {
   fields: {
     // Said once, by `decide`.
     run: DECIDE.fields.run as Verb["fields"][string],
-    reason: { type: "text", description: "cancel: why", required: true },
+    reason: {
+      type: "text",
+      description: "cancel, revise: why",
+      required: true,
+    },
   },
   run({ run, reason }, ctx) {
     const { actor, task } = writerOf(ctx, "cancel");

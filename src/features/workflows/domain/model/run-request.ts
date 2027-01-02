@@ -42,8 +42,34 @@ export type RunRevision = {
   readonly reason: string;
 };
 
+/** A graph as JSON, and the shapes that it nests. */
+export type ShownGraph = {
+  readonly graph: Readonly<Record<string, unknown>>;
+  readonly nested: readonly {
+    readonly key: string;
+    readonly id: string;
+    readonly version: number;
+    readonly graph: Readonly<Record<string, unknown>>;
+  }[];
+};
+
+/** What a revision was checked against, and what it changes. */
+export type RevisionSeen = {
+  readonly title: string;
+  /** The revision of the run that was checked. */
+  readonly revision: number;
+  /** Absent for a run with no budget of its own. */
+  readonly budgetUsd: { readonly before?: number; readonly after?: number };
+  readonly before: ShownGraph;
+  readonly after: ShownGraph;
+};
+
 export type ReviseAnswer =
-  | { readonly kind: "revised"; readonly run: StoredRun }
+  | {
+      readonly kind: "revised";
+      readonly run: StoredRun;
+      readonly seen: RevisionSeen;
+    }
   /** Every problem at once. The run goes on as it is. */
   | { readonly kind: "refused"; readonly problems: readonly GraphProblem[] }
   /** The run goes on as it is: revise again with the approval. */
@@ -53,7 +79,10 @@ export type ReviseAnswer =
       readonly reason: string;
       /** What the run may spend. */
       readonly usd: number;
-    };
+      readonly seen: RevisionSeen;
+    }
+  /** A dry run that would revise. */
+  | { readonly kind: "checked"; readonly seen: RevisionSeen };
 
 export type StartAnswer =
   | { readonly kind: "started"; readonly run: StoredRun }

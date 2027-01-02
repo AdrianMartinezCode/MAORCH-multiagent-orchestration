@@ -100,7 +100,8 @@ export const START: Verb = {
     graph: { type: "graph", description: "" },
     parameters: {
       type: "object",
-      description: "start: the values of the shape's parameters, by name",
+      description:
+        "start, revise: the values of the shape's parameters, by name",
     },
     agents: {
       type: "object",
@@ -109,7 +110,7 @@ export const START: Verb = {
     },
     budget_usd: {
       type: "amount",
-      description: "start: the most the run may spend, in USD",
+      description: "start, revise: the most the run may spend, in USD",
     },
   },
   problems({ shape, version, graph, agents }) {

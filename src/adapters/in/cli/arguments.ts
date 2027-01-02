@@ -62,6 +62,7 @@ export function parse(argv: string[]) {
       reason: { type: "string" },
       item: { type: "string" },
       outputs: { type: "string" },
+      file: { type: "string" },
       id: { type: "string" },
       json: { type: "boolean", default: false },
       fact: { type: "string", multiple: true },
