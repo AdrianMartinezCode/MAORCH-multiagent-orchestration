@@ -165,6 +165,16 @@ describe("syncing the default shapes", () => {
     expect(w.stored("outer-flow")).toBeUndefined();
   });
 
+  it("ends the reason of one that fails its checks in one period", () => {
+    w.files.write("review-loop");
+    w.files.write("outer-flow", outerOn("nowhere"));
+
+    const [left] = w.run().problems;
+
+    expect(left?.problem).toContain("`outer-flow` is left as it was");
+    expect(left?.problem).not.toMatch(/\.\./);
+  });
+
   it("reports a broken default and those that nest a broken or missing one", () => {
     w.files.raw("broken.json", "{");
     w.files.write("on-broken", nesting("broken", { name: "on-broken" }));
