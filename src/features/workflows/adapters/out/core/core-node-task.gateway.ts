@@ -11,6 +11,8 @@ import type { Caller } from "../../../../../core/shared/caller.ts";
 import type { EventPublisher } from "../../../../../core/shared/event.publisher.ts";
 import type { IdGenerator } from "../../../../../core/shared/id.generator.ts";
 import { ApplyTaskChangesCommand } from "../../../../../core/task/commands/apply-task-changes/apply-task-changes.command.ts";
+import { Task } from "../../../../../core/task/domain/model/task.ts";
+import type { TaskHoldReader } from "../../../../../core/task/ports/out/task-hold.reader.ts";
 import type { TaskChange } from "../../../../../core/task/domain/model/task-change.ts";
 import { askedQuestion } from "../../../../../core/task/domain/model/task-event.ts";
 import type { ApplyTaskChangesPort } from "../../../../../core/task/ports/in/apply-task-changes.port.ts";
@@ -37,6 +39,8 @@ export class CoreNodeTaskGateway implements NodeTaskGateway {
     private readonly getThreadContext: GetThreadContextPort,
     private readonly ids: Pick<IdGenerator, "taskId">,
     private readonly events: Pick<EventPublisher, "publish"> | undefined,
+    /** The holds of every feature but this one. */
+    private readonly otherHolds?: TaskHoldReader,
   ) {}
 
   async check(ask: NodeTaskAsk): Promise<NodeTaskCheck> {
@@ -51,9 +55,9 @@ export class CoreNodeTaskGateway implements NodeTaskGateway {
         draft: answer.task,
       };
     }
-    const { reason } = answer;
-    if (answer.decision === "ask") return { decision: "ask", reason };
-    return { decision: answer.passes ? "wait" : "never", reason };
+    const { reason, rule } = answer;
+    if (answer.decision === "ask") return { decision: "ask", reason, rule };
+    return { decision: answer.passes ? "wait" : "never", reason, rule };
   }
 
   create({ draft, budgetUsd, effort, tainted }: NewNodeTask) {
@@ -104,6 +108,11 @@ export class CoreNodeTaskGateway implements NodeTaskGateway {
       ...(question !== undefined && { question }),
       costUsd,
       tainted: task.tainted === true || context.tainted === true,
+      agent: task.agent,
+      thread,
+      ...(task.budgetUsd !== undefined && { budgetUsd: task.budgetUsd }),
+      spent: Task.overBudget(task),
+      heldElsewhere: this.otherHolds?.holdReason(task) !== undefined,
     };
   }
 

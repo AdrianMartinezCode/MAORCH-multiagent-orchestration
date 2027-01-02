@@ -19,6 +19,13 @@ import type { CheckThreadEndedPort } from "../../core/task/ports/in/check-thread
 import type { CheckThreadQuietPort } from "../../core/task/ports/in/check-thread-quiet.port.ts";
 import type { FindTaskChainPort } from "../../core/task/ports/in/find-task-chain.port.ts";
 import type { ListTaskEventsOfTypePort } from "../../core/task/ports/in/list-task-events-of-type.port.ts";
+import type { TaskHoldReader } from "../../core/task/ports/out/task-hold.reader.ts";
+import { AdvanceOpenRunsUseCase } from "./commands/advance-open-runs/advance-open-runs.use-case.ts";
+import { AdvanceRunUseCase } from "./commands/advance-run/advance-run.use-case.ts";
+import { FinishNodeUseCase } from "./commands/finish-node/finish-node.use-case.ts";
+import type { AdvanceOpenRunsPort } from "./ports/in/advance-open-runs.port.ts";
+import type { AdvanceRunPort } from "./ports/in/advance-run.port.ts";
+import type { FinishNodePort } from "./ports/in/finish-node.port.ts";
 import { CoreAgentPowerReader } from "./adapters/out/core/core-agent-power.reader.ts";
 import { CoreNodeTaskGateway } from "./adapters/out/core/core-node-task.gateway.ts";
 import { CoreOwnerTaskReader } from "./adapters/out/core/core-owner-task.reader.ts";
@@ -38,6 +45,9 @@ import { CheckShapeUseCase } from "./queries/check-shape/check-shape.use-case.ts
 export type RunUseCases = {
   start: StartRunPort;
   cancel: CancelRunPort;
+  finishNode: FinishNodePort;
+  advance: AdvanceRunPort;
+  advanceOpen: AdvanceOpenRunsPort;
 };
 
 declare module "../types.ts" {
@@ -68,6 +78,8 @@ export type RunModuleDeps = {
   unitOfWork: UnitOfWork;
   ids: IdGenerator;
   clock: Clock;
+  /** The holds of the other features; a held task is not reminded. */
+  otherHolds?: TaskHoldReader | undefined;
   /** A setting of the server; `RUN_APPROVAL_LIMIT_USD` when unset. */
   approvalLimitUsd?: number | undefined;
 };
@@ -93,6 +105,7 @@ export function runModule(deps: RunModuleDeps): RunUseCases {
     deps.getThreadContext,
     ids,
     deps.events,
+    deps.otherHolds,
   );
   const ownerThreads = new CoreOwnerThreadGateway(
     deps.sendMessage,
@@ -101,7 +114,21 @@ export function runModule(deps: RunModuleDeps): RunUseCases {
     deps.checkThreadQuiet,
     deps.events,
   );
+  const advance = new AdvanceRunUseCase(
+    runs,
+    shapes,
+    ownerTasks,
+    nodeTasks,
+    ownerThreads,
+    unitOfWork,
+    clock,
+  );
   return {
+    finishNode: new FinishNodeUseCase(runs, nodeTasks, unitOfWork),
+    advance,
+    advanceOpen: new AdvanceOpenRunsUseCase(runs, advance, (line) =>
+      console.error(line),
+    ),
     start: new StartRunUseCase(
       runs,
       shapes,

@@ -5,9 +5,11 @@ export type OwnerThreadState = {
   readonly quiet: boolean;
   /** The thread's task has a subtask that has not ended. */
   readonly openSubtasks: boolean;
+  /** A question or an approval in the thread waits for a person. */
+  readonly waitsOnHuman?: boolean;
 };
 
-/** The thread in which the engine talks to a run's owner. */
+/** The threads the engine talks in: of a run's owner and of a node's task. */
 export interface OwnerThreadGateway {
   /**
    * A message of the server's own, inside the caller's transaction. Nothing is
@@ -15,4 +17,6 @@ export interface OwnerThreadGateway {
    */
   send(thread: string, to: string, body: string): Announce;
   quiet(thread: string): OwnerThreadState;
+  /** The last thing `agent` said in the thread; empty when it said nothing. */
+  lastWords(thread: string, agent: string): string;
 }

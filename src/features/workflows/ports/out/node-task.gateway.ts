@@ -25,7 +25,12 @@ export type NodeTaskCheck =
       /** What `create` needs; only the gateway reads it. */
       readonly draft: unknown;
     }
-  | { readonly decision: "wait" | "ask" | "never"; readonly reason: string };
+  | {
+      readonly decision: "wait" | "ask" | "never";
+      readonly reason: string;
+      /** The gate's rule, for the owner. */
+      readonly rule?: string;
+    };
 
 /** What the engine adds to an allowed task. */
 export type NewNodeTask = {
@@ -44,6 +49,14 @@ export type NodeTaskState = {
   readonly question?: string;
   readonly costUsd: number;
   readonly tainted: boolean;
+  /** The agent that does it. */
+  readonly agent: string;
+  readonly thread: string;
+  readonly budgetUsd?: number;
+  /** Its budget is used up. */
+  readonly spent?: boolean;
+  /** Another feature holds the task open, such as an eval run. */
+  readonly heldElsewhere?: boolean;
 };
 
 /**
