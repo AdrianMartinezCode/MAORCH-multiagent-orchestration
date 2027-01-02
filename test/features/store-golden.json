@@ -13103,6 +13103,26 @@
         {
           "name": "workflow_run_attempts",
           "rows": 0
+        },
+        {
+          "name": "skills",
+          "rows": 0
+        },
+        {
+          "name": "skill_versions",
+          "rows": 0
+        },
+        {
+          "name": "skill_texts",
+          "rows": 0
+        },
+        {
+          "name": "skill_decisions",
+          "rows": 0
+        },
+        {
+          "name": "skill_store_state",
+          "rows": 1
         }
       ]
     }
@@ -18560,6 +18580,62 @@
       "body": {
         "table": "workflow_run_attempts",
         "rows": [],
+        "next": null
+      }
+    },
+    {
+      "url": "/api/db/skills",
+      "status": 200,
+      "type": "application/json",
+      "body": {
+        "table": "skills",
+        "rows": [],
+        "next": null
+      }
+    },
+    {
+      "url": "/api/db/skill_versions",
+      "status": 200,
+      "type": "application/json",
+      "body": {
+        "table": "skill_versions",
+        "rows": [],
+        "next": null
+      }
+    },
+    {
+      "url": "/api/db/skill_texts",
+      "status": 200,
+      "type": "application/json",
+      "body": {
+        "table": "skill_texts",
+        "rows": [],
+        "next": null
+      }
+    },
+    {
+      "url": "/api/db/skill_decisions",
+      "status": 200,
+      "type": "application/json",
+      "body": {
+        "table": "skill_decisions",
+        "rows": [],
+        "next": null
+      }
+    },
+    {
+      "url": "/api/db/skill_store_state",
+      "status": 200,
+      "type": "application/json",
+      "body": {
+        "table": "skill_store_state",
+        "rows": [
+          {
+            "_rowid": 1,
+            "id": 1,
+            "revision": 0
+          }
+        ],
         "next": null
       }
     },
