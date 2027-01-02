@@ -176,6 +176,7 @@ describe("registry", () => {
       "memory",
       "feedback",
       "evals",
+      "skills",
     ]);
     expect(adapterRegistry.routes.length).toBeGreaterThan(0);
     expect(adapterRegistry.cli.size).toBeGreaterThan(0);
