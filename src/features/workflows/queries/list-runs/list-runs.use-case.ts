@@ -18,7 +18,7 @@ export class ListRunsUseCase implements ListRunsPort {
   constructor(
     private readonly runs: Pick<
       RunRepository,
-      "get" | "list" | "has" | "attempts"
+      "get" | "list" | "summary" | "attempts"
     >,
     private readonly ownerTasks: OwnerTaskReader,
     private readonly context: RunContextReader,
@@ -26,7 +26,7 @@ export class ListRunsUseCase implements ListRunsPort {
 
   execute({ by, of, limit, task, page }: ListRunsQuery): RunList {
     const { shape, before } = page;
-    if (before !== undefined && !this.runs.has(before)) {
+    if (before !== undefined && !this.runs.summary(before)) {
       throw new UnknownRunCursorError(before);
     }
     const owners = new Map<string, ReturnType<OwnerTaskReader["find"]>>();

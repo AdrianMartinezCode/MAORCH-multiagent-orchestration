@@ -160,16 +160,6 @@
     "isError": true,
     "text": "error: 'task_id' must be a non-empty string"
   },
-  "get_plan :: missing arguments": {
-    "as": "lead",
-    "isError": true,
-    "text": "error: get_plan needs a non-empty string 'workflow'"
-  },
-  "get_plan :: wrong types": {
-    "as": "lead",
-    "isError": true,
-    "text": "error: get_plan needs a non-empty string 'workflow'"
-  },
   "get_scorecard :: missing arguments": {
     "as": "x-runner",
     "isError": false,
@@ -1553,16 +1543,6 @@
     "isError": true,
     "text": "error: propose_change: 'proposals' must be a list"
   },
-  "read_workflow :: missing arguments": {
-    "as": "lead",
-    "isError": true,
-    "text": "error: read_workflow needs a non-empty string 'workflow' and, if given, a non-empty string 'file'"
-  },
-  "read_workflow :: wrong types": {
-    "as": "lead",
-    "isError": true,
-    "text": "error: read_workflow needs a non-empty string 'workflow' and, if given, a non-empty string 'file'"
-  },
   "recall :: missing arguments": {
     "as": "lead",
     "isError": true,
@@ -1673,16 +1653,6 @@
     "isError": true,
     "text": "error: send_message needs non-empty string arguments 'to' and 'body'"
   },
-  "set_plan :: missing arguments": {
-    "as": "lead",
-    "isError": true,
-    "text": "error: set_plan needs a non-empty string 'workflow'"
-  },
-  "set_plan :: wrong types": {
-    "as": "lead",
-    "isError": true,
-    "text": "error: set_plan needs a non-empty string 'workflow'"
-  },
   "submit_label :: missing arguments": {
     "as": "x-labeller",
     "isError": true,
@@ -1692,16 +1662,6 @@
     "as": "x-labeller",
     "isError": true,
     "text": "error: 'verdict' must be pass, fail or unsure"
-  },
-  "update_plan :: missing arguments": {
-    "as": "lead",
-    "isError": true,
-    "text": "error: update_plan needs a non-empty string 'workflow'"
-  },
-  "update_plan :: wrong types": {
-    "as": "lead",
-    "isError": true,
-    "text": "error: update_plan needs a non-empty string 'workflow'"
   },
   "update_task :: missing arguments": {
     "as": "lead",

@@ -447,11 +447,8 @@ export class SqliteRunRepository implements RunRepository {
     );
   }
 
-  has(id: string): boolean {
-    return (
-      this.db.prepare("SELECT 1 FROM workflow_runs WHERE id = ?").get(id) !==
-      undefined
-    );
+  summary(id: string): RunSummary | null {
+    return this.summaries("WHERE id = ?", id)[0] ?? null;
   }
 
   shapeUse(): Map<string, ShapeUse> {

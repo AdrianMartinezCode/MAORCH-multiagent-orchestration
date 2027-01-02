@@ -3117,6 +3117,12 @@
     },
     "status": 404
   },
+  "GET /api/workflow-shapes/:ref/versions :: unknown id": {
+    "body": {
+      "error": "No shape is named `none`; use a listed name, or an id."
+    },
+    "status": 404
+  },
   "GET /api/workflow-shapes/defaults :: no defaults": {
     "body": {
       "defaults": [

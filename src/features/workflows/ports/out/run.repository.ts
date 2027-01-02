@@ -62,8 +62,8 @@ export interface RunRepository {
   ofOwnerTask(ownerTask: string): readonly RunSummary[];
   /** The newest first, of those that match everything the filter names. */
   list(filter: RunFilter): readonly RunSummary[];
-  /** Whether such a run is stored, readable or not. */
-  has(id: string): boolean;
+  /** One run without its state, also when that no longer reads. */
+  summary(id: string): RunSummary | null;
   /** The use of every shape that ran or was adapted, by shape id. */
   shapeUse(): ReadonlyMap<string, ShapeUse>;
   attemptOfTask(taskId: string): Attempt | null;

@@ -6,12 +6,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GitWorkspaceGateway } from "../../../src/adapters/out/git/git-workspace.gateway.ts";
 import { EventBus } from "../../../src/adapters/out/memory/event-bus.ts";
 import { systemIds } from "../../../src/adapters/out/system/ids.ts";
+import type { LiveEvent } from "../../../src/core/shared/live-event.ts";
 import { ApplyTaskChangesCommand } from "../../../src/core/task/commands/apply-task-changes/apply-task-changes.command.ts";
 import { CreateTaskCommand } from "../../../src/core/task/commands/create-task/create-task.command.ts";
 import { SettleTaskRunCommand } from "../../../src/core/task/commands/settle-task-run/settle-task-run.command.ts";
 import { StartTaskRunCommand } from "../../../src/core/task/commands/start-task-run/start-task-run.command.ts";
 import { CoreNodeTaskGateway } from "../../../src/features/workflows/adapters/out/core/core-node-task.gateway.ts";
 import { CoreOwnerThreadGateway } from "../../../src/features/workflows/adapters/out/core/core-owner-thread.gateway.ts";
+import { AdvanceOpenRunsCommand } from "../../../src/features/workflows/commands/advance-open-runs/advance-open-runs.command.ts";
 import { AdvanceRunCommand } from "../../../src/features/workflows/commands/advance-run/advance-run.command.ts";
 import { CancelRunCommand } from "../../../src/features/workflows/commands/cancel-run/cancel-run.command.ts";
 import { DecideNodeCommand } from "../../../src/features/workflows/commands/decide-node/decide-node.command.ts";
@@ -141,6 +143,32 @@ const turnsOf =
     );
     return { task, to: message.to, body: message.body };
   };
+
+it("says on the live events that a run changed, once for each commit", async () => {
+  const s = server();
+  const heard: LiveEvent[] = [];
+  s.events.subscribe((e) => heard.push(e));
+  const runs = () => heard.filter((e) => e.type === "workflow_run_changed");
+  const task = await ownerTask(s, 5);
+
+  const run = await started(s, task.id);
+  expect(runs()).toEqual([
+    {
+      type: "workflow_run_changed",
+      run: run.id,
+      counter: 0,
+      status: "open",
+      task: task.id,
+      at: expect.any(String),
+    },
+  ]);
+
+  await s.features.runs.advanceOpen.execute(new AdvanceOpenRunsCommand());
+  const told = runs().length;
+  expect(told).toBeGreaterThan(1);
+  await s.features.runs.advanceOpen.execute(new AdvanceOpenRunsCommand());
+  expect(runs()).toHaveLength(told);
+});
 
 describe("workflow runs on SQLite", () => {
   it("starts a run and stores it with its shape", async () => {

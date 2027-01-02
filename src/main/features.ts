@@ -59,6 +59,7 @@ import type {
   FeatureRepositories,
   FeatureUseCases,
 } from "../features/types.ts";
+import { PublishingRunRepository } from "../features/workflows/adapters/out/core/publishing-run.repository.ts";
 import { ReadPluginShapesQuery } from "../features/workflows/queries/read-plugin-shapes/read-plugin-shapes.query.ts";
 import { runModule } from "../features/workflows/run.module.ts";
 import { shapeModule } from "../features/workflows/shape.module.ts";
@@ -217,7 +218,9 @@ export function featureUseCases(deps: FeatureUseCasesDeps): FeatureUseCases {
   });
   const runs = runModule({
     ...deps.runEngine,
-    runs: store.workflowRuns,
+    runs: deps.events
+      ? new PublishingRunRepository(store.workflowRuns, deps.events)
+      : store.workflowRuns,
     shapes: store.shapes,
     findAgent: agents.find,
     listAgents: agents.list,

@@ -88,6 +88,17 @@ describe.each(stores)("%s", (_, open) => {
     });
   });
 
+  it("tells who made each version, the newest first", () => {
+    const first = persistent();
+    add(first, persistent({ id: "s2", name: "other" }));
+    repo.addVersion(Shape.newVersion(first, byHuman));
+    expect(repo.versions("s1")).toStrictEqual([
+      { version: 2, origin: byHuman.origin, madeBy: byHuman.madeBy },
+      { version: 1, origin: first.origin, madeBy: first.madeBy },
+    ]);
+    expect(repo.versions("nope")).toStrictEqual([]);
+  });
+
   describe("addVersion", () => {
     it("makes the next version the latest and keeps the earlier one", () => {
       const first = persistent();

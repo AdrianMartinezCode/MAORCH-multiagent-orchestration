@@ -390,9 +390,11 @@ describe.each(stores)("%s", (_, open) => {
       });
     });
 
-    it("has tells whether a run is stored", () => {
-      expect(repo.has("late")).toBe(true);
-      expect(repo.has("nope")).toBe(false);
+    it("summary tells one run, and none for an unknown id", () => {
+      expect(repo.summary("late")).toEqual(
+        repo.list({}).find((r) => r.id === "late"),
+      );
+      expect(repo.summary("nope")).toBeNull();
     });
 
     it("return summaries without the state", () => {

@@ -35,7 +35,7 @@
       "      decide ... [--item <n>] [--outputs <json>]  one item of a list; outputs the step lacks",
       {
         "<more>": 99,
-        "<digest>": "40f513d4e276e319"
+        "<digest>": "63b8bb0615d54c3b"
       }
     ]
   },

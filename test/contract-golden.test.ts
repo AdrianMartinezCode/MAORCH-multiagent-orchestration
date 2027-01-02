@@ -505,6 +505,11 @@ const reads: Case[] = [
     "/api/workflow-shapes/defaults",
   ),
   get("/api/workflow-shapes/:ref", "unknown id", "/api/workflow-shapes/none"),
+  get(
+    "/api/workflow-shapes/:ref/versions",
+    "unknown id",
+    "/api/workflow-shapes/none/versions",
+  ),
   get("/api/workflow-runs", "no runs", "/api/workflow-runs"),
   get("/api/workflow-runs", "of a shape", "/api/workflow-runs?shape=none"),
   get("/api/workflow-runs", "unknown before", "/api/workflow-runs?before=none"),

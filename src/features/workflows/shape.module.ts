@@ -24,6 +24,7 @@ import type { ChangeShapePort } from "./ports/in/change-shape.port.ts";
 import type { DefineShapePort } from "./ports/in/define-shape.port.ts";
 import type { GetShapePort } from "./ports/in/get-shape.port.ts";
 import type { ListDefaultShapesPort } from "./ports/in/list-default-shapes.port.ts";
+import type { ListShapeVersionsPort } from "./ports/in/list-shape-versions.port.ts";
 import type { ListShapesPort } from "./ports/in/list-shapes.port.ts";
 import type { PersistShapePort } from "./ports/in/persist-shape.port.ts";
 import type { ReadPluginShapesPort } from "./ports/in/read-plugin-shapes.port.ts";
@@ -35,6 +36,7 @@ import type { ShapeRepository } from "./ports/out/shape.repository.ts";
 import { CheckShapeUseCase } from "./queries/check-shape/check-shape.use-case.ts";
 import { GetShapeUseCase } from "./queries/get-shape/get-shape.use-case.ts";
 import { ListDefaultShapesUseCase } from "./queries/list-default-shapes/list-default-shapes.use-case.ts";
+import { ListShapeVersionsUseCase } from "./queries/list-shape-versions/list-shape-versions.use-case.ts";
 import { ListShapesUseCase } from "./queries/list-shapes/list-shapes.use-case.ts";
 import { ReadPluginShapesUseCase } from "./queries/read-plugin-shapes/read-plugin-shapes.use-case.ts";
 
@@ -45,6 +47,7 @@ export type ShapeUseCases = {
   archive: ArchiveShapePort;
   list: ListShapesPort;
   get: GetShapePort;
+  versions: ListShapeVersionsPort;
   syncDefaults: SyncDefaultShapesPort;
   switchDefaults: SwitchDefaultShapesPort;
   listDefaults: ListDefaultShapesPort;
@@ -134,5 +137,6 @@ export function shapeModule({
     archive: new ArchiveShapeUseCase(shapes, check, unitOfWork),
     list: new ListShapesUseCase(shapes, runs),
     get: new GetShapeUseCase(shapes, json),
+    versions: new ListShapeVersionsUseCase(shapes),
   };
 }

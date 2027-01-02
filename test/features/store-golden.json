@@ -33922,5 +33922,15 @@
         "error": "No run of yours is `nope`."
       }
     }
+  ],
+  "GET /api/workflow-shapes/:ref/versions": [
+    {
+      "url": "/api/workflow-shapes/nope/versions",
+      "status": 404,
+      "type": "application/json",
+      "body": {
+        "error": "No shape is named `nope`; use a listed name, or an id."
+      }
+    }
   ]
 }

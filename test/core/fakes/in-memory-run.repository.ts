@@ -180,8 +180,8 @@ export class InMemoryRunRepository implements RunRepository {
     return use;
   }
 
-  has(id: string): boolean {
-    return this.runs.has(id);
+  summary(id: string): RunSummary | null {
+    return this.summaries((r) => r.id === id)[0] ?? null;
   }
 
   attemptOfTask(taskId: string): Attempt | null {

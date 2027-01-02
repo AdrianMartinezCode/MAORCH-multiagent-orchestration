@@ -79,6 +79,18 @@ export type ShapeUse = {
   readonly lastStartedAt?: string;
 };
 
+/** A version as the history of its shape shows it. */
+export type ShapeVersion = Pick<ShapeSummary, "version" | "origin" | "madeBy">;
+
+/** Every version of a shape, the newest first. */
+export type ShapeHistory = {
+  readonly ref: string;
+  readonly id: string;
+  /** The version in use; an open run keeps the one it started with. */
+  readonly latest: number;
+  readonly versions: readonly ShapeVersion[];
+};
+
 /** One version of a shape, its graph in the one JSON format. */
 export type ShapeDetail = {
   readonly ref: string;

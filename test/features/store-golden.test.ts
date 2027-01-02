@@ -203,6 +203,9 @@ const ROUTES: Record<string, (s: Seen) => string[]> = {
   ],
   "/api/workflow-shapes/defaults": () => ["/api/workflow-shapes/defaults"],
   "/api/workflow-shapes/:ref": () => ["/api/workflow-shapes/nope"],
+  "/api/workflow-shapes/:ref/versions": () => [
+    "/api/workflow-shapes/nope/versions",
+  ],
   "/api/workflows": () => ["/api/workflows"],
   "/api/workflows/:name": (s) =>
     [...s.workflows, "nope"].map((w) => `/api/workflows/${w}`),
