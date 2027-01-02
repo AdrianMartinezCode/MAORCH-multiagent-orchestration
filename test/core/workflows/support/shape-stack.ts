@@ -444,6 +444,8 @@ export async function shapeStack(scenario: Scenario) {
       ownerTask = taskId;
     },
     drive,
+    /** Fires the due schedules, as the server's poll does. */
+    fireSchedules: (now: Date) => stack.fireSchedules(now),
     runs,
     run,
     sql,
