@@ -31,17 +31,7 @@
         "running": 0,
         "state": "waiting",
         "team": "dev",
-        "teamRole": "member",
-        "workflows": [
-          {
-            "name": "adaptive-change",
-            "steps": ["build"]
-          },
-          {
-            "name": "verify-change",
-            "steps": ["make"]
-          }
-        ]
+        "teamRole": "member"
       },
       {
         "acceptsTasksFrom": ["*"],
@@ -110,13 +100,7 @@
         "running": 0,
         "state": "idle",
         "team": "dev",
-        "teamRole": "member",
-        "workflows": [
-          {
-            "name": "verify-change",
-            "steps": ["review"]
-          }
-        ]
+        "teamRole": "member"
       },
       {
         "acceptsTasksFrom": [],
@@ -242,20 +226,12 @@
           "web": false,
           "workflows": [
             {
-              "description": "Builds a change and checks it until it passes.",
-              "dir": "<root>/workflows/verify-change",
-              "inPrompt": false,
-              "kind": "verification-loop",
-              "name": "verify-change",
-              "owner": "shared"
+              "from": "team",
+              "name": "verify-change"
             },
             {
-              "description": "Takes a change to a reviewed branch with a plan sized to it.",
-              "dir": "<root>/workflows/adaptive-change",
-              "inPrompt": false,
-              "kind": "adaptive",
-              "name": "adaptive-change",
-              "owner": "shared"
+              "from": "team",
+              "name": "adaptive-change"
             }
           ],
           "workspace": "<root>",
@@ -335,8 +311,8 @@
           "workspace_root(builder, <root>)",
           "workspace_root(builder, <root>/home)",
           {
-            "<more>": 9,
-            "<digest>": "498ca5dab2ea83fd"
+            "<more>": 6,
+            "<digest>": "e316053bd3fac4a9"
           }
         ],
         "files": ["<rule files>"],
@@ -441,7 +417,7 @@
           "trigger": "Fix the typo in `greet.js` and run the tests."
         }
       ],
-      "workflows": ["adaptive-change", "verify-change"]
+      "workflows": []
     },
     "status": 200
   },
@@ -464,23 +440,14 @@
           "teamContext": "## Your team: Software development (team:dev)\nYou lead this team: what is addressed to `team:dev` comes to you. Hand each step to a member with create_task.\n\nThe lead delegates.\n\nMembers:\n- `architect`: Writes specs.\n- `builder`: Implements a change on its own branch.\n- `reviewer`: Reviews a branch.\n- `planner`: Sizes a change.",
           "teamRole": "lead",
           "web": false,
-          "workflowContext": "## Workflows\n- `verify-change`: Builds a change and checks it until it passes.\n- `adaptive-change`: Takes a change to a reviewed branch with a plan sized to it.\nRead a workflow's router with read_workflow(name) before you start it, then read only the file you need.",
           "workflows": [
             {
-              "description": "Builds a change and checks it until it passes.",
-              "dir": "<root>/workflows/verify-change",
-              "inPrompt": true,
-              "kind": "verification-loop",
-              "name": "verify-change",
-              "owner": "shared"
+              "from": "team",
+              "name": "verify-change"
             },
             {
-              "description": "Takes a change to a reviewed branch with a plan sized to it.",
-              "dir": "<root>/workflows/adaptive-change",
-              "inPrompt": true,
-              "kind": "adaptive",
-              "name": "adaptive-change",
-              "owner": "shared"
+              "from": "team",
+              "name": "adaptive-change"
             }
           ],
           "workspace": "<root>"
@@ -510,8 +477,8 @@
           "can_message(lead, researcher)",
           "can_message(lead, architect)",
           {
-            "<more>": 5,
-            "<digest>": "0120e29b48495e85"
+            "<more>": 2,
+            "<digest>": "8035180e8f80f734"
           }
         ],
         "files": ["<rule files>"],
@@ -655,7 +622,7 @@
           "trigger": "Plan **rate limiting** for the login endpoint. Ask research for the usual limits, then have architect write the spec."
         }
       ],
-      "workflows": ["adaptive-change", "verify-change"]
+      "workflows": []
     },
     "status": 200
   },
@@ -687,14 +654,10 @@
           "teamContext": "## Your team: Audio development (team:audio.dev)\nYou lead this team: what is addressed to `team:audio.dev` comes to you. Hand each step to a member with create_task.\n\nThe mixer makes the change; the reviewer checks it.\n\nMembers:\n- `audio.reviewer`: Reviews the mixer's changes and returns findings. Use after the mixer has changed audio code.",
           "teamRole": "lead",
           "web": false,
-          "workflowContext": "## Workflows\n- `audio.change`: Change audio code, then review it\nRead a workflow's router with read_workflow(name) before you start it, then read only the file you need.",
           "workflows": [
             {
-              "description": "Change audio code, then review it",
-              "dir": "test/fixtures/plugins/audio/.agentbus/workflows/change",
-              "inPrompt": true,
-              "name": "audio.change",
-              "owner": "shared"
+              "from": "team",
+              "name": "change"
             }
           ],
           "workspace": "<repo>/test/fixtures/plugins/audio"
@@ -733,8 +696,8 @@
           "kind(audio.mixer, static)",
           "plugin_of(audio.mixer, audio)",
           {
-            "<more>": 6,
-            "<digest>": "691441666768cdd8"
+            "<more>": 5,
+            "<digest>": "1d3ff83225bfa968"
           }
         ],
         "files": ["<rule files>"],
@@ -776,7 +739,7 @@
           "trigger": "Ramp the master gain over 20 ms when a clip starts."
         }
       ],
-      "workflows": ["audio.change"]
+      "workflows": []
     },
     "status": 200
   },

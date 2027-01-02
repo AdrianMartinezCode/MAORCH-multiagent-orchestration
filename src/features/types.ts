@@ -19,24 +19,16 @@ import type { Caller } from "../core/shared/caller.ts";
 import type { Task } from "../core/task/domain/model/task.ts";
 import type { TaskRepository } from "../core/task/ports/out/task.repository.ts";
 import type { ToolCall } from "../core/turn/domain/model/tool-call.ts";
-import type { WorkflowKindReader } from "../core/workflow/ports/out/workflow-kind.reader.ts";
 import type { FeatureDeps } from "./feature-deps.ts";
 
 /**
  * The repositories features own (ADR 0142). Core names none of them: each
  * feature adds its own in its `ports/` folder by declaration merging, and
  * builds it through the `stores` slot of its registry entry. Code that needs
- * one takes the feature's own type (`PlanRepos`, `FeedbackRepos`).
+ * one takes the feature's own type (`FeedbackRepos`).
  */
 // biome-ignore lint/suspicious/noEmptyInterface: open for features to merge into
 export interface FeatureRepositories {}
-
-/** What a workflow kind reads from: tasks, the features' own repositories and the `agents/` folder. */
-export type WorkflowKindDeps = {
-  tasks: Pick<TaskRepository, "get" | "children">;
-  repositories: Partial<FeatureRepositories>;
-  agentsDir: string;
-};
 
 export type { FieldSpec };
 
@@ -234,10 +226,5 @@ export type Feature = {
     repositories: FeatureRepositories,
     task: Task,
   ) => string | undefined;
-  /** What a workflow kind reads, by kind name (ADR 0122). */
-  workflowKinds?: Record<
-    string,
-    (deps: WorkflowKindDeps) => WorkflowKindReader
-  >;
   dependsOn?: string[];
 };

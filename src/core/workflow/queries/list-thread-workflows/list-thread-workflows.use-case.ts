@@ -1,24 +1,30 @@
+import { stepTitle } from "../../../message/domain/model/thread.ts";
 import type { Task } from "../../../task/domain/model/task.ts";
+import type {
+  TaskPlace,
+  ThreadOwnerTask,
+} from "../../../task/domain/model/task-place.ts";
+import { runWorkflowName } from "../../../task/domain/model/workflow-title.ts";
 import type { ListWorkflowTasksPort } from "../../../task/ports/in/list-workflow-tasks.port.ts";
 import { ListWorkflowTasksQuery } from "../../../task/queries/list-workflow-tasks/list-workflow-tasks.query.ts";
-import { runWorkflowName } from "../../domain/model/workflow-title.ts";
-import type { FindRunStepsPort } from "../../ports/in/find-run-steps.port.ts";
+import { placeLabel, type RunLabel } from "../../domain/model/workflow-run.ts";
 import type { ListThreadWorkflowsPort } from "../../ports/in/list-thread-workflows.port.ts";
-import { FindRunStepsQuery } from "../find-run-steps/find-run-steps.query.ts";
 import type { ListThreadWorkflowsQuery } from "./list-thread-workflows.query.ts";
+
+type Places = {
+  placesOf(tasks: readonly string[]): ReadonlyMap<string, TaskPlace>;
+  ownersIn(threads: readonly string[]): ReadonlyMap<string, ThreadOwnerTask>;
+};
 
 export class ListThreadWorkflowsUseCase implements ListThreadWorkflowsPort {
   constructor(
     private readonly listWorkflowTasks: ListWorkflowTasksPort,
-    private readonly findRunSteps: FindRunStepsPort,
+    private readonly places: Places,
   ) {}
 
   execute({
     threads,
-  }: ListThreadWorkflowsQuery): Map<
-    string,
-    { workflow: string; step?: string }
-  > {
+  }: ListThreadWorkflowsQuery): Map<string, RunLabel & { title?: string }> {
     const newest = new Map<string, { name: string; task: Task }>();
     for (const { task } of this.listWorkflowTasks.execute(
       new ListWorkflowTasksQuery(),
@@ -27,13 +33,30 @@ export class ListThreadWorkflowsUseCase implements ListThreadWorkflowsPort {
       const name = runWorkflowName(task.input);
       if (name !== undefined) newest.set(task.thread, { name, task });
     }
-    const steps = this.findRunSteps.execute(
-      new FindRunStepsQuery([...newest.values()]),
+    // The newest task of each thread: the one the text names, or one that owns
+    // a run, which need not say so in its text.
+    const picked = new Map(
+      [...newest].map(([thread, { task }]) => [thread, task.id]),
     );
+    for (const [thread, owner] of this.places.ownersIn(threads)) {
+      const named = newest.get(thread)?.task.createdAt;
+      if (named === undefined || owner.createdAt >= named) {
+        picked.set(thread, owner.task);
+      }
+    }
+    const places = this.places.placesOf([...picked.values()]);
     return new Map(
-      [...newest].map(([thread, { name, task }]) => {
-        const step = steps.get(task.id)?.step;
-        return [thread, { workflow: name, ...(step && { step }) }];
+      [...picked].flatMap(([thread, id]) => {
+        type Row = [string, RunLabel & { title?: string }];
+        const place = places.get(id);
+        if (place?.kind === "step") {
+          const title = stepTitle(place.node, place.shape);
+          return [[thread, { ...placeLabel(place), title }] as Row];
+        }
+        if (place) return [[thread, placeLabel(place)] as Row];
+        // The text is read only for a task that is in no run.
+        const workflow = newest.get(thread)?.name;
+        return workflow === undefined ? [] : [[thread, { workflow }] as Row];
       }),
     );
   }

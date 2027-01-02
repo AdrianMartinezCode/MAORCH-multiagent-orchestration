@@ -67,7 +67,7 @@ describe("quoted", () => {
     const text = quoted("z".repeat(500), { chars: 20, lines: 10 });
     expect(text).toMatchInlineSnapshot(`
       "> zzzzzzzzzzzzzzzzzzzz
-      (Shortened here. \`status\` of the run has it in full.)"
+      (Shortened here.)"
     `);
     expect(text.split("\n").at(-1)).toMatch(/^[^>].*shortened/i);
     expect(text.match(/z/g)?.length).toBeLessThanOrEqual(20);
@@ -78,7 +78,7 @@ describe("quoted", () => {
     expect(text).toMatchInlineSnapshot(`
       "> l1
       > l2
-      (Shortened here. \`status\` of the run has it in full.)"
+      (Shortened here.)"
     `);
     expect(text).toContain("> l2");
     expect(text).not.toContain("l3");

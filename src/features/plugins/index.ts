@@ -53,6 +53,7 @@ import type { CoreAgentReader } from "./ports/out/core-agent.reader.ts";
 import type { PluginEntryRepository } from "./ports/out/plugin-entry.repository.ts";
 import type { PluginLandingGateway } from "./ports/out/plugin-landing.gateway.ts";
 import type { PluginSourceReader } from "./ports/out/plugin-source.reader.ts";
+import type { PluginWorkflowReader } from "./ports/out/plugin-workflow.reader.ts";
 import { FindLandingUseCase } from "./queries/find-landing/find-landing.use-case.ts";
 import { GetPluginFormatUseCase } from "./queries/get-plugin-format/get-plugin-format.use-case.ts";
 import { ListLandedCheckoutsUseCase } from "./queries/list-landed-checkouts/list-landed-checkouts.use-case.ts";
@@ -112,6 +113,8 @@ export type PluginModuleDeps = {
   announceEndedThreads: AnnounceEndedThreadsPort;
   recordTaskEvent: RecordTaskEventPort;
   listTaskEventsOfType: ListTaskEventsOfTypePort;
+  /** What the listing and the validation say of a plugin's `workflows/`. */
+  workflows?: PluginWorkflowReader | undefined;
 };
 
 /** The use cases of the feature, built once per process. */
@@ -155,12 +158,14 @@ export function pluginModule(deps: PluginModuleDeps): PluginUseCases {
         entries,
         source,
         serverRoot,
+        d.workflows,
       ),
       validatePlugin: new ValidatePluginUseCase(
         entries,
         source,
         d.coreAgents,
         serverRoot,
+        d.workflows,
       ),
       listLoadableRoots,
     };

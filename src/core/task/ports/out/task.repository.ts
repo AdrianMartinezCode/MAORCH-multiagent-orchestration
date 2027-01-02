@@ -36,6 +36,8 @@ export interface TaskRepository {
   eventsOfType(taskId: string, type: TaskEventType): TaskEvent[];
   /** Tasks the caller asked for that are not final. */
   openCount(requestedBy: Caller): number;
+  /** The human's tasks whose result is told in `thread`, oldest first. */
+  openedFrom(thread: string): Task[];
   /** The task, then its parent, up to the root. Empty for an unknown id. */
   chain(id: string): Task[];
   /** Tasks whose parent is `id`, oldest first. */

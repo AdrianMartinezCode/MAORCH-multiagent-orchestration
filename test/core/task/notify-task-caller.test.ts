@@ -21,6 +21,45 @@ it.each([
   },
 );
 
+it.each([
+  ["completed", { result: "3 servers are up." }, "completed:\n\n3 servers"],
+  ["failed", { error: "no money" }, "failed: no money"],
+  ["canceled", {}, "was canceled."],
+] as const)(
+  "tells the conversation that a human's task came from that it %s",
+  (state, extra, news) => {
+    const s = setup();
+    const task = s.task("a", state, {
+      ...extra,
+      requestedBy: "human",
+      replyThread: "chat",
+      cause: "c1",
+    });
+    const out = s.notify.execute(new NotifyTaskCallerCommand(task));
+    expect(out).toMatchObject({
+      thread: "chat",
+      from: "server",
+      to: "worker",
+      kind: "tell",
+      cause: "c1",
+    });
+    expect(out?.body).toContain(`Task ${task.id} (worker)`);
+    expect(out?.body).toContain(news);
+    expect(out?.body).toContain("end your turn");
+  },
+);
+
+it("does not tell that conversation of a question to the human", () => {
+  const s = setup();
+  const task = s.task("a", "input-required", {
+    requestedBy: "human",
+    replyThread: "chat",
+  });
+  expect(
+    s.notify.execute(new NotifyTaskCallerCommand(task, "which?")),
+  ).toBeNull();
+});
+
 it("posts the news to an agent caller's reply thread", () => {
   const s = setup();
   const task = s.task("a", "completed", { cause: "c1" });

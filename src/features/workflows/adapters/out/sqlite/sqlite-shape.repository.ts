@@ -14,6 +14,7 @@ import type {
   ShapeStatus,
   ShapeSummary,
 } from "../../../domain/model/shape.ts";
+import type { ShapeVersion } from "../../../domain/model/shape-request.ts";
 import type {
   DefaultSwitches,
   FoundShapes,
@@ -61,6 +62,25 @@ const LATEST = `workflow_shapes s JOIN workflow_shape_versions v
 
 const ORDER = "ORDER BY s.name, s.scope, s.id";
 
+type MakerRow = Pick<
+  SummaryRow,
+  | "version"
+  | "origin_kind"
+  | "origin_id"
+  | "made_by_agent"
+  | "made_by_task"
+  | "made_at"
+>;
+
+const toMaker = (row: MakerRow): Pick<ShapeSummary, "origin" | "madeBy"> => ({
+  origin: { kind: row.origin_kind, id: row.origin_id },
+  madeBy: {
+    agent: row.made_by_agent,
+    task: row.made_by_task,
+    at: row.made_at,
+  },
+});
+
 function toSummary(row: SummaryRow): ShapeSummary {
   return {
     id: row.id,
@@ -80,12 +100,7 @@ function toSummary(row: SummaryRow): ShapeSummary {
     description: row.description,
     whenToUse: row.when_to_use,
     notFor: row.not_for,
-    origin: { kind: row.origin_kind, id: row.origin_id },
-    madeBy: {
-      agent: row.made_by_agent,
-      task: row.made_by_task,
-      at: row.made_at,
-    },
+    ...toMaker(row),
     tainted: row.tainted === 1,
   };
 }
@@ -184,6 +199,17 @@ export class SqliteShapeRepository implements ShapeRepository {
       )
       .get(id, version ?? null) as ShapeRow | undefined;
     return row ? toShape(row) : null;
+  }
+
+  versions(id: string): ShapeVersion[] {
+    const rows = this.db
+      .prepare(
+        `SELECT version, origin_kind, origin_id, made_by_agent, made_by_task,
+           made_at FROM workflow_shape_versions
+         WHERE shape_id = ? ORDER BY version DESC`,
+      )
+      .all(id) as MakerRow[];
+    return rows.map((row) => ({ version: row.version, ...toMaker(row) }));
   }
 
   findByName(name: string, scope?: ShapeScope): FoundShapes {

@@ -1,98 +1,73 @@
 # Workflows
 
-A workflow is a folder of markdown that tells an agent how to carry out a kind of work. It has no fixed shape: a sequence, a graph, a router, protocols, checklists, a runbook, or a mix. Why: [ADR 0108](../decisions/0108-workflows.md).
+A workflow is a graph of steps that the server runs. The **shape** is the template and a **run** is one execution of it. Both are stored in the database. Why: [ADR 0221](../decisions/0221-workflow-graphs.md). The exact rules are in [semantics](../plan/workflow-graphs/semantics.md), and everything a graph can hold is in the [design](../plan/workflow-graphs/design.md).
 
-## Folder contract
+## Shapes
 
-```
-workflows/dev-change/
-  WORKFLOW.md          name, description; the body says how to use the workflow
-  spec.md build.md …   files of the workflow
-  protocols/retry.md   a group: its folder name is its label
-  hotfix/WORKFLOW.md   a sub-workflow: its files belong to it
-```
+A shape has a name, a title, a description, `when_to_use` and `not_for`, and a graph: a start, steps (`nodes`), the ways between them (`edges`) and its ends. A step is the work of an agent, of a person, or of whoever runs the shape (`$owner`). It may also be another shape, or the same work for each item of a list. Every loop has a limit, which is checked before the shape is stored.
 
-- Any folder holding `WORKFLOW.md` is a workflow. Every other `.md` below it is one of its files. A subfolder with its own `WORKFLOW.md` is a sub-workflow; one without is a group. Files that are not `.md` are ignored (not listed, not readable).
-- `WORKFLOW.md` frontmatter: `name` (the folder name, `[a-z0-9-]+`), `description` (one line, at most 300 characters). Unknown keys are errors.
-- Other files: `name` (the file name, unique in its level) and `description` are required. Optional: `agent` (an agent in `agents/`; not checked against team membership), `gate: human`, `next: [names]` (files or sub-workflows of the same level; `[]` is terminal), `order` (an integer, sorts within its group only).
-- Sub-workflows nest at most 3 deep (the root is depth 1).
-- A broken workflow fails at load with an `AgentConfigError` naming the file and the field. Quote a `description` that holds a colon.
+| | Ephemeral | Persistent |
+|---|---|---|
+| How it starts | The default for a shape that an agent draws | An agent asks for it, or a person imports it |
+| How long it lasts | Until the top task of its task tree ends. Then it expires | Until someone archives it |
 
-## Kinds
+Nothing is deleted. A change is a new version, old versions stay, and an expired shape and its runs can still be read.
 
-`kind:` in `WORKFLOW.md` says how the workflow is run: `sequence` (the default: files read in order, as above), `verification-loop` (a maker and verifiers, repeated until it passes or a limit is hit) or `adaptive` (a planner sizes a plan to the task). A kind may add keys to `WORKFLOW.md` and to its files, checks them at load, adds a note to the router, and has its own panel on the page. A kind may also say where an open run is for the step chip (`verify 2/3`, `build 3/5`, [ADR 0123](../decisions/0123-kind-run-steps.md)). A kind is a file in `src/core/workflow/domain/model/kinds/` and a panel in `web/src/components/workflow-kinds/` ([ADR 0122](../decisions/0122-workflow-kinds.md)).
-
-## Where they live
-
-`agents/<id>/workflows/<name>/`, `teams/<id>/workflows/<name>/` and the shared `workflows/<name>/`. An agent's names resolve to its own folder, then its team's, then the shared one. A team's names resolve to the team's folder, then the shared one. Never merged.
-
-## Attaching
-
-```yaml
-workflows: [dev-change]   # in agent.md (any runner) or team.md
-```
-
-An agent may read its own workflows and its team's. Its prompt gets a `## Workflows` block listing its own, and its team's when it leads the team.
-
-## The router
-
-`read_workflow("dev-change")` builds the router from frontmatter every time, one level deep:
-
-```
-# Workflow dev-change
-<WORKFLOW.md body>
-
-## Files
-- spec.md — … Agent: architect. Gate: human. Next: build.
-
-## protocols
-- protocols/retry.md — …
-
-## Sub-workflows
-- hotfix — … Read with read_workflow("dev-change/hotfix").
-
-Read a file with read_workflow("dev-change", "<path>").
-```
-
-Root files come first, then groups by folder path; inside a group by `order` (missing last), then name. Adding a file needs no other edit.
-
-## The tool and the gate
-
-`read_workflow(workflow, file?)`: `workflow` is a name or a path of sub-workflow names (`dev-change/hotfix`); `file` is a relative `.md` path of that level (no `..`, not absolute, not a sub-workflow's file). The body comes back without frontmatter, cut at 64 KB. The gate allows any path below a workflow the agent may read (`own_workflow/2` holds the root names). A sub-workflow added while the server runs is readable at once, and a missing one returns an error from the tool.
+**Scope** says who sees a persistent shape: `global`, one project, or one plugin. An agent writes persistent shapes in its own project. Anything wider asks the human.
 
 ## Running one
 
-A step is a `create_task` whose input begins `Workflow: <name>, file: <path>`. `gate: human` means `update_task` with `input-required` when there is a caller, `ask_human` when not. Nothing enforces order or gates yet.
+Agents have one tool for all of this, `workflow`. Its `action` is one of:
 
-A run, as the Workflows view counts it, is a task whose input begins `Workflow: <name>`, without its steps (subtasks with the same header). When the lead's own task names the workflow only in its body (a request in prose), that task is the run of the steps below it, and the run stays open while it is.
+| Action | What it does |
+|---|---|
+| `help` | Explains the tool, or how to draw a graph |
+| `list`, `get` | Finds a shape and reads it |
+| `check`, `define`, `persist` | Checks a graph, stores it, and keeps an ephemeral shape |
+| `start` | Starts a run of a stored shape, of a changed one, or of a new graph |
+| `status` | Shows a run, or one step of it |
+| `decide`, `revise`, `cancel` | Decides on a step that waits, changes an open run, or ends it |
 
-## Examples
+The agent that starts a run owns it. The server gives each step to its agent as a subtask and follows the graph. It wakes the owner when a step needs judgement, and at the end. An agent ends its step with the tool `finish_node`, which names the outcome. The next step depends on that outcome. The owner's task stays open while the run is.
 
-- `dev-change` (`workflows/dev-change/`): shared, attached by team `dev`. A sequence: files with `next:` and `gate: human`, each handed to an agent as a task.
-- `server-health` (`agents/ops/workflows/server-health/`): owned by agent `ops`. A runbook: `WORKFLOW.md` plus a `checks/` and a `protocols/` group, no root files and no `next:`. The agent picks the checks that fit the symptom; `order:` only sorts the list from cheapest to most expensive. Its router:
+A run has one budget for all its steps. Above $10 the human approves it first. The gate's rules for the tool are in `rules/features/workflows.pl`.
 
+Every agent has the tool. `pnpm cli serve --workflow-tool <ids, * or none>` (also for `run`) offers it to fewer. The skills `running-workflows` and `defining-workflow-shapes` in `shared/skills/` teach agents the rest.
+
+## Recommending shapes
+
+```yaml
+workflows: [quick-change, dev-change]   # in agent.md (any runner) or team.md
 ```
-# Workflow server-health
-<WORKFLOW.md body>
 
-## checks
-- checks/server.md — Is the server up, and when did it last start or restart?
-- checks/stuck-tasks.md — Find tasks that look stuck, without touching them.
-- checks/pending-human.md — Which tasks wait on a person, and what you cannot see of it.
-- checks/worktrees.md — Count the worktree folders and find the ones left by finished tasks.
-- checks/restarts-and-rules.md — Did a recent merge or rule change explain a restart or a denial?
+These names are the shapes recommended to the agent, or to the lead of the team. They come first when the agent lists shapes. They are advice: an agent may start any shape that it can see. In a plugin, a name may be written with or without the plugin's prefix.
 
-## protocols
-- protocols/confirm-before-acting.md — …
-- protocols/hand-off.md — …
-- protocols/report.md — …
+A name that no shape has never stops an agent. `pnpm cli workflows` and the page's route list it under `unresolved`.
 
-Read a file with read_workflow("server-health", "<path>").
-```
+## The default shapes
+
+The shapes that come with this server are files in `src/features/workflows/defaults/`. The server copies them into the store when it starts, and only the store is read to run one.
+
+| Shape | For |
+|---|---|
+| `quick-change` | A small code change: build, review, one fix |
+| `dev-change` | A change that needs a spec and your approval first |
+| `verify-change` | Build and check until the checks pass, at most 3 times. Then a person decides |
+| `bug-hunt`, with `bug-hunt-package` inside | [Below](#bug-hunt) |
+| `onboard-repo` | A project plugin for a repo that has none |
+| `eval-review`, `eval-investigate` | The weekly review of the evals, and one report about an agent |
+| `server-health` | A check of this server, by `ops` |
+| `step-scout`, `step-research`, `step-spec`, `step-build`, `step-review`, `step-debug`, `step-ui-check` | One step each, to nest in a graph or to copy from |
+
+They are on at first. `pnpm cli shapes defaults` shows each one, and `pnpm cli shapes defaults on|off [<name>]` switches all of them, or one.
+
+## Shapes of a plugin
+
+A plugin brings its own shapes in `.agentbus/workflows/`, as `<name>.json` or as the older folder of markdown. Shape `change` of plugin `audio` is stored as `audio.change`. See [Plugins](plugins.md#workflows).
 
 ## Bug hunt
 
-`bug-hunt` (`workflows/bug-hunt/`) is a sequence of eight steps run by `bughunt-lead` of team `bughunt`: scope, map, crawl, validate, rank, fix, review, finish. A find-only hunt ends at rank. [How to ask for one](teams.md#hunting-the-bugs-of-a-repo), with an example of each kind, is in the teams guide; why it is built this way is [ADR 0199](../decisions/0199-bug-hunt-team.md). What the first runs showed, a fix run included, is in [first runs](../plan/bug-hunt/first-run.md).
+`bug-hunt` is run by `bughunt-lead` of team `bughunt`. It maps the repo, crawls its areas, proves and judges what was found, and ranks it. When asked, it then fixes the picked bugs in packages, checks them and reports. A find-only hunt ends after the ranking. [How to ask for one](teams.md#hunting-the-bugs-of-a-repo), with an example of each kind, is in the teams guide; why it is built this way is [ADR 0199](../decisions/0199-bug-hunt-team.md). What the first runs showed, before the hunt was a shape, is in [first runs](../plan/bug-hunt/first-run.md).
 
 **It asks** for the scope and budget in `scope` and for the bugs to fix in `rank`, each only when the task does not say. Say "find only" or what to fix: a hunt waiting at `rank` holds up the next one. **It returns** a ranked, validated bug list, and after fixes a local branch to merge.
 
@@ -104,7 +79,7 @@ Read a file with read_workflow("server-health", "<path>").
 | Medium | 4 to 6 | $30 | $24, at most 3 packages; $15 of it in the same task |
 | Large | 7 or 8 | $45 | $30, at most 4 packages, in a second task |
 
-Find plus fix in one task is at most $45: a medium hunt fixes what fits below that and leaves the rest to a follow-up task. The lead keeps to the budget on its own; the gate enforces only the $50 ceiling of its task. A hunt also stops at 20 subtasks, which a medium hunt at its maximums would pass: the lead fixes what fits and ends the report with the follow-up task. A repo with more than 8 areas needs a second hunt.
+Find plus fix in one task is at most $45: a medium hunt fixes what fits below that and leaves the rest to a follow-up task. The run stops when its budget is used up, and a hunt has $45 unless its start says otherwise. The lead also stops it at 20 subtasks, which a medium hunt at its maximums would pass: the lead fixes what fits and ends the report with the follow-up task. A repo with more than 8 areas needs a second hunt.
 
 **Limits.**
 
@@ -118,89 +93,38 @@ Find plus fix in one task is at most $45: a medium hunt fixes what fits below th
 - The hunt covers the last commit, not uncommitted work.
 - It leaves worktrees and branches behind. `pnpm cli worktrees` shows what a [sweep](claude-code-agents.md#sweeping-worktrees-and-branches) would do with them, without changing anything. A sweep also pushes an unpushed fix branch and opens a draft pull request for it, once its grace period has passed.
 
-## See what is there
+## From the terminal
 
-`pnpm cli workflows [--json]` lists every workflow folder with its owner, file and sub-workflow counts, who attaches it, load errors, and `workflows:` names that resolve nowhere. The text output names a kind other than `sequence` after the workflow's name: `verify-change (verification loop)`, `adaptive-change (adaptive)`; `--json` carries `kind` on every row that loads.
+`pnpm cli shapes …` opens the database itself and may be used while the server runs. `<ref>` is an id, or a name that fits one shape; `global:<name>` means the global one.
 
-The server gives the page the same listing: `GET /api/workflows` (rows with `errors` of their own) and `GET /api/workflows/:name`, which adds the folder, the `WORKFLOW.md` body and `steps`: the files at the root of the workflow (not groups, not sub-workflows) in router order, each with `id` (file name), `title` (its description) and, when set, `order`, `agent`, `gate` and `next`. A workflow that fails to load answers with its errors and no steps; an unknown name is a 404 ([ADR 0115](../decisions/0115-thread-summary-and-workflows-api.md)).
+| Command | What it does |
+|---|---|
+| `shapes list [--all]` | The active shapes, or all |
+| `shapes show <ref> [--version <n>]` | One shape: its texts, versions and graph |
+| `shapes export <ref>`, `shapes import <file> [--scope <s>]` | A shape as JSON, out and in. `import <file> --change <ref>` stores its next version |
+| `shapes archive <ref>`, `shapes restore <ref>` | Takes a shape out of use, or back in |
+| `shapes defaults [on\|off [<name>]]` | The default shapes and their switches |
+| `shapes runs [--shape <id>] [--task <id>] [--all]` | The 20 newest runs, `*` on the open ones |
+| `shapes use` | How many runs each agent owned: of a stored shape, adapted, drawn; and the persistent shapes it kept |
+| `shapes run <id>` | One whole run: every revision, attempt, output and error, nothing cut |
+| `shapes decide <run> <step> take\|again\|skip\|end\|fail [<outcome>] [--item <n>] [--outputs <json>]` | Decides on a step that waits. `<outcome>` goes with `take`. Your decision is also the approval that the step may need |
+| `shapes revise <run> [--file <graph.json>] [--budget <usd>] [--reason <text>]` | Changes an open run: its whole graph, its budget, or both |
+| `shapes cancel-run <id> [--reason <text>]` | Cancels a run and its tasks |
 
-## Workflow shapes (being built)
+`list`, `show`, `defaults`, `runs`, `use` and `run` take `--json`.
 
-A shape is a workflow as a graph, stored in the database. This is being built: only the agents that `--workflow-tool <ids or *>` names get the tool `workflow`, which runs shapes, and a block about it in their prompt. The workflows on the rest of this page are the ones that the others run ([plan](../plan/workflow-graphs/README.md)).
+`pnpm cli workflows [--json]` lists workflows by name: how many steps each has, who recommends it, and the recommended names that no shape has.
 
-- CLI: `pnpm cli shapes list [--all]`, `show <ref>`, `export <ref>`, `import <file> [--scope <s>]` or `--change <ref> [--version <n>]`, `archive <ref>`, `restore <ref>`, `defaults [on|off [<name>]]`. It opens the database itself, and may be used while the server runs.
-- `<ref>` is an id, or a name that fits one shape; `global:<name>` means the global one.
-- Routes: `GET /api/workflow-shapes?status=` (`active` by default, `all`), `GET /api/workflow-shapes/:ref?version=`, `POST /api/workflow-shapes` (`shape`, `scope?`), `PUT /api/workflow-shapes/:ref` (`version`, `shape`), `POST /api/workflow-shapes/:ref/archive` and `/restore`, `GET` and `POST /api/workflow-shapes/defaults` (`on`, `name?`). A refusal is a 400 with `problems: [{at, problem}]`, a stale version a 409.
+## Routes
 
-### Runs
+- **Shapes:** `GET /api/workflow-shapes?status=` (`active` by default, `all`), `GET /api/workflow-shapes/:ref?version=`, `GET /api/workflow-shapes/:ref/versions`, `POST /api/workflow-shapes` (`shape`, `scope?`), `PUT /api/workflow-shapes/:ref` (`version`, `shape`), `POST /api/workflow-shapes/:ref/archive` and `/restore`, `GET` and `POST /api/workflow-shapes/defaults` (`on`, `name?`). A refusal is a 400 with `problems: [{at, problem}]`, a stale version a 409.
+- **Runs:** `GET /api/workflow-runs?task=&shape=&before=&limit=` (20 by default; `before` is the last run already shown), `GET /api/workflow-runs/:id`, `POST /api/workflow-runs/:id/cancel` (`reason?`), `POST /api/workflow-runs/:id/decide` (`node`, `item?`, `decision`, `on` and `outputs?` with `take`), `POST /api/workflow-runs/:id/revise` (`graph?`, `parameters?`, `budget_usd?`, `reason?`; one of the first three). The types are in `src/contract/runs.ts`. An unknown run is a 404, a refused decision or revision a 400.
+- **Live:** `GET /api/events` sends `workflow_run_changed` when a run or one of its steps changed ([fields](../plan/workflow-graphs/w8-proof.md#reads-for-the-new-page)).
+- **The page:** the Workflows view reads `GET /api/workflows` and `GET /api/workflows/:name`, which are filled from shapes and runs ([Web page](web-page.md)).
 
-The record of what was executed, also for a shape that has expired.
+## Old workflows and plans
 
-- CLI: `pnpm cli shapes runs [--task <id>] [--all] [--json]` lists the 20 newest runs, `*` on the open ones. `shapes run <id> [--json]` prints one whole: every revision with its graph, every attempt, every output and error, nothing cut. Control characters in it are written out.
-- `shapes cancel-run <id> [--reason <text>]` cancels a run and its tasks. `shapes decide <run> <step> take|again|skip|end|fail [<outcome>] [--item <n>] [--outputs <json>]` decides on a held step; `<outcome>` goes with `take`. Your decision is also the approval that the step may need.
-- Routes: `GET /api/workflow-runs?task=&limit=` (20 by default), `GET /api/workflow-runs/:id`, `POST /api/workflow-runs/:id/cancel` (`reason?`), `POST /api/workflow-runs/:id/decide` (`node`, `item?`, `decision`, `on` and `outputs?` with `take`). The types are in `src/contract/runs.ts`. An unknown run is a 404, a refused decision a 400. The page does not use them yet.
+Workflows used to be folders of markdown that an agent followed by hand ([ADR 0108](../decisions/0108-workflows.md), [0119](../decisions/0119-verification-loop-workflows.md), [0120](../decisions/0120-adaptive-workflows.md)). The folders and their tools are gone. What they left can still be read:
 
-## Verification loops
-
-`kind: verification-loop`: a maker, one or more verifiers, repeated until every verifier passes or a limit is hit ([ADR 0119](../decisions/0119-verification-loop-workflows.md), [research](../research/verification-loops/README.md)).
-
-```
-workflows/verify-change/
-  WORKFLOW.md     kind: verification-loop, max_iterations: 3, on_exhausted: escalate, budget_usd: 8
-  make.md         agent: builder,  role: maker,                      criteria: criteria.md
-  run-checks.md   agent: verifier, role: verifier, check: executable, criteria: criteria.md
-  review.md       agent: reviewer, role: verifier, check: model,      criteria: criteria.md
-  criteria.md     no role: the criteria every task gets, unchanged
-  finish.md       no role: the report
-```
-
-- `WORKFLOW.md` keys: `max_iterations` (1–5, default 3), `on_exhausted` (`escalate`, the default: ask the caller or the human to accept, run one more iteration or stop; `fail`; `accept-with-findings`), `budget_usd` (all the loop's tasks together), `protected_paths` (paths or globs the maker must not change; a change to one is a blocking finding).
-- Root files: `role: maker | verifier`, `check: model | executable` (verifiers; `executable` runs commands and judges by exit code), `criteria: <file of the workflow>`. Exactly one maker, at least one verifier, each with an `agent`; a verifier is never the maker's agent.
-- The router adds **How to run this loop**: the maker task, then every verifier at once as fresh tasks with only the artifact and the criteria, the verdict format, pass when all pass, only blocking findings go back, stop when the same blocking findings come back twice, and what to do at the limit.
-- Every task's first line is `Workflow: <name>, file: <path>, iteration: <n>/<N>`. A verifier's result starts with `Verdict: pass`, `Verdict: fail` or `Verdict: unknown`, then one finding per line, `- [blocking] <where> — <what> (<criterion>)` or `- [minor] …`. The `verifier` agent's `verdict` skill writes exactly this.
-- The page draws the loop and, for each run, the iteration (`2/3`), a verdict chip per verifier, the blocking findings sent back (new, fixed, still there) and the outcome (passed, accepted with findings, out of iterations, no progress, asking you, failed). It is all read from the run's subtasks: `kindView` in `GET /api/workflows/:name`.
-
-## Adaptive workflows
-
-`kind: adaptive` ([ADR 0120](../decisions/0120-adaptive-workflows.md)): a planner looks at the task and composes a plan sized to it from the workflow's **step library**, instead of the lead walking every file. A one-word fix can be one step; a change across many areas can be a scout and research side by side, a spec, a build, then a review and a UI check side by side.
-
-```yaml
-# WORKFLOW.md
-kind: adaptive
-planner: planner        # the agent that plans; without it the lead plans
-max_steps: 8            # 1-30, default 10
-approval: above-size    # always (default) | above-size | never
-approve_above: small    # with above-size: larger sizes need approval
-sizes: [trivial, small, medium, large]   # the default, smallest first
-review_from: small      # from this size on, every writes step needs a checks step after it
-```
-
-```yaml
-# build.md: a step template is a file with when:
-name: build
-description: The builder writes tests first, then the change
-when: the task changes code
-agent: builder          # the default agent of steps made from it
-cost: high              # low | medium | high
-writes: true            # it changes code; checks: true for a step that checks another's work
-```
-
-Files without `when:` (`plan.md`, `templates/`, `protocols/`) are reference for the lead. The router lists the library under `## Step library` and says how to run the workflow.
-
-**A plan** is stored per run task (the lead's task), with every version and the reason it replaced the last. Each step is `{ id, template, title, agent?, depends_on, gate?, acceptance }`. Before it is stored it is checked, all problems at once: size in `sizes`, at most `max_steps` steps, unique ids, templates from the library, agents that exist, `depends_on` naming other steps with no cycle, the `review_from` rule, and for a revision a `reason` and every done or running step kept as it was.
-
-**Tools**, offered to the agents that read an adaptive workflow and gated by `adaptive_workflow/2`:
-
-- `get_plan(workflow, task_id?)`: the plan with each step's status and what runs now.
-- `set_plan(workflow, size, rationale, risks?, steps, reason?, task_id?)`: a new plan or a new version. The run is the caller's own task, or its parent when the caller is the workflow's `planner`; `task_id` may name the caller's task or one above it.
-- `update_plan(workflow, step, status, note?)` or `update_plan(workflow, approval: approved | rejected, note?)`.
-
-**Approval** follows the policy: a plan that needs it waits as `pending` until the lead records the caller's answer, and nothing new starts meanwhile. A revision of an approved plan stays approved when it adds no agent, no human gate and no larger size.
-
-**Step status** comes on its own from subtasks whose first line is `Workflow: <name>, step: <id>` (running, done, failed); `update_plan` marks steps `skipped` or overrides, and the newer of the two wins.
-
-**On the page**, the workflow's Steps section shows each run's plan (size, approval, progress, what runs now, rationale, risks, steps grouped by stage with parallel steps side by side, and the revisions with their reasons), then the library. `GET /api/workflows/:name` carries it as `kindView` (`settings`, `library`, `plans`), and `GET /api/tasks/:id/plan` returns one run's plan.
-
-**From the terminal**, `pnpm cli plan <task_id>` prints the same plan: workflow, version, size, approval and rationale, each step with its status, agent and `depends_on`, and the revisions with their reasons (`--json` prints the route's JSON). A task with no plan prints `no plan for <task_id>` and exits 1.
-
-`workflows/adaptive-change/` is the example: team `dev` has it beside `dev-change`, the `planner` agent plans it with its `plan-sizing` skill, and its templates hand steps to `scout`, `researcher`, `architect`, `builder`, `debugger`, `reviewer` and `ux-evaluator`.
+- **Old runs.** A task that belongs to no run, and whose first line is `Workflow: <name>`, keeps its label. It counts as a run of that name in the list of workflows, also when no shape has the name. It shows no steps.
+- **Old plans.** `pnpm cli plan <task_id> [--json]` and `GET /api/tasks/:id/plan` show the stored plan of an old adaptive run: its size, approval and reason, each step with its status, and the revisions. They are only read. New runs have no plan: see `pnpm cli shapes run <id>`.

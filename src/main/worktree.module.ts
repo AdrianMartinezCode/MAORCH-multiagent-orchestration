@@ -18,6 +18,7 @@ import type { FindThreadTaskPort } from "../core/task/ports/in/find-thread-task.
 import type { ListRecentTasksPort } from "../core/task/ports/in/list-recent-tasks.port.ts";
 import type { ListSubtasksPort } from "../core/task/ports/in/list-subtasks.port.ts";
 import type { ListTaskEventsOfTypePort } from "../core/task/ports/in/list-task-events-of-type.port.ts";
+import type { TaskPlaceReader } from "../core/task/ports/out/task-place.reader.ts";
 import { RestoreSweptBranchUseCase } from "../core/worktree/commands/restore-swept-branch/restore-swept-branch.use-case.ts";
 import { SweepWorktreesUseCase } from "../core/worktree/commands/sweep-worktrees/sweep-worktrees.use-case.ts";
 import type { CheckKeptAfterTimeoutPort } from "../core/worktree/ports/in/check-kept-after-timeout.port.ts";
@@ -142,6 +143,7 @@ export function worktreeModule({
   listRecentTasks,
   checkKeptAfterTimeout,
   listThreadMessages,
+  taskPlaces,
 }: {
   findThreadTask: FindThreadTaskPort;
   findTaskChain: FindTaskChainPort;
@@ -150,6 +152,8 @@ export function worktreeModule({
   /** From `keptAfterTimeoutModule`. */
   checkKeptAfterTimeout: CheckKeptAfterTimeoutPort;
   listThreadMessages: ListThreadMessagesPort;
+  /** The run tables; undefined without the workflows feature. */
+  taskPlaces: TaskPlaceReader | undefined;
 }): WorktreeModule {
   const findTaskTree = new FindTaskTreeUseCase(findTaskChain, listSubtasks);
   return {
@@ -164,6 +168,7 @@ export function worktreeModule({
       findThreadTask,
       findTaskTree,
       listThreadMessages,
+      taskPlaces ?? { placesOf: () => new Map() },
     ),
     checkKeptAfterTimeout,
   };

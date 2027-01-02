@@ -6,7 +6,7 @@ const MAX_PARSED = 2000;
 
 /**
  * Parsed frontmatter by its text (ADR 0179). Loading every agent reads the same
- * team and workflow files once per agent; the files are still read each time, so
+ * team files once per agent; the files are still read each time, so
  * an edit is a new text and there is nothing to invalidate.
  */
 const parsed = new Map<string, unknown>();

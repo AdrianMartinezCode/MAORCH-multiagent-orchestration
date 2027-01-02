@@ -61,7 +61,6 @@ export class FakeSource implements PluginSourceReader {
     manifest: { id: "audio", name: "Audio", version: "1" },
     agents: ["audio.mixer"],
     teams: [],
-    workflows: [],
     skills: [],
     rules: [],
     errors: [],

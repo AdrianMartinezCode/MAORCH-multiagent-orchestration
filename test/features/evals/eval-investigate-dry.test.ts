@@ -9,7 +9,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { FsAgentFolderReader as Agent } from "../../../src/adapters/out/definitions/fs-agent-folder.reader.ts";
-import { workflowSteps } from "../../../src/adapters/out/definitions/workflows.ts";
 import { FakeModel } from "../../../src/adapters/out/fake/fake-model.ts";
 import { SqliteDatabase } from "../../../src/adapters/out/sqlite/sqlite-database.ts";
 import {
@@ -38,26 +37,6 @@ beforeEach(() => {
 afterEach(() => {
   store.close();
   rmSync(dir, { recursive: true, force: true });
-});
-
-describe("the eval-investigate workflow files", () => {
-  it("loads with six ordered steps and act as the only human gate", () => {
-    const steps = workflowSteps(
-      join(ROOT, "workflows", "eval-investigate"),
-      AGENTS,
-    );
-    expect(steps.map((s) => s.id)).toEqual([
-      "intake",
-      "classify",
-      "measure",
-      "verdict",
-      "act",
-      "close",
-    ]);
-    expect(steps.filter((s) => s.gate === "human").map((s) => s.id)).toEqual([
-      "act",
-    ]);
-  });
 });
 
 /** One tool call per model request, in order; text once the script is spent. */

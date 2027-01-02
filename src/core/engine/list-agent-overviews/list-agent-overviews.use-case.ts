@@ -1,4 +1,7 @@
-import { namedModel } from "../../agent/domain/model/agent-spec.ts";
+import {
+  type AgentSpec,
+  namedModel,
+} from "../../agent/domain/model/agent-spec.ts";
 import type { ListAgentListingsPort } from "../../agent/ports/in/list-agent-listings.port.ts";
 import { ListAgentListingsQuery } from "../../agent/queries/list-agent-listings/list-agent-listings.query.ts";
 import type { ListPendingApprovalsPort } from "../../approval/ports/in/list-pending-approvals.port.ts";
@@ -11,14 +14,10 @@ import type { FindModelKindPort } from "../../model/ports/in/find-model-kind.por
 import { FindModelKindQuery } from "../../model/queries/find-model-kind/find-model-kind.query.ts";
 import type { ListPendingQuestionsPort } from "../../question/ports/in/list-pending-questions.port.ts";
 import { ListPendingQuestionsQuery } from "../../question/queries/list-pending-questions/list-pending-questions.query.ts";
-import { AgentConfigError } from "../../shared/agent-config.error.ts";
 import { runState, shownState } from "../../turn/domain/model/live-turn.ts";
-import {
-  agentSteps,
-  type WorkflowFolder,
-  type WorkflowListing,
-} from "../../workflow/domain/model/workflow-listing.ts";
-import type { WorkflowRepository } from "../../workflow/ports/out/workflow.repository.ts";
+import { recommendedShapes } from "../../workflow/domain/model/recommended-shapes.ts";
+import type { ShapeSummary } from "../../workflow/domain/model/shape-runs.ts";
+import type { ShapeRunsReader } from "../../workflow/ports/out/shape-runs.reader.ts";
 import type { LiveAgentRegistry } from "../live-agent.registry.ts";
 import type {
   AgentOverview,
@@ -33,10 +32,7 @@ export class ListAgentOverviewsUseCase implements ListAgentOverviewsPort {
     private readonly countQueuedMessages: CountQueuedMessagesPort,
     private readonly listPendingApprovals: ListPendingApprovalsPort,
     private readonly listPendingQuestions: ListPendingQuestionsPort,
-    private readonly workflows: Pick<
-      WorkflowRepository,
-      "workflows" | "workflow"
-    >,
+    private readonly shapeRuns: Pick<ShapeRunsReader, "shapes">,
     private readonly liveAgents: Pick<LiveAgentRegistry, "run">,
     private readonly findModelKind?: FindModelKindPort,
   ) {}
@@ -48,8 +44,7 @@ export class ListAgentOverviewsUseCase implements ListAgentOverviewsPort {
     const { messages: reaches, tasks: handsTasks } =
       this.listReachableAgents.execute(new ListReachableAgentsQuery());
     const pending = this.pendingByAgent();
-    const listing = this.workflows.workflows();
-    const folders = this.attachedFolders(listing);
+    const shapes = this.shapeRuns.shapes();
     return this.listListings
       .execute(new ListAgentListingsQuery())
       .map((agent): AgentOverview => {
@@ -65,7 +60,7 @@ export class ListAgentOverviewsUseCase implements ListAgentOverviewsPort {
         if (!agent.spec) {
           return { ...seen, workflows: [], reaches: [], handsTasksTo: [] };
         }
-        const { id, team } = agent.spec;
+        const { id } = agent.spec;
         const named = namedModel(agent.spec);
         return {
           ...seen,
@@ -73,7 +68,7 @@ export class ListAgentOverviewsUseCase implements ListAgentOverviewsPort {
             named?.of === "catalog"
               ? this.findModelKind?.execute(new FindModelKindQuery(named.name))
               : undefined,
-          workflows: agentSteps(listing, folders, id, team),
+          workflows: stepsOfAgent(shapes, agent.spec),
           reaches: reaches[id] ?? [],
           handsTasksTo: handsTasks[id] ?? [],
         };
@@ -91,24 +86,16 @@ export class ListAgentOverviewsUseCase implements ListAgentOverviewsPort {
     }
     return pending;
   }
+}
 
-  /** Every attached folder, read once. */
-  private attachedFolders(
-    listing: WorkflowListing,
-  ): Map<string, WorkflowFolder> {
-    const folders = new Map<string, WorkflowFolder>();
-    for (const { dir, attachedBy } of listing.workflows) {
-      if (attachedBy.length > 0) folders.set(dir, this.folder(dir));
-    }
-    return folders;
-  }
-
-  private folder(dir: string): WorkflowFolder {
-    try {
-      return { workflow: this.workflows.workflow(dir) };
-    } catch (err) {
-      if (!(err instanceof AgentConfigError)) throw err;
-      return { broken: String(err) };
-    }
-  }
+/** The shapes recommended to an agent in which a step names it, with those steps' ids. */
+function stepsOfAgent(
+  shapes: readonly ShapeSummary[],
+  { id, workflows = [] }: AgentSpec,
+): { name: string; steps: string[] }[] {
+  const names = workflows.map((w) => w.name);
+  return recommendedShapes(shapes, id, names).flatMap(({ name, steps }) => {
+    const own = steps.filter((s) => s.agent === id).map((s) => s.id);
+    return own.length > 0 ? [{ name, steps: own }] : [];
+  });
 }

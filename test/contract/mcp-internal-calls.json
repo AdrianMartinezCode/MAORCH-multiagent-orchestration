@@ -160,16 +160,6 @@
     "isError": true,
     "text": "error: 'task_id' must be a non-empty string"
   },
-  "get_plan :: missing arguments": {
-    "as": "lead",
-    "isError": true,
-    "text": "error: get_plan needs a non-empty string 'workflow'"
-  },
-  "get_plan :: wrong types": {
-    "as": "lead",
-    "isError": true,
-    "text": "error: get_plan needs a non-empty string 'workflow'"
-  },
   "get_scorecard :: missing arguments": {
     "as": "x-runner",
     "isError": false,
@@ -201,12 +191,12 @@
             "success": {
               "failed": 0,
               "high": 1,
-              "low": 0.7008472464490407,
-              "n": 9,
-              "pass": 9,
+              "low": 0.6755843804891231,
+              "n": 8,
+              "pass": 8,
               "rate": 1
             },
-            "tasks": 10,
+            "tasks": 9,
             "week": "all"
           },
           "versions": [],
@@ -297,7 +287,7 @@
             },
             {
               "<more>": 4,
-              "<digest>": "b325144570f96c43"
+              "<digest>": "11c0f166e91904ef"
             }
           ]
         },
@@ -522,7 +512,7 @@
         },
         {
           "<more>": 12,
-          "<digest>": "cf9e223b415436dd"
+          "<digest>": "83c2cc33de862a5e"
         }
       ],
       "since": null
@@ -839,6 +829,14 @@
               "strength": "firm"
             }
           ],
+          "shapes": [
+            {
+              "name": "change",
+              "path": "test/fixtures/plugins/audio/.agentbus/workflows/change",
+              "problems": [],
+              "shape": "audio.change"
+            }
+          ],
           "skills": ["shared:audio.eq"],
           "teams": ["audio.dev"],
           "trust": "current",
@@ -927,6 +925,14 @@
             {
               "rule": "no_verify_skip",
               "strength": "firm"
+            }
+          ],
+          "shapes": [
+            {
+              "name": "change",
+              "path": "test/fixtures/plugins/audio/.agentbus/workflows/change",
+              "problems": [],
+              "shape": "audio.change"
             }
           ],
           "skills": ["shared:audio.eq"],
@@ -1065,24 +1071,15 @@
           "requested_by": "lead",
           "state": "working",
           "task_id": "<task0>",
-          "updated_at": "2026-12-21T12:03:48.000Z"
-        },
-        {
-          "agent": "reviewer",
-          "cost_usd": 0.3,
-          "parent_task_id": "<task3>",
-          "requested_by": "lead",
-          "state": "working",
-          "task_id": "<task2>",
-          "updated_at": "2026-12-21T12:03:31.000Z"
+          "updated_at": "2026-12-21T12:03:24.000Z"
         },
         {
           "agent": "architect",
           "cost_usd": 0,
-          "parent_task_id": "<task5>",
+          "parent_task_id": "<task3>",
           "requested_by": "lead",
           "state": "working",
-          "task_id": "<task4>",
+          "task_id": "<task2>",
           "updated_at": "2026-12-21T12:00:18.000Z"
         }
       ]
@@ -1120,8 +1117,8 @@
           "what": "The agent's stance and voice. Every agent has one."
         },
         {
-          "<more>": 5,
-          "<digest>": "9c6592b4509271a7"
+          "<more>": 6,
+          "<digest>": "f33489d6820b097e"
         }
       ],
       "loadErrors": [
@@ -1332,8 +1329,8 @@
           "what": "The agent's stance and voice. Every agent has one."
         },
         {
-          "<more>": 5,
-          "<digest>": "9c6592b4509271a7"
+          "<more>": 6,
+          "<digest>": "f33489d6820b097e"
         }
       ],
       "loadErrors": [
@@ -1527,16 +1524,6 @@
     "isError": true,
     "text": "error: propose_change: 'proposals' must be a list"
   },
-  "read_workflow :: missing arguments": {
-    "as": "lead",
-    "isError": true,
-    "text": "error: read_workflow needs a non-empty string 'workflow' and, if given, a non-empty string 'file'"
-  },
-  "read_workflow :: wrong types": {
-    "as": "lead",
-    "isError": true,
-    "text": "error: read_workflow needs a non-empty string 'workflow' and, if given, a non-empty string 'file'"
-  },
   "recall :: missing arguments": {
     "as": "lead",
     "isError": true,
@@ -1647,16 +1634,6 @@
     "isError": true,
     "text": "error: send_message needs non-empty string arguments 'to' and 'body'"
   },
-  "set_plan :: missing arguments": {
-    "as": "lead",
-    "isError": true,
-    "text": "error: set_plan needs a non-empty string 'workflow'"
-  },
-  "set_plan :: wrong types": {
-    "as": "lead",
-    "isError": true,
-    "text": "error: set_plan needs a non-empty string 'workflow'"
-  },
   "submit_label :: missing arguments": {
     "as": "x-labeller",
     "isError": true,
@@ -1666,16 +1643,6 @@
     "as": "x-labeller",
     "isError": true,
     "text": "error: 'verdict' must be pass, fail or unsure"
-  },
-  "update_plan :: missing arguments": {
-    "as": "lead",
-    "isError": true,
-    "text": "error: update_plan needs a non-empty string 'workflow'"
-  },
-  "update_plan :: wrong types": {
-    "as": "lead",
-    "isError": true,
-    "text": "error: update_plan needs a non-empty string 'workflow'"
   },
   "update_task :: missing arguments": {
     "as": "lead",

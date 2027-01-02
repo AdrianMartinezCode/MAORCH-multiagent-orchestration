@@ -1,6 +1,6 @@
 // `GET /api/workflows` and `GET /api/workflows/:name`, read on each call from
-// the same listing as `pnpm cli workflows` (ADR 0108). A name found under more
-// than one owner answers with the first in list order: shared, agents, teams.
+// the shapes, their runs and the old runs, as `pnpm cli workflows` is. Shapes of
+// one name in several scopes are one row.
 import type { Hono } from "hono";
 import type { FindWorkflowPort } from "../../../../core/workflow/ports/in/find-workflow.port.ts";
 import type { ListWorkflowsPort } from "../../../../core/workflow/ports/in/list-workflows.port.ts";

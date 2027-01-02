@@ -1,20 +1,23 @@
-// Workflow runs are tasks whose input starts "Workflow: <name>"; the current step
-// is derived from the open subtasks, nothing is stored (ADR 0115, ui redesign
-// step 8). Also the `workflows` fields on teams and agents.
+// What the page and the CLI tell of workflows: the shapes that agents and teams
+// recommend, and the runs from before shapes, which are tasks whose input starts
+// "Workflow: <name>" and are in no run (ADR 0115, 0221).
 
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import Database from "better-sqlite3";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import type { Task } from "../src/core/task/domain/model/task.ts";
-import { runWorkflowName } from "../src/core/workflow/domain/model/workflow-title.ts";
+import { runWorkflowName } from "../src/core/task/domain/model/workflow-title.ts";
+import { main } from "../src/main/cli-main.ts";
 import { systemClock } from "./clock.ts";
 import { prolog } from "./prolog.ts";
 import { createApp } from "./support/app.ts";
 import { enqueue } from "./support/messages.ts";
+import { runRows } from "./support/run-rows.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";
 
 const TOKEN = "test-token";
@@ -36,38 +39,46 @@ const agent = (id: string, extra = "") =>
     `---\nmodel: default\n${extra}---\nPrompt.\n`,
   );
 
-const step = (name: string, title: string, extra = "") =>
+const team = (id: string, lead: string, extra: string) =>
   write(
-    join(root, "workflows", "dev-change", `${name}.md`),
-    `---\nname: ${name}\ndescription: ${title}\n${extra}---\nText of ${name}.\n`,
+    join(root, "teams", id, "team.md"),
+    `---\nname: ${id}\ndescription: The ${id} team\nlead: ${lead}\n${extra}---\nCharter.\n`,
   );
+
+/** The shape `dev-change`, in the store and with no run. */
+const storeShape = () => {
+  const db = new Database(join(root, "agents.db"));
+  const step = (id: string, agent: string) => ({
+    id,
+    kind: "agent",
+    agent,
+    instructions: `Do ${id}`,
+  });
+  runRows(db).version("dev-change", "From a request to a branch.", [
+    step("spec", "lead"),
+    step("build", "builder"),
+    step("review", "reviewer"),
+    step("fix", "builder"),
+    { id: "done", kind: "end", name: "done", result: "success" },
+  ]);
+  db.close();
+};
 
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "workflow-runs-"));
   store = new SqliteDatabase(join(root, "agents.db"));
   agent("lead");
   // Named by the agent and by its team: listed once.
-  agent("builder", "workflows: [dev-change]\n");
+  agent("builder", "workflows: [dev-change, ghost]\n");
   agent("reviewer");
   agent("scout");
   agent("loner");
-  write(
-    join(root, "teams", "dev", "team.md"),
-    "---\nname: Software development\ndescription: Builds things\nlead: lead\nmembers: [builder, reviewer, scout]\nworkflows: [dev-change]\n---\nCharter.\n",
+  team(
+    "dev",
+    "lead",
+    "members: [builder, reviewer, scout]\nworkflows: [dev-change]\n",
   );
-  write(
-    join(root, "teams", "empty", "team.md"),
-    "---\nname: Empty\ndescription: No workflows\nlead: loner\n---\nCharter.\n",
-  );
-  write(
-    join(root, "workflows", "dev-change", "WORKFLOW.md"),
-    "---\nname: dev-change\ndescription: dev-change workflow\n---\nBody.\n",
-  );
-  step("spec", "Write the spec", "agent: lead\norder: 1\nnext: [build]\n");
-  step("build", "Build it", "agent: builder\norder: 2\nnext: [review]\n");
-  step("review", "Review it", "agent: reviewer\norder: 3\nnext: [fix]\n");
-  step("fix", "Fix it", "agent: builder\norder: 4\nnext: [review]\n");
-  step("finish", "Report", "order: 5\ngate: human\n");
+  team("empty", "loner", "");
   const agentsDir = join(root, "agents");
   app = createApp({
     ids: systemIds,
@@ -91,31 +102,31 @@ const get = async <T>(path: string): Promise<T> => {
   return (await res.json()) as T;
 };
 
-const INPUT = "Workflow: dev-change, file: spec.md\nWorkspace: /repo\n\n";
-
-/** An open run for `lead`, with its subtasks in the order given (oldest first). */
-const run = (children: { agent: string; final?: boolean }[] = []): Task => {
+const ask = (
+  input: string,
+  over: { agent?: string; parentTaskId?: string } = {},
+) => {
   const task = seedTask(store.tasks, {
     agent: "lead",
     requestedBy: "human",
-    input: `${INPUT}Add a login page`,
+    input,
+    ...over,
   });
   moveTask(store.tasks, task.id, "working");
-  for (const c of children) {
-    const child = seedTask(store.tasks, {
-      agent: c.agent,
-      requestedBy: "lead",
-      parentTaskId: task.id,
-      input: "Workflow: dev-change, file: x.md\n\nDo it",
-    });
-    moveTask(store.tasks, child.id, "working");
-    if (c.final) moveTask(store.tasks, child.id, "completed", { result: "ok" });
-  }
   return task;
 };
 
-const taskView = async (id: string) =>
-  (await get<{ task: Record<string, unknown> }>(`/api/tasks/${id}`)).task;
+/** An open old run of a workflow that is nowhere, with one step handed out. */
+const oldRun = () => {
+  const run = ask(
+    "Workflow: old-change, file: spec.md\nWorkspace: /repo\n\nAdd a page",
+  );
+  const step = ask("Workflow: old-change, file: review.md\n\nReview it", {
+    agent: "reviewer",
+    parentTaskId: run.id,
+  });
+  return { run, step };
+};
 
 describe("runWorkflowName", () => {
   it("reads the name after 'Workflow: ' and drops trailing punctuation", () => {
@@ -138,327 +149,173 @@ describe("runWorkflowName", () => {
   });
 });
 
-describe("the step of a task", () => {
-  it("is the step of the run's own agent when it has no open subtask", async () => {
-    const t = run();
-    expect(await taskView(t.id)).toMatchObject({
-      workflow: "dev-change",
-      step: "spec",
-    });
-  });
-
-  it("is the step of the newest open subtask's agent", async () => {
-    const t = run([{ agent: "reviewer" }]);
-    expect(await taskView(t.id)).toMatchObject({ step: "review" });
-  });
-
-  it("is no step when two steps name the agent", async () => {
-    const t = run([{ agent: "builder" }]);
-    const view = await taskView(t.id);
-    expect(view.workflow).toBe("dev-change");
-    expect("step" in view).toBe(false);
-  });
-
-  it("follows the newest open subtask, not the oldest", async () => {
-    const a = run([{ agent: "reviewer" }, { agent: "builder" }]);
-    expect("step" in (await taskView(a.id))).toBe(false);
-    const b = run([{ agent: "builder" }, { agent: "reviewer" }]);
-    expect(await taskView(b.id)).toMatchObject({ step: "review" });
-  });
-
-  it("skips subtasks that are done", async () => {
-    const t = run([{ agent: "reviewer" }, { agent: "builder", final: true }]);
-    expect(await taskView(t.id)).toMatchObject({ step: "review" });
-  });
-
-  it("is no step when the open subtask's agent is in no step", async () => {
-    const t = run([{ agent: "scout" }]);
-    const view = await taskView(t.id);
-    expect(view.workflow).toBe("dev-change");
-    expect("step" in view).toBe(false);
-  });
-
-  it("is no step once the run is over", async () => {
-    const t = run();
-    moveTask(store.tasks, t.id, "completed", { result: "done" });
-    const view = await taskView(t.id);
-    expect(view.workflow).toBe("dev-change");
-    expect("step" in view).toBe(false);
-  });
-
-  it("names the workflow even when it does not exist, with no step", async () => {
-    const t = seedTask(store.tasks, {
-      agent: "lead",
-      requestedBy: "human",
-      input: "Workflow: ghost\n\nx",
-    });
-    const view = await taskView(t.id);
-    expect(view.workflow).toBe("ghost");
-    expect("step" in view).toBe(false);
-  });
-
-  it("leaves a task that is not a workflow run alone", async () => {
-    const t = seedTask(store.tasks, {
-      agent: "lead",
-      requestedBy: "human",
-      input: "Fix the login page",
-    });
-    const view = await taskView(t.id);
-    expect("workflow" in view).toBe(false);
-    expect("step" in view).toBe(false);
-  });
-
-  it("shows on the list, the children and the chain of a task", async () => {
-    const t = run([{ agent: "reviewer" }]);
+describe("a task of an old run", () => {
+  it("keeps its workflow's name, and has no step", async () => {
+    const { run, step } = oldRun();
+    const label = (t: Task | undefined) => [
+      (t as { workflow?: string } | undefined)?.workflow,
+      "step" in (t ?? {}),
+    ];
     const all = await get<Task[]>("/api/tasks");
-    expect(all.find((x) => x.id === t.id)).toMatchObject({ step: "review" });
-    const detail = await get<{ children: Task[] }>(`/api/tasks/${t.id}`);
-    expect(detail.children[0]).toMatchObject({
-      workflow: "dev-change",
-      step: "review",
-    });
-    const child = detail.children[0] as Task;
-    const down = await get<{ chain: Task[] }>(`/api/tasks/${child.id}`);
-    expect(down.chain[0]).toMatchObject({ id: t.id, step: "review" });
-  });
-});
-
-describe("GET /api/workflows/:name runs", () => {
-  type Run = Record<string, unknown>;
-  const runs = async (name = "dev-change") =>
-    (await get<{ runs: Run[] }>(`/api/workflows/${name}`)).runs;
-
-  it("lists the runs newest first with step, position and cost", async () => {
-    const old = seedTask(store.tasks, {
-      agent: "lead",
-      requestedBy: "human",
-      input: `${INPUT}Old request`,
-    });
-    moveTask(store.tasks, old.id, "working");
-    moveTask(store.tasks, old.id, "completed", { result: "done" });
-    const t = seedTask(store.tasks, {
-      agent: "lead",
-      requestedBy: "human",
-      input: `${INPUT}Add a login page\nmore`,
-      budgetUsd: 2,
-    });
-    moveTask(store.tasks, t.id, "working");
-    store.tasks.addCost(t.id, 0.5);
-    const child = seedTask(store.tasks, {
-      agent: "reviewer",
-      requestedBy: "lead",
-      parentTaskId: t.id,
-      input: "Workflow: dev-change, file: review.md\n\nReview",
-    });
-    moveTask(store.tasks, child.id, "working");
-    const list = await runs();
-    expect(list).toHaveLength(2);
-    expect(list[0]).toStrictEqual({
-      task: t.id,
-      title: "Add a login page",
-      state: "working",
-      requestedBy: "human",
-      costUsd: 0.5,
-      budgetUsd: 2,
-      step: "review",
-      stepIndex: 3,
-      steps: 5,
-      thread: `task:${t.id}`,
-      createdAt: store.tasks.get(t.id)?.createdAt,
-    });
-    expect(list[1]).toMatchObject({
-      task: old.id,
-      state: "completed",
-      steps: 5,
-    });
-    expect("step" in (list[1] as Run)).toBe(false);
-    expect("stepIndex" in (list[1] as Run)).toBe(false);
-    expect("budgetUsd" in (list[1] as Run)).toBe(false);
-  });
-
-  it("does not count a step's own subtask as a run", async () => {
-    const t = run([{ agent: "reviewer" }, { agent: "builder" }]);
-    const list = await runs();
-    expect(list.map((r) => r.task)).toEqual([t.id]);
-  });
-
-  it("leaves out tasks of other workflows and plain tasks", async () => {
-    run();
-    seedTask(store.tasks, {
-      agent: "lead",
-      requestedBy: "human",
-      input: "Workflow: server-health\n\nx",
-    });
-    seedTask(store.tasks, {
-      agent: "lead",
-      requestedBy: "human",
-      input: "Hello",
-    });
-    expect(await runs()).toHaveLength(1);
-  });
-
-  it("is an empty list for a workflow with no runs", async () => {
-    expect(await runs()).toStrictEqual([]);
-  });
-});
-
-describe("GET /api/workflows run counts", () => {
-  type Row = { name: string; runs: number; running: number };
-  const rows = async () =>
-    (await get<{ workflows: Row[] }>("/api/workflows")).workflows;
-
-  it("gives every row zero runs when no task names a workflow", async () => {
-    expect(await rows()).toStrictEqual([
-      { ...(await rows())[0], name: "dev-change", runs: 0, running: 0 },
+    expect(label(all.find((t) => t.id === run.id))).toEqual([
+      "old-change",
+      false,
     ]);
+    const detail = await get<{ task: Task; children: Task[] }>(
+      `/api/tasks/${run.id}`,
+    );
+    expect(label(detail.task)).toEqual(["old-change", false]);
+    expect(label(detail.children[0])).toEqual(["old-change", false]);
+    const below = await get<{ chain: Task[] }>(`/api/tasks/${step.id}`);
+    expect(label(below.chain[0])).toEqual(["old-change", false]);
   });
 
-  it("counts runs and the ones still open, not a step's own subtask", async () => {
-    run([{ agent: "reviewer" }, { agent: "builder" }]);
-    const done = run();
-    moveTask(store.tasks, done.id, "completed", { result: "ok" });
-    const waiting = seedTask(store.tasks, {
-      agent: "lead",
-      requestedBy: "human",
-      input: `${INPUT}Queued`,
-    });
-    expect(store.tasks.get(waiting.id)?.state).toBe("submitted");
-    seedTask(store.tasks, {
-      agent: "lead",
-      requestedBy: "human",
-      input: "Workflow: server-health\n\nx",
-    });
-    const row = (await rows()).find((r) => r.name === "dev-change");
-    expect(row).toMatchObject({ runs: 3, running: 2 });
-  });
-
-  it("counts a prose request's task as the run of its steps, open while it is", async () => {
-    // The lead's task names the workflow in its body, not on its first line:
-    // its steps are one run, open while the lead's task is, even between steps.
-    const lead = seedTask(store.tasks, {
-      agent: "lead",
-      requestedBy: "external:desktop",
-      input: "# Reorganise the rules\n\n**Workflow:** use `dev-change`.",
-    });
-    moveTask(store.tasks, lead.id, "working");
-    for (const [agent, file] of [
-      ["builder", "build.md"],
-      ["reviewer", "review.md"],
-    ] as const) {
-      const step = seedTask(store.tasks, {
-        agent,
-        requestedBy: "lead",
-        parentTaskId: lead.id,
-        input: `Workflow: dev-change, file: ${file}\n\nDo it`,
+  it("labels its thread, and a plain task has no label", async () => {
+    const { run } = oldRun();
+    const plain = ask("Fix the login page");
+    for (const { thread } of [run, plain]) {
+      enqueue(store, {
+        thread,
+        from: "human",
+        to: "lead",
+        kind: "task",
+        body: "x",
+        hops: 0,
       });
-      moveTask(store.tasks, step.id, "working");
-      moveTask(store.tasks, step.id, "completed", { result: "ok" });
     }
-    const row = (await rows()).find((r) => r.name === "dev-change");
-    expect(row).toMatchObject({ runs: 1, running: 1 });
-    const detail = await get<{ runs: Record<string, unknown>[] }>(
-      "/api/workflows/dev-change",
-    );
-    expect(detail.runs).toHaveLength(1);
-    expect(detail.runs[0]).toMatchObject({
-      task: lead.id,
-      title: "Reorganise the rules",
-      state: "working",
-    });
-  });
-
-  it("agrees with the runs of the detail", async () => {
-    run([{ agent: "reviewer" }]);
-    const detail = await get<{ runs: { state: string }[] }>(
-      "/api/workflows/dev-change",
-    );
-    const row = (await rows()).find((r) => r.name === "dev-change");
-    expect(row?.runs).toBe(detail.runs.length);
+    const threads = await get<Record<string, unknown>[]>("/api/threads");
+    const row = (id: string) => threads.find((t) => t.id === id) ?? {};
+    expect(row(run.thread)).toMatchObject({ workflow: "old-change" });
+    expect(row(run.thread)).not.toHaveProperty("step");
+    expect(row(plain.thread)).not.toHaveProperty("workflow");
+    const { task } = await get<{ task: Task }>(`/api/tasks/${plain.id}`);
+    expect(task).not.toHaveProperty("workflow");
   });
 });
 
-describe("GET /api/threads workflow and step", () => {
-  it("come from the newest run of the thread, and are absent otherwise", async () => {
-    const t = run([{ agent: "reviewer" }]);
-    enqueue(store, {
-      thread: t.thread,
-      from: "human",
-      to: "lead",
-      kind: "task",
-      body: "Add a login page",
-      hops: 0,
+describe("GET /api/workflows", () => {
+  const shapeRow = {
+    name: "dev-change",
+    owner: "team",
+    ownerId: "dev",
+    description: "From a request to a branch.",
+    kind: "sequence",
+    files: 4,
+    subWorkflows: 0,
+    attachedBy: ["agent:builder", "team:dev"],
+    errors: [],
+  };
+  const oldRow = {
+    name: "old-change",
+    owner: "shared",
+    kind: "sequence",
+    files: 0,
+    subWorkflows: 0,
+    attachedBy: [],
+    errors: [],
+  };
+
+  it("is empty of workflows with no shape and no run, and tells the names not there", async () => {
+    expect(await get("/api/workflows")).toStrictEqual({
+      workflows: [],
+      errors: [],
+      // `dev-change` is a default shape, which is known before it is in use.
+      unresolved: [{ by: "agent:builder", name: "ghost" }],
     });
-    enqueue(store, {
-      thread: "plain",
-      from: "human",
-      to: "lead",
-      kind: "tell",
-      body: "Hi",
-      hops: 0,
-    });
-    const threads = await get<Record<string, unknown>[]>("/api/threads");
-    expect(threads.find((x) => x.id === t.thread)).toMatchObject({
-      workflow: "dev-change",
-      step: "review",
-    });
-    const plain = threads.find((x) => x.id === "plain") ?? {};
-    expect("workflow" in plain).toBe(false);
-    expect("step" in plain).toBe(false);
   });
 
-  it("keeps the workflow and drops the step when the step is ambiguous", async () => {
-    const t = run([{ agent: "builder" }]);
-    enqueue(store, {
-      thread: t.thread,
-      from: "human",
-      to: "lead",
-      kind: "task",
-      body: "x",
-      hops: 0,
+  it("lists a shape with who names it, and old runs under a name no shape has", async () => {
+    storeShape();
+    oldRun();
+    expect(await get("/api/workflows")).toStrictEqual({
+      workflows: [
+        { ...shapeRow, runs: 0, running: 0 },
+        { ...oldRow, runs: 1, running: 1 },
+      ],
+      errors: [],
+      unresolved: [{ by: "agent:builder", name: "ghost" }],
     });
-    const threads = await get<Record<string, unknown>[]>("/api/threads");
-    const row = threads.find((x) => x.id === t.thread) ?? {};
-    expect(row.workflow).toBe("dev-change");
-    expect("step" in row).toBe(false);
+  });
+
+  it("answers the detail of an old run's name", async () => {
+    const { run } = oldRun();
+    expect(await get("/api/workflows/old-change")).toStrictEqual({
+      ...oldRow,
+      dir: "shape:old-change",
+      body: "",
+      steps: [],
+      runs: [
+        {
+          task: run.id,
+          title: "Add a page",
+          state: "working",
+          requestedBy: "human",
+          costUsd: 0,
+          steps: 0,
+          thread: run.thread,
+          createdAt: run.createdAt,
+        },
+      ],
+    });
+  });
+
+  it("is what `pnpm cli workflows` prints", async () => {
+    storeShape();
+    oldRun();
+    const out: string[] = [];
+    const code = await main(
+      [
+        "workflows",
+        "--db",
+        join(root, "agents.db"),
+        "--agents",
+        join(root, "agents"),
+      ],
+      { out: (l) => out.push(l), err: (l) => out.push(l) },
+    );
+    expect(out).toEqual([
+      "dev-change  (team dev)",
+      "  From a request to a branch.",
+      "  4 steps",
+      "  attached by: agent:builder, team:dev",
+      "old-change  (shared)",
+      "  not in use: only its old runs are left",
+      "  attached by: none",
+      "not found:",
+      '  agent:builder names "ghost"',
+    ]);
+    expect(code).toBe(0);
   });
 });
 
 describe("workflows on teams and agents", () => {
-  it("GET /api/teams lists the workflows a team attaches, [] for none", async () => {
+  beforeEach(storeShape);
+
+  it("GET /api/teams lists the shapes a team names, [] for none", async () => {
     const teams =
       await get<{ id: string; workflows: string[] }[]>("/api/teams");
-    expect(teams.find((t) => t.id === "dev")?.workflows).toStrictEqual([
-      "dev-change",
+    expect(teams.map((t) => [t.id, t.workflows])).toStrictEqual([
+      ["dev", ["dev-change"]],
+      ["empty", []],
     ]);
-    expect(teams.find((t) => t.id === "empty")?.workflows).toStrictEqual([]);
   });
 
-  it("GET /api/agents lists each workflow with the steps naming the agent", async () => {
+  it("GET /api/agents lists each shape with the steps naming the agent", async () => {
     const agents =
-      await get<
-        { id: string; workflows?: { name: string; steps: string[] }[] }[]
-      >("/api/agents");
-    const by = (id: string) => agents.find((a) => a.id === id);
-    expect(by("builder")?.workflows).toStrictEqual([
-      { name: "dev-change", steps: ["build", "fix"] },
-    ]);
-    expect(by("reviewer")?.workflows).toStrictEqual([
-      { name: "dev-change", steps: ["review"] },
-    ]);
-    expect(by("lead")?.workflows).toStrictEqual([
-      { name: "dev-change", steps: ["spec"] },
-    ]);
+      await get<{ id: string; workflows?: unknown }[]>("/api/agents");
+    const by = Object.fromEntries(agents.map((a) => [a.id, a.workflows]));
+    const steps = (...steps: string[]) => [{ name: "dev-change", steps }];
+    // scout is in team dev, but no step names it: its row has no `workflows`.
+    expect(by).toStrictEqual({
+      builder: steps("build", "fix"),
+      lead: steps("spec"),
+      loner: undefined,
+      reviewer: steps("review"),
+      scout: undefined,
+    });
   });
 
-  it("GET /api/agents leaves workflows out for an agent no step names", async () => {
-    const agents = await get<Record<string, unknown>[]>("/api/agents");
-    const by = (id: string) => agents.find((a) => a.id === id) ?? {};
-    // scout is in team dev, which attaches the workflow, but no step names it.
-    expect("workflows" in by("scout")).toBe(false);
-    expect("workflows" in by("loner")).toBe(false);
-  });
-
-  it("GET /api/agents/:id gives the names it can read, its own and its team's", async () => {
+  it("GET /api/agents/:id gives the names recommended to it, its own and its team's", async () => {
     for (const [id, names] of [
       ["builder", ["dev-change"]],
       ["scout", ["dev-change"]],

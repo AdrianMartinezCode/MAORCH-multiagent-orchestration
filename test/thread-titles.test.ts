@@ -1,5 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
+import type { Task } from "../src/core/task/domain/model/task.ts";
+import { ListThreadWorkflowsQuery } from "../src/core/workflow/queries/list-thread-workflows/list-thread-workflows.query.ts";
+import { ListThreadWorkflowsUseCase } from "../src/core/workflow/queries/list-thread-workflows/list-thread-workflows.use-case.ts";
+import {
+  listWorkflowTasksOf,
+  ownerPlace,
+  placesFake,
+  stepPlace,
+} from "./core/workflow/fakes.ts";
 import { enqueue } from "./support/messages.ts";
 import { seedTask } from "./support/seed-task.ts";
 import { applyChanges } from "./support/tasks.ts";
@@ -77,6 +86,59 @@ describe("thread titles", () => {
     expect(titleOf("task:t_wf1")).toBe("Add rate limiting to the greeting API");
     expect(titleOf("task:t_wf2")).toBe("Fix the retry loop");
     expect(titleOf("task:t_wf3")).toBe("dev-change");
+  });
+
+  // As `GET /api/threads` answers it: a step of a run is titled by its place,
+  // whatever its text says, and every other thread by what was asked.
+  it("titles the task of an old run, an old step, a new step and an owner", () => {
+    const tasks: Record<string, string> = {
+      t_old: "Workflow: dev-change\nAdd rate limiting",
+      t_oldstep: "Workflow: dev-change, file: review.md\nCheck the limit",
+      // As the engine writes the brief of a step.
+      t_step:
+        "Workflow: quick-change\n\nYour task is one step of this workflow: `build`.",
+      t_owner: "Hunt the bugs of the parser",
+      t_named: "Workflow: dev-change\nFix the list",
+      t_named_owner: "Workflow: dev-change\nFix the totals",
+    };
+    applyChanges(
+      store,
+      Object.entries(tasks).map(([id, input]) => ({
+        op: "create" as const,
+        id,
+        agent: "lead",
+        input,
+        requestedBy: "human" as const,
+      })),
+    );
+    const made = Object.keys(tasks).map((id) => store.tasks.get(id) as Task);
+    const workflows = new ListThreadWorkflowsUseCase(
+      listWorkflowTasksOf(
+        made.filter((t) => t.input.startsWith("Workflow:")),
+        made,
+      ),
+      placesFake({
+        t_step: stepPlace("quick-change", "build"),
+        t_owner: ownerPlace("bug-hunt"),
+        t_named: stepPlace("quick-change", "fix"),
+        t_named_owner: ownerPlace("spec-review"),
+      }),
+    ).execute(new ListThreadWorkflowsQuery(made.map((t) => t.thread)));
+    const shown = Object.fromEntries(
+      made.map((t) => [
+        t.id,
+        workflows.get(t.thread)?.title ?? titleOf(t.thread),
+      ]),
+    );
+
+    expect(shown).toEqual({
+      t_old: "Add rate limiting",
+      t_oldstep: "Check the limit",
+      t_step: "build · quick-change",
+      t_owner: "Hunt the bugs of the parser",
+      t_named: "fix · quick-change",
+      t_named_owner: "Fix the totals",
+    });
   });
 
   it("titles an ordinary thread by its first message", () => {

@@ -15,9 +15,6 @@ import {
   usedUpMessage,
 } from "../../../src/features/workflows/domain/model/owner-messages.ts";
 
-/** Actions that the messages name and a later slice adds. */
-const NOT_YET = ["revise"];
-
 const ref = { workflow: "Review loop", run: "r1" };
 
 const reasons: readonly HeldReason[] = [
@@ -78,6 +75,10 @@ function calls(text: string): Record<string, unknown>[] {
   const shown = text.matchAll(/`workflow` \(([^)]*)\)/g);
   return [...shown].flatMap(([, inside]) => {
     const args = argsOf(inside as string);
+    // A revision is named with its run; the owner says what changes and why.
+    if (args.action === "revise") {
+      return [{ ...args, budget_usd: 2, reason: "x" }];
+    }
     if (args.action !== "decide") return [args];
     const choices = [...text.matchAll(/`decision: "(\w+)"`/g)].map(
       ([, decision]) => ({
@@ -95,11 +96,9 @@ describe("the calls that texts show", () => {
   const all = texts();
 
   it("reads every call of `workflow`", () => {
-    const found = all
-      .flatMap(calls)
-      .filter((c) => !NOT_YET.includes(c.action as string));
+    const found = all.flatMap(calls);
     expect(new Set(found.map((c) => c.action))).toEqual(
-      new Set(["decide", "cancel", "status"]),
+      new Set(["decide", "cancel", "status", "revise"]),
     );
     for (const call of found) {
       expect(readWorkflowCall(call)).toHaveProperty("call");

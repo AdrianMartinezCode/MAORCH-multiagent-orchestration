@@ -125,7 +125,6 @@ describe("specLoader", () => {
     const inputs = [
       join(p.agents, "a", "agent.md"),
       join(p.root, "teams", "t", "team.md"),
-      join(p.root, "workflows", "w", "workflow.md"),
       join(p.root, "shared", "skills", "s", "SKILL.md"),
       join(p.root, "user", "user.md"),
       join(p.memory, "a", "note.md"),

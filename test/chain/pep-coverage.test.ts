@@ -50,12 +50,8 @@ const CALLS: Record<string, [Record<string, unknown>, string]> = {
   cancel_task: [{ task_id: T.open }, lead],
   get_task: [{ task_id: T.child }, lead],
   list_tasks: [{}, lead],
-  read_workflow: [{ workflow: "x" }, lead],
   workflow: [{ action: "list" }, lead],
   finish_node: [{ outcome: "done" }, lead],
-  get_plan: [{ workflow: "x" }, lead],
-  set_plan: [{ workflow: "x", steps: [{ step: "build" }] }, lead],
-  update_plan: [{ workflow: "x", step: "build", status: "done" }, lead],
   report_behaviour: [
     { target: "builder", kind: "bug", what: "It skipped the tests" },
     "t1",
@@ -82,10 +78,9 @@ const CALLS: Record<string, [Record<string, unknown>, string]> = {
 
 const files = (dir: string) =>
   existsSync(dir) ? readdirSync(dir, { recursive: true }).sort() : [];
-/** What a call could change outside the turn: memory, plans, the feedback. */
+/** What a call could change outside the turn: memory, the feedback. */
 const stored = () => ({
   memory: files(world.memoryRoot),
-  plan: world.store.plans.get(T.lead),
   feedback: world.store.feedback.get(world.feedback.id),
 });
 const lead_spec = world.context(ALLOW).ctx.spec;
@@ -315,6 +310,8 @@ const EFFECT_WRITERS: Record<string, string> = {
     "the server's labelling dispatcher and the operator's command create eval-labeller's tasks; no agent asks for one, and the labeller accepts no caller's create_task (L2)",
   "src/features/evals/commands/dispatch-labelling/dispatch-labelling.use-case.ts":
     "the server's labelling dispatcher cancels a labelling task that asked a question, which nobody can answer (L2)",
+  "src/features/workflows/adapters/out/core/core-new-owner-task.gateway.ts":
+    "creates, as the human, the task of the same agent that holds a run begun outside a task, only after the gate allowed workflow start, or the human approved it, in a turn that answers the human or a schedule (W7, decision 12)",
   "src/features/workflows/adapters/out/core/core-node-task.gateway.ts":
     "the engine of workflow runs creates a node's task only after the gate allowed it as the owner's create_task, or the human approved that one; it cancels and taints only tasks of its own runs and their owner (ADR 0221)",
   "src/features/workflows/adapters/out/core/core-step-question.gateway.ts":

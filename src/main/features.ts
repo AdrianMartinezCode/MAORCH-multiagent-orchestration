@@ -11,6 +11,7 @@ import type { ActionPolicy } from "../core/gate/ports/out/action.policy.ts";
 import type { AnnounceEndedThreadsPort } from "../core/message/ports/in/announce-ended-threads.port.ts";
 import type { FindMessagePort } from "../core/message/ports/in/find-message.port.ts";
 import type { SendMessagePort } from "../core/message/ports/in/send-message.port.ts";
+import type { PluginRoots } from "../core/plugin/domain/model/plugin-root.ts";
 import type { Clock } from "../core/shared/clock.ts";
 import type { EventPublisher } from "../core/shared/event.publisher.ts";
 import type { IdGenerator } from "../core/shared/id.generator.ts";
@@ -28,8 +29,10 @@ import type { ListTaskEventsOfTypePort } from "../core/task/ports/in/list-task-e
 import type { ListTasksPort } from "../core/task/ports/in/list-tasks.port.ts";
 import type { RecordTaskEventPort } from "../core/task/ports/in/record-task-event.port.ts";
 import type { WaitForTaskPort } from "../core/task/ports/in/wait-for-task.port.ts";
-import type { WorkflowRepository } from "../core/workflow/ports/out/workflow.repository.ts";
+import type { TaskRepository } from "../core/task/ports/out/task.repository.ts";
+import { ListOpenedTasksUseCase } from "../core/task/queries/list-opened-tasks/list-opened-tasks.use-case.ts";
 import { installFeatures } from "../features/adapter-registry.ts";
+import { WorkflowsInvestigationRunGateway } from "../features/evals/adapters/out/workflows/workflows-investigation-run.gateway.ts";
 import { evalsModule } from "../features/evals/index.ts";
 import { feedbackModule } from "../features/feedback/index.ts";
 import type { NoteReviewerGateway } from "../features/feedback/ports/out/note-reviewer.gateway.ts";
@@ -49,11 +52,14 @@ import {
   pluginModule,
 } from "../features/plugins/index.ts";
 import type { ListLoadableRootsPort } from "../features/plugins/ports/in/list-loadable-roots.port.ts";
+import type { PluginWorkflowReader } from "../features/plugins/ports/out/plugin-workflow.reader.ts";
 import { registry as installed } from "../features/registry.ts";
 import type {
   FeatureRepositories,
   FeatureUseCases,
 } from "../features/types.ts";
+import { PublishingRunRepository } from "../features/workflows/adapters/out/core/publishing-run.repository.ts";
+import { ReadPluginShapesQuery } from "../features/workflows/queries/read-plugin-shapes/read-plugin-shapes.query.ts";
 import { runModule } from "../features/workflows/run.module.ts";
 import { shapeModule } from "../features/workflows/shape.module.ts";
 import { FEATURES, MEMORY_READS } from "./feature-list.ts";
@@ -70,10 +76,9 @@ export function wireFeatures(): void {
 
 /** What the features' use cases are built from. */
 export type FeatureUseCasesDeps = EntityDeps & {
-  workflows: WorkflowRepository;
   /** The features' repositories and what their units of work open on. */
   store: ConstructorParameters<typeof SqliteUnitOfWork>[0] &
-    FeatureRepositories;
+    FeatureRepositories & { tasks: Pick<TaskRepository, "openedFrom"> };
   clock: Clock;
   ids: IdGenerator;
   events?: EventPublisher | undefined;
@@ -92,6 +97,8 @@ export type FeatureUseCasesDeps = EntityDeps & {
   announceEndedThreads: AnnounceEndedThreadsPort;
   /** The one `main` already built for `pluginsFile`; built here when it has none. */
   listLoadableRoots?: ListLoadableRootsPort;
+  /** The plugins the server loads, whose shapes it syncs. */
+  pluginRoots?: PluginRoots | undefined;
   getTask: GetTaskPort;
   createTask: CreateTaskPort;
   chargeTask: ChargeTaskPort;
@@ -116,9 +123,31 @@ export type FeatureUseCasesDeps = EntityDeps & {
   runEngine: RunEnginePorts;
   /** Above this a workflow run needs an approval; $10 when unset. */
   runApprovalLimitUsd?: number | undefined;
+  /** Who the server offers the `workflow` tool to; nobody when unset. */
+  offersWorkflowTool?: ((agent: string) => boolean) | undefined;
 };
 
-function pluginUseCases(deps: FeatureUseCasesDeps) {
+/** The workflows of a plugin repo as the plugins feature shows them. */
+const pluginWorkflows = (
+  shapes: FeatureUseCases["shapes"],
+): PluginWorkflowReader => ({
+  of: (repo) =>
+    shapes.readPlugins
+      .execute(new ReadPluginShapesQuery(repo))
+      .flatMap((plugin) =>
+        plugin.files.map((file) => ({
+          name: file.name,
+          shape: "draft" in file ? file.ref : null,
+          path: file.path,
+          problems: "problems" in file ? file.problems : [],
+        })),
+      ),
+});
+
+function pluginUseCases(
+  deps: FeatureUseCasesDeps,
+  workflows: PluginWorkflowReader,
+) {
   const { pluginsFile, events, projectRoot } = deps;
   const { serverRoot } = projectRoot;
   let registry: PluginModuleDeps["registry"] = null;
@@ -142,6 +171,7 @@ function pluginUseCases(deps: FeatureUseCasesDeps) {
     serverRoot,
     clock: deps.clock,
     events,
+    workflows,
     unitOfWork: new SqliteUnitOfWork(deps.store),
     listTasks: deps.listTasks,
     applyTaskChanges: deps.applyTaskChanges,
@@ -173,37 +203,46 @@ export function featureUseCases(deps: FeatureUseCasesDeps): FeatureUseCases {
     ids: deps.ids,
     clock: deps.clock,
   });
+  const shapes = shapeModule({
+    shapes: store.shapes,
+    runs: store.workflowRuns,
+    listAgents: agents.list,
+    listTeams: agents.listTeams,
+    unitOfWork,
+    ids: deps.ids,
+    clock: deps.clock,
+    pluginRoots: deps.pluginRoots,
+    agentsDir: deps.agentsDir,
+  });
+  const runs = runModule({
+    ...deps.runEngine,
+    runs: deps.events
+      ? new PublishingRunRepository(store.workflowRuns, deps.events)
+      : store.workflowRuns,
+    shapes: store.shapes,
+    findAgent: agents.find,
+    listAgents: agents.list,
+    listTeams: agents.listTeams,
+    findTaskChain: deps.findTaskChain,
+    findMessage: deps.findMessage,
+    listOpenedTasks: new ListOpenedTasksUseCase(store.tasks),
+    listTaskEventsOfType: deps.listTaskEventsOfType,
+    applyTaskChanges: deps.applyTaskChanges,
+    announceEndedThreads: deps.announceEndedThreads,
+    sendMessage: deps.sendMessage,
+    events: deps.events,
+    unitOfWork,
+    ids: deps.ids,
+    clock: deps.clock,
+    otherHolds: new RegistryTaskHoldReader(store, "workflows"),
+    approvalLimitUsd: deps.runApprovalLimitUsd,
+  });
   return {
-    plans: planModule({ ...deps, unitOfWork: new SqliteUnitOfWork(store) }),
-    plugins: pluginUseCases(deps),
+    plans: planModule(deps),
+    plugins: pluginUseCases(deps, pluginWorkflows(shapes)),
     memory,
-    shapes: shapeModule({
-      shapes: store.shapes,
-      listAgents: agents.list,
-      listTeams: agents.listTeams,
-      unitOfWork,
-      ids: deps.ids,
-      clock: deps.clock,
-    }),
-    runs: runModule({
-      ...deps.runEngine,
-      runs: store.workflowRuns,
-      shapes: store.shapes,
-      findAgent: agents.find,
-      listAgents: agents.list,
-      listTeams: agents.listTeams,
-      findTaskChain: deps.findTaskChain,
-      listTaskEventsOfType: deps.listTaskEventsOfType,
-      applyTaskChanges: deps.applyTaskChanges,
-      announceEndedThreads: deps.announceEndedThreads,
-      sendMessage: deps.sendMessage,
-      events: deps.events,
-      unitOfWork,
-      ids: deps.ids,
-      clock: deps.clock,
-      otherHolds: new RegistryTaskHoldReader(store, "workflows"),
-      approvalLimitUsd: deps.runApprovalLimitUsd,
-    }),
+    shapes,
+    runs,
     feedback: feedbackModule({
       ...deps,
       feedback: store.feedback,
@@ -218,6 +257,14 @@ export function featureUseCases(deps: FeatureUseCasesDeps): FeatureUseCases {
     }),
     evals: evalsModule({
       ...deps,
+      investigationRun:
+        deps.offersWorkflowTool &&
+        new WorkflowsInvestigationRunGateway(
+          runs.start,
+          unitOfWork,
+          deps.offersWorkflowTool,
+          (line) => console.error(line),
+        ),
       evalRuns: store.evalRuns,
       evalTasks: store.evalTasks,
       evalLabels: store.evalLabels,

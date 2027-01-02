@@ -2,682 +2,95 @@
   "GET /api/workflows :: every workflow": {
     "body": {
       "errors": [],
-      "unresolved": [],
+      "unresolved": [
+        {
+          "by": "team:dev",
+          "name": "adaptive-change"
+        },
+        {
+          "by": "team:audio.dev",
+          "name": "change"
+        }
+      ],
       "workflows": [
         {
-          "attachedBy": ["team:dev"],
-          "description": "Takes a change to a reviewed branch with a plan sized to it.",
-          "errors": [],
-          "files": 5,
-          "kind": "adaptive",
-          "name": "adaptive-change",
-          "owner": "shared",
-          "running": 2,
-          "runs": 3,
-          "subWorkflows": 0
-        },
-        {
-          "attachedBy": ["team:dev"],
-          "description": "Builds a change and checks it until it passes.",
-          "errors": [],
-          "files": 3,
-          "kind": "verification-loop",
-          "name": "verify-change",
-          "owner": "shared",
-          "running": 2,
-          "runs": 3,
-          "subWorkflows": 0
-        },
-        {
-          "attachedBy": ["team:audio.dev"],
-          "description": "Change audio code, then review it",
+          "attachedBy": [],
           "errors": [],
           "files": 0,
           "kind": "sequence",
-          "name": "audio.change",
+          "name": "adaptive-change",
           "owner": "shared",
-          "plugin": "audio",
+          "running": 1,
+          "runs": 1,
+          "subWorkflows": 0
+        },
+        {
+          "attachedBy": ["team:dev"],
+          "errors": [],
+          "files": 0,
+          "kind": "sequence",
+          "name": "verify-change",
+          "owner": "shared",
           "running": 0,
-          "runs": 0,
+          "runs": 1,
           "subWorkflows": 0
         }
       ]
     },
     "status": 200
   },
-  "GET /api/workflows/:name :: adaptive": {
+  "GET /api/workflows/:name :: old runs of a loop": {
     "body": {
       "attachedBy": ["team:dev"],
-      "body": "Start with `plan.md`. Fill `templates/task-input.md`. See `protocols/retry.md` and `protocols/replan.md`.",
-      "description": "Takes a change to a reviewed branch with a plan sized to it.",
-      "dir": "<root>/workflows/adaptive-change",
+      "body": "",
+      "dir": "shape:verify-change",
       "errors": [],
-      "files": 5,
-      "kind": "adaptive",
-      "kindView": {
-        "library": [
-          {
-            "agent": "builder",
-            "checks": false,
-            "cost": "high",
-            "description": "The builder writes the change",
-            "name": "build",
-            "path": "build.md",
-            "when": "the task changes code",
-            "writes": true
-          }
-        ],
-        "plans": [
-          {
-            "approval": "approved",
-            "approvalBy": "lead",
-            "approvalNote": "human approved v2",
-            "approvedVersion": 2,
-            "current": ["build"],
-            "done": 2,
-            "rationale": "A new route plus a header change: two areas and a design choice (what counts as healthy), so a spec with your approval. The header badge needs a look in a browser.",
-            "requestedBy": "human",
-            "revisions": [
-              {
-                "added": [],
-                "by": "planner",
-                "createdAt": "2026-12-21T12:03:45.000Z",
-                "removed": [],
-                "size": "medium",
-                "steps": 4,
-                "version": 1
-              },
-              {
-                "added": ["ui-check"],
-                "by": "lead",
-                "createdAt": "2026-12-21T12:03:47.000Z",
-                "reason": "The scout found the header is shared by every view: add a UI check beside the review.",
-                "removed": [],
-                "size": "medium",
-                "steps": 5,
-                "version": 2
-              }
-            ],
-            "risks": ["the header layout at phone width"],
-            "size": "medium",
-            "state": "working",
-            "steps": [
-              {
-                "acceptance": [],
-                "dependsOn": [],
-                "id": "scout",
-                "level": 0,
-                "status": "done",
-                "subtask": "<task3>",
-                "template": "scout",
-                "title": "Find where the server routes and the header live"
-              },
-              {
-                "acceptance": [],
-                "dependsOn": ["scout"],
-                "gate": "human",
-                "id": "spec",
-                "level": 1,
-                "status": "done",
-                "subtask": "<task4>",
-                "template": "spec",
-                "title": "Spec the endpoint and the header badge"
-              },
-              {
-                "acceptance": [
-                  "pnpm check passes",
-                  "GET /api/health answers 200 with uptime"
-                ],
-                "agent": "builder",
-                "dependsOn": ["spec"],
-                "id": "build",
-                "level": 2,
-                "status": "running",
-                "subtask": "<task5>",
-                "template": "build",
-                "title": "Build the endpoint and badge"
-              },
-              {
-                "acceptance": ["no findings left"],
-                "dependsOn": ["build"],
-                "id": "review",
-                "level": 3,
-                "status": "pending",
-                "template": "review",
-                "title": "Review the branch"
-              },
-              {
-                "<more>": 1,
-                "<digest>": "589e4278f7a1d2c6"
-              }
-            ],
-            "task": "<task0>",
-            "title": "Add GET /api/health with uptime and queue depth, and show it in the page header.",
-            "total": 5,
-            "updatedAt": "2026-12-21T12:03:47.000Z",
-            "version": 2,
-            "workflow": "adaptive-change"
-          },
-          {
-            "approval": "not-required",
-            "approvedVersion": 1,
-            "current": [],
-            "done": 1,
-            "rationale": "One word in one markdown file; nothing to check beyond the diff.",
-            "requestedBy": "human",
-            "revisions": [
-              {
-                "added": [],
-                "by": "planner",
-                "createdAt": "2026-12-21T12:03:43.000Z",
-                "removed": [],
-                "size": "trivial",
-                "steps": 1,
-                "version": 1
-              }
-            ],
-            "risks": [],
-            "size": "trivial",
-            "state": "completed",
-            "steps": [
-              {
-                "acceptance": ["the word is spelled right"],
-                "agent": "builder",
-                "dependsOn": [],
-                "id": "build",
-                "level": 0,
-                "status": "done",
-                "subtask": "<task6>",
-                "template": "build",
-                "title": "Fix the typo"
-              }
-            ],
-            "task": "<task1>",
-            "title": "Fix the typo 'recieve' in the tasks guide.",
-            "total": 1,
-            "updatedAt": "2026-12-21T12:03:43.000Z",
-            "version": 1,
-            "workflow": "adaptive-change"
-          },
-          {
-            "approval": "pending",
-            "current": [],
-            "done": 0,
-            "rationale": "Touches team loading, the task store (a new column), the delegation guards in Prolog and the Teams view. Two outside questions: how other orchestrators split budgets.",
-            "requestedBy": "human",
-            "revisions": [
-              {
-                "added": [],
-                "by": "planner",
-                "createdAt": "2026-12-21T12:03:42.000Z",
-                "removed": [],
-                "size": "large",
-                "steps": 6,
-                "version": 1
-              }
-            ],
-            "risks": [
-              "schema change on tasks",
-              "changes the delegation guards"
-            ],
-            "size": "large",
-            "state": "working",
-            "steps": [
-              {
-                "acceptance": [],
-                "dependsOn": [],
-                "id": "scout",
-                "level": 0,
-                "status": "pending",
-                "template": "scout",
-                "title": "Map where budgets are read and split"
-              },
-              {
-                "acceptance": [],
-                "dependsOn": [],
-                "id": "research",
-                "level": 0,
-                "status": "pending",
-                "template": "research",
-                "title": "How do other orchestrators share budgets?"
-              },
-              {
-                "acceptance": [],
-                "dependsOn": ["scout", "research"],
-                "gate": "human",
-                "id": "spec",
-                "level": 1,
-                "status": "pending",
-                "template": "spec",
-                "title": "Spec the team budget"
-              },
-              {
-                "acceptance": [
-                  "pnpm check passes",
-                  "budget split covered by tests"
-                ],
-                "agent": "builder",
-                "dependsOn": ["spec"],
-                "id": "build",
-                "level": 2,
-                "status": "pending",
-                "template": "build",
-                "title": "Build it, tests first"
-              },
-              {
-                "<more>": 2,
-                "<digest>": "e737065ba2ca2cd7"
-              }
-            ],
-            "task": "<task2>",
-            "title": "Let a team carry its own budget: team.md gets max_budget_usd and every task to the team draws from it.",
-            "total": 6,
-            "updatedAt": "2026-12-21T12:03:42.000Z",
-            "version": 1,
-            "workflow": "adaptive-change"
-          }
-        ],
-        "settings": {
-          "approval": "above-size",
-          "approveAbove": "small",
-          "maxSteps": 8,
-          "planner": "planner",
-          "reviewFrom": "small",
-          "sizes": ["trivial", "small", "medium", "large"]
+      "files": 0,
+      "kind": "sequence",
+      "name": "verify-change",
+      "owner": "shared",
+      "runs": [
+        {
+          "budgetUsd": 14,
+          "costUsd": 0,
+          "createdAt": "2026-12-21T12:03:18.000Z",
+          "requestedBy": "human",
+          "state": "completed",
+          "steps": 0,
+          "task": "<task0>",
+          "thread": "task:<task0>",
+          "title": "Add a --json flag to `pnpm cli teams`."
         }
-      },
+      ],
+      "steps": [],
+      "subWorkflows": 0
+    },
+    "status": 200
+  },
+  "GET /api/workflows/:name :: old runs, one with a plan": {
+    "body": {
+      "attachedBy": [],
+      "body": "",
+      "dir": "shape:adaptive-change",
+      "errors": [],
+      "files": 0,
+      "kind": "sequence",
       "name": "adaptive-change",
       "owner": "shared",
       "runs": [
         {
           "budgetUsd": 14,
-          "costUsd": 2.1,
-          "createdAt": "2026-12-21T12:03:45.000Z",
+          "costUsd": 0,
+          "createdAt": "2026-12-21T12:03:22.000Z",
           "requestedBy": "human",
           "state": "working",
-          "step": "build",
-          "stepIndex": 3,
-          "steps": 5,
+          "steps": 0,
           "task": "<task0>",
           "thread": "task:<task0>",
           "title": "Add GET /api/health with uptime and queue depth, and show it in the page header."
-        },
-        {
-          "budgetUsd": 14,
-          "costUsd": 0,
-          "createdAt": "2026-12-21T12:03:43.000Z",
-          "requestedBy": "human",
-          "state": "completed",
-          "steps": 2,
-          "task": "<task1>",
-          "thread": "task:<task1>",
-          "title": "Fix the typo 'recieve' in the tasks guide."
-        },
-        {
-          "budgetUsd": 14,
-          "costUsd": 0,
-          "createdAt": "2026-12-21T12:03:42.000Z",
-          "requestedBy": "human",
-          "state": "working",
-          "steps": 2,
-          "task": "<task2>",
-          "thread": "task:<task2>",
-          "title": "Let a team carry its own budget: team.md gets max_budget_usd and every task to the team draws from it."
         }
       ],
-      "steps": [
-        {
-          "agent": "builder",
-          "id": "build",
-          "title": "The builder writes the change"
-        },
-        {
-          "id": "plan",
-          "title": "Ask the planner"
-        }
-      ],
-      "subWorkflows": 0
-    },
-    "status": 200
-  },
-  "GET /api/workflows/:name :: loop": {
-    "body": {
-      "attachedBy": ["team:dev"],
-      "body": "Fill `criteria.md`, then loop.",
-      "description": "Builds a change and checks it until it passes.",
-      "dir": "<root>/workflows/verify-change",
-      "errors": [],
-      "files": 3,
-      "kind": "verification-loop",
-      "kindView": {
-        "maker": {
-          "agent": "builder",
-          "criteria": "criteria.md",
-          "file": "make.md",
-          "role": "maker"
-        },
-        "runs": [
-          {
-            "iterations": [
-              {
-                "blocking": [
-                  "src/webhooks.ts:88 — a retry after a restart starts the backoff from zero (criterion 2)",
-                  "src/webhooks.ts:102 — no upper bound on the delay (criterion 3)"
-                ],
-                "diff": {
-                  "new": 2,
-                  "persisting": 0,
-                  "resolved": 0
-                },
-                "maker": {
-                  "agent": "builder",
-                  "file": "make.md",
-                  "state": "completed",
-                  "task": "<task3>"
-                },
-                "n": 1,
-                "verdict": "fail",
-                "verifiers": [
-                  {
-                    "agent": "reviewer",
-                    "file": "review.md",
-                    "findings": [
-                      {
-                        "severity": "blocking",
-                        "text": "src/webhooks.ts:88 — a retry after a restart starts the backoff from zero (criterion 2)"
-                      },
-                      {
-                        "severity": "blocking",
-                        "text": "src/webhooks.ts:102 — no upper bound on the delay (criterion 3)"
-                      }
-                    ],
-                    "state": "completed",
-                    "task": "<task4>",
-                    "verdict": "fail"
-                  }
-                ]
-              },
-              {
-                "blocking": [
-                  "src/webhooks.ts:88 — a retry after a restart starts the backoff from zero (criterion 2)"
-                ],
-                "diff": {
-                  "new": 0,
-                  "persisting": 1,
-                  "resolved": 1
-                },
-                "maker": {
-                  "agent": "builder",
-                  "file": "make.md",
-                  "state": "completed",
-                  "task": "<task5>"
-                },
-                "n": 2,
-                "verdict": "fail",
-                "verifiers": [
-                  {
-                    "agent": "reviewer",
-                    "file": "review.md",
-                    "findings": [
-                      {
-                        "severity": "blocking",
-                        "text": "src/webhooks.ts:88 — a retry after a restart starts the backoff from zero (criterion 2)"
-                      }
-                    ],
-                    "state": "completed",
-                    "task": "<task6>",
-                    "verdict": "fail"
-                  }
-                ]
-              },
-              {
-                "blocking": [
-                  "src/webhooks.ts:91 — the stored attempt count is never reset after a success (criterion 2)"
-                ],
-                "diff": {
-                  "new": 1,
-                  "persisting": 0,
-                  "resolved": 1
-                },
-                "maker": {
-                  "agent": "builder",
-                  "file": "make.md",
-                  "state": "completed",
-                  "task": "<task7>"
-                },
-                "n": 3,
-                "verdict": "fail",
-                "verifiers": [
-                  {
-                    "agent": "reviewer",
-                    "file": "review.md",
-                    "findings": [
-                      {
-                        "severity": "blocking",
-                        "text": "src/webhooks.ts:91 — the stored attempt count is never reset after a success (criterion 2)"
-                      }
-                    ],
-                    "state": "completed",
-                    "task": "<task8>",
-                    "verdict": "fail"
-                  }
-                ]
-              }
-            ],
-            "maxIterations": 3,
-            "outcome": "escalated",
-            "task": "<task0>"
-          },
-          {
-            "chip": "verify 2/3",
-            "iterations": [
-              {
-                "blocking": [],
-                "diff": {
-                  "new": 0,
-                  "persisting": 0,
-                  "resolved": 0
-                },
-                "maker": {
-                  "agent": "builder",
-                  "file": "make.md",
-                  "state": "completed",
-                  "task": "<task9>"
-                },
-                "n": 1,
-                "verdict": "pass",
-                "verifiers": [
-                  {
-                    "agent": "reviewer",
-                    "file": "review.md",
-                    "findings": [],
-                    "state": "completed",
-                    "task": "<task10>",
-                    "verdict": "pass"
-                  }
-                ]
-              },
-              {
-                "blocking": [],
-                "diff": {
-                  "new": 0,
-                  "persisting": 0,
-                  "resolved": 0
-                },
-                "maker": {
-                  "agent": "builder",
-                  "file": "make.md",
-                  "state": "completed",
-                  "task": "<task11>"
-                },
-                "n": 2,
-                "verdict": "pending",
-                "verifiers": [
-                  {
-                    "agent": "reviewer",
-                    "file": "review.md",
-                    "findings": [],
-                    "state": "working",
-                    "task": "<task12>"
-                  }
-                ]
-              }
-            ],
-            "maxIterations": 3,
-            "outcome": "running",
-            "task": "<task1>"
-          },
-          {
-            "iterations": [
-              {
-                "blocking": [
-                  "src/cli/teams.ts:41 — broken team files are left out of the JSON (criterion 2)"
-                ],
-                "diff": {
-                  "new": 1,
-                  "persisting": 0,
-                  "resolved": 0
-                },
-                "maker": {
-                  "agent": "builder",
-                  "file": "make.md",
-                  "state": "completed",
-                  "task": "<task13>"
-                },
-                "n": 1,
-                "verdict": "fail",
-                "verifiers": [
-                  {
-                    "agent": "reviewer",
-                    "file": "review.md",
-                    "findings": [
-                      {
-                        "severity": "blocking",
-                        "text": "src/cli/teams.ts:41 — broken team files are left out of the JSON (criterion 2)"
-                      },
-                      {
-                        "severity": "minor",
-                        "text": "the help text does not name --json"
-                      }
-                    ],
-                    "state": "completed",
-                    "task": "<task14>",
-                    "verdict": "fail"
-                  }
-                ]
-              },
-              {
-                "blocking": [],
-                "diff": {
-                  "new": 0,
-                  "persisting": 0,
-                  "resolved": 1
-                },
-                "maker": {
-                  "agent": "builder",
-                  "file": "make.md",
-                  "state": "completed",
-                  "task": "<task15>"
-                },
-                "n": 2,
-                "verdict": "pass",
-                "verifiers": [
-                  {
-                    "agent": "reviewer",
-                    "file": "review.md",
-                    "findings": [
-                      {
-                        "severity": "minor",
-                        "text": "the help text does not name --json"
-                      }
-                    ],
-                    "state": "completed",
-                    "task": "<task16>",
-                    "verdict": "pass"
-                  }
-                ]
-              }
-            ],
-            "maxIterations": 3,
-            "outcome": "passed",
-            "task": "<task2>"
-          }
-        ],
-        "settings": {
-          "budgetUsd": 8,
-          "maxIterations": 3,
-          "onExhausted": "escalate",
-          "protectedPaths": []
-        },
-        "verifiers": [
-          {
-            "agent": "reviewer",
-            "check": "model",
-            "criteria": "criteria.md",
-            "file": "review.md",
-            "role": "verifier"
-          }
-        ]
-      },
-      "name": "verify-change",
-      "owner": "shared",
-      "runs": [
-        {
-          "budgetUsd": 8,
-          "costUsd": 0.6,
-          "createdAt": "2026-12-21T12:03:32.000Z",
-          "requestedBy": "external:term",
-          "state": "input-required",
-          "step": "verify",
-          "stepIndex": 3,
-          "steps": 3,
-          "task": "<task0>",
-          "thread": "task:<task0>",
-          "title": "Retry a failed webhook delivery with backoff."
-        },
-        {
-          "budgetUsd": 8,
-          "costUsd": 0.3,
-          "createdAt": "2026-12-21T12:03:25.000Z",
-          "requestedBy": "external:term",
-          "state": "working",
-          "step": "verify",
-          "stepIndex": 2,
-          "steps": 3,
-          "task": "<task1>",
-          "thread": "task:<task1>",
-          "title": "Show the cost of each subtask in the task tree."
-        },
-        {
-          "budgetUsd": 8,
-          "costUsd": 0.4,
-          "createdAt": "2026-12-21T12:03:18.000Z",
-          "requestedBy": "external:term",
-          "state": "completed",
-          "steps": 3,
-          "task": "<task2>",
-          "thread": "task:<task2>",
-          "title": "Add a --json flag to `pnpm cli teams`."
-        }
-      ],
-      "steps": [
-        {
-          "agent": "builder",
-          "id": "make",
-          "order": 1,
-          "title": "The builder makes the change"
-        },
-        {
-          "agent": "reviewer",
-          "id": "review",
-          "order": 2,
-          "title": "The reviewer judges the diff"
-        },
-        {
-          "id": "criteria",
-          "title": "What the change must meet"
-        }
-      ],
+      "steps": [],
       "subWorkflows": 0
     },
     "status": 200

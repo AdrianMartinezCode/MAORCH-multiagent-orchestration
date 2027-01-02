@@ -1,9 +1,10 @@
 import type { ListThreadMessagesPort } from "../../../message/ports/in/list-thread-messages.port.ts";
 import { ListThreadMessagesQuery } from "../../../message/queries/list-thread-messages/list-thread-messages.query.ts";
 import { Task } from "../../../task/domain/model/task.ts";
+import type { TaskPlace } from "../../../task/domain/model/task-place.ts";
 import type { FindThreadTaskPort } from "../../../task/ports/in/find-thread-task.port.ts";
 import { FindThreadTaskQuery } from "../../../task/queries/find-thread-task/find-thread-task.query.ts";
-import { fromBugHunt } from "../../domain/model/push-scan.ts";
+import { fromBugHunt, ofHuntRun } from "../../domain/model/push-scan.ts";
 import type { HuntOriginOf } from "../../domain/model/worktree-hold.ts";
 import type { FindHuntOriginPort } from "../../ports/in/find-hunt-origin.port.ts";
 import type { FindTaskTreePort } from "../../ports/in/find-task-tree.port.ts";
@@ -15,6 +16,9 @@ export class FindHuntOriginUseCase implements FindHuntOriginPort {
     private readonly findThreadTask: FindThreadTaskPort,
     private readonly findTaskTree: FindTaskTreePort,
     private readonly listThreadMessages: ListThreadMessagesPort,
+    private readonly places: {
+      placesOf(tasks: readonly string[]): ReadonlyMap<string, TaskPlace>;
+    },
   ) {}
 
   execute(_query: FindHuntOriginQuery): HuntOriginOf {
@@ -27,14 +31,19 @@ export class FindHuntOriginUseCase implements FindHuntOriginPort {
           new FindThreadTaskQuery(thread),
         );
         if (!task) return "its task is unknown, so it may be a bug hunt's";
-        const hunt = treeOf(task).some((t) =>
-          fromBugHunt({
-            agent: t.agent,
-            team: t.team,
-            requestedBy: t.requestedBy,
-            text: t.input,
-          }),
-        );
+        const tree = treeOf(task);
+        const places = this.places.placesOf(tree.map((t) => t.id));
+        const hunt =
+          [...places.values()].some(ofHuntRun) ||
+          // The text only adds: whatever it names is still held back.
+          tree.some((t) =>
+            fromBugHunt({
+              agent: t.agent,
+              team: t.team,
+              requestedBy: t.requestedBy,
+              text: t.input,
+            }),
+          );
         return hunt ? found : null;
       }
       const messages = this.listThreadMessages.execute(

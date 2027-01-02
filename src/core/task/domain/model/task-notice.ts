@@ -12,6 +12,27 @@ export const hasInbox = (caller: Caller) =>
   !isEvalCaller(caller);
 
 /**
+ * A task that the server opened for a conversation of its agent: the human
+ * asked, so nobody has it in an inbox, and `replyThread` is that conversation.
+ */
+export const openedForConversation = (
+  task: Task,
+): task is Task & { replyThread: string } =>
+  task.requestedBy === "human" && task.replyThread !== undefined;
+
+/** What the agent reads in that conversation when the task has ended. */
+export function conversationBody(task: Task): string {
+  const head = `Task ${task.id} (${task.agent}), which was opened from this conversation for a workflow run,`;
+  const news =
+    task.state === "completed"
+      ? `${head} completed:\n\n${task.result ?? ""}`
+      : task.state === "failed"
+        ? `${head} failed: ${task.error ?? ""}`
+        : `${head} was ${task.state}.`;
+  return `${news}\n\nAnswer here with what came of it, in a few lines, and end your turn. Start nothing for it: the run is over.`;
+}
+
+/**
  * Whether the one who cancels a task already knows: only its requester, from the
  * thread the result would reach. Anyone else is told, since the requester may
  * wait on it (ADR 0090).

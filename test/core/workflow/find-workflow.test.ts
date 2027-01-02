@@ -1,159 +1,106 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import type { Task } from "../../../src/core/task/domain/model/task.ts";
 import { WorkflowNotFoundError } from "../../../src/core/workflow/domain/errors/workflow-not-found.error.ts";
-import { FindRunStepsUseCase } from "../../../src/core/workflow/queries/find-run-steps/find-run-steps.use-case.ts";
+import type { WorkflowRun } from "../../../src/core/workflow/domain/model/workflow-run.ts";
 import { FindWorkflowQuery } from "../../../src/core/workflow/queries/find-workflow/find-workflow.query.ts";
 import { FindWorkflowUseCase } from "../../../src/core/workflow/queries/find-workflow/find-workflow.use-case.ts";
 import {
-  devChange,
-  entry,
-  fakeWorkflows,
-  listingOf,
-  listSubtasksOf,
   listWorkflowTasksOf,
+  placesFake,
+  recommending,
+  shape,
+  shapesFake,
   task,
 } from "./fakes.ts";
 
-const noKinds = () => undefined;
+const run = (id: string, createdAt: string): WorkflowRun => ({
+  task: id,
+  title: id,
+  state: "working",
+  requestedBy: "human",
+  costUsd: 0,
+  step: "build",
+  stepIndex: 1,
+  steps: 2,
+  thread: `task:${id}`,
+  createdAt,
+});
 
-/** `all` is oldest first; its workflow tasks are listed newest first. */
-const useCase = (
-  all: Task[] = [],
-  workflows = fakeWorkflows(),
-  kinds: ConstructorParameters<typeof FindWorkflowUseCase>[3] = noKinds,
-) => {
-  const subtasks = listSubtasksOf(all);
+const find = (name: string, naming: Task[] = [], shapes = shapesFake()) => {
+  const by = recommending({ lead: ["dev-change"] }, { dev: ["dev-change"] });
   return new FindWorkflowUseCase(
-    listWorkflowTasksOf(
-      all.filter((t) => t.input.startsWith("Workflow: ")).reverse(),
-      all,
-    ),
-    subtasks,
-    workflows,
-    kinds,
-    new FindRunStepsUseCase(subtasks, workflows, kinds),
-  );
+    listWorkflowTasksOf(naming),
+    by.listings,
+    by.teams,
+    placesFake(),
+    shapes,
+  ).execute(new FindWorkflowQuery(name));
 };
 
 describe("FindWorkflowUseCase", () => {
-  it("gives the first entry of the name with its body and steps", () => {
-    const first = entry("dev-change");
-    const listing = listingOf({
-      workflows: [
-        first,
-        entry("dev-change", { owner: "team", ownerId: "dev", dir: "/w/two" }),
-      ],
+  it("gives a shape with its steps, its runs and who names it", () => {
+    const dev = shape("dev-change", ["build:builder", "check"], { runs: 1 });
+    const runs = [run("new", "2027-01-02T00:00:00.000Z")];
+    expect(find("dev-change", [], shapesFake([dev], runs))).toStrictEqual({
+      entry: {
+        name: "dev-change",
+        owner: "shared",
+        description: "dev-change shape",
+        steps: 2,
+        attachedBy: ["agent:lead", "team:dev"],
+      },
+      steps: dev.steps,
+      runs,
     });
-    const got = useCase([], fakeWorkflows(listing)).execute(
-      new FindWorkflowQuery("dev-change"),
-    );
-    expect(got.entry).toStrictEqual(first);
-    expect(got.errors).toStrictEqual([]);
-    expect(got.body).toBe(devChange.body);
-    expect(got.steps.map((s) => s.id)).toStrictEqual([
-      "spec",
-      "build",
-      "review",
-      "fix",
-    ]);
-    expect(got.runs).toStrictEqual([]);
-    expect(got.kindView).toBeUndefined();
   });
 
-  it("lists the runs newest first with step, position and cost", () => {
-    const old = task("old", {
-      input: "Workflow: dev-change\n\nOld request",
-      state: "completed",
-      createdAt: "2026-12-01T00:00:00.000Z",
-    });
+  it("puts a shape's runs and the old runs of its name in one list, newest first", () => {
+    const old = (id: string, day: string) =>
+      task(id, { createdAt: `2027-01-${day}T00:00:00.000Z` });
+    const got = find(
+      "dev-change",
+      [old("after", "03"), old("before", "01")],
+      shapesFake(
+        [shape("dev-change")],
+        [run("graph", "2027-01-02T00:00:00.000Z")],
+      ),
+    );
+    expect(got.runs.map((r) => r.task)).toStrictEqual([
+      "after",
+      "graph",
+      "before",
+    ]);
+  });
+
+  it("gives the old runs of a name no shape has, with no step", () => {
     const now = task("now", {
       input:
-        "Workflow: dev-change, file: spec.md\nWorkspace: /repo\n\nAdd a login page\nmore",
+        "Workflow: gone, file: spec.md\nWorkspace: /repo\n\nAdd a login page\nmore",
       costUsd: 0.5,
       budgetUsd: 2,
     });
-    const child = task("child", { parentTaskId: "now", agent: "reviewer" });
     const other = task("other", { input: "Workflow: ghost\n\nx" });
-    const got = useCase([old, now, child, other]).execute(
-      new FindWorkflowQuery("dev-change"),
-    );
-    expect(got.runs).toStrictEqual([
-      {
-        task: "now",
-        title: "Add a login page",
-        state: "working",
-        requestedBy: "human",
-        costUsd: 0.5,
-        budgetUsd: 2,
-        step: "review",
-        stepIndex: 3,
-        steps: 4,
-        thread: "task:now",
-        createdAt: now.createdAt,
-      },
-      {
-        task: "old",
-        title: "Old request",
-        state: "completed",
-        requestedBy: "human",
-        costUsd: 0,
-        steps: 4,
-        thread: "task:old",
-        createdAt: old.createdAt,
-      },
-    ]);
-  });
-
-  it("gives a broken folder its own errors and no body, steps or kind view", () => {
-    const listing = listingOf({
-      workflows: [entry("broken")],
-      errors: [
-        { file: "/w/broken/a.md", message: "bad agent", dir: "/w/broken" },
-        { file: "/w/x/a.md", message: "not mine", dir: "/w/x" },
+    expect(find("gone", [now, other])).toStrictEqual({
+      entry: { name: "gone", owner: "shared", steps: 0, attachedBy: [] },
+      steps: [],
+      runs: [
+        {
+          task: "now",
+          title: "Add a login page",
+          state: "working",
+          requestedBy: "human",
+          costUsd: 0.5,
+          budgetUsd: 2,
+          steps: 0,
+          thread: "task:now",
+          createdAt: now.createdAt,
+        },
       ],
     });
-    const run = task("a", { input: "Workflow: broken\n\nx" });
-    const got = useCase([run], fakeWorkflows(listing)).execute(
-      new FindWorkflowQuery("broken"),
-    );
-    expect(got.errors).toStrictEqual(["bad agent"]);
-    expect(got.body).toBe("");
-    expect(got.steps).toStrictEqual([]);
-    expect(got.kindView).toBeUndefined();
-    expect(got.runs).toMatchObject([{ task: "a", steps: 0 }]);
   });
 
-  it("rethrows an error of workflowSteps() that is not a broken folder's", () => {
-    // With listing errors the count is the only call of workflowSteps().
-    const errors = [{ file: "a.md", message: "bad", dir: "/w/dev-change" }];
-    const workflows = fakeWorkflows(listingOf({ errors }));
-    workflows.workflowSteps.mockImplementation(() => {
-      throw new Error("boom");
-    });
-    // The run steps are stubbed: the count of steps is this query's own read.
-    const own = new FindWorkflowUseCase(
-      listWorkflowTasksOf([]),
-      listSubtasksOf([]),
-      workflows,
-      noKinds,
-      { execute: () => new Map() },
-    );
-    const execute = () => own.execute(new FindWorkflowQuery("dev-change"));
-    expect(execute).toThrow("boom");
-  });
-
-  it("rethrows an error of workflow() that is not a broken folder's", () => {
-    const workflows = fakeWorkflows();
-    workflows.workflow.mockImplementation(() => {
-      throw new Error("boom");
-    });
-    const execute = () =>
-      useCase([], workflows).execute(new FindWorkflowQuery("dev-change"));
-    expect(execute).toThrow("boom");
-  });
-
-  it("refuses a name no workflow has", () => {
-    const execute = () => useCase().execute(new FindWorkflowQuery("ghost"));
+  it("refuses a name that no shape and no old run has", () => {
+    const execute = () => find("ghost", [task("a")]);
     expect(execute).toThrow(WorkflowNotFoundError);
     expect(execute).toThrow(
       expect.objectContaining({
@@ -161,55 +108,5 @@ describe("FindWorkflowUseCase", () => {
         message: "no workflow 'ghost'",
       }),
     );
-  });
-
-  it("takes another kind's view of the workflow and its runs", () => {
-    const view = vi.fn(() => ({ plans: 1 }));
-    const run = task("a", { input: "Workflow: adaptive\n\nx" });
-    const got = useCase([run], fakeWorkflows(), (kind) =>
-      kind === "adaptive" ? { view } : undefined,
-    ).execute(new FindWorkflowQuery("adaptive"));
-    expect(got.kindView).toStrictEqual({ plans: 1 });
-    expect(view).toHaveBeenCalledWith(
-      expect.objectContaining({ name: "adaptive" }),
-      got.runs,
-    );
-  });
-
-  it("views a verification loop as its settings, files and loop runs", () => {
-    const run = task("a", { input: "Workflow: loop\n\nx" });
-    const child = (id: string, agent: string, file: string, over = {}) =>
-      task(id, {
-        parentTaskId: "a",
-        agent,
-        input: `Workflow: loop, file: ${file}, iteration: 1/3\n\nx`,
-        ...over,
-      });
-    const got = useCase([
-      run,
-      child("m", "builder", "make.md", { state: "completed" }),
-      child("v", "reviewer", "verify.md"),
-    ]).execute(new FindWorkflowQuery("loop"));
-    expect(got.runs).toMatchObject([
-      { task: "a", step: "verify", stepIndex: 1, steps: 3 },
-    ]);
-    expect(got.kindView).toMatchObject({
-      settings: {
-        maxIterations: 3,
-        onExhausted: "escalate",
-        protectedPaths: [],
-      },
-      maker: { file: "make.md", agent: "builder" },
-      verifiers: [{ file: "verify.md", agent: "reviewer", check: "model" }],
-      runs: [
-        {
-          task: "a",
-          maxIterations: 3,
-          outcome: "running",
-          chip: "verify 1/3",
-          iterations: [{ n: 1, verdict: "pending" }],
-        },
-      ],
-    });
   });
 });

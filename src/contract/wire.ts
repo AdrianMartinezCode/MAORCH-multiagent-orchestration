@@ -64,6 +64,10 @@ import type { Task as CoreTask } from "../core/task/domain/model/task.ts";
 
 /** A task as the routes answer it, with the run its input names (ADR 0115). */
 export type Task = CoreTask & Partial<RunLabel>;
+export type {
+  Finding,
+  Verdict,
+} from "../core/task/domain/model/loop-verdict.ts";
 export type { TaskEvent } from "../core/task/domain/model/task-event.ts";
 export type { TaskState } from "../core/task/domain/model/task-state.ts";
 export type {
@@ -71,28 +75,6 @@ export type {
   SubagentUse,
 } from "../core/turn/domain/model/subagent.ts";
 export type { TurnStep } from "../core/turn/domain/model/turn-step.ts";
-export type {
-  LoopFile,
-  LoopSettings,
-} from "../core/workflow/domain/model/kinds/verification-loop.ts";
-// The verification-loop kind's view (ADR 0119).
-export type {
-  LoopIteration,
-  LoopOutcome,
-  LoopRunView,
-  VerificationLoopView,
-  VerifierCheck,
-} from "../core/workflow/domain/model/loop-run.ts";
-export type {
-  Finding,
-  Verdict,
-} from "../core/workflow/domain/model/loop-verdict.ts";
-// The adaptive kind's plan view (ADR 0120).
-export type {
-  AdaptiveKindView,
-  PlanStepView,
-  PlanView,
-} from "../features/plans/domain/model/plan-progress.ts";
 export type { PluginView } from "../features/plugins/domain/model/plugin-view.ts";
 
 import type { PluginView as ListedPlugin } from "../features/plugins/domain/model/plugin-view.ts";

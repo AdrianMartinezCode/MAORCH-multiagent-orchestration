@@ -1,0 +1,19 @@
+{
+  "name": "small-change",
+  "title": "A small change, checked",
+  "description": "Make one small change and show that the repo's checks pass.",
+  "when_to_use": "A change small enough for one pass, with clear acceptance criteria.",
+  "not_for": "A change that needs a spec first, or a review by another agent.",
+  "start": "make",
+  "nodes": [
+    {
+      "id": "make",
+      "kind": "agent",
+      "agent": "$owner",
+      "instructions": "Make the change that was asked. Run the repo's checks and quote their result.",
+      "outcomes": ["done"]
+    },
+    { "id": "end", "kind": "end", "name": "done", "result": "success" }
+  ],
+  "edges": [{ "from": "make", "to": "end", "on": "done" }]
+}

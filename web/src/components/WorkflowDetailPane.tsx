@@ -11,7 +11,7 @@ import { OriginChip } from "./OriginChip.tsx";
 import { RouteLink } from "./RouteLink.tsx";
 import { TaskState } from "./TaskTree.tsx";
 import { Avatar, Icon } from "./ui.tsx";
-import { kindLabel, kindPanel } from "./workflow-kinds/index.ts";
+import { WorkflowSteps } from "./WorkflowSteps.tsx";
 
 /** How often the runs refresh while the pane is open (task events are not on the shared stream). */
 const POLL_MS = 5000;
@@ -93,8 +93,8 @@ function Attached({
   if (attachedBy.length === 0) {
     return (
       <p className="muted">
-        Not attached to any team or agent, so no agent reads it. Name it in a
-        team's or an agent's <code>workflows:</code>.
+        Not attached to any team or agent. To recommend it, name it in a team's
+        or an agent's <code>workflows:</code>.
       </p>
     );
   }
@@ -132,7 +132,6 @@ function Body({
   onOpen: (r: Route) => void;
 }) {
   const broken = detail.errors.length > 0;
-  const Panel = kindPanel(detail.kind);
   return (
     <div className="wf-body">
       {(detail.body.trim() || detail.description) && (
@@ -154,16 +153,20 @@ function Body({
               ))}
             </ul>
           </div>
+        ) : detail.steps.length === 0 ? (
+          <p className="muted">
+            No workflow in use has this name. Only its old runs are left.
+          </p>
         ) : (
-          <Panel detail={detail} onOpen={onOpen} />
+          <WorkflowSteps steps={detail.steps} runs={detail.runs} />
         )}
       </section>
       <section aria-labelledby="wf-runs">
         <h2 id="wf-runs">{`Runs · ${detail.runs.length}`}</h2>
         {detail.runs.length === 0 ? (
           <p className="muted">
-            No runs yet. A run starts when a task's request begins with
-            “Workflow: {detail.name}”.
+            No runs yet. A run starts when an agent starts this workflow for a
+            task.
           </p>
         ) : (
           <RunsTable runs={detail.runs} onOpen={onOpen} />
@@ -205,10 +208,7 @@ export function WorkflowDetailPane({
         <Title>{name}</Title>
         <OriginChip plugin={data?.plugin} />
         {data && <span className="chip">{ownerLabel(data)}</span>}
-        {data?.kind && data.kind !== "sequence" && (
-          <span className="chip kind">{kindLabel(data.kind)}</span>
-        )}
-        {data && <span className="xs muted">{`${data.files} files`}</span>}
+        {data && <span className="xs muted">{`${data.files} steps`}</span>}
       </header>
       {error !== "" && (
         <div className="wf-error" role="alert">

@@ -158,6 +158,15 @@ The usual "task completed" message is not sent for node tasks: the run has alrea
 
 It answers with `decide` (take an outcome, run the node again, skip it, end the run) or `revise`. Taking an outcome takes all its edges that do not lead to `$owner`, with their `when` and `else`, so a fork stays whole. When the node returned no outputs, the owner gives them with the decision. If its turn ends with no answer it is reminded once, then the run ends as `stopped`. Cancelling or ending the owner's task cancels the run.
 
+### A start outside a task
+
+- A `start` in a thread that is no task opens a task of the same agent and starts the run in it. Only a turn that answers the human or a schedule of this server may do it. An approval or an answer of the human counts by the message the turn that asked was answering, so an agent's or an outside caller's request does not become the human's by being approved. Another agent, an outside caller and a webhook are refused and told to use `create_task`, as is the thread of a task that has ended.
+- The task is asked for by the human, with the thread's taint, the agent's own workspace and project, and the agent's `max_budget_usd`. Its input quotes the message that asked, as data. Every check and approval of an ordinary start holds, with this task in the place of the owner's. The task, the run and its first message are written together, so a start that is refused, fails or waits for an approval leaves no task. The first step of the owner is in that first message.
+- Such a `start` may take `workspace`, the repo as `create_task` takes it: the task gets its top, if the gate's `workspace_allowed/2` lets the agent work there, and the run takes that repo's project, so it sees that project's, the plugins' and the global shapes, and no ephemeral shape of the conversation. A name or id that means a shape of the conversation's project, with none of the repo's project under it, is refused. In a task only the task's own repo is accepted: the repo of a run is that of its task.
+- One message opens one task. The task records the message the turn answered, and a second `start` for it, as by a turn that is run again, answers with the task and the run it already has. Two firings of a schedule are two messages.
+- When the task ends, the server tells its agent once in the conversation, which answers with the result in a few lines and starts nothing: a message of the server cannot open a task. Questions of the task go to the human as for any task the human asked for.
+- From the conversation `check`, `list`, `get`, `help` and `status` work. `define`, `revise` and `cancel` do not: the run is revised and cancelled from its task, and the human can cancel the task.
+
 ### Nodes of the owner
 
 A node with the agent `$owner` is **not a task**. An agent cannot give itself one, and it would lose its conversation, worktree and grants. It is a message in the owner's own thread, ended with `finish_node`. Inside it the owner may create ordinary tasks, as `onboard-repo` does to try out agents that did not exist when the run began.
@@ -182,13 +191,14 @@ With `asks: caller`, the default, they ask the caller of the owner's task when t
 - An agent cannot make a shape persistent under a name that a wider scope already has. The human can. Ephemeral shapes are found by id, never by name, so they cannot stand in for another shape.
 - An agent makes new versions only of shapes that agents made: its own ephemeral tree's, or persistent ones of its own project. The rules for making a shape persistent hold for a new version of a persistent one too: no tainted thread, and no ephemeral shape nested. Shapes of MAORCH, a plugin or the human are copied under another name.
 - An agent can only make persistent what it can see, so not a shape that has expired. The human can.
-- The server starts its own workflows by their full name, such as `global:eval-investigate`.
+- The server starts its own workflows by their full name, such as `global:eval-investigate`: only a shape marked `system`, in its active version, and only in a top task without a turn or a run that the server itself made for the agent that will own it. Every check of an agent's start holds except those about the starter's own powers and approvals, and the budget is the task's. The server cannot wait for the gate inside that transaction, so every step of such a run is the owner's. The run records the server as its starter. No tool, route or command reaches this start.
 - Agents with special powers (`manages_tasks`, `manages_plugins`, `runs_evals`) run shapes that came from MAORCH or the human, and shapes they made themselves. Any other shape needs approval, ephemeral or not. This holds for every shape nested inside as well.
 - A tainted owner passes the taint to its nodes, a tainted node passes it back, and a tainted thread cannot make a shape persistent, not even later from one of its runs.
 
 ## Revising
 
 - A new version needs a reason and passes all checks. A parameter without a value takes the one given for it, or its default, also when the revision only makes it required.
+- A revision keeps the versions of nested shapes. A nested node that the run already had, with the same `shape`, keeps the version the run uses, with everything nested below it; a node that is new, or names another shape, takes the latest. The graph is checked against the kept versions. A run holds one version for each name in a graph, so a new node that names a shape a kept node already uses gets the kept version. This holds for the owner, the human and a nested run alike.
 - Nodes that ran, are running or have an arrival keep their id, kind and agent. An active node also keeps the outcomes and outputs it was told of, and its `for_each`. The start stays. An end that was reached keeps its name and result.
 - An agent cannot raise `max_times`, `max_runs` or `max_executions`; the human can. It may draw a new loop, so a limit can be got round by removing and drawing again; the caps on executions and revisions are what bounds the whole run. Leaving out the `max_runs` of a node that no loop enters any more raises nothing.
 - Counts stay. They belong to `from`, `to` and `on`, so an edge that is removed and drawn again goes on counting where it was.

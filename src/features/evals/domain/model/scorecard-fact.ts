@@ -41,7 +41,12 @@ export type ScorecardFact = {
    * try: its state and result. Null when this is a rework, a checker, has no
    * parent, no checker was about it, or that checker has not completed.
    */
-  readonly check: { state: string; result: string | null } | null;
+  readonly check: {
+    state: string;
+    result: string | null;
+    /** Set when the checker is a step of a workflow run. */
+    step?: { outcome: string | null };
+  } | null;
   /** Unit: audit denials, `run.timeout` and `run.stalled` events, retried messages. */
   readonly denials: number;
   readonly timeouts: number;

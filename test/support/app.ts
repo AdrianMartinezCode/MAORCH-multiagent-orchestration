@@ -181,6 +181,7 @@ export function createApp({
     tables: deps.store.dbTables,
     agentPages: agentPagesModule({
       ...entities,
+      shapeRuns: deps.store.shapeRuns,
       liveAgents,
       countQueuedMessages: messages.countQueuedMessages,
       listPendingApprovals: approvals.listPending,
@@ -206,7 +207,7 @@ export function createApp({
     events,
     workflowViews:
       deps.workflowViews ??
-      workflowModule({ ...entities, listSubtasks: tasks.listSubtasks }),
+      workflowModule({ store: deps.store, agents: entities.agents }),
     metrics:
       deps.metrics ??
       metricsModule({

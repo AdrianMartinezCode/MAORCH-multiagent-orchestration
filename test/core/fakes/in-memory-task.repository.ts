@@ -98,6 +98,12 @@ export class InMemoryTaskRepository implements TaskRepository {
     ).length;
   }
 
+  openedFrom(thread: string): Task[] {
+    return [...this.rows.values()].filter(
+      (t) => t.requestedBy === "human" && t.replyThread === thread,
+    );
+  }
+
   chain(id: string): Task[] {
     const out: Task[] = [];
     let task = this.get(id);

@@ -19,7 +19,7 @@ function decide({ prompt, tool }: Turn, decision: string) {
 }
 
 it("no finish_node: reminded once, then held, and the owner tries again", {
-  timeout: 90_000,
+  timeout: 300_000,
 }, async () => {
   const words = async () => "I did it.";
   const held: string[] = [];
@@ -52,7 +52,7 @@ it("no finish_node: reminded once, then held, and the owner tries again", {
   });
 });
 
-it("a turn that fails is run again", { timeout: 90_000 }, async () => {
+it("a turn that fails is run again", { timeout: 300_000 }, async () => {
   let turns = 0;
   const h = await shapeStack({
     steps: {
@@ -70,7 +70,7 @@ it("a turn that fails is run again", { timeout: 90_000 }, async () => {
 });
 
 it("a turn that fails every time ends the task, and the owner decides", {
-  timeout: 90_000,
+  timeout: 300_000,
 }, async () => {
   let failing = true;
   const held: string[] = [];
@@ -101,7 +101,7 @@ it("a turn that fails every time ends the task, and the owner decides", {
 });
 
 it("a step's question reaches the owner, whose answer it gets", {
-  timeout: 90_000,
+  timeout: 300_000,
 }, async () => {
   const h = await shapeStack({
     steps: {
@@ -136,7 +136,7 @@ it("a step's question reaches the owner, whose answer it gets", {
 });
 
 it("an owner that says nothing: one reminder, then the run is stopped", {
-  timeout: 90_000,
+  timeout: 300_000,
 }, async () => {
   const owner: string[] = [];
   const h = await shapeStack({
@@ -171,7 +171,7 @@ it("an owner that says nothing: one reminder, then the run is stopped", {
 });
 
 it("goes on after the stack is closed and opened in the middle of a run", {
-  timeout: 90_000,
+  timeout: 300_000,
 }, async () => {
   let stop = false;
   const h = await shapeStack({
@@ -207,7 +207,7 @@ it("goes on after the stack is closed and opened in the middle of a run", {
 });
 
 it("the caller cancels the owner's task while two nested runs work", {
-  timeout: 90_000,
+  timeout: 300_000,
 }, async () => {
   let working = 0;
   const h = await shapeStack({

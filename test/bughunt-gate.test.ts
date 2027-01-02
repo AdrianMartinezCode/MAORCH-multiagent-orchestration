@@ -65,6 +65,7 @@ describe("the bughunt lead's agent file", () => {
       kind: "instantiated",
     });
     expect(load(LEAD).skills?.map((s) => s.name)).toEqual([
+      "shared:running-workflows",
       "shared:reporting-behaviour",
     ]);
   });

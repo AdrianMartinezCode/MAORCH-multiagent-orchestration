@@ -15,6 +15,10 @@ export function validatePluginCli(
   else {
     ctx.out(`${v.id ?? "no valid manifest"}  (${v.path})  trust: ${v.trust}`);
     ctx.out(`  agents: ${v.agents.join(", ") || "none"}`);
+    for (const s of v.shapes ?? []) {
+      const line = s.shape === null ? "no shape" : `shape ${s.shape}`;
+      ctx.out(`  workflow ${s.name}: ${line}`);
+    }
     for (const e of v.errors) ctx.out(`  error: ${pluginIssueLine(e)}`);
     for (const w of v.warnings) ctx.out(`  warning: ${pluginIssueLine(w)}`);
     if (v.errors.length === 0) ctx.out("  ok");

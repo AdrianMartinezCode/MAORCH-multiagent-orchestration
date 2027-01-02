@@ -214,8 +214,26 @@ export function decideStep(
     );
   }
   let taken = decision;
+  // The person wrote something, and what it means was left to the owner.
+  const unclear =
+    found.kind === "human" &&
+    attempt.outcome === undefined &&
+    attempt.outputs !== undefined;
+  /** The edges the owner may name; `hold` offers the same. */
+  const takeable = () => {
+    const ons = graph.edges
+      .filter((edge) => edge.from === node && edge.to !== OWNER)
+      .map((edge) => edge.on)
+      .filter((on) => human || !unclear || on !== "exhausted");
+    return [...new Set(ons)].map((on) => `\`${on}\``);
+  };
   if (found.kind === "human" && decision.kind === "take") {
     const { outcome, outputs } = attempt;
+    if (!human && unclear && decision.on === "exhausted") {
+      return refused(
+        `A person cannot have meant \`exhausted\`. You may take: ${takeable().join(", ")}.`,
+      );
+    }
     if (!human && outcome !== undefined && decision.on !== outcome) {
       return refused(
         `The person answered \`${outcome}\`, so nothing else can be taken.`,
@@ -260,12 +278,10 @@ export function decideStep(
     next = decideNode(held, node, taken);
   } catch (e) {
     if (!(e instanceof InvalidRunStepError)) throw e;
-    const takeable = graph.edges
-      .filter((edge) => edge.from === node && edge.to !== OWNER)
-      .map((edge) => `\`${edge.on}\``);
+    const named = takeable();
     const may =
-      decision.kind === "take" && takeable.length > 0
-        ? ` You may take: ${[...new Set(takeable)].join(", ")}.`
+      decision.kind === "take" && named.length > 0
+        ? ` You may take: ${named.join(", ")}.`
         : "";
     return refused(`${e.message}.${may}`);
   }

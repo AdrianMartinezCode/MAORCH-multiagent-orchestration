@@ -51,6 +51,21 @@ export type LiveEventBody =
     }
   /** The plugin registry changed: a plugin was added, removed, enabled, disabled or trusted (ADR 0154). */
   | { type: "plugins_changed" }
+  /**
+   * A workflow run or one of its steps changed: read it again (ADR 0221). It may
+   * also come for a write that was undone. `counter` grows with the run's own
+   * state, and stays when only a step changed.
+   */
+  | {
+      type: "workflow_run_changed";
+      run: string;
+      counter: number;
+      status: "open" | "ended" | "canceled";
+      /** The task whose agent runs it. */
+      task: string;
+      /** The run it is a step of. */
+      parent?: string;
+    }
   /** The human stopped a thread: these messages will not run (ADR 0058). */
   | { type: "thread_cancelled"; thread: string; messageIds: string[] }
   /** An agent's question to the human is pending (ADR 0055). */

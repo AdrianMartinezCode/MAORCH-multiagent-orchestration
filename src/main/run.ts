@@ -33,7 +33,7 @@ export type StartOptions = ClaudeOverrides & {
   stallMinutes?: number;
   /** Above this a workflow run needs an approval; default 10. */
   runApprovalLimitUsd?: number;
-  /** The agents that may try the `workflow` tool. */
+  /** Narrows who is offered the `workflow` tool. */
   workflowTool?: readonly string[];
   /** Where agents' notes live (ADR 0125); sandboxes pass their own. */
   memoryDir?: string;

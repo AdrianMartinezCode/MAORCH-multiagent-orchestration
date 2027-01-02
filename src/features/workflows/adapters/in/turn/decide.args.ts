@@ -81,17 +81,18 @@ export const DECIDE: Verb = {
   fields: {
     run: {
       type: "text",
-      description: "status, decide, cancel: the run's id",
+      description: "status, revise, decide, cancel: the run's id",
       required: true,
     },
     node: {
       type: "text",
-      description: "decide: the id of the step",
+      description: "status, decide: the id of the step",
       required: true,
     },
     item: {
       type: "count",
-      description: "decide: which item of a `for_each` step, 1 for the first",
+      description:
+        "status, decide: which item of a `for_each` step, 1 for the first",
     },
     decision: {
       type: "text",

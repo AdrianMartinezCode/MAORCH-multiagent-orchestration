@@ -10,7 +10,6 @@ import { join } from "node:path";
 import Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { FsAgentFolderReader as Agent } from "../../../src/adapters/out/definitions/fs-agent-folder.reader.ts";
-import { workflowSteps } from "../../../src/adapters/out/definitions/workflows.ts";
 import { FakeModel } from "../../../src/adapters/out/fake/fake-model.ts";
 import { SqliteDatabase } from "../../../src/adapters/out/sqlite/sqlite-database.ts";
 import { CancelEvalRunUseCase } from "../../../src/features/evals/commands/cancel-eval-run/cancel-eval-run.use-case.ts";
@@ -55,26 +54,6 @@ afterEach(() => {
   store.close();
   rmSync(dir, { recursive: true, force: true });
   repo.remove();
-});
-
-describe("the eval-review workflow files", () => {
-  it("loads with nine ordered steps and propose as the only human gate", () => {
-    const steps = workflowSteps(join(ROOT, "workflows", "eval-review"), AGENTS);
-    expect(steps.map((s) => s.id)).toEqual([
-      "scorecards",
-      "weakest",
-      "error-analysis",
-      "findings",
-      "cases",
-      "runs",
-      "conclusions",
-      "propose",
-      "confirm",
-    ]);
-    expect(steps.filter((s) => s.gate === "human").map((s) => s.id)).toEqual([
-      "propose",
-    ]);
-  });
 });
 
 const ARGS = {
