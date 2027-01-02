@@ -1300,8 +1300,75 @@
       "name": null,
       "on": false,
       "sync": {
-        "defaults": [],
-        "problems": []
+        "defaults": [
+          {
+            "changes": ["added"],
+            "name": "dev-change",
+            "status": "archived",
+            "system": false,
+            "version": 1
+          },
+          {
+            "changes": ["added"],
+            "name": "quick-change",
+            "status": "archived",
+            "system": false,
+            "version": 1
+          },
+          {
+            "changes": ["added"],
+            "name": "server-health",
+            "status": "archived",
+            "system": false,
+            "version": 1
+          },
+          {
+            "changes": ["added"],
+            "name": "step-build",
+            "status": "archived",
+            "system": false,
+            "version": 1
+          },
+          {
+            "changes": ["added"],
+            "name": "step-research",
+            "status": "archived",
+            "system": false,
+            "version": 1
+          },
+          {
+            "changes": ["added"],
+            "name": "step-review",
+            "status": "archived",
+            "system": false,
+            "version": 1
+          },
+          {
+            "changes": ["added"],
+            "name": "step-spec",
+            "status": "archived",
+            "system": false,
+            "version": 1
+          }
+        ],
+        "problems": [
+          {
+            "name": "step-debug",
+            "problem": "`step-debug` is left as it was: node debug: No agent or team is named `debugger`; use one that exists.."
+          },
+          {
+            "name": "step-scout",
+            "problem": "`step-scout` is left as it was: node scout: No agent or team is named `scout`; use one that exists.."
+          },
+          {
+            "name": "step-ui-check",
+            "problem": "`step-ui-check` is left as it was: node ui_check: No agent or team is named `ux-evaluator`; use one that exists.."
+          },
+          {
+            "name": "verify-change",
+            "problem": "`verify-change` is left as it was: node run_checks: No agent or team is named `verifier`; use one that exists.."
+          }
+        ]
       },
       "system": []
     },

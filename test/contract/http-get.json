@@ -3080,7 +3080,84 @@
   },
   "GET /api/workflow-shapes/defaults :: no defaults": {
     "body": {
-      "defaults": []
+      "defaults": [
+        {
+          "name": "dev-change",
+          "neededBy": [],
+          "offFor": null,
+          "status": "missing",
+          "switchedOn": true,
+          "system": false,
+          "version": null
+        },
+        {
+          "name": "quick-change",
+          "neededBy": [],
+          "offFor": null,
+          "status": "missing",
+          "switchedOn": true,
+          "system": false,
+          "version": null
+        },
+        {
+          "name": "server-health",
+          "neededBy": [],
+          "offFor": null,
+          "status": "missing",
+          "switchedOn": true,
+          "system": false,
+          "version": null
+        },
+        {
+          "name": "step-build",
+          "neededBy": [],
+          "offFor": null,
+          "status": "missing",
+          "switchedOn": true,
+          "system": false,
+          "version": null
+        },
+        {
+          "name": "step-debug",
+          "neededBy": [],
+          "offFor": null,
+          "status": "missing",
+          "switchedOn": true,
+          "system": false,
+          "version": null
+        },
+        {
+          "name": "step-research",
+          "neededBy": [],
+          "offFor": null,
+          "status": "missing",
+          "switchedOn": true,
+          "system": false,
+          "version": null
+        },
+        {
+          "name": "step-review",
+          "neededBy": [],
+          "offFor": null,
+          "status": "missing",
+          "switchedOn": true,
+          "system": false,
+          "version": null
+        },
+        {
+          "name": "step-scout",
+          "neededBy": [],
+          "offFor": null,
+          "status": "missing",
+          "switchedOn": true,
+          "system": false,
+          "version": null
+        },
+        {
+          "<more>": 3,
+          "<digest>": "cb2ae56fc906122f"
+        }
+      ]
     },
     "status": 200
   }

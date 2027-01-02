@@ -8,6 +8,7 @@ import {
   describe,
   expect,
   it,
+  onTestFinished,
   vi,
 } from "vitest";
 import { SqliteDatabase } from "../../../src/adapters/out/sqlite/sqlite-database.ts";
@@ -19,7 +20,11 @@ import { SyncDefaultShapesCommand } from "../../../src/features/workflows/comman
 import { wireFeatures } from "../../../src/main/features.ts";
 import { fsProject } from "../../support/agents.ts";
 import { featuresApi } from "../../support/tasks.ts";
-import { defaultsWorld } from "./support/default-shapes.ts";
+import {
+  defaultsFolder,
+  defaultsWorld,
+  readDefaultsFrom,
+} from "./support/default-shapes.ts";
 import { by, content, human, nesting } from "./support/shape-use-cases.ts";
 
 describe("the life of a default", () => {
@@ -214,6 +219,12 @@ describe("the life of a default", () => {
   });
 
   it("is synced and switched by the wired use cases", () => {
+    const none = defaultsFolder();
+    onTestFinished(() => {
+      vi.restoreAllMocks();
+      none.dispose();
+    });
+    readDefaultsFrom(none.folder);
     const project = fsProject(join(w.files.folder, "agents"));
     const { shapes } = featuresApi({ store, project });
 

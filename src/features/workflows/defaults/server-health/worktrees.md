@@ -1,0 +1,4 @@
+1. `ls -la ../../worktrees` (`../..` is `data/`). Count the folders per agent.
+2. For a folder named `<agent>@task@<id>`, `mcp__agentbus__get_task` with that id shows whether the task is final. A final task's folder is a leftover.
+
+You cannot measure sizes or delete anything. Propose that the human run `pnpm cli worktrees`: a dry run that changes nothing and says what a sweep would do with each worktree. Never propose `--prune` or `--sweep-worktrees`: a sweep removes worktrees, pushes and opens pull requests without asking, so sweeping is the human's to decide.

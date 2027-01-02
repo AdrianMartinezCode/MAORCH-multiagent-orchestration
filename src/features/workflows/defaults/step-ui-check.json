@@ -1,0 +1,56 @@
+{
+  "shape": {
+    "name": "step-ui-check",
+    "title": "Check a branch's page in a browser",
+    "description": "One step: the UX evaluator looks at the built branch's page in a browser. It may run beside a review. Costs a medium amount.",
+    "when_to_use": "A change alters what the page shows or how it behaves. To nest in a graph, or to copy the node from.",
+    "not_for": "A change that no page shows. Reading the code of a branch (use step-review).",
+    "start": "ui_check",
+    "parameters": [
+      {
+        "name": "branch",
+        "type": "text",
+        "description": "The branch to look at.",
+        "required": true
+      },
+      {
+        "name": "shows",
+        "type": "text",
+        "description": "What the change should show.",
+        "required": true
+      },
+      {
+        "name": "screens",
+        "type": "text",
+        "description": "The screens to check.",
+        "required": true
+      }
+    ],
+    "nodes": [
+      {
+        "id": "ui_check",
+        "kind": "agent",
+        "agent": "ux-evaluator",
+        "instructions": { "$file": "step-ui-check/ui-check.md" },
+        "outcomes": ["pass", "findings"],
+        "outputs": [{ "name": "findings", "type": "list" }],
+        "retry": 1,
+        "tags": ["checks"]
+      },
+      { "id": "passed", "kind": "end", "name": "passed", "result": "success" },
+      {
+        "id": "findings",
+        "kind": "end",
+        "name": "findings",
+        "result": "stopped",
+        "outputs": [
+          { "name": "findings", "node": "ui_check", "output": "findings" }
+        ]
+      }
+    ],
+    "edges": [
+      { "from": "ui_check", "to": "passed", "on": "pass" },
+      { "from": "ui_check", "to": "findings", "on": "findings" }
+    ]
+  }
+}

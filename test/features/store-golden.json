@@ -33700,7 +33700,107 @@
       "status": 200,
       "type": "application/json",
       "body": {
-        "defaults": []
+        "defaults": [
+          {
+            "name": "dev-change",
+            "status": "missing",
+            "version": null,
+            "system": false,
+            "switchedOn": true,
+            "neededBy": [],
+            "offFor": null
+          },
+          {
+            "name": "quick-change",
+            "status": "missing",
+            "version": null,
+            "system": false,
+            "switchedOn": true,
+            "neededBy": [],
+            "offFor": null
+          },
+          {
+            "name": "server-health",
+            "status": "missing",
+            "version": null,
+            "system": false,
+            "switchedOn": true,
+            "neededBy": [],
+            "offFor": null
+          },
+          {
+            "name": "step-build",
+            "status": "missing",
+            "version": null,
+            "system": false,
+            "switchedOn": true,
+            "neededBy": [],
+            "offFor": null
+          },
+          {
+            "name": "step-debug",
+            "status": "missing",
+            "version": null,
+            "system": false,
+            "switchedOn": true,
+            "neededBy": [],
+            "offFor": null
+          },
+          {
+            "name": "step-research",
+            "status": "missing",
+            "version": null,
+            "system": false,
+            "switchedOn": true,
+            "neededBy": [],
+            "offFor": null
+          },
+          {
+            "name": "step-review",
+            "status": "missing",
+            "version": null,
+            "system": false,
+            "switchedOn": true,
+            "neededBy": [],
+            "offFor": null
+          },
+          {
+            "name": "step-scout",
+            "status": "missing",
+            "version": null,
+            "system": false,
+            "switchedOn": true,
+            "neededBy": [],
+            "offFor": null
+          },
+          {
+            "name": "step-spec",
+            "status": "missing",
+            "version": null,
+            "system": false,
+            "switchedOn": true,
+            "neededBy": [],
+            "offFor": null
+          },
+          {
+            "name": "step-ui-check",
+            "status": "missing",
+            "version": null,
+            "system": false,
+            "switchedOn": true,
+            "neededBy": [],
+            "offFor": null
+          },
+          {
+            "name": "verify-change",
+            "status": "missing",
+            "version": null,
+            "system": false,
+            "switchedOn": true,
+            "neededBy": [],
+            "offFor": null
+          }
+        ]
       }
     }
   ],
