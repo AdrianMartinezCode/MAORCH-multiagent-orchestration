@@ -11,8 +11,9 @@ ARG PNPM_VERSION=12.25.1
 # The same as "claudeCodeVersion" of the Agent SDK in the lockfile.
 ARG CLAUDE_CODE_VERSION=2.1.357
 
+# procps has `ps`, which samples the memory and CPU of each CLI turn.
 RUN apt-get update \
- && apt-get install -y --no-install-recommends ca-certificates git \
+ && apt-get install -y --no-install-recommends ca-certificates git procps \
  && rm -rf /var/lib/apt/lists/*
 RUN npm install -g "pnpm@${PNPM_VERSION}" "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}" \
  && claude --version \

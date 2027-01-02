@@ -51,6 +51,8 @@ docker compose -f infra/compose.server.yaml exec server cat data/url
 
 The database, memory notes and worktrees are in the volume `server-data`; Claude's sessions are in `claude-home`. The host's `data/` is never mounted.
 
+The browser tools do not work in this image, since it has no Chromium.
+
 ## Login test
 
 Done by you, by hand, and for your own use only. The token is never written to a file, an image or a log, so do not put it in `.env` or a script.
