@@ -1,0 +1,25 @@
+import type { TaskState } from "../../../../core/task/domain/model/task-state.ts";
+
+/** The task of a run's owner, as the engine reads it. */
+export type OwnerTask = {
+  readonly id: string;
+  readonly agent: string;
+  readonly state: TaskState;
+  readonly thread: string;
+  /** The top task of its tree. */
+  readonly topTask: string;
+  /** Who created it and each task above it: they may cancel its runs. */
+  readonly requesters: readonly string[];
+  readonly workspace?: string;
+  readonly budgetUsd?: number;
+  /** What of its budget is not spent; absent when it has none. */
+  readonly leftUsd?: number;
+  /** Its budget was asked for by the human, or by a session that decides approvals. */
+  readonly humanBudget: boolean;
+  /** Its thread is tainted. */
+  readonly tainted: boolean;
+};
+
+export interface OwnerTaskReader {
+  find(taskId: string): OwnerTask | null;
+}

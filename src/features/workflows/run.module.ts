@@ -1,0 +1,135 @@
+// The use cases of workflow runs (docs/plan/workflow-graphs/w4-engine.md).
+// Nothing calls them yet: the agents' tool is W5. The engine's ports are built
+// here over the core's use cases, so that a later slice only adds use cases.
+import type { FindAgentPort } from "../../core/agent/ports/in/find-agent.port.ts";
+import type { ListAgentsPort } from "../../core/agent/ports/in/list-agents.port.ts";
+import type { ListTeamsPort } from "../../core/agent/ports/in/list-teams.port.ts";
+import type { CheckApprovalGrantPort } from "../../core/approval/ports/in/check-approval-grant.port.ts";
+import type { CheckTaskCreationPort } from "../../core/engine/check-task-creation/check-task-creation.port.ts";
+import type { AnnounceEndedThreadsPort } from "../../core/message/ports/in/announce-ended-threads.port.ts";
+import type { GetThreadContextPort } from "../../core/message/ports/in/get-thread-context.port.ts";
+import type { SendMessagePort } from "../../core/message/ports/in/send-message.port.ts";
+import type { ThreadReader } from "../../core/message/ports/out/thread.reader.ts";
+import type { Clock } from "../../core/shared/clock.ts";
+import type { EventPublisher } from "../../core/shared/event.publisher.ts";
+import type { IdGenerator } from "../../core/shared/id.generator.ts";
+import type { UnitOfWork } from "../../core/shared/unit-of-work.ts";
+import type { ApplyTaskChangesPort } from "../../core/task/ports/in/apply-task-changes.port.ts";
+import type { CheckThreadEndedPort } from "../../core/task/ports/in/check-thread-ended.port.ts";
+import type { CheckThreadQuietPort } from "../../core/task/ports/in/check-thread-quiet.port.ts";
+import type { FindTaskChainPort } from "../../core/task/ports/in/find-task-chain.port.ts";
+import type { ListTaskEventsOfTypePort } from "../../core/task/ports/in/list-task-events-of-type.port.ts";
+import { CoreAgentPowerReader } from "./adapters/out/core/core-agent-power.reader.ts";
+import { CoreNodeTaskGateway } from "./adapters/out/core/core-node-task.gateway.ts";
+import { CoreOwnerTaskReader } from "./adapters/out/core/core-owner-task.reader.ts";
+import { CoreOwnerThreadGateway } from "./adapters/out/core/core-owner-thread.gateway.ts";
+import { CoreShapePartsReader } from "./adapters/out/core/core-shape-parts.reader.ts";
+import { DraftShapeRepository } from "./adapters/out/draft/draft-shape.repository.ts";
+import { ZodShapeJsonGateway } from "./adapters/out/json/zod-shape-json.gateway.ts";
+import { CancelRunUseCase } from "./commands/cancel-run/cancel-run.use-case.ts";
+import { DefineShapeUseCase } from "./commands/define-shape/define-shape.use-case.ts";
+import { StartRunUseCase } from "./commands/start-run/start-run.use-case.ts";
+import type { CancelRunPort } from "./ports/in/cancel-run.port.ts";
+import type { StartRunPort } from "./ports/in/start-run.port.ts";
+import type { RunRepository } from "./ports/out/run.repository.ts";
+import type { ShapeRepository } from "./ports/out/shape.repository.ts";
+import { CheckShapeUseCase } from "./queries/check-shape/check-shape.use-case.ts";
+
+export type RunUseCases = {
+  start: StartRunPort;
+  cancel: CancelRunPort;
+};
+
+declare module "../types.ts" {
+  interface FeatureUseCases {
+    runs: RunUseCases;
+  }
+}
+
+export type RunModuleDeps = {
+  runs: RunRepository;
+  shapes: ShapeRepository;
+  findAgent: FindAgentPort;
+  listAgents: ListAgentsPort;
+  listTeams: ListTeamsPort;
+  findTaskChain: FindTaskChainPort;
+  listTaskEventsOfType: ListTaskEventsOfTypePort;
+  checkTaskCreation: CheckTaskCreationPort;
+  applyTaskChanges: ApplyTaskChangesPort;
+  checkThreadQuiet: CheckThreadQuietPort;
+  checkThreadEnded: CheckThreadEndedPort;
+  checkApprovalGrant: CheckApprovalGrantPort;
+  getThreadContext: GetThreadContextPort;
+  sendMessage: SendMessagePort;
+  threads: Pick<ThreadReader, "threadMessages">;
+  announceEndedThreads: AnnounceEndedThreadsPort;
+  events: EventPublisher | undefined;
+  /** Over the store of the feature's tables and the core's. */
+  unitOfWork: UnitOfWork;
+  ids: IdGenerator;
+  clock: Clock;
+  /** A setting of the server; `RUN_APPROVAL_LIMIT_USD` when unset. */
+  approvalLimitUsd?: number | undefined;
+};
+
+export function runModule(deps: RunModuleDeps): RunUseCases {
+  const { runs, shapes, unitOfWork, ids, clock } = deps;
+  const json = new ZodShapeJsonGateway();
+  const check = new CheckShapeUseCase(
+    shapes,
+    new CoreShapePartsReader(deps.listAgents, deps.listTeams),
+  );
+  const ownerTasks = new CoreOwnerTaskReader(
+    deps.findTaskChain,
+    deps.getThreadContext,
+    deps.checkApprovalGrant,
+  );
+  const nodeTasks = new CoreNodeTaskGateway(
+    deps.checkTaskCreation,
+    deps.applyTaskChanges,
+    deps.announceEndedThreads,
+    deps.findTaskChain,
+    deps.listTaskEventsOfType,
+    deps.getThreadContext,
+    ids,
+    deps.events,
+  );
+  const ownerThreads = new CoreOwnerThreadGateway(
+    deps.sendMessage,
+    deps.threads,
+    deps.checkThreadEnded,
+    deps.checkThreadQuiet,
+    deps.events,
+  );
+  return {
+    start: new StartRunUseCase(
+      runs,
+      shapes,
+      json,
+      new DefineShapeUseCase(
+        new DraftShapeRepository(shapes),
+        json,
+        check,
+        unitOfWork,
+        ids,
+        clock,
+      ),
+      check,
+      ownerTasks,
+      nodeTasks,
+      new CoreAgentPowerReader(deps.findAgent),
+      unitOfWork,
+      ids,
+      clock,
+      deps.approvalLimitUsd,
+    ),
+    cancel: new CancelRunUseCase(
+      runs,
+      ownerTasks,
+      nodeTasks,
+      ownerThreads,
+      unitOfWork,
+      clock,
+    ),
+  };
+}

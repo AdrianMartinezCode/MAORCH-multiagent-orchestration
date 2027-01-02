@@ -1,0 +1,398 @@
+// `start-run`: checks everything a run needs and stores it with its first graph,
+// or answers every problem at once, or that it needs an approval
+// (docs/plan/workflow-graphs/w4-engine.md, "Use cases").
+import type { Clock } from "../../../../core/shared/clock.ts";
+import type { IdGenerator } from "../../../../core/shared/id.generator.ts";
+import type { UnitOfWork } from "../../../../core/shared/unit-of-work.ts";
+import { Task } from "../../../../core/task/domain/model/task.ts";
+import { ShapeRefusedError } from "../../domain/errors/shape-refused.error.ts";
+import { UnreadableShapeError } from "../../domain/errors/unreadable-shape.error.ts";
+import { GRAPH_CAPS, type Graph } from "../../domain/model/graph.ts";
+import type { GraphProblem } from "../../domain/model/graph-check-problem.ts";
+import {
+  RUN_APPROVAL_LIMIT_USD,
+  smallestLimit,
+  togetherUsd,
+} from "../../domain/model/run-money.ts";
+import {
+  agentTargets,
+  chooseAgents,
+  everyNested,
+  knownShapes,
+  type NestedShape,
+  nestedShapes,
+  nestedVersions,
+} from "../../domain/model/run-nodes.ts";
+import type {
+  RunRequester,
+  StartAnswer,
+} from "../../domain/model/run-request.ts";
+import { startRun } from "../../domain/model/run-start.ts";
+import { openTopRuns, runsBelow } from "../../domain/model/run-tree.ts";
+import { startValues } from "../../domain/model/run-values.ts";
+import type { Shape, ShapeVersionRef } from "../../domain/model/shape.ts";
+import {
+  approvalReason,
+  type ShapeActor,
+  seeProblem,
+  startProblem,
+} from "../../domain/model/shape-access.ts";
+import { findForActor } from "../../domain/model/shape-name.ts";
+import type { RunMade, StoredRun } from "../../domain/model/stored-run.ts";
+import type { CheckShapePort } from "../../ports/in/check-shape.port.ts";
+import type { DefineShapePort } from "../../ports/in/define-shape.port.ts";
+import type { StartRunPort } from "../../ports/in/start-run.port.ts";
+import type { AgentPowerReader } from "../../ports/out/agent-power.reader.ts";
+import type { NodeTaskGateway } from "../../ports/out/node-task.gateway.ts";
+import type {
+  OwnerTask,
+  OwnerTaskReader,
+} from "../../ports/out/owner-task.reader.ts";
+import type { RunRepository } from "../../ports/out/run.repository.ts";
+import type { ShapeRepository } from "../../ports/out/shape.repository.ts";
+import type { ShapeJsonGateway } from "../../ports/out/shape-json.gateway.ts";
+import { CheckShapeQuery } from "../../queries/check-shape/check-shape.query.ts";
+import { DefineShapeCommand } from "../define-shape/define-shape.command.ts";
+import type { StartRunCommand } from "./start-run.command.ts";
+
+/** The shape a run is to have, and what is wrong with it. */
+type Source = {
+  readonly made: RunMade;
+  readonly madeFrom?: ShapeVersionRef;
+  readonly problems: readonly GraphProblem[];
+  /** Absent when it is not found, or refused. */
+  readonly shape?: Shape;
+  /** Absent when there is no graph to check further. */
+  readonly graph?: Graph;
+  readonly holder?: Pick<Shape, "scope" | "origin">;
+};
+
+type Checked = {
+  readonly source: Source;
+  readonly graph?: Graph;
+  readonly values: StoredRun["state"]["parameters"];
+  readonly nested: readonly NestedShape[];
+  readonly agents: readonly string[];
+  readonly problems: readonly GraphProblem[];
+};
+
+const refused = (problems: readonly GraphProblem[]): StartAnswer => ({
+  kind: "refused",
+  problems,
+});
+
+const ADVICE =
+  "A run belongs to an agent in a task; create a task and start it from there.";
+
+function ownerProblem(
+  by: RunRequester,
+  owner: OwnerTask | null,
+): string | undefined {
+  if (!owner) return `There is no task \`${by.task}\`. ${ADVICE}`;
+  if (owner.agent !== by.agent) {
+    return `The task \`${by.task}\` is not yours. ${ADVICE}`;
+  }
+  return Task.isFinal(owner.state)
+    ? `The task \`${by.task}\` is ${owner.state} and starts nothing any more.`
+    : undefined;
+}
+
+export class StartRunUseCase implements StartRunPort {
+  constructor(
+    private readonly runs: Pick<
+      RunRepository,
+      "open" | "ofOwnerTask" | "attempts"
+    >,
+    private readonly shapes: Pick<ShapeRepository, "list" | "get" | "add">,
+    private readonly json: ShapeJsonGateway,
+    /** `define-shape` over a store that keeps nothing. */
+    private readonly draft: DefineShapePort,
+    private readonly check: CheckShapePort,
+    private readonly ownerTasks: OwnerTaskReader,
+    private readonly nodeTasks: Pick<NodeTaskGateway, "check">,
+    private readonly powers: AgentPowerReader,
+    private readonly unitOfWork: UnitOfWork,
+    private readonly ids: Pick<IdGenerator, "uuid">,
+    private readonly clock: Pick<Clock, "now">,
+    private readonly approvalLimitUsd: number = RUN_APPROVAL_LIMIT_USD,
+  ) {}
+
+  async execute(command: StartRunCommand): Promise<StartAnswer> {
+    const { by } = command;
+    const owner = this.ownerTasks.find(by.task);
+    const problem = ownerProblem(by, owner);
+    if (!owner || problem) {
+      return refused([{ at: "task", problem: problem ?? ADVICE }]);
+    }
+    const actor: ShapeActor = {
+      kind: "agent",
+      agent: by.agent,
+      topTask: owner.topTask,
+      project: by.project,
+    };
+    const checked = this.checked(command, actor, owner);
+    const gate = await this.gateProblems(checked, owner);
+    // What the gate was asked over may have changed while it answered.
+    return this.unitOfWork.run(() =>
+      this.store(command, actor, {
+        ...checked,
+        problems: [...checked.problems, ...gate],
+      }),
+    );
+  }
+
+  /** Everything but the gate and the caps. */
+  private checked(
+    command: StartRunCommand,
+    actor: ShapeActor,
+    owner: OwnerTask,
+  ): Checked {
+    return this.unitOfWork.run(() => {
+      const source = this.source(command, actor, owner);
+      const { graph: drawn, holder } = source;
+      if (!drawn || !holder) {
+        const { problems } = source;
+        return { source, values: {}, nested: [], agents: [], problems };
+      }
+      const visible = this.shapes.list().filter((s) => !seeProblem(s, actor));
+      const nested = nestedShapes(drawn, holder, visible, (id) =>
+        this.readable(id),
+      );
+      const { values, problems: wrong } = startValues(
+        drawn,
+        command.parameters,
+        knownShapes(nested),
+      );
+      const { graph, problems: choices } = chooseAgents(drawn, command.agents);
+      return {
+        source,
+        graph,
+        values,
+        nested,
+        agents: [...agentTargets(graph, values, nested).keys()],
+        problems: [...source.problems, ...wrong, ...choices],
+      };
+    });
+  }
+
+  private readable(id: string): Shape | null {
+    try {
+      return this.shapes.get(id);
+    } catch (e) {
+      if (e instanceof UnreadableShapeError) return null;
+      throw e;
+    }
+  }
+
+  private source(
+    { source }: StartRunCommand,
+    actor: ShapeActor,
+    owner: OwnerTask,
+  ): Source {
+    if (source.kind === "drawn") {
+      return this.drafted("drawn", source.content, actor, owner, false);
+    }
+    const made = source.kind === "shape" ? "used" : "adapted";
+    const visible = this.shapes.list().filter((s) => !seeProblem(s, actor));
+    const found = findForActor(source.ref, visible, actor);
+    const missing = (problem: string): Source => ({
+      made,
+      problems: [{ at: "shape", problem }],
+    });
+    if ("problem" in found) return missing(found.problem);
+    const shape = this.shapes.get(found.shape.id, source.version);
+    if (!shape) {
+      return missing(
+        `\`${source.ref}\` has no version ${source.version}; its latest is ${found.shape.version}.`,
+      );
+    }
+    const unstartable = startProblem(shape, actor);
+    if (unstartable) return missing(unstartable);
+    const ref = { id: shape.id, version: shape.version };
+    if (source.kind === "changed") {
+      const { name, title, description, whenToUse, notFor } = shape;
+      const content = {
+        ...source.graph,
+        name,
+        title,
+        description,
+        when_to_use: whenToUse,
+        not_for: notFor,
+      };
+      return {
+        ...this.drafted("adapted", content, actor, owner, shape.tainted),
+        madeFrom: ref,
+      };
+    }
+    // Agents may have gone since it was stored.
+    const { problems } = this.check.execute(
+      new CheckShapeQuery(actor, shape, owner.workspace, undefined, true),
+    );
+    return { made, problems, shape, graph: shape.graph, holder: shape };
+  }
+
+  private drafted(
+    made: RunMade,
+    content: unknown,
+    actor: ShapeActor,
+    owner: OwnerTask,
+    tainted: boolean,
+  ): Source {
+    const by = {
+      actor,
+      tainted: tainted || owner.tainted,
+      task: owner.id,
+      workspace: owner.workspace,
+    };
+    try {
+      const shape = this.draft.execute(new DefineShapeCommand(by, content));
+      return { made, problems: [], shape, graph: shape.graph, holder: shape };
+    } catch (e) {
+      if (!(e instanceof ShapeRefusedError)) throw e;
+      // The rest is still checked, as far as the graph can be read.
+      const read = this.json.read(content);
+      if (!("draft" in read) || actor.kind !== "agent") {
+        return { made, problems: e.problems };
+      }
+      const holder = {
+        scope: actor.project
+          ? (`project:${actor.project}` as const)
+          : ("global" as const),
+        origin: { kind: "agent" as const, id: actor.agent },
+      };
+      return { made, problems: e.problems, graph: read.draft.graph, holder };
+    }
+  }
+
+  /** One question for each agent; only a refusal for good is a problem. */
+  private async gateProblems(
+    { graph, values, nested }: Checked,
+    owner: OwnerTask,
+  ): Promise<readonly GraphProblem[]> {
+    if (!graph) return [];
+    const problems: GraphProblem[] = [];
+    for (const [to, places] of agentTargets(graph, values, nested)) {
+      const answer = await this.nodeTasks.check({
+        owner: owner.agent,
+        ownerTask: owner.id,
+        to,
+        input: `A step of a workflow, at ${places.join(", ")}.`,
+      });
+      if (answer.decision !== "never") continue;
+      for (const at of places) problems.push({ at, problem: answer.reason });
+    }
+    return problems;
+  }
+
+  /** The caps and the approval, then the writes. Runs in one transaction. */
+  private store(
+    command: StartRunCommand,
+    actor: ShapeActor,
+    { source, graph, values, nested, agents, problems: found }: Checked,
+  ): StartAnswer {
+    const owner = this.ownerTasks.find(command.by.task);
+    const gone = ownerProblem(command.by, owner);
+    if (!owner || gone) {
+      return refused([{ at: "task", problem: gone ?? ADVICE }]);
+    }
+    const problems = [...found];
+    const all = this.runs.ofOwnerTask(owner.id);
+    if (all.filter((run) => !run.parent).length >= GRAPH_CAPS.runsPerTask) {
+      problems.push({
+        at: "task",
+        problem: `The task has started ${GRAPH_CAPS.runsPerTask} runs, which is the most.`,
+      });
+    }
+    const asked = command.budgetUsd;
+    const valid = asked === undefined || (Number.isFinite(asked) && asked > 0);
+    if (!valid) {
+      problems.push({
+        at: "budget",
+        problem: "`budget_usd` must be a positive number.",
+      });
+    }
+    const own = smallestLimit(
+      valid ? asked : undefined,
+      graph?.limits?.budgetUsd,
+    );
+    const usd = smallestLimit(own, owner.leftUsd);
+    if (valid && graph && usd === undefined) {
+      problems.push({
+        at: "budget",
+        problem: "The run needs a limit in money; give it a budget.",
+      });
+    }
+    if (usd !== undefined && usd <= 0) {
+      problems.push({
+        at: "budget",
+        problem: "Nothing is left of the budget of the task.",
+      });
+    }
+    const { shape } = source;
+    if (problems.length > 0 || !graph || !shape || usd === undefined) {
+      return refused(problems);
+    }
+
+    if (!command.approved) {
+      const reasons = this.reasons(actor, owner, shape, nested, usd, all);
+      if (reasons.length > 0) {
+        const reason = reasons.join(" ");
+        return { kind: "approval", reason, usd, agents };
+      }
+    }
+
+    if (source.made !== "used") this.shapes.add(shape);
+    const at = new Date(this.clock.now()).toISOString();
+    const run: StoredRun = {
+      id: this.ids.uuid(),
+      ownerAgent: owner.agent,
+      ownerTask: owner.id,
+      shape: { id: shape.id, version: shape.version },
+      made: source.made,
+      ...(source.madeFrom && { madeFrom: source.madeFrom }),
+      status: "open",
+      ...(own !== undefined && { budgetUsd: own }),
+      counter: 0,
+      startedAt: at,
+      state: startRun(graph, values),
+    };
+    this.runs.open(run, {
+      runId: run.id,
+      revision: 0,
+      graph,
+      parameters: values,
+      shapes: nestedVersions(nested),
+      by: owner.agent,
+      why: "start",
+      at,
+    });
+    return { kind: "started", run };
+  }
+
+  private reasons(
+    actor: ShapeActor,
+    owner: OwnerTask,
+    shape: Shape,
+    nested: readonly NestedShape[],
+    usd: number,
+    all: ReturnType<RunRepository["ofOwnerTask"]>,
+  ): readonly string[] {
+    const open = openTopRuns(all).map((run) => ({
+      budgetUsd: run.budgetUsd,
+      spentUsd: [run, ...runsBelow(all, run.id)]
+        .flatMap(({ id }) => this.runs.attempts(id))
+        .reduce((sum, attempt) => sum + attempt.costUsd, 0),
+    }));
+    const total = togetherUsd(usd, open, owner.leftUsd);
+    const money =
+      total > this.approvalLimitUsd && !owner.humanBudget
+        ? `The run may spend $${usd.toFixed(2)}, and with the open runs of this task $${total.toFixed(2)}, above the approval limit of $${this.approvalLimitUsd.toFixed(2)}.`
+        : undefined;
+    const untrusted = approvalReason(shape, {
+      actor,
+      specialPowers: this.powers.hasSpecialPowers(owner.agent),
+      nested: everyNested(nested).map((n) => n.shape),
+    });
+    return [money, untrusted].filter((r): r is string => r !== undefined);
+  }
+}

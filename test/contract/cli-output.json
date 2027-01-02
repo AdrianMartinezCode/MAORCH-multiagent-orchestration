@@ -34,8 +34,8 @@
       "  memory --projects [--json]              every agent's notes by project, with the human's Claude",
       "                                          notes next to them (--json: GET /api/memory)",
       {
-        "<more>": 89,
-        "<digest>": "98e629f36bb66339"
+        "<more>": 91,
+        "<digest>": "e9698a5c0535ae26"
       }
     ]
   },

@@ -12,6 +12,7 @@ import { SHAPES_MIGRATION } from "./adapters/out/sqlite/migration.ts";
 import { RUNS_MIGRATION } from "./adapters/out/sqlite/run-migration.ts";
 import { SqliteRunRepository } from "./adapters/out/sqlite/sqlite-run.repository.ts";
 import { SqliteShapeRepository } from "./adapters/out/sqlite/sqlite-shape.repository.ts";
+import { runsHold } from "./domain/model/run-tree.ts";
 import type { RunRepository } from "./ports/out/run.repository.ts";
 import type { ShapeRepository } from "./ports/out/shape.repository.ts";
 
@@ -32,6 +33,9 @@ export const workflows = defineFeature({
     workflowRuns: new SqliteRunRepository(db),
   }),
   tools: WORKFLOWS_TOOLS,
+  // A task is not over while it has an open run.
+  holdsTask: ({ workflowRuns }, task) =>
+    runsHold(workflowRuns.ofOwnerTask(task.id)),
   // The workflows it may start, read from the folders when its spec is loaded (ADR 0108).
   context: (spec) => spec.workflowContext ?? "",
   cli: [...WORKFLOWS_CLI, SHAPES_CLI],

@@ -54,6 +54,7 @@ export class CheckShapeUseCase implements CheckShapePort {
     candidate,
     workspace,
     among,
+    alone,
   }: CheckShapeQuery): ShapeChecked {
     const stored = among ?? this.shapes.list();
     const parts = this.parts.usableBy(actor, workspace);
@@ -63,7 +64,7 @@ export class CheckShapeUseCase implements CheckShapePort {
     const problems = this.check(pass, candidate, candidate.graph, nested);
     // Among given shapes each is checked itself, so none is looked for here.
     const broken =
-      candidate.lifetime === "persistent" && !among
+      candidate.lifetime === "persistent" && !among && !alone
         ? this.broken(pass, { ...pass, pool: stored })
         : [];
     return {
