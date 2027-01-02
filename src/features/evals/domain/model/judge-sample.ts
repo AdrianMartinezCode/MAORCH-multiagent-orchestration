@@ -65,14 +65,21 @@ function judgeable(
   );
 }
 
-/** The task and rubric pairs to judge. Rated tasks all, unrated ones up to `perTarget` per target and week. */
+/**
+ * The task and rubric pairs to judge. Rated tasks all, unrated ones up to
+ * `perTarget` per target and week. `until` leaves out the tasks created at or
+ * after it.
+ */
 export function pickSample(
   tasks: SampleTask[],
-  opts: { since: string; perTarget?: number },
+  opts: { since: string; until?: string; perTarget?: number },
 ): { taskId: string; rubric: string }[] {
   const perTarget = opts.perTarget ?? PER_TARGET;
   const eligible = tasks.filter(
-    (t) => t.createdAt >= opts.since && judgeable(t),
+    (t) =>
+      t.createdAt >= opts.since &&
+      (opts.until === undefined || t.createdAt < opts.until) &&
+      judgeable(t),
   );
   const picked = eligible.filter((t) => t.rated);
   const buckets = new Map<string, SampleTask[]>();
@@ -107,13 +114,14 @@ export type ItemPick = { task: SampleCandidate; rubric: string; dim: string };
 /**
  * The pairs `pickSample` takes from the candidates created since `since`.
  * `profiles` holds the eval profile of each agent that has one, `labellers` the
- * agents that label judged items.
+ * agents that label judged items. With `until`, only those created before it.
  */
 export function periodPicks(
   candidates: readonly SampleCandidate[],
   since: string,
   profiles: ReadonlyMap<string, Profile>,
   labellers: ReadonlySet<string>,
+  until?: string,
 ): ItemPick[] {
   const byId = new Map(candidates.map((c) => [c.id, c]));
   const picks = pickSample(
@@ -127,7 +135,7 @@ export function periodPicks(
       profileRubrics: profiles.get(c.agent)?.rubrics ?? [],
       labeller: labellers.has(c.agent),
     })),
-    { since },
+    { since, ...(until !== undefined && { until }) },
   );
   return picks.flatMap(({ taskId, rubric }) => {
     const task = byId.get(taskId);

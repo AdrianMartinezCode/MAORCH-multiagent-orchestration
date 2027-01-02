@@ -1,0 +1,15 @@
+/** What a requester's judge tasks cost, and what its open ones may still cost. */
+export type JudgeSpend = {
+  /** Ended tasks: one that did not complete counts its whole budget. */
+  spentUsd: number;
+  /** The budgets of the tasks not ended yet. */
+  openUsd: number;
+};
+
+/** The judge tasks, read for the weekly judging (ADR 0227). */
+export interface JudgeTaskReader {
+  /** Over the tasks `requester` made at or after `since`. */
+  spend(requester: string, since: string): JudgeSpend;
+  /** The newest task of `agent` with this very input that has not ended. */
+  openTask(agent: string, input: string): string | null;
+}

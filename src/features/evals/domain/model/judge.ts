@@ -9,6 +9,11 @@ export const JUDGE_TARGET = "eval-judge";
 export const JUDGE_BUDGET_USD = 0.35;
 /** How long a judge task may run before the runner cancels it. */
 export const DEFAULT_JUDGE_TIMEOUT_MS = 5 * 60 * 1000;
+/**
+ * How the reason of an `unknown` starts when the judge task failed or was never
+ * made: the weekly judging tries those again (ADR 0227).
+ */
+export const JUDGE_TASK_FAILED = "judge task";
 
 export type JudgeGrade = Grade & {
   cached: boolean;

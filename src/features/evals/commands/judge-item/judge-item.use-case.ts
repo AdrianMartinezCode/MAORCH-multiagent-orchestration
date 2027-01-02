@@ -12,6 +12,7 @@ import {
   DEFAULT_JUDGE_TIMEOUT_MS,
   type EvalItem,
   JUDGE_TARGET,
+  JUDGE_TASK_FAILED,
   type JudgeGrade,
   judgeBudget,
   judgeInput,
@@ -93,14 +94,14 @@ export class JudgeItemUseCase implements JudgeItemPort {
       );
     } catch (err) {
       if (!(err instanceof DomainError)) throw err;
-      return unknown(`judge task: ${err.message}`);
+      return unknown(`${JUDGE_TASK_FAILED}: ${err.message}`);
     }
     const snap = await this.awaitEvalTask.execute(
       new AwaitEvalTaskCommand(made.id, requestedBy, DEFAULT_JUDGE_TIMEOUT_MS),
     );
     if (snap.state !== "completed") {
       return {
-        ...unknown(`judge task ${made.id} ${snap.state}`),
+        ...unknown(`${JUDGE_TASK_FAILED} ${made.id} ${snap.state}`),
         created: true,
         // A run that ends on its budget or an error records no cost, so it is
         // charged its whole budget: the caps must not be passed unseen.

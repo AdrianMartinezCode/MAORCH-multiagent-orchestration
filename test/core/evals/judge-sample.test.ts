@@ -111,6 +111,8 @@ describe("JudgeSampleUseCase", () => {
           dimension: "old",
           grader: "judge:clarity@old",
           verdict: "pass",
+          reason: null,
+          createdAt: "2026-12-01T00:00:00.000Z",
         },
       ],
     );

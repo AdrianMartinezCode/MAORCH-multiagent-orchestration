@@ -224,7 +224,7 @@ describe("a database of version 30", () => {
 
     db = openDatabase(path);
     expect(schema()).toEqual(fresh);
-    expect(db.pragma("user_version", { simple: true })).toBe(32);
+    expect(db.pragma("user_version", { simple: true })).toBe(34);
     expect(new SqliteShapeRepository(db).get("s1")).toEqual(persistent());
   });
 });
