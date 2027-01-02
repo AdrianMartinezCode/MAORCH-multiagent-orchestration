@@ -4,6 +4,7 @@ import type Database from "better-sqlite3";
 import { SkillConflictError } from "../../../domain/errors/skill-conflict.error.ts";
 import { SkillNameTakenError } from "../../../domain/errors/skill-name-taken.error.ts";
 import type { Skill } from "../../../domain/model/skill.ts";
+import type { PublishedSkillVersion } from "../../../domain/model/skill-catalogue.ts";
 import type { SkillScope } from "../../../domain/model/skill-scope.ts";
 import type {
   SkillFileSummary,
@@ -228,6 +229,22 @@ export class SqliteSkillRepository implements SkillRepository {
       description: row.description,
       drafts: row.drafts,
     }));
+  }
+
+  published(): PublishedSkillVersion[] {
+    return this.db
+      .prepare(
+        `SELECT s.id AS skillId, s.name, s.scope, s.status,
+           s.published_version AS publishedVersion, v.version, v.description,
+           v.content_hash AS contentHash
+         FROM skills s JOIN skill_versions v ON v.skill_id = s.id
+         WHERE EXISTS (
+           SELECT 1 FROM skill_decisions d
+           WHERE d.skill_id = v.skill_id AND d.version = v.version
+             AND d.kind = 'published')
+         ORDER BY s.name, s.scope, v.version`,
+      )
+      .all() as PublishedSkillVersion[];
   }
 
   revision(): number {
