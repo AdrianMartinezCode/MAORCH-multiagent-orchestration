@@ -296,6 +296,19 @@
               "strength": "firm"
             }
           ],
+          "shapes": [
+            {
+              "name": "change",
+              "path": "test/fixtures/plugins/audio/.agentbus/workflows/change",
+              "problems": [
+                {
+                  "at": "file",
+                  "problem": "It has no file to make a step of."
+                }
+              ],
+              "shape": null
+            }
+          ],
           "skills": ["shared:audio.eq"],
           "teams": ["audio.dev"],
           "trust": "current",
@@ -384,6 +397,19 @@
             {
               "rule": "no_verify_skip",
               "strength": "firm"
+            }
+          ],
+          "shapes": [
+            {
+              "name": "change",
+              "path": "test/fixtures/plugins/audio/.agentbus/workflows/change",
+              "problems": [
+                {
+                  "at": "file",
+                  "problem": "It has no file to make a step of."
+                }
+              ],
+              "shape": null
             }
           ],
           "skills": ["shared:audio.eq"],
@@ -523,8 +549,8 @@
           "what": "The agent's stance and voice. Every agent has one."
         },
         {
-          "<more>": 5,
-          "<digest>": "9c6592b4509271a7"
+          "<more>": 6,
+          "<digest>": "f33489d6820b097e"
         }
       ],
       "loadErrors": [
@@ -735,8 +761,8 @@
           "what": "The agent's stance and voice. Every agent has one."
         },
         {
-          "<more>": 5,
-          "<digest>": "9c6592b4509271a7"
+          "<more>": 6,
+          "<digest>": "f33489d6820b097e"
         }
       ],
       "loadErrors": [
