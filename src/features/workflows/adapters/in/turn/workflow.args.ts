@@ -78,38 +78,44 @@ export function readWorkflowCall({
     const names = VERBS.map((v) => v.name).join(", ");
     return { error: `\`action\` must be one of: ${names}.` };
   }
-  const takes = Object.keys(verb.fields)
+  const read = readFields(verb.name, verb.fields, args, verb.problems);
+  if ("error" in read) return read;
+  return { call: { action: verb.name, ...read.values } };
+}
+
+/** The fields of one call of `name`, or every problem of them. */
+export function readFields(
+  name: string,
+  fields: Verb["fields"],
+  args: Record<string, unknown>,
+  between?: Verb["problems"],
+): { values: Values } | { error: string } {
+  const takes = Object.keys(fields)
     .map((f) => `\`${f}\``)
     .join(", ");
   const problems: string[] = [];
   const values: Record<string, unknown> = {};
   // A `null` is how some models leave a field out.
   const given = Object.entries(args).filter(([, v]) => v !== null);
-  for (const [name, value] of given) {
-    const field = Object.hasOwn(verb.fields, name)
-      ? verb.fields[name]
-      : undefined;
+  for (const [key, value] of given) {
+    const field = Object.hasOwn(fields, key) ? fields[key] : undefined;
     if (!field) {
-      problems.push(`\`${name}\`: \`${verb.name}\` does not take it.`);
+      problems.push(`\`${key}\`: \`${name}\` does not take it.`);
       continue;
     }
     const { expected, read } = TYPES[field.type];
     const made = read(value);
-    if (made === undefined) problems.push(`\`${name}\` must be ${expected}.`);
-    else values[name] = made;
+    if (made === undefined) problems.push(`\`${key}\` must be ${expected}.`);
+    else values[key] = made;
   }
-  for (const [name, { required }] of Object.entries(verb.fields)) {
-    if (required && !given.some(([n]) => n === name)) {
-      problems.push(`\`${verb.name}\` needs \`${name}\`.`);
+  for (const [key, { required }] of Object.entries(fields)) {
+    if (required && !given.some(([n]) => n === key)) {
+      problems.push(`\`${name}\` needs \`${key}\`.`);
     }
   }
   if (problems.length === 0) {
-    problems.push(...(verb.problems?.(values as Values) ?? []));
+    problems.push(...(between?.(values as Values) ?? []));
   }
-  if (problems.length === 0) {
-    return { call: { action: verb.name, ...(values as Values) } };
-  }
-  return {
-    error: `${problems.join("\n")}\n\`${verb.name}\` takes: ${takes}.`,
-  };
+  if (problems.length === 0) return { values: values as Values };
+  return { error: `${problems.join("\n")}\n\`${name}\` takes: ${takes}.` };
 }

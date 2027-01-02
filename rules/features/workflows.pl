@@ -13,6 +13,8 @@ feature_rule(workflows, _, workflow(_, [Reach, _]), ask, 'workflow_wide_scope/2'
 feature_rule(workflows, _, workflow(_, [Reach, _]), ask, 'workflow_approval/2') :-
     atom_string(approval, Reach), !.
 feature_rule(workflows, _, workflow(_, _), allow, 'workflow/2') :- !.
+% finish_node(Outcome): offered only to the turn that has a step to end.
+feature_rule(workflows, _, finish_node(_), allow, 'finish_node/1') :- !.
 feature_rule(workflows, Agent, read_workflow(W), D, 'own_workflow/2') :- !,
     ( workflow_root(W, Root), own_workflow(Agent, Root) -> D = allow ; D = deny ).
 

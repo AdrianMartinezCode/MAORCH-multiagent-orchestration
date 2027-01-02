@@ -98,7 +98,7 @@ export class FinishNodeUseCase implements FinishNodePort {
     const { ownerReminded: _, ...ended } = stored;
     finished(draft, ended);
     this.steps.write(view, draft.plan(), announcements);
-    return { kind: "stored" };
+    return command.tellOwn ? { kind: "stored", own } : { kind: "stored" };
   }
 
   /** The one step that the call means, or why there is none. */

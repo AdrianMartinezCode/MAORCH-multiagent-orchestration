@@ -14,5 +14,7 @@ export class FinishNodeCommand {
       /** For a `for_each`, which is not built yet. */
       readonly item?: number;
     } = {},
+    /** Asks the answer to say whether the step was the owner's own. */
+    readonly tellOwn?: boolean,
   ) {}
 }
