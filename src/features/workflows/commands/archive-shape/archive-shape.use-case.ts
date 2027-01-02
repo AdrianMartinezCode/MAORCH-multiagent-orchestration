@@ -13,14 +13,8 @@ import {
   inUse,
   seeProblem,
 } from "../../domain/model/shape-access.ts";
-import {
-  findForActor,
-  takenProblem,
-} from "../../domain/model/shape-name.ts";
-import {
-  nestedRefs,
-  resolveNested,
-} from "../../domain/model/shape-nesting.ts";
+import { findForActor, takenProblem } from "../../domain/model/shape-name.ts";
+import { nestedRefs, resolveNested } from "../../domain/model/shape-nesting.ts";
 import type { ArchiveShapePort } from "../../ports/in/archive-shape.port.ts";
 import type { CheckShapePort } from "../../ports/in/check-shape.port.ts";
 import type { ShapeRepository } from "../../ports/out/shape.repository.ts";

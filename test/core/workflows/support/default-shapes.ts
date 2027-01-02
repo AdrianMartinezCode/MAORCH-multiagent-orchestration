@@ -3,6 +3,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { vi } from "vitest";
 import type { UnitOfWork } from "../../../../src/core/shared/unit-of-work.ts";
 import { FsDefaultShapeReader } from "../../../../src/features/workflows/adapters/out/fs/fs-default-shape.reader.ts";
 import { SwitchDefaultShapesCommand } from "../../../../src/features/workflows/commands/switch-default-shapes/switch-default-shapes.command.ts";
@@ -33,6 +34,18 @@ export function defaultsFolder() {
     remove: (name: string) => rmSync(join(folder, `${name}.json`)),
     dispose: () => rmSync(folder, { recursive: true, force: true }),
   };
+}
+
+/**
+ * Makes the wired reader read `folder`, until mocks are restored. A spy, since
+ * the test setup imports the wiring before any `vi.mock` of the reader applies.
+ */
+export function readDefaultsFrom(folder: string): void {
+  const real = FsDefaultShapeReader.prototype.all;
+  const there = new FsDefaultShapeReader(folder);
+  vi.spyOn(FsDefaultShapeReader.prototype, "all").mockImplementation(() =>
+    real.call(there),
+  );
 }
 
 export function defaultsWorld(

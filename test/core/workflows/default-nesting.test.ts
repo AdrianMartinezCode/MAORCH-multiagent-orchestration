@@ -24,11 +24,7 @@ describe("default shapes that nest defaults", () => {
   const chain = (top: Record<string, unknown> = {}) => {
     w.files.write("review-loop");
     w.files.write("outer-flow", outerOn("done"));
-    w.files.write(
-      "top-flow",
-      nesting("outer-flow", { name: "top-flow" }),
-      top,
-    );
+    w.files.write("top-flow", nesting("outer-flow", { name: "top-flow" }), top);
   };
 
   it("keeps on all that a system default nests, and says who needs it", () => {
@@ -118,9 +114,9 @@ describe("default shapes that nest defaults", () => {
     expect(resolveNested("review-loop", holder, [mine])).toHaveProperty(
       "problem",
     );
-    expect(
-      resolveNested("review-loop", holder, [mine, shipped]),
-    ).toMatchObject({ shape: { id: "m" } });
+    expect(resolveNested("review-loop", holder, [mine, shipped])).toMatchObject(
+      { shape: { id: "m" } },
+    );
   });
 
   it("resolves the nested name of another shape from its scope", () => {
@@ -144,9 +140,7 @@ describe("default shapes that nest defaults", () => {
 
   it("does not let a shape of the human satisfy what a default nests", () => {
     for (const shape of [content(), nesting("review-loop")]) {
-      w.define.execute(
-        new DefineShapeCommand(by(human), shape, "persistent"),
-      );
+      w.define.execute(new DefineShapeCommand(by(human), shape, "persistent"));
     }
     const outer = w.shapes.list().find((s) => s.name === "outer-flow");
     const held = w.shapes.get(outer?.id as string);
