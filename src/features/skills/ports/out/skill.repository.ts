@@ -1,4 +1,5 @@
 import type { Skill } from "../../domain/model/skill.ts";
+import type { PublishedSkillVersion } from "../../domain/model/skill-catalogue.ts";
 import type {
   SkillFilter,
   SkillSummary,
@@ -41,6 +42,11 @@ export interface SkillRepository {
   decisions(id: string): readonly SkillDecision[];
   /** By name and scope, without texts. */
   list(filter?: SkillFilter): readonly SkillSummary[];
+  /**
+   * Every version that was ever published, once each, without texts, by name,
+   * scope and version. Archived skills included.
+   */
+  published(): readonly PublishedSkillVersion[];
   /** 0 for an empty store. */
   revision(): number;
 }

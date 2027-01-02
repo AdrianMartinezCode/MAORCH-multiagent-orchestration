@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { SkillConflictError } from "../../../src/features/skills/domain/errors/skill-conflict.error.ts";
 import { SkillNameTakenError } from "../../../src/features/skills/domain/errors/skill-name-taken.error.ts";
 import type { Skill } from "../../../src/features/skills/domain/model/skill.ts";
+import type { PublishedSkillVersion } from "../../../src/features/skills/domain/model/skill-catalogue.ts";
 import type {
   SkillFilter,
   SkillSummary,
@@ -125,6 +126,28 @@ export class InMemorySkillRepository implements SkillRepository {
         };
       })
       .filter((s) => !drafts || s.drafts > 0);
+  }
+
+  published(): PublishedSkillVersion[] {
+    return this.heads().flatMap((skill) => {
+      const { versions, decisions } = this.rows.get(skill.id) as Row;
+      const ever = new Set(
+        decisions.filter((d) => d.kind === "published").map((d) => d.version),
+      );
+      return versions
+        .filter((v) => ever.has(v.version))
+        .sort((a, b) => a.version - b.version)
+        .map(({ version, description, contentHash }) => ({
+          skillId: skill.id,
+          name: skill.name,
+          scope: skill.scope,
+          status: skill.status,
+          publishedVersion: skill.publishedVersion,
+          version,
+          description,
+          contentHash,
+        }));
+    });
   }
 
   revision(): number {

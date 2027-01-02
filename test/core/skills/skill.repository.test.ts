@@ -453,6 +453,71 @@ describe.each(stores)("%s", (_, open) => {
     });
   });
 
+  describe("published", () => {
+    const numbers = () =>
+      repo.published().map((v) => `${v.name} ${v.scope} ${v.version}`);
+
+    it("is empty for an empty store", () => {
+      expect(repo.published()).toEqual([]);
+    });
+
+    it("gives every published version, without file texts", () => {
+      const first = add(created({}, true, { description: "One." }));
+      addNext(first.skill, true, { description: "Two." });
+      const entry = {
+        skillId: "s1",
+        name: "review",
+        scope: "global",
+        status: "active",
+        publishedVersion: 2,
+      };
+      expect(repo.published()).toEqual([
+        { ...entry, version: 1, description: "One.", contentHash: "hash-1" },
+        { ...entry, version: 2, description: "Two.", contentHash: "hash-2" },
+      ]);
+    });
+
+    it("gives a version once after a rollback publishes it again", () => {
+      const first = add();
+      const second = addNext(first.skill);
+      verdict(second.skill, 1, "published");
+      expect(numbers()).toStrictEqual(["review global 1", "review global 2"]);
+      expect(repo.published().map((v) => v.publishedVersion)).toStrictEqual([
+        1, 1,
+      ]);
+    });
+
+    it("leaves out drafts and rejected versions", () => {
+      const first = add();
+      const rejected = addNext(first.skill, false);
+      const after = verdict(rejected.skill, 2, "rejected");
+      addNext(after.skill, false);
+      add(created({ id: "s2", name: "unpublished" }, false));
+      expect(numbers()).toStrictEqual(["review global 1"]);
+    });
+
+    it("keeps the versions of an archived skill, as archived", () => {
+      const { skill } = add();
+      repo.save(skill, Skill.archive(skill, []));
+      expect(repo.published().map((v) => v.status)).toStrictEqual(["archived"]);
+    });
+
+    it("orders by name, then scope, then version", () => {
+      const project = add(created({ id: "d", name: "b", scope: "project:p1" }));
+      const global = add(created({ id: "c", name: "b" }));
+      add(created({ id: "z", name: "a", scope: "plugin:x" }));
+      addNext(project.skill);
+      addNext(global.skill);
+      expect(numbers()).toStrictEqual([
+        "a plugin:x 1",
+        "b global 1",
+        "b global 2",
+        "b project:p1 1",
+        "b project:p1 2",
+      ]);
+    });
+  });
+
   describe("list", () => {
     it("is empty for an empty store", () => {
       expect(repo.list()).toStrictEqual([]);
