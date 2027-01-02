@@ -16,13 +16,31 @@
       }
     ],
     "documents": [
-      { "name": "check-server", "text": { "$file": "server-health/server.md" } },
-      { "name": "check-stuck-tasks", "text": { "$file": "server-health/stuck-tasks.md" } },
-      { "name": "check-pending-human", "text": { "$file": "server-health/pending-human.md" } },
-      { "name": "check-restarts-and-rules", "text": { "$file": "server-health/restarts-and-rules.md" } },
-      { "name": "check-worktrees", "text": { "$file": "server-health/worktrees.md" } },
+      {
+        "name": "check-server",
+        "text": { "$file": "server-health/server.md" }
+      },
+      {
+        "name": "check-stuck-tasks",
+        "text": { "$file": "server-health/stuck-tasks.md" }
+      },
+      {
+        "name": "check-pending-human",
+        "text": { "$file": "server-health/pending-human.md" }
+      },
+      {
+        "name": "check-restarts-and-rules",
+        "text": { "$file": "server-health/restarts-and-rules.md" }
+      },
+      {
+        "name": "check-worktrees",
+        "text": { "$file": "server-health/worktrees.md" }
+      },
       { "name": "report", "text": { "$file": "server-health/report.md" } },
-      { "name": "confirm-before-acting", "text": { "$file": "server-health/confirm-before-acting.md" } },
+      {
+        "name": "confirm-before-acting",
+        "text": { "$file": "server-health/confirm-before-acting.md" }
+      },
       { "name": "hand-off", "text": { "$file": "server-health/hand-off.md" } }
     ],
     "nodes": [
@@ -106,14 +124,22 @@
         "from": "check",
         "to": "act",
         "on": "act",
-        "when": { "op": "eq", "ref": { "node": "check", "output": "autonomous" }, "value": true }
+        "when": {
+          "op": "eq",
+          "ref": { "node": "check", "output": "autonomous" },
+          "value": true
+        }
       },
       { "from": "check", "to": "confirm", "on": "act", "else": true },
       {
         "from": "check",
         "to": "act",
         "on": "hand_off",
-        "when": { "op": "eq", "ref": { "node": "check", "output": "autonomous" }, "value": true }
+        "when": {
+          "op": "eq",
+          "ref": { "node": "check", "output": "autonomous" },
+          "value": true
+        }
       },
       { "from": "check", "to": "confirm", "on": "hand_off", "else": true },
       { "from": "confirm", "to": "act", "on": "confirm" },

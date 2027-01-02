@@ -55,5 +55,42 @@ The limits on subtasks and money become limits of the run. A hunt that is contin
 
 ## Where each file went
 
+A file "kept word for word" is the body of the old file without its front matter. Paths in the second column are inside `defaults/`.
+
 | File | Place |
 |---|---|
+| `workflows/dev-change/WORKFLOW.md` | `dev-change`: title, `when_to_use`, the graph. The retry line is `retry` on its agent nodes; risky changes are the parameter `reviews` |
+| `workflows/dev-change/spec.md` | nodes `spec` and `approve`; at most 3 changes, then the end `not_approved`. The `scout` in front is in the description |
+| `workflows/dev-change/build.md` | node `build` |
+| `workflows/dev-change/review.md` | node `review` |
+| `workflows/dev-change/fix.md` | node `fix` and the one loop edge from `review` |
+| `workflows/dev-change/finish.md` | the outputs of the ends `reviewed` and `findings_left`; "do not merge or push" is in each writing node. Cost is the server's report of a run |
+| `workflows/dev-change/protocols/retry.md` | `retry: 1`; a second failure goes to the owner |
+| `workflows/dev-change/templates/task-input.md` | the parameters and the inputs of the nodes; the server writes the brief |
+| `workflows/verify-change/WORKFLOW.md` | `verify-change`: `when_to_use`, `not_for`, `budget_usd` 8, `max_runs` 3 on `make`, the human node `decide` |
+| `workflows/verify-change/criteria.md` | the parameter `criteria` and the document `standing-criteria` |
+| `workflows/verify-change/make.md` | node `make` |
+| `workflows/verify-change/run-checks.md` | node `run_checks` |
+| `workflows/verify-change/review.md` | node `review` |
+| `workflows/verify-change/finish.md` | the outputs of the ends `passed`, `accepted` and `stopped`. Rounds and cost are the server's report of a run |
+| `workflows/adaptive-change/WORKFLOW.md` | not a shape: choosing steps is drawing a graph (the skills of W5). Its steps are the seven `step-…` shapes |
+| `workflows/adaptive-change/plan.md` | not a shape: drawing and approving a graph (W5) |
+| `workflows/adaptive-change/scout.md` | `step-scout` |
+| `workflows/adaptive-change/research.md` | `step-research` |
+| `workflows/adaptive-change/spec.md` | `step-spec`; its approval is the human node that a graph puts after it |
+| `workflows/adaptive-change/build.md` | `step-build` |
+| `workflows/adaptive-change/debug.md` | `step-debug` |
+| `workflows/adaptive-change/review.md` | `step-review`; the fix and the second review are the edges of `quick-change` |
+| `workflows/adaptive-change/ui-check.md` | `step-ui-check` |
+| `workflows/adaptive-change/protocols/replan.md` | not a shape: when to revise a run (the skills of W5) |
+| `workflows/adaptive-change/protocols/retry.md` | `retry: 1` on the step shapes |
+| `workflows/adaptive-change/templates/task-input.md` | the parameters of the step shapes (`earlier`, `acceptance`); the server writes the brief |
+| `agents/ops/workflows/server-health/WORKFLOW.md` | `server-health`: `when_to_use` and node `check` with its table of symptoms |
+| `agents/ops/workflows/server-health/checks/server.md` | `server-health/server.md`, kept word for word |
+| `agents/ops/workflows/server-health/checks/stuck-tasks.md` | `server-health/stuck-tasks.md`, without the name of the old file |
+| `agents/ops/workflows/server-health/checks/pending-human.md` | `server-health/pending-human.md`, without the name of the old file |
+| `agents/ops/workflows/server-health/checks/restarts-and-rules.md` | `server-health/restarts-and-rules.md`, without the name of the old file |
+| `agents/ops/workflows/server-health/checks/worktrees.md` | `server-health/worktrees.md`, kept word for word |
+| `agents/ops/workflows/server-health/protocols/report.md` | `server-health/report.md`, kept word for word |
+| `agents/ops/workflows/server-health/protocols/confirm-before-acting.md` | `server-health/confirm-before-acting.md` and the node `confirm`, which takes the place of asking by hand |
+| `agents/ops/workflows/server-health/protocols/hand-off.md` | `server-health/hand-off.md`, kept word for word |

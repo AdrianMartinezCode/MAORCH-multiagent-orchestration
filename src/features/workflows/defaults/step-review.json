@@ -7,9 +7,25 @@
     "not_for": "Running the repo's checks against criteria in a loop (use verify-change). Looking at a page in a browser (use step-ui-check).",
     "start": "review",
     "parameters": [
-      { "name": "request", "type": "text", "description": "The spec or the request the branch answers.", "required": true },
-      { "name": "branch", "type": "text", "description": "The branch to review.", "required": true },
-      { "name": "base", "type": "text", "description": "The branch it will be merged into.", "required": false, "default": "main" },
+      {
+        "name": "request",
+        "type": "text",
+        "description": "The spec or the request the branch answers.",
+        "required": true
+      },
+      {
+        "name": "branch",
+        "type": "text",
+        "description": "The branch to review.",
+        "required": true
+      },
+      {
+        "name": "base",
+        "type": "text",
+        "description": "The branch it will be merged into.",
+        "required": false,
+        "default": "main"
+      },
       {
         "name": "reviews",
         "type": "list",
@@ -26,14 +42,28 @@
         "instructions": { "$file": "step-review/review.md" },
         "outcomes": ["pass", "findings"],
         "outputs": [{ "name": "findings", "type": "list" }],
-        "for_each": { "over": { "parameter": "reviews" }, "max": 2, "at_once": 2 },
+        "for_each": {
+          "over": { "parameter": "reviews" },
+          "max": 2,
+          "at_once": 2
+        },
         "retry": 1,
         "tags": ["checks"]
       },
-      { "id": "passed", "kind": "end", "name": "passed", "result": "success",
-        "outputs": [{ "name": "review", "node": "review", "output": "results" }] },
-      { "id": "findings", "kind": "end", "name": "findings", "result": "stopped",
-        "outputs": [{ "name": "review", "node": "review", "output": "results" }] }
+      {
+        "id": "passed",
+        "kind": "end",
+        "name": "passed",
+        "result": "success",
+        "outputs": [{ "name": "review", "node": "review", "output": "results" }]
+      },
+      {
+        "id": "findings",
+        "kind": "end",
+        "name": "findings",
+        "result": "stopped",
+        "outputs": [{ "name": "review", "node": "review", "output": "results" }]
+      }
     ],
     "edges": [
       { "from": "review", "to": "passed", "on": "pass" },

@@ -7,9 +7,24 @@
     "not_for": "A change that no page shows. Reading the code of a branch (use step-review).",
     "start": "ui_check",
     "parameters": [
-      { "name": "branch", "type": "text", "description": "The branch to look at.", "required": true },
-      { "name": "shows", "type": "text", "description": "What the change should show.", "required": true },
-      { "name": "screens", "type": "text", "description": "The screens to check.", "required": true }
+      {
+        "name": "branch",
+        "type": "text",
+        "description": "The branch to look at.",
+        "required": true
+      },
+      {
+        "name": "shows",
+        "type": "text",
+        "description": "What the change should show.",
+        "required": true
+      },
+      {
+        "name": "screens",
+        "type": "text",
+        "description": "The screens to check.",
+        "required": true
+      }
     ],
     "nodes": [
       {
@@ -23,8 +38,15 @@
         "tags": ["checks"]
       },
       { "id": "passed", "kind": "end", "name": "passed", "result": "success" },
-      { "id": "findings", "kind": "end", "name": "findings", "result": "stopped",
-        "outputs": [{ "name": "findings", "node": "ui_check", "output": "findings" }] }
+      {
+        "id": "findings",
+        "kind": "end",
+        "name": "findings",
+        "result": "stopped",
+        "outputs": [
+          { "name": "findings", "node": "ui_check", "output": "findings" }
+        ]
+      }
     ],
     "edges": [
       { "from": "ui_check", "to": "passed", "on": "pass" },

@@ -7,7 +7,12 @@
     "not_for": "A small clear fix (use step-build). The whole way from request to branch (use dev-change).",
     "start": "spec",
     "parameters": [
-      { "name": "request", "type": "text", "description": "The change to make, in full.", "required": true },
+      {
+        "name": "request",
+        "type": "text",
+        "description": "The change to make, in full.",
+        "required": true
+      },
       {
         "name": "findings",
         "type": "text",
@@ -29,11 +34,16 @@
         ],
         "retry": 1
       },
-      { "id": "done", "kind": "end", "name": "done", "result": "success",
+      {
+        "id": "done",
+        "kind": "end",
+        "name": "done",
+        "result": "success",
         "outputs": [
           { "name": "spec", "node": "spec", "output": "spec" },
           { "name": "summary", "node": "spec", "output": "summary" }
-        ] }
+        ]
+      }
     ],
     "edges": [{ "from": "spec", "to": "done", "on": "written" }]
   }

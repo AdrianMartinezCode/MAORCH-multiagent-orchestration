@@ -84,7 +84,11 @@
         ],
         "outcomes": ["pass", "findings"],
         "outputs": [{ "name": "findings", "type": "list" }],
-        "for_each": { "over": { "parameter": "reviews" }, "max": 2, "at_once": 2 },
+        "for_each": {
+          "over": { "parameter": "reviews" },
+          "max": 2,
+          "at_once": 2
+        },
         "retry": 1,
         "tags": ["checks"]
       },
@@ -114,7 +118,12 @@
         "result": "success",
         "outputs": [
           { "name": "branch", "node": "build", "output": "branch" },
-          { "name": "fixed_branch", "node": "fix", "output": "branch", "optional": true },
+          {
+            "name": "fixed_branch",
+            "node": "fix",
+            "output": "branch",
+            "optional": true
+          },
           { "name": "spec", "node": "spec", "output": "summary" },
           { "name": "done", "node": "build", "output": "done" },
           { "name": "evidence", "node": "build", "output": "evidence" },
@@ -128,7 +137,12 @@
         "result": "stopped",
         "outputs": [
           { "name": "branch", "node": "build", "output": "branch" },
-          { "name": "fixed_branch", "node": "fix", "output": "branch", "optional": true },
+          {
+            "name": "fixed_branch",
+            "node": "fix",
+            "output": "branch",
+            "optional": true
+          },
           { "name": "spec", "node": "spec", "output": "summary" },
           { "name": "done", "node": "build", "output": "done" },
           { "name": "evidence", "node": "build", "output": "evidence" },

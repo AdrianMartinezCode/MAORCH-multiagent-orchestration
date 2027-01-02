@@ -7,8 +7,18 @@
     "not_for": "A question about this repo's code (use step-scout).",
     "start": "research",
     "parameters": [
-      { "name": "question", "type": "text", "description": "The one question.", "required": true },
-      { "name": "why", "type": "text", "description": "Why it matters for the change.", "required": true }
+      {
+        "name": "question",
+        "type": "text",
+        "description": "The one question.",
+        "required": true
+      },
+      {
+        "name": "why",
+        "type": "text",
+        "description": "Why it matters for the change.",
+        "required": true
+      }
     ],
     "nodes": [
       {
@@ -20,8 +30,15 @@
         "outputs": [{ "name": "report", "type": "text" }],
         "retry": 1
       },
-      { "id": "done", "kind": "end", "name": "done", "result": "success",
-        "outputs": [{ "name": "report", "node": "research", "output": "report" }] }
+      {
+        "id": "done",
+        "kind": "end",
+        "name": "done",
+        "result": "success",
+        "outputs": [
+          { "name": "report", "node": "research", "output": "report" }
+        ]
+      }
     ],
     "edges": [{ "from": "research", "to": "done", "on": "answered" }]
   }

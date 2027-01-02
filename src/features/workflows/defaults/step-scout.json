@@ -24,8 +24,13 @@
         "outputs": [{ "name": "map", "type": "text" }],
         "retry": 1
       },
-      { "id": "done", "kind": "end", "name": "done", "result": "success",
-        "outputs": [{ "name": "map", "node": "scout", "output": "map" }] }
+      {
+        "id": "done",
+        "kind": "end",
+        "name": "done",
+        "result": "success",
+        "outputs": [{ "name": "map", "node": "scout", "output": "map" }]
+      }
     ],
     "edges": [{ "from": "scout", "to": "done", "on": "mapped" }]
   }

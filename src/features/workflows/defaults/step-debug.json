@@ -7,9 +7,26 @@
     "not_for": "A new feature, or a fix whose cause is already known (use step-build).",
     "start": "debug",
     "parameters": [
-      { "name": "symptom", "type": "text", "description": "The error, the failing test or the steps that show the bug.", "required": true },
-      { "name": "earlier", "type": "text", "description": "Earlier results it needs: a branch, a map, findings or answers.", "required": false, "default": "none" },
-      { "name": "acceptance", "type": "text", "description": "What must hold for the step to be done.", "required": false, "default": "" }
+      {
+        "name": "symptom",
+        "type": "text",
+        "description": "The error, the failing test or the steps that show the bug.",
+        "required": true
+      },
+      {
+        "name": "earlier",
+        "type": "text",
+        "description": "Earlier results it needs: a branch, a map, findings or answers.",
+        "required": false,
+        "default": "none"
+      },
+      {
+        "name": "acceptance",
+        "type": "text",
+        "description": "What must hold for the step to be done.",
+        "required": false,
+        "default": ""
+      }
     ],
     "nodes": [
       {
@@ -27,12 +44,17 @@
         "retry": 1,
         "tags": ["writes"]
       },
-      { "id": "done", "kind": "end", "name": "done", "result": "success",
+      {
+        "id": "done",
+        "kind": "end",
+        "name": "done",
+        "result": "success",
         "outputs": [
           { "name": "cause", "node": "debug", "output": "cause" },
           { "name": "branch", "node": "debug", "output": "branch" },
           { "name": "test", "node": "debug", "output": "test" }
-        ] }
+        ]
+      }
     ],
     "edges": [{ "from": "debug", "to": "done", "on": "fixed" }]
   }
