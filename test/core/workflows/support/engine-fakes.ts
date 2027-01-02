@@ -11,6 +11,7 @@ import { DefineShapeCommand } from "../../../../src/features/workflows/commands/
 import { DefineShapeUseCase } from "../../../../src/features/workflows/commands/define-shape/define-shape.use-case.ts";
 import { ExpireShapesUseCase } from "../../../../src/features/workflows/commands/expire-shapes/expire-shapes.use-case.ts";
 import { FinishNodeUseCase } from "../../../../src/features/workflows/commands/finish-node/finish-node.use-case.ts";
+import { ReviseRunUseCase } from "../../../../src/features/workflows/commands/revise-run/revise-run.use-case.ts";
 import { StartRunUseCase } from "../../../../src/features/workflows/commands/start-run/start-run.use-case.ts";
 import type { AgentPowerReader } from "../../../../src/features/workflows/ports/out/agent-power.reader.ts";
 import type {
@@ -276,6 +277,19 @@ export function runWorld() {
     decide: new DecideNodeUseCase(steps, runs),
     advance,
     expire,
+    revise: new ReviseRunUseCase(
+      steps,
+      runs,
+      shapes,
+      parts,
+      json,
+      draft,
+      ownerTasks,
+      nodeTasks,
+      powers,
+      clock,
+      10,
+    ),
     advanceOpen: new AdvanceOpenRunsUseCase(
       runs,
       advance,

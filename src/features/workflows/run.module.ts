@@ -42,7 +42,9 @@ import { DecideNodeUseCase } from "./commands/decide-node/decide-node.use-case.t
 import { DefineShapeUseCase } from "./commands/define-shape/define-shape.use-case.ts";
 import { ExpireShapesUseCase } from "./commands/expire-shapes/expire-shapes.use-case.ts";
 import { FinishNodeUseCase } from "./commands/finish-node/finish-node.use-case.ts";
+import { ReviseRunUseCase } from "./commands/revise-run/revise-run.use-case.ts";
 import { StartRunUseCase } from "./commands/start-run/start-run.use-case.ts";
+import { RUN_APPROVAL_LIMIT_USD } from "./domain/model/run-money.ts";
 import type { AdvanceOpenRunsPort } from "./ports/in/advance-open-runs.port.ts";
 import type { AdvanceRunPort } from "./ports/in/advance-run.port.ts";
 import type { CancelRunPort } from "./ports/in/cancel-run.port.ts";
@@ -50,6 +52,7 @@ import type { DecideNodePort } from "./ports/in/decide-node.port.ts";
 import type { FinishNodePort } from "./ports/in/finish-node.port.ts";
 import type { GetRunPort } from "./ports/in/get-run.port.ts";
 import type { ListRunsPort } from "./ports/in/list-runs.port.ts";
+import type { ReviseRunPort } from "./ports/in/revise-run.port.ts";
 import type { StartRunPort } from "./ports/in/start-run.port.ts";
 import type { RunRepository } from "./ports/out/run.repository.ts";
 import type { ShapeRepository } from "./ports/out/shape.repository.ts";
@@ -66,6 +69,7 @@ export type RunUseCases = {
   advanceOpen: AdvanceOpenRunsPort;
   list: ListRunsPort;
   get: GetRunPort;
+  revise: ReviseRunPort;
 };
 
 declare module "../types.ts" {
@@ -111,10 +115,18 @@ export type RunModuleDeps = {
 export function runModule(deps: RunModuleDeps): RunUseCases {
   const { runs, shapes, unitOfWork, ids, clock } = deps;
   const json = new ZodShapeJsonGateway();
-  const check = new CheckShapeUseCase(
-    shapes,
-    new CoreShapePartsReader(deps.listAgents, deps.listTeams),
+  const parts = new CoreShapePartsReader(deps.listAgents, deps.listTeams);
+  const check = new CheckShapeUseCase(shapes, parts);
+  /** `define-shape` over a store that keeps nothing. */
+  const draft = new DefineShapeUseCase(
+    new DraftShapeRepository(shapes),
+    json,
+    check,
+    unitOfWork,
+    ids,
+    clock,
   );
+  const powers = new CoreAgentPowerReader(deps.findAgent);
   const ownerTasks = new CoreOwnerTaskReader(
     deps.findTaskChain,
     deps.getThreadContext,
@@ -164,6 +176,19 @@ export function runModule(deps: RunModuleDeps): RunUseCases {
   return {
     list: new ListRunsUseCase(runs, ownerTasks, context),
     get: new GetRunUseCase(runs, ownerTasks, context),
+    revise: new ReviseRunUseCase(
+      steps,
+      runs,
+      shapes,
+      parts,
+      json,
+      draft,
+      ownerTasks,
+      nodeTasks,
+      powers,
+      clock,
+      deps.approvalLimitUsd ?? RUN_APPROVAL_LIMIT_USD,
+    ),
     finishNode: new FinishNodeUseCase(steps, runs, nodeTasks),
     decideNode: new DecideNodeUseCase(steps, runs),
     advance,
@@ -177,18 +202,11 @@ export function runModule(deps: RunModuleDeps): RunUseCases {
       runs,
       shapes,
       json,
-      new DefineShapeUseCase(
-        new DraftShapeRepository(shapes),
-        json,
-        check,
-        unitOfWork,
-        ids,
-        clock,
-      ),
+      draft,
       check,
       ownerTasks,
       nodeTasks,
-      new CoreAgentPowerReader(deps.findAgent),
+      powers,
       unitOfWork,
       ids,
       clock,
