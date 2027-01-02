@@ -10,6 +10,7 @@ import {
   neededBy,
   nestedDefaults,
   sameContent,
+  systemDefault,
 } from "../../domain/model/default-content.ts";
 import type {
   DefaultChange,
@@ -147,13 +148,8 @@ export class SyncDefaultShapesUseCase implements SyncDefaultShapesPort {
       .filter((s) => s.status === "active")
       .map((s) => s.name);
     const names = [...new Set([...byName.keys(), ...gone])].sort();
-    const isSystem = (name: string) => {
-      const file = byName.get(name);
-      if (file && "draft" in file) return file.system;
-      // One whose file is gone is archived, and needs nothing.
-      if (!file && !this.claimed(files, name)) return false;
-      return held.get(name)?.system === true;
-    };
+    const isSystem = (name: string) =>
+      systemDefault(name, files, held.get(name)?.system === true);
     // The file's graph, or the stored one, which stays in use without it.
     const nests = (name: string) => {
       const file = byName.get(name);

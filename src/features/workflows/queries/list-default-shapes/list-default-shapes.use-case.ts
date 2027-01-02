@@ -4,6 +4,7 @@ import { UnreadableShapeError } from "../../domain/errors/unreadable-shape.error
 import {
   neededBy,
   nestedDefaults,
+  systemDefault,
 } from "../../domain/model/default-content.ts";
 import type {
   DefaultShapeFile,
@@ -22,7 +23,8 @@ export class ListDefaultShapesUseCase implements ListDefaultShapesPort {
   ) {}
 
   execute(_query: ListDefaultShapesQuery): readonly DefaultState[] {
-    const files = new Map(this.defaults.all().map((f) => [f.name, f]));
+    const read = this.defaults.all();
+    const files = new Map(read.map((f) => [f.name, f]));
     // An active one stands for its name, should there be two.
     const held = new Map(
       this.shapes
@@ -37,12 +39,8 @@ export class ListDefaultShapesUseCase implements ListDefaultShapesPort {
     const names = [...new Set([...files.keys(), ...held.keys()])].sort();
     const nests = (name: string) =>
       this.nestedBy(files.get(name), held.get(name));
-    const isSystem = (name: string) => {
-      const file = files.get(name);
-      return file && "draft" in file
-        ? file.system
-        : held.get(name)?.system === true;
-    };
+    const isSystem = (name: string) =>
+      systemDefault(name, read, held.get(name)?.system === true);
     const needed = neededBy(names.filter(isSystem), nests);
     const { all, named } = this.shapes.switches();
     const active = (name: string) => held.get(name)?.status === "active";

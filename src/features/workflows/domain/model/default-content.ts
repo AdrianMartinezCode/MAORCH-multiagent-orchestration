@@ -1,6 +1,7 @@
 // Whether a default file says something else than the stored version, and which
 // defaults a default cannot do without.
 
+import type { DefaultShapeFile } from "./default-shape.ts";
 import type { Graph } from "./graph.ts";
 import { nestedRefs } from "./shape-nesting.ts";
 import type { ShapeDraft } from "./shape-request.ts";
@@ -33,6 +34,23 @@ export function sameContent(held: ShapeDraft, draft: ShapeDraft): boolean {
 /** The defaults that `graph` nests; a default nests no other shape. */
 export function nestedDefaults(graph: Graph): readonly string[] {
   return nestedRefs(graph).map((ref) => ref.replace(/^global:/, ""));
+}
+
+/**
+ * Whether the server starts the default `name`: as its file says or, when that
+ * file is broken, as the store held it. One whose file is gone is started by
+ * nobody, so it keeps nothing on.
+ */
+export function systemDefault(
+  name: string,
+  files: readonly DefaultShapeFile[],
+  held: boolean,
+): boolean {
+  const file = files.find((f) => f.name === name);
+  if (file && "draft" in file) return file.system;
+  const there =
+    file || files.some((f) => "problems" in f && f.declared === name);
+  return !!there && held;
 }
 
 /**

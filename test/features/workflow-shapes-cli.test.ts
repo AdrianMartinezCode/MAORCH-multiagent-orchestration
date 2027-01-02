@@ -297,6 +297,15 @@ describe("cli shapes", () => {
       review-loop  active    v1  needed by \`outer-flow\`; switched off
       wrapper      archived  v1  switched off"
     `);
+    await ok("defaults", "on");
+    expect(
+      steady((await ok("defaults", "off", "other-loop")).text),
+    ).toMatchInlineSnapshot(`
+      "switched \`other-loop\` off
+        other-loop: archived
+        wrapper: archived, because it nests \`other-loop\`, which is not active
+      \`my-flow\` (global) no longer passes its checks, and its start is refused until it is changed: node n: No shape is named \`other-loop\`; use a listed name, or the id of an ephemeral one."
+    `);
   });
 
   it("exits 2 for an unknown subcommand", async () => {

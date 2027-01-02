@@ -52,6 +52,18 @@ describe("listing the default shapes", () => {
     ]);
   });
 
+  it("needs nothing for a system default whose file is gone", () => {
+    w.files.write("outer-flow", outerOn("done"), { system: true });
+    w.run();
+    w.files.remove("outer-flow");
+    w.run();
+
+    expect(list()).toEqual([
+      row("outer-flow", { status: "archived" }),
+      row("review-loop"),
+    ]);
+  });
+
   it("gives the human's own switch of a system default and of one it needs", () => {
     w.files.write("starter", content({ name: "starter" }), { system: true });
     w.files.write("outer-flow", outerOn("done"), { system: true });
