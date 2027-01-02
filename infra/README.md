@@ -79,4 +79,4 @@ Docker 29.3.1 with Compose 5.1.1, native in WSL 2, not Docker Desktop, on 2027-0
 
 - Both product stacks came up healthy on the first start, and `down -v` left nothing behind.
 - With the real AWS SDK against the emulators: one of 50 simultaneous conditional claims won, a transaction of 100 items passed and one of 101 was refused, and an old claim number was refused. ElasticMQ and Garage gave back what was put in.
-- The server image took 8 minutes to build on a busy machine and was 2.7 GB. The server answered its page on port 7877 with 360 MB of memory while idle.
+- The server image took 8 to 11 minutes to build on a busy machine and takes 2.26 GB of disk. The server answered its page on port 7877, also after a restart on the same volume, with 170 to 360 MB of memory while idle.
