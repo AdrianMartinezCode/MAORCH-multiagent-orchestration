@@ -2,8 +2,6 @@ import type { CliCommand } from "../../../../adapter-types.ts";
 import { ListRegisteredPluginsQuery } from "../../../queries/list-registered-plugins/list-registered-plugins.query.ts";
 import { requireRegistry } from "../mcp/plugin.args.ts";
 import { pluginIssueLine } from "./plugin-issue-line.response.ts";
-import { pluginWorkflowLine } from "./plugin-workflow-line.response.ts";
-
 export function listRegisteredPluginsCli(
   ctx: Parameters<CliCommand["run"]>[0],
 ): void {
@@ -21,7 +19,11 @@ export function listRegisteredPluginsCli(
     );
     if (p.broken) ctx.out(`  broken: ${p.broken}`);
     else ctx.out(`  agents: ${p.agents.join(", ") || "none"}`);
-    for (const w of p.shapes ?? []) ctx.out(`  ${pluginWorkflowLine(w)}`);
+    for (const w of p.shapes ?? []) {
+      const why = w.problems.map((x) => `${x.at}: ${x.problem}`).join(" ");
+      const line = w.shape === null ? `no shape: ${why}` : `shape ${w.shape}`;
+      ctx.out(`  workflow ${w.name}: ${line}`);
+    }
     for (const e of p.errors) ctx.out(`  error: ${pluginIssueLine(e)}`);
   }
 }
