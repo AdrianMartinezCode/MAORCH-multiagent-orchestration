@@ -4,14 +4,17 @@
 
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { RulesLoadError } from "../../../core/gate/domain/errors/rules-load.error.ts";
 import type {
   ClauseRef,
   Origin,
 } from "../../../core/gate/domain/model/gate-trace.ts";
 import { pluginOf } from "../../../core/plugin/domain/model/plugin-id.ts";
-import { PLUGIN_DIR } from "../../../core/plugin/domain/model/plugin-root.ts";
+import {
+  PLUGIN_DIR,
+  repoRootOf,
+} from "../../../core/plugin/domain/model/plugin-root.ts";
 import { absent, isNoEntry } from "../definitions/file-errors.ts";
 import type { PrologEngine } from "./engine.ts";
 
@@ -67,7 +70,7 @@ function signature(dir: string, nested = true): string {
     })
     .join("|");
   if (!nested) return files;
-  const registry = join(dir, "..", "data", "plugins.json");
+  const registry = join(repoRootOf(resolve(dir, "..")), "data", "plugins.json");
   return [files, ...pluginParts(registry)].join("|");
 }
 

@@ -61,8 +61,9 @@ function stampTree(
 /**
  * Every input of `loadAllSpecs`: the plugin roots themselves (paths and trusted
  * hash), core's agents, teams, shared skills and user folders, each
- * plugin's whole definitions folder and user folder, and the memory folder the
- * feature context reads role notes from. Throws when a folder cannot be read.
+ * plugin's whole definitions folder (its agents read core's user folder), and
+ * the memory folder the feature context reads role notes from. Throws when a
+ * folder cannot be read.
  */
 export function specsSignature(
   agentsDir: string,
@@ -77,16 +78,13 @@ export function specsSignature(
     join(core.definitionsDir, "agents"),
     teamsDirFor(agentsDir),
     join(core.definitionsDir, "shared"),
-    dirname(join(core.serverRoot, USER_FILE)),
+    dirname(join(core.definitionsDir, USER_FILE)),
     memoryRoot,
-    ...roots.flatMap((r) => [
-      r.definitionsDir,
-      dirname(join(r.serverRoot, USER_FILE)),
-    ]),
+    ...roots.map((r) => r.definitionsDir),
   ];
   const seen = { newest: 0 };
-  // Some are the same folder (`agentsDir` is core's `agents/`, and plugins
-  // share `user/`): each is walked once (ADR 0216).
+  // Some are the same folder (`agentsDir` is core's `agents/`): each is walked
+  // once (ADR 0216).
   for (const tree of new Set(trees)) stampTree(tree, out, seen);
   return { sig: out.join("\n"), newest: seen.newest };
 }
