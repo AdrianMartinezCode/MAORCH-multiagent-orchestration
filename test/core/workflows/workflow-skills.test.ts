@@ -4,16 +4,16 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { FINISH_NODE_TOOL } from "../../../src/features/workflows/adapters/in/turn/finish-node.tool.ts";
+import { readWorkflowCall } from "../../../src/features/workflows/adapters/in/turn/workflow.args.ts";
 import { OBJECTS } from "../../../src/features/workflows/adapters/out/json/shape-json-schema.ts";
 import { ZodShapeJsonGateway } from "../../../src/features/workflows/adapters/out/json/zod-shape-json.gateway.ts";
 import { checkGraph } from "../../../src/features/workflows/domain/model/graph-check.ts";
-import {
-  type HeldReason,
-  type UsedUp,
+import type {
+  HeldReason,
+  UsedUp,
 } from "../../../src/features/workflows/domain/model/owner-messages.ts";
 import * as ownerMessages from "../../../src/features/workflows/domain/model/owner-messages.ts";
-import { FINISH_NODE_TOOL } from "../../../src/features/workflows/adapters/in/turn/finish-node.tool.ts";
-import { readWorkflowCall } from "../../../src/features/workflows/adapters/in/turn/workflow.args.ts";
 
 const root = join(import.meta.dirname, "../../..");
 const folders = (path: string) =>
@@ -32,12 +32,9 @@ const parts = {
 const skill = (path: string): string =>
   readFileSync(join(root, "shared/skills", path), "utf8");
 
-const DEFINING = [
-  "SKILL.md",
-  "format.md",
-  "examples.md",
-  "mistakes.md",
-].map((file) => `defining-workflow-shapes/${file}`);
+const DEFINING = ["SKILL.md", "format.md", "examples.md", "mistakes.md"].map(
+  (file) => `defining-workflow-shapes/${file}`,
+);
 
 /** The fenced blocks of a file, with the words after the fence. */
 const blocks = (text: string) =>

@@ -49,6 +49,7 @@ describe("the prompt block of workflow graphs", () => {
     expect(standing).toMatch(/^## Workflow graphs\n/);
     expect(standing).toContain("`create_task`");
     expect(standing.length).toBeLessThan(1200);
+    expect(standing).toContain("`help`");
     expect(now).toBe("");
   });
 

@@ -20,7 +20,7 @@ const RUNS = 10;
 const INTRO = [
   "## Workflow graphs",
   "A job that needs more than one agent or step is a workflow, run with the tool `workflow`.",
-  "Look for a shape that fits (`list`, then `get`), change one that nearly fits, or draw your own graph (`check`, then `start`).",
+  "Look for a shape that fits (`list`, then `get`), change one that nearly fits, or draw your own graph (`check`, then `start`). `help` is the guide.",
   "One agent and one step is a plain task (`create_task`). After `start`, end your turn: you are woken when something needs you, and at the end.",
 ];
 
