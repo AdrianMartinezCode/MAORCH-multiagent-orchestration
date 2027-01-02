@@ -6,10 +6,10 @@ import { mapErrors } from "../../../src/adapters/in/http/error.mapper.ts";
 import { workflowRoutes } from "../../../src/adapters/in/http/workflow/workflow.routes.ts";
 import { openDatabase } from "../../../src/adapters/out/sqlite/schema.ts";
 import { SqliteTaskRepository } from "../../../src/adapters/out/sqlite/sqlite-task.repository.ts";
+import type { WorkflowRepository } from "../../../src/core/workflow/ports/out/workflow.repository.ts";
 import { SqliteShapeRunsReader } from "../../../src/features/workflows/adapters/out/sqlite/sqlite-shape-runs.reader.ts";
 import { SqliteTaskPlaceReader } from "../../../src/features/workflows/adapters/out/sqlite/sqlite-task-place.reader.ts";
-import type { WorkflowRepository } from "../../../src/core/workflow/ports/out/workflow.repository.ts";
-import { workflowModule }from "../../../src/main/workflow.module.ts";
+import { workflowModule } from "../../../src/main/workflow.module.ts";
 import {
   entry,
   fakeWorkflows,
