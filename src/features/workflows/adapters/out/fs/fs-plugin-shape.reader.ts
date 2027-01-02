@@ -50,12 +50,20 @@ const no = (problem: string, at = "file"): Read => ({
   problems: [{ at, problem }],
 });
 
-/** Why `path` is not read: it leaves `within` by a link, or a file is too big. */
-function unreadable(path: string, within: string): string | undefined {
+/**
+ * Why `path` is not read: it leaves `within` by a link, a link goes back to a
+ * folder that it is in (`above`), or a file is too big.
+ */
+function unreadable(
+  path: string,
+  within: string,
+  above: readonly string[] = [],
+): string | undefined {
   const real = realpathSync(path);
   if (real !== within && !real.startsWith(`${within}${sep}`)) {
     return `\`${path}\` leaves the plugin through a link.`;
   }
+  if (above.includes(real)) return `\`${path}\` links back to a folder above.`;
   const stat = statSync(real);
   if (stat.isFile()) {
     return stat.size > MAX_FILE_BYTES
@@ -63,7 +71,7 @@ function unreadable(path: string, within: string): string | undefined {
       : undefined;
   }
   for (const name of readdirSync(path)) {
-    const why = unreadable(join(path, name), within);
+    const why = unreadable(join(path, name), within, [...above, real]);
     if (why) return why;
   }
   return undefined;

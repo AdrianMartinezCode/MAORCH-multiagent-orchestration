@@ -121,6 +121,15 @@ describe("the shapes of a plugin", () => {
     expect(draftOf(files, "one").name).toBe("audio.one");
   });
 
+  it("does not follow folder links in circles", { timeout: 10_000 }, () => {
+    const repo = pluginRepo();
+    const small = join(repo, ".agentbus/workflows/small");
+    for (const name of ["a", "b"]) symlinkSync(small, join(small, name));
+    const files = read(repo);
+    expect(whyNot(files, "small")).toMatch(/links back/);
+    expect(draftOf(files, "one").name).toBe("audio.one");
+  });
+
   it("resolves the names of the plugin's own shapes, and no core one", () => {
     const nests = (shape: string) => ({
       ...jsonShape("outer"),
