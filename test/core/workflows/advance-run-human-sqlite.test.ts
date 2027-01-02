@@ -97,6 +97,91 @@ async function turn(
 }
 
 describe("a human step on SQLite", () => {
+  // The owner of the inner run is a step of the outer one: its creator gets no
+  // notices, and the outer engine is what passes the question on.
+  it("passes the question of a step's own run to the outer owner, whose `reply_task` answers it", async () => {
+    const s = server();
+    const { id } = await s.tasks.createTask.execute(
+      new CreateTaskCommand("human", "builder", "Run it"),
+    );
+    const start = async (owner: string, task: string, drawn: unknown) => {
+      const answer = await s.features.runs.start.execute(
+        new StartRunCommand(
+          { agent: owner, task, project: null },
+          { kind: "drawn", content: drawn },
+          {},
+          1,
+        ),
+      );
+      if (answer.kind !== "started") throw new Error(JSON.stringify(answer));
+      return answer.run.id;
+    };
+    const one = (node: Record<string, unknown>, on: string) =>
+      content({
+        start: node.id,
+        nodes: [
+          node,
+          { id: "done", kind: "end", name: "done", result: "success" },
+        ],
+        edges: [{ from: node.id, to: "done", on }],
+      });
+    const advance = (runId: string) =>
+      s.features.runs.advance.execute(new AdvanceRunCommand(runId));
+
+    let outer = "";
+    await turn(s, async () => {
+      const work = {
+        id: "work",
+        kind: "agent",
+        agent: "reviewer",
+        instructions: "Do it",
+        outcomes: ["done"],
+      };
+      outer = await start("builder", id, one(work, "done"));
+    });
+    await advance(outer);
+    let step = "";
+    let inner = "";
+    await turn(s, async (task) => {
+      step = task;
+      const approve = {
+        id: "approve",
+        kind: "human",
+        instructions: "Is it right?",
+        outcomes: ["approve"],
+      };
+      inner = await start("reviewer", task, one(approve, "approve"));
+    });
+    await advance(inner);
+    expect(h.store.tasks.get(step)?.state).toBe("input-required");
+    await advance(outer);
+
+    await turn(s, async (task) => {
+      expect(task).toBe(id);
+      await s.tasks.replyTask.execute(
+        new ReplyTaskCommand("builder", step, "approve"),
+      );
+    });
+    // The answer wakes neither owner.
+    expect(h.store.claimNext()).toBeFalsy();
+    await advance(inner);
+
+    expect(h.store.workflowRuns.get(inner)).toMatchObject({
+      status: "ended",
+      result: "success",
+    });
+    await turn(s, (task) => {
+      s.features.runs.finishNode.execute(
+        new FinishNodeCommand({ agent: "reviewer", task }, "done"),
+      );
+    });
+    await advance(outer);
+    expect(h.store.workflowRuns.get(outer)).toMatchObject({
+      status: "ended",
+      result: "success",
+    });
+  });
+
   it.each<[string, Caller]>([
     ["the human", "human"],
     ["an outside caller", "external:claude-code"],
