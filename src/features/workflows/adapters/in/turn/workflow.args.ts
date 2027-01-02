@@ -8,6 +8,7 @@ import { DEFINE } from "./define.args.ts";
 import { GET } from "./get.args.ts";
 import { LIST } from "./list.args.ts";
 import { PERSIST } from "./persist.args.ts";
+import { REVISE } from "./revise.args.ts";
 import { START } from "./start.args.ts";
 import { STATUS } from "./status.args.ts";
 import type { FieldType, Values, Verb } from "./verb.args.ts";
@@ -20,6 +21,7 @@ export const VERBS: readonly Verb[] = [
   PERSIST,
   START,
   STATUS,
+  REVISE,
   DECIDE,
   CANCEL,
 ];

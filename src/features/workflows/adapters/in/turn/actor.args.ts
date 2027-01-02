@@ -124,21 +124,25 @@ const block = (head: string, text: string): string[] => [
 ];
 
 /** Every text of a graph in full, one entry a line: `drawn` cuts them. */
-export function textsInFull(graph: unknown): string[] {
+export const textsInFull = (graph: unknown): string[] =>
+  textBlocks(graph).flat();
+
+/** The texts of a graph, each with its heading: one text is one block. */
+export function textBlocks(graph: unknown): string[][] {
   const { nodes = [], documents = [] } = graph as Texts;
   return [
     ...nodes.flatMap((node) => [
       ...(node.instructions
-        ? block(`step ${node.id}, instructions`, node.instructions)
+        ? [block(`step ${node.id}, instructions`, node.instructions)]
         : []),
       ...(node.acceptance
-        ? block(`step ${node.id}, acceptance`, node.acceptance)
+        ? [block(`step ${node.id}, acceptance`, node.acceptance)]
         : []),
       ...(node.documents?.length
-        ? [`step ${node.id} attaches: ${node.documents.join(", ")}`]
+        ? [[`step ${node.id} attaches: ${node.documents.join(", ")}`]]
         : []),
     ]),
-    ...documents.flatMap((d) => block(`document ${d.name}`, d.text)),
+    ...documents.map((d) => block(`document ${d.name}`, d.text)),
   ];
 }
 
