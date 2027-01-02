@@ -159,7 +159,8 @@ function descriptionProblems(
   if (
     typeof description !== "string" ||
     description.trim() === "" ||
-    [...description].length > DESCRIPTION_MAX
+    // Trimmed, as it is stored.
+    [...description.trim()].length > DESCRIPTION_MAX
   ) {
     const problem = `The description must be 1 to ${DESCRIPTION_MAX} characters.`;
     return [problemAt("description", problem)];

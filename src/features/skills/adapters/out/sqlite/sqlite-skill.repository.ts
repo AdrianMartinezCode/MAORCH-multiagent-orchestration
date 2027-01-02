@@ -1,6 +1,5 @@
 // Skills in SQLite: one row per skill, one per version and one per decision,
 // and each text once, under its SHA-256. Only the skill row is ever updated.
-import { createHash } from "node:crypto";
 import type Database from "better-sqlite3";
 import { SkillConflictError } from "../../../domain/errors/skill-conflict.error.ts";
 import { SkillNameTakenError } from "../../../domain/errors/skill-name-taken.error.ts";
@@ -20,6 +19,7 @@ import type {
   SkillVersion,
 } from "../../../domain/model/skill-version.ts";
 import type { SkillRepository } from "../../../ports/out/skill.repository.ts";
+import { textSha256 } from "../json/yaml-skill-content.gateway.ts";
 
 type SkillRow = {
   id: string;
@@ -63,9 +63,6 @@ type DecisionRow = AuthorRow & {
 
 const byPath = (a: { path: string }, b: { path: string }) =>
   a.path < b.path ? -1 : a.path > b.path ? 1 : 0;
-
-const sha256 = (text: string) =>
-  createHash("sha256").update(text, "utf8").digest("hex");
 
 const toSkill = (row: SkillRow): Skill => ({
   id: row.id,
@@ -297,7 +294,7 @@ export class SqliteSkillRepository implements SkillRepository {
        WHERE NOT EXISTS (SELECT 1 FROM skill_texts WHERE sha256 = ?)`,
     );
     const files = [...version.files].sort(byPath).map(({ path, text }) => {
-      const hash = sha256(text);
+      const hash = textSha256(text);
       addText.run(hash, text, hash);
       return { path, sha256: hash, bytes: Buffer.byteLength(text, "utf8") };
     });
