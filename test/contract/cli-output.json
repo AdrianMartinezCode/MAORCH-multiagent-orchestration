@@ -19,8 +19,8 @@
       "                                          branches, pushes and opens draft pull requests",
       "  models                                  providers, models, chains, routers and what each agent uses",
       "  teams [--json]                          teams (lead, members), broken team files, agents in no team",
-      "  workflows [--json]                      workflow folders (owner, files), who attaches them, errors",
-      "  shapes list [--all] [--json]            workflow shapes, active ones unless --all (being built: nothing runs them yet)",
+      "  workflows [--json]                      workflow shapes by name, who recommends them, names no shape has",
+      "  shapes list [--all] [--json]            workflow shapes, active ones unless --all",
       "  shapes show <ref> [--version <n>] [--json]  one shape: its texts, versions and graph",
       "  shapes export <ref> [--version <n>]     the JSON that import reads",
       "  shapes import <file> [--scope <s>]      a new persistent shape of yours (scope global)",
@@ -28,14 +28,14 @@
       "  shapes archive|restore <ref>            take a shape out of use, or back in",
       "  shapes defaults [--json]                the MAORCH defaults and their state",
       "      defaults on|off [<name>]            switch all of them, or one",
-      "  shapes runs [--task <id>] [--all] [--json]  runs, the 20 newest unless --all; * marks the open ones",
+      "  shapes runs [--shape <id>] [--task <id>] [--all] [--json]  runs, the 20 newest unless --all; * marks the open ones",
+      "  shapes use [--json]                     runs of each agent: of a stored shape, adapted, drawn; and shapes it kept",
       "  shapes run <id> [--json]                a run's whole record: revisions, attempts, outputs",
       "  shapes cancel-run <id> [--reason <text>]  cancel a run and its tasks",
       "  shapes decide <run> <step> <decision> [<outcome>]  take, again, skip, end or fail a held step",
-      "      decide ... [--item <n>] [--outputs <json>]  one item of a list; outputs the step lacks",
       {
-        "<more>": 98,
-        "<digest>": "c120943f348c64cb"
+        "<more>": 100,
+        "<digest>": "5c33faabd4abca0a"
       }
     ]
   },
@@ -81,16 +81,14 @@
       "  version: 2",
       "  size: medium",
       "  approval: approved (v2)",
-      "  rationale: A new route plus a header change: two areas and a design choice (what counts as healthy), so a spec with your approval. The header badge needs a look in a browser.",
-      "steps (2/5 done):",
-      "  scout  done  agent lead  depends on none",
-      "  spec  done  agent lead  depends on scout",
-      "  build  running  agent builder  depends on spec",
-      "  review  pending  agent lead  depends on build",
-      "  ui-check  pending  agent lead  depends on build",
+      "  rationale: A new route plus a header change: two areas.",
+      "steps (1/3 done):",
+      "  scout  done  agent scout  depends on none",
+      "  build  running  agent builder  depends on scout",
+      "  ui-check  pending  agent not named  depends on build",
       "revisions:",
       "  v1  first plan",
-      "  v2  The scout found the header is shared by every view: add a UI check beside the review."
+      "  v2  The scout found the header is shared by every view."
     ]
   },
   "case 45 plan": {
@@ -101,30 +99,29 @@
       "json": {
         "approval": "approved",
         "approvalBy": "lead",
-        "approvalNote": "human approved v2",
         "approvedVersion": 2,
         "current": ["build"],
-        "done": 2,
-        "rationale": "A new route plus a header change: two areas and a design choice (what counts as healthy), so a spec with your approval. The header badge needs a look in a browser.",
+        "done": 1,
+        "rationale": "A new route plus a header change: two areas.",
         "requestedBy": "human",
         "revisions": [
           {
             "added": [],
             "by": "planner",
-            "createdAt": "2026-12-21T12:03:45.000Z",
+            "createdAt": "2026-12-21T12:03:23.000Z",
             "removed": [],
             "size": "medium",
-            "steps": 4,
+            "steps": 2,
             "version": 1
           },
           {
             "added": ["ui-check"],
             "by": "lead",
-            "createdAt": "2026-12-21T12:03:47.000Z",
-            "reason": "The scout found the header is shared by every view: add a UI check beside the review.",
+            "createdAt": "2026-12-21T12:03:23.000Z",
+            "reason": "The scout found the header is shared by every view.",
             "removed": [],
             "size": "medium",
-            "steps": 5,
+            "steps": 3,
             "version": 2
           }
         ],
@@ -134,6 +131,7 @@
         "steps": [
           {
             "acceptance": [],
+            "agent": "scout",
             "dependsOn": [],
             "id": "scout",
             "level": 0,
@@ -144,52 +142,29 @@
           },
           {
             "acceptance": [],
-            "dependsOn": ["scout"],
-            "gate": "human",
-            "id": "spec",
-            "level": 1,
-            "status": "done",
-            "subtask": "<task2>",
-            "template": "spec",
-            "title": "Spec the endpoint and the header badge"
-          },
-          {
-            "acceptance": [
-              "pnpm check passes",
-              "GET /api/health answers 200 with uptime"
-            ],
             "agent": "builder",
-            "dependsOn": ["spec"],
+            "dependsOn": ["scout"],
             "id": "build",
-            "level": 2,
+            "level": 1,
             "status": "running",
-            "subtask": "<task3>",
+            "subtask": "<task2>",
             "template": "build",
             "title": "Build the endpoint and badge"
           },
           {
-            "acceptance": ["no findings left"],
-            "dependsOn": ["build"],
-            "id": "review",
-            "level": 3,
-            "status": "pending",
-            "template": "review",
-            "title": "Review the branch"
-          },
-          {
-            "acceptance": ["badge readable at 375 px"],
+            "acceptance": [],
             "dependsOn": ["build"],
             "id": "ui-check",
-            "level": 3,
+            "level": 2,
             "status": "pending",
             "template": "ui-check",
-            "title": "Check the header badge at desktop and phone width"
+            "title": "Check the badge"
           }
         ],
         "task": "<task0>",
         "title": "Add GET /api/health with uptime and queue depth, and show it in the page header.",
-        "total": 5,
-        "updatedAt": "2026-12-21T12:03:47.000Z",
+        "total": 3,
+        "updatedAt": "2026-12-21T12:03:23.000Z",
         "version": 2,
         "workflow": "adaptive-change"
       }
@@ -1388,12 +1363,12 @@
     "err": [],
     "out": [
       "builder (profile coder)",
-      "  tasks 67",
-      "  success 50/61 82% [71-90%]",
+      "  tasks 60",
+      "  success 43/54 80% [67-88%]",
       "  rating 10/25 40% [23-59%] good 10 mixed 9 bad 6",
-      "  verified 1/3 33% [6-79%]",
-      "  policy 66/66 100% [94-100%] denials 0 (0.0 per task) timeouts 0 stalls 0 retries 0",
-      "  efficiency $0.85 per success, 0.0 turns, 0.0 tool calls, 0s median wall",
+      "  verified 1/1 100% [21-100%]",
+      "  policy 59/59 100% [94-100%] denials 0 (0.0 per task) timeouts 0 stalls 0 retries 0",
+      "  efficiency $0.87 per success, 0.0 turns, 0.0 tool calls, 0s median wall",
       "  canceled 5",
       "  2026-11-09  tasks 7  success 4/6 67% [30-90%]  rating 1/3 33% [6-79%]  canceled 1",
       "  2026-11-16  tasks 9  success 7/8 88% [53-98%]  rating 1/4 25% [5-70%]  canceled 1",
@@ -1401,7 +1376,7 @@
       "  2026-11-30  tasks 9  success 6/8 75% [41-93%]  rating 2/4 50% [15-85%]  canceled 1",
       "  2026-12-07  tasks 10  success 7/9 78% [45-94%]  rating 2/4 50% [15-85%]  canceled 1",
       "  2026-12-14  tasks 11  success 8/10 80% [49-94%]  rating 2/5 40% [12-77%]  canceled 1",
-      "  2026-12-21  tasks 9  success 8/8 100% [68-100%]  rating 0/0 -  canceled 0"
+      "  2026-12-21  tasks 2  success 1/1 100% [21-100%]  rating 0/0 -  canceled 0"
     ]
   },
   "evals scorecard nobody": {
@@ -1440,13 +1415,13 @@
               },
               "success": {
                 "failed": 1,
-                "high": 0.9801096286728695,
-                "low": 0.5649937852319399,
-                "n": 9,
-                "pass": 8,
-                "rate": 0.8888888888888888
+                "high": 0.9775830911367038,
+                "low": 0.5291051942301386,
+                "n": 8,
+                "pass": 7,
+                "rate": 0.875
               },
-              "tasks": 12,
+              "tasks": 9,
               "week": "all"
             },
             "versions": [],
@@ -1638,13 +1613,13 @@
                 },
                 "success": {
                   "failed": 0,
-                  "high": 1,
-                  "low": 0.20654329147389294,
-                  "n": 1,
-                  "pass": 1,
-                  "rate": 1
+                  "high": null,
+                  "low": null,
+                  "n": 0,
+                  "pass": 0,
+                  "rate": null
                 },
-                "tasks": 4,
+                "tasks": 1,
                 "week": "2026-12-21"
               }
             ]
@@ -2308,7 +2283,7 @@
       "12:00:13  audio.mixer = output   \"Added a 20 ms linear ramp in `gain.ts`; the clip edges no longer clic…\"",
       {
         "<more>": 5,
-        "<digest>": "8dc2577ccb5e9ac3"
+        "<digest>": "cdf2123419f70978"
       }
     ]
   },
@@ -2321,9 +2296,9 @@
     "code": 0,
     "err": [],
     "out": [
-      "12:03:48  builder ✗ Bash     denied by builder:push_no_force \"git push --force origin fix/greet-typo\"",
-      "12:03:48  builder ✗ Bash     denied by bash_simple \"pnpm test && rm -rf build\"",
-      "12:03:48  builder ? Bash     needs approval by tainted_thread \"git diff\""
+      "12:03:24  builder ✗ Bash     denied by builder:push_no_force \"git push --force origin fix/greet-typo\"",
+      "12:03:24  builder ✗ Bash     denied by bash_simple \"pnpm test && rm -rf build\"",
+      "12:03:24  builder ? Bash     needs approval by tainted_thread \"git diff\""
     ]
   },
   "log --no-such-flag": {
@@ -2570,6 +2545,7 @@
     "out": [
       "audio  enabled  trust: current  (test/fixtures/plugins/audio)",
       "  agents: audio.mixer, audio.reviewer",
+      "  workflow change: shape audio.change",
       "video  enabled  trust: none  (test/fixtures/plugins/video)",
       "  agents: video.editor",
       "  error: <repo>/test/fixtures/plugins/video/.agentbus/agents/encoder/agent.md \"runner\": its code is not trusted: run `plugins trust video` after reading it",
@@ -2600,6 +2576,14 @@
               {
                 "rule": "no_verify_skip",
                 "strength": "firm"
+              }
+            ],
+            "shapes": [
+              {
+                "name": "change",
+                "path": "test/fixtures/plugins/audio/.agentbus/workflows/change",
+                "problems": [],
+                "shape": "audio.change"
               }
             ],
             "skills": ["shared:audio.eq"],
@@ -2686,8 +2670,10 @@
       "    Optional: the agent's own skills, subagents and notes. No rules/*.pl.",
       "  .agentbus/teams/<name>/team.md",
       "    A team: a lead and members, all from this plugin. Its id is team:<plugin>.<name>.",
+      "  .agentbus/workflows/<name>.json",
+      "    A workflow shape, as the workflow tool's `define` takes it: name (equal to <name>), title, description, when_to_use, not_for, start, nodes and edges. Its name is <plugin>.<name>. A node's agent, or a nested shape, may be written by its short name in this plugin. \"$owner\" is who runs it.",
       "  .agentbus/workflows/<name>/",
-      "    A workflow folder in the same format as this server's own. Its id is <plugin>.<name>.",
+      "    The older form: a folder of markdown files with WORKFLOW.md. It is also read as a shape, one step for whoever runs it per file, a verification-loop as a loop; an adaptive one or one with sub-workflows gives none. Do not write a new one, and do not use one name for both forms.",
       "  .agentbus/shared/skills/<name>/SKILL.md",
       "    A skill shared by this plugin's agents, referenced as shared:<plugin>.<name>. A core skill is shared:<name> and a plugin never overrides it.",
       "  .agentbus/shared/",
@@ -2703,11 +2689,9 @@
       "  description: string",
       "    What the plugin is for; the body of the file when absent.",
       "  contributes: { agents?, teams?, workflows? }: lists of folder names",
-      "    Which folders to load. Every folder found when absent.",
-      "  rules: list of { <rule>: { strength?, ...parameters } }",
       {
-        "<more>": 53,
-        "<digest>": "3cd00ce2c2cf654c"
+        "<more>": 55,
+        "<digest>": "339d9d82ddecb9e1"
       }
     ]
   },
@@ -2717,6 +2701,7 @@
     "out": [
       "audio  (test/fixtures/plugins/audio)  trust: current",
       "  agents: audio.mixer, audio.reviewer",
+      "  workflow change: shape audio.change",
       "  warning: agents/reviewer/agent.md: agent audio.reviewer could maybe do the same work as default agent reviewer",
       "  ok"
     ]
@@ -2761,7 +2746,7 @@
   "shapes": {
     "code": 2,
     "err": [
-      "error: shapes needs: list | show | export | import | archive | restore | defaults | runs | run | cancel-run | decide"
+      "error: shapes needs: list | show | export | import | archive | restore | defaults | runs | use | run | cancel-run | decide | revise"
     ],
     "out": [""]
   },
@@ -2844,18 +2829,15 @@
     "code": 0,
     "err": [],
     "out": [
-      "adaptive-change (adaptive)  (shared)",
-      "  Takes a change to a reviewed branch with a plan sized to it.",
-      "  5 files, 0 sub-workflows",
+      "adaptive-change  (shared)",
+      "  not in use: only its old runs are left",
+      "  attached by: none",
+      "verify-change  (shared)",
+      "  not in use: only its old runs are left",
       "  attached by: team:dev",
-      "verify-change (verification loop)  (shared)",
-      "  Builds a change and checks it until it passes.",
-      "  3 files, 0 sub-workflows",
-      "  attached by: team:dev",
-      "audio.change  (shared)",
-      "  Change audio code, then review it",
-      "  0 files, 0 sub-workflows",
-      "  attached by: team:audio.dev"
+      "not found:",
+      "  team:dev names \"adaptive-change\"",
+      "  team:audio.dev names \"change\""
     ]
   },
   "workflows --json": {
@@ -2863,38 +2845,28 @@
     "err": [],
     "out": {
       "json": {
-        "errors": [],
-        "unresolved": [],
+        "unresolved": [
+          {
+            "by": "team:dev",
+            "name": "adaptive-change"
+          },
+          {
+            "by": "team:audio.dev",
+            "name": "change"
+          }
+        ],
         "workflows": [
           {
-            "attachedBy": ["team:dev"],
-            "description": "Takes a change to a reviewed branch with a plan sized to it.",
-            "dir": "<root>/workflows/adaptive-change",
-            "files": 5,
-            "kind": "adaptive",
+            "attachedBy": [],
             "name": "adaptive-change",
             "owner": "shared",
-            "subWorkflows": 0
+            "steps": 0
           },
           {
             "attachedBy": ["team:dev"],
-            "description": "Builds a change and checks it until it passes.",
-            "dir": "<root>/workflows/verify-change",
-            "files": 3,
-            "kind": "verification-loop",
             "name": "verify-change",
             "owner": "shared",
-            "subWorkflows": 0
-          },
-          {
-            "attachedBy": ["team:audio.dev"],
-            "description": "Change audio code, then review it",
-            "dir": "<repo>/test/fixtures/plugins/audio/.agentbus/workflows/change",
-            "files": 0,
-            "kind": "sequence",
-            "name": "audio.change",
-            "owner": "shared",
-            "subWorkflows": 0
+            "steps": 0
           }
         ]
       }

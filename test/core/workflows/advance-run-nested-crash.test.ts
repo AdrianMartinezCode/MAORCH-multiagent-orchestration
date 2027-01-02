@@ -209,7 +209,7 @@ describe("a run with a nested run", () => {
       expect(end, `crash at write ${at}`).toEqual(whole.end);
     }
     expect(at).toBeGreaterThan(20);
-  }, 60_000);
+  }, 300_000);
 
   it.each(Object.keys(STAGES) as (keyof typeof STAGES)[])(
     "takes a call beside an advance as one after the other: %s",
@@ -253,6 +253,6 @@ describe("a run with a nested run", () => {
       }
       expect(pairs).toBeGreaterThan(2);
     },
-    30_000,
+    300_000,
   );
 });

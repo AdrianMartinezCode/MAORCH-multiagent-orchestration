@@ -29,7 +29,6 @@ import type { ListSubtasksPort } from "../task/ports/in/list-subtasks.port.ts";
 import type { ListTaskEventsOfTypePort } from "../task/ports/in/list-task-events-of-type.port.ts";
 import type { ListTasksPort } from "../task/ports/in/list-tasks.port.ts";
 import type { ResolveTaskWorkspacePort } from "../task/ports/in/resolve-task-workspace.port.ts";
-import type { ReadWorkflowPort } from "../workflow/ports/in/read-workflow.port.ts";
 
 /** What entry points and tool calls ask of the approvals (ADR 0206). */
 export type ApprovalUseCases = {
@@ -73,12 +72,10 @@ export type TurnAgentQueries = Pick<
   | "resolveAddress"
 >;
 
-/** What every entry point and turn gets of the project: its agents, teams, plugins, workflow reading and folders. */
+/** What every entry point and turn gets of the project: its agents, teams, plugins and folders. */
 export type EntityDeps = {
   agents: AgentUseCases;
   listPlugins: ListPluginsPort;
-  /** What `read_workflow` asks. */
-  readWorkflow: ReadWorkflowPort;
   projectRoot: PluginRoot;
   /** The `agents/` folder. */
   agentsDir: string;

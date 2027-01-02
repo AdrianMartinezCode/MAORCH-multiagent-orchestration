@@ -7,15 +7,13 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { addAgentSources } from "../src/adapters/out/definitions/sources.ts";
-import { loadWorkflow } from "../src/adapters/out/definitions/workflows.ts";
 import type { PluginRoot } from "../src/core/plugin/domain/model/plugin-root.ts";
 import {
   parseSources,
   type Sources,
   splitEventName,
 } from "../src/core/schedule/domain/model/event-sources.ts";
-import type { AgentConfigError } from "../src/core/shared/agent-config.error.ts";
-import { readAdaptive } from "../src/core/workflow/domain/model/adaptive-settings.ts";
+import { FsPluginShapeReader } from "../src/features/workflows/adapters/out/fs/fs-plugin-shape.reader.ts";
 import { prologDeps } from "../src/main/deps.ts";
 import { engine, RULES_DIR } from "./prolog.ts";
 import { fsProject } from "./support/agents.ts";
@@ -170,118 +168,47 @@ describe("team lead and members", () => {
 describe("workflow names and a step's agent:", () => {
   const stepFile = (agent: string) =>
     `---\nname: review\ndescription: Review it\nagent: ${agent}\n---\nReview.\n`;
-
-  it("lists the plugin's workflow as audio.change", () => {
-    const d = fsProject(coreProject("w1"), [plugin("wf1")]);
-    const { workflows } = d.workflows.workflows();
-    expect(workflows.map((w) => w.name)).toEqual(["audio.change"]);
+  /** The shape of the folder `change`, whose one step names `agent`. */
+  const shapeOf = (name: string, agent: string) => {
+    const root = plugin(name, {
+      "workflows/change/review.md": stepFile(agent),
+    });
+    const core = coreProject(`${name}-core`);
+    return new FsPluginShapeReader([root], core).all()[0]?.files[0];
+  };
+  const brief = (agent: string) => ({
+    ref: "audio.change",
+    draft: {
+      graph: {
+        nodes: [
+          { instructions: `Hand this step to \`${agent}\`.\n\nReview.` },
+          {},
+        ],
+      },
+    },
   });
 
-  it("gives a team's workflow to its members under the dotted name", () => {
+  it("recommends the team's workflow to its members, as it is written", () => {
     const d = fsProject(coreProject("w2"), [plugin("wf2")]);
-    expect(d.agents.find("audio.mixer")?.workflows?.map((w) => w.name)).toEqual(
-      ["audio.change"],
-    );
-    expect(d.workflows.workflows().workflows[0]?.attachedBy).toEqual([
-      "team:audio.dev",
+    expect(d.agents.find("audio.mixer")?.workflows).toEqual([
+      { name: "change", from: "team" },
     ]);
   });
 
-  it("reads a short step agent as the plugin's, a dotted one as it is", () => {
-    for (const agent of ["reviewer", "audio.reviewer"]) {
-      const root = plugin(`wf-step-${agent}`, {
-        "workflows/change/review.md": stepFile(agent),
-      });
-      const d = fsProject(coreProject(`wf-core-${agent}`), [root]);
-      const dir = join(root.definitionsDir, "workflows", "change");
-      expect(d.workflows.workflowSteps(dir).map((s) => s.agent)).toEqual([
-        "audio.reviewer",
-      ]);
-    }
+  it.each([
+    ["reviewer", "audio.reviewer"],
+    ["audio.reviewer", "audio.reviewer"],
+    ["base", "base"],
+  ])("reads the step agent %s as %s", (agent, id) => {
+    expect(shapeOf(`wf-step-${agent}`, agent)).toMatchObject(brief(id));
   });
 
-  it("falls back to a core agent for a short step agent", () => {
-    const root = plugin("wf-core-agent", {
-      "workflows/change/review.md": stepFile("base"),
+  it("makes no shape when a step's agent is nowhere", () => {
+    expect(shapeOf("wf-none", "audio.nobody")).toMatchObject({
+      problems: [
+        { at: "file", problem: expect.stringContaining("audio.nobody") },
+      ],
     });
-    const d = fsProject(coreProject("wf-core-agent-core"), [root]);
-    const dir = join(root.definitionsDir, "workflows", "change");
-    expect(d.workflows.workflowSteps(dir).map((s) => s.agent)).toEqual([
-      "base",
-    ]);
-  });
-
-  it("refuses a step agent that is nowhere", () => {
-    const root = plugin("wf-none", {
-      "workflows/change/review.md": stepFile("audio.nobody"),
-    });
-    const d = fsProject(coreProject("wf-none-core"), [root]);
-    expect(() =>
-      d.workflows.workflowSteps(
-        join(root.definitionsDir, "workflows", "change"),
-      ),
-    ).toThrow(/audio\.nobody/);
-  });
-
-  it("lets a core workflow keep a plain agent check", () => {
-    const agentsDir = coreProject("wf-plain");
-    put(
-      join(tmp, "wf-plain", "workflows", "w", "WORKFLOW.md"),
-      "---\nname: w\ndescription: d\n---\n",
-    );
-    put(join(tmp, "wf-plain", "workflows", "w", "review.md"), stepFile("base"));
-    const wf = loadWorkflow(
-      join(tmp, "wf-plain", "workflows", "w"),
-      1,
-      agentsDir,
-    );
-    expect(wf.files[0]?.agent).toBe("base");
-  });
-});
-
-describe("adaptive planner:", () => {
-  const adaptive = (planner: string) => ({
-    "workflows/plan/WORKFLOW.md": `---\nname: plan\ndescription: d\nkind: adaptive\nplanner: ${planner}\n---\nPlan.\n`,
-    "workflows/plan/build.md":
-      "---\nname: build\ndescription: Build it\nwhen: always\nagent: mixer\nwrites: true\n---\n",
-  });
-
-  it("reads a short planner as the plugin's and a dotted one as it is", () => {
-    for (const planner of ["mixer", "audio.mixer"]) {
-      const root = plugin(`ad-${planner}`, adaptive(planner));
-      const d = fsProject(coreProject(`ad-core-${planner}`), [root]);
-      const wf = d.workflows.workflow(
-        join(root.definitionsDir, "workflows", "plan"),
-      );
-      const settings = readAdaptive(wf);
-      expect(settings.planner).toBe("audio.mixer");
-      expect(settings.library[0]?.agent).toBe("audio.mixer");
-    }
-  });
-
-  it("falls back to a core planner", () => {
-    const root = plugin("ad-core", adaptive("base"));
-    const d = fsProject(coreProject("ad-core-core"), [root]);
-    const wf = d.workflows.workflow(
-      join(root.definitionsDir, "workflows", "plan"),
-    );
-    expect(readAdaptive(wf).planner).toBe("base");
-  });
-
-  it("keeps sizes plain", () => {
-    const root = plugin("ad-sizes", {
-      ...adaptive("mixer"),
-      "workflows/plan/WORKFLOW.md":
-        "---\nname: plan\ndescription: d\nkind: adaptive\nsizes: [audio.small, large]\n---\nPlan.\n",
-    });
-    const d = fsProject(coreProject("ad-sizes-core"), [root]);
-    let field: string | null | undefined;
-    try {
-      d.workflows.workflow(join(root.definitionsDir, "workflows", "plan"));
-    } catch (err) {
-      field = (err as AgentConfigError).field;
-    }
-    expect(field).toBe("sizes");
   });
 });
 

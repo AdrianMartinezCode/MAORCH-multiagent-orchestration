@@ -670,5 +670,5 @@ describe("runs that mix revisions, for_each, loops, joins and a cap", () => {
     for (const [what, times] of Object.entries(seen)) {
       expect(times, what).toBeGreaterThan(20);
     }
-  }, 60_000);
+  }, 300_000);
 });

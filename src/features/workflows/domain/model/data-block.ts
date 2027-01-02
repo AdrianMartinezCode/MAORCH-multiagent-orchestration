@@ -16,8 +16,11 @@ export function oneLine(text: string, max = 100): string {
   return line.length > max ? `${line.slice(0, max)}…` : line;
 }
 
-/** A value as a quoted block; `cut` shortens it and says so. */
-export function quoted(value: GraphValue, cut?: Cut): string {
+/**
+ * A value as a quoted block; `cut` shortens it and says so, with `whole`, the
+ * call that gives all of it, when there is one.
+ */
+export function quoted(value: GraphValue, cut?: Cut, whole?: string): string {
   const text =
     typeof value === "string" ? value : JSON.stringify(value, null, 2);
   const kept = cut ? text.slice(0, cut.chars) : text;
@@ -25,7 +28,7 @@ export function quoted(value: GraphValue, cut?: Cut): string {
   const lines = cut ? all.slice(0, cut.lines) : all;
   const block = lines.map((line) => (line === "" ? ">" : `> ${line}`));
   if (kept.length < text.length || lines.length < all.length) {
-    block.push("(Shortened here. `status` of the run has it in full.)");
+    block.push(`(Shortened here.${whole ? ` Whole: ${whole}.` : ""})`);
   }
   return block.join("\n");
 }

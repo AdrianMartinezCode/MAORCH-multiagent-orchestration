@@ -7,10 +7,6 @@
     "cancel_task",
     "get_task",
     "list_tasks",
-    "read_workflow",
-    "get_plan",
-    "set_plan",
-    "update_plan",
     "remember",
     "recall",
     "forget",
@@ -26,10 +22,6 @@
     "cancel_task",
     "get_task",
     "list_tasks",
-    "read_workflow",
-    "get_plan",
-    "set_plan",
-    "update_plan",
     "remember",
     "recall",
     "forget",
@@ -45,7 +37,6 @@
     "cancel_task",
     "get_task",
     "list_tasks",
-    "read_workflow",
     "remember",
     "recall",
     "forget",
@@ -62,7 +53,6 @@
     "cancel_task",
     "get_task",
     "list_tasks",
-    "read_workflow",
     "give_feedback",
     "ask_human",
     "report_behaviour",
@@ -77,7 +67,6 @@
     "cancel_task",
     "get_task",
     "list_tasks",
-    "read_workflow",
     "remember",
     "recall",
     "forget",
@@ -103,7 +92,6 @@
     "cancel_task",
     "get_task",
     "list_tasks",
-    "read_workflow",
     "remember",
     "recall",
     "forget",
@@ -376,24 +364,6 @@
       "type": "object"
     },
     "name": "get_label_item"
-  },
-  "/mcp tool get_plan": {
-    "description": "Read the plan of an adaptive workflow run: size, steps with status and dependencies, approval and revisions.",
-    "inputSchema": {
-      "properties": {
-        "task_id": {
-          "description": "The run's task: your own task by default, or your caller's when you are the workflow's planner",
-          "type": "string"
-        },
-        "workflow": {
-          "description": "The adaptive workflow's name",
-          "type": "string"
-        }
-      },
-      "required": ["workflow"],
-      "type": "object"
-    },
-    "name": "get_plan"
   },
   "/mcp tool get_scorecard": {
     "description": "Scorecards of agents and teams: success, rating, policy, weeks and versions. Without a target, all of them.",
@@ -702,24 +672,6 @@
     },
     "name": "propose_change"
   },
-  "/mcp tool read_workflow": {
-    "description": "Read a workflow you may use: without 'file' its router (files, sub-workflows, who does what); with 'file' one file of it.",
-    "inputSchema": {
-      "properties": {
-        "file": {
-          "description": "A .md path from the router, relative to the workflow",
-          "type": "string"
-        },
-        "workflow": {
-          "description": "The workflow name, or a path of sub-workflow names such as dev-change/hotfix",
-          "type": "string"
-        }
-      },
-      "required": ["workflow"],
-      "type": "object"
-    },
-    "name": "read_workflow"
-  },
   "/mcp tool recall": {
     "description": "Read the notes of one topic listed in your memory block.",
     "inputSchema": {
@@ -980,83 +932,6 @@
     },
     "name": "send_message"
   },
-  "/mcp tool set_plan": {
-    "description": "Store the plan of an adaptive workflow run, or a new version of it. Steps come from the workflow's step library; the plan is checked (templates, agents, dependencies without cycles, max_steps) and every problem is returned at once. A revision needs 'reason' and keeps the steps that are done or running.",
-    "inputSchema": {
-      "properties": {
-        "rationale": {
-          "description": "Why this size and these steps, in a few lines",
-          "type": "string"
-        },
-        "reason": {
-          "description": "Only for a revision: why the plan changes",
-          "type": "string"
-        },
-        "risks": {
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
-        },
-        "size": {
-          "description": "The size class, one of the workflow's sizes",
-          "type": "string"
-        },
-        "steps": {
-          "items": {
-            "properties": {
-              "acceptance": {
-                "description": "How to tell the step is done",
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              "agent": {
-                "description": "Leave out for the template's agent",
-                "type": "string"
-              },
-              "depends_on": {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              "gate": {
-                "enum": ["human"],
-                "type": "string"
-              },
-              "id": {
-                "description": "Short id: scout, build-api",
-                "type": "string"
-              },
-              "template": {
-                "description": "A step template of the library",
-                "type": "string"
-              },
-              "title": {
-                "type": "string"
-              }
-            },
-            "required": ["id", "template", "title"],
-            "type": "object"
-          },
-          "type": "array"
-        },
-        "task_id": {
-          "description": "The run's task: your own task by default, or your caller's when you are the workflow's planner",
-          "type": "string"
-        },
-        "workflow": {
-          "description": "The adaptive workflow's name",
-          "type": "string"
-        }
-      },
-      "required": ["workflow", "size", "rationale", "steps"],
-      "type": "object"
-    },
-    "name": "set_plan"
-  },
   "/mcp tool submit_label": {
     "description": "Answer the item you label, once. pass or fail needs evidence; answer unsure when the evidence does not decide it. Each piece of evidence is {kind:\"step\", taskId, step, quote}, {kind:\"result\", quote} with words copied from the result, or {kind:\"file\", path, line, quote}.",
     "inputSchema": {
@@ -1104,40 +979,6 @@
       "type": "object"
     },
     "name": "submit_label"
-  },
-  "/mcp tool update_plan": {
-    "description": "Record a step's status (step and status) or the plan's approval (approval) on an adaptive workflow run. Subtasks whose first line says `step: <id>` already set running, done and failed.",
-    "inputSchema": {
-      "properties": {
-        "approval": {
-          "description": "Your caller's answer on the plan, as given",
-          "enum": ["approved", "rejected"],
-          "type": "string"
-        },
-        "note": {
-          "type": "string"
-        },
-        "status": {
-          "enum": ["pending", "running", "done", "failed", "skipped"],
-          "type": "string"
-        },
-        "step": {
-          "description": "A step id of the plan",
-          "type": "string"
-        },
-        "task_id": {
-          "description": "The run's task: your own task by default, or your caller's when you are the workflow's planner",
-          "type": "string"
-        },
-        "workflow": {
-          "description": "The adaptive workflow's name",
-          "type": "string"
-        }
-      },
-      "required": ["workflow"],
-      "type": "object"
-    },
-    "name": "update_plan"
   },
   "/mcp tool update_task": {
     "description": "Only while working on a task: ask its caller a question (input-required, the answer arrives as a message), or finish it now (completed or failed) with the result. A task also completes on its own with your final answer when your turn ends with nothing pending.",

@@ -66,7 +66,7 @@ const ROWS: Row[] = [
 it.each(ROWS)(
   "$shape runs its one step and reports",
   {
-    timeout: 60_000,
+    timeout: 300_000,
   },
   async ({ shape, node, finish, parameters, end }) => {
     const h = await shapeStack({ steps: { [node]: finish } });

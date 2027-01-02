@@ -167,6 +167,30 @@ describe.each(KINDS)("advance-run: human steps, asking the %s", (to, from) => {
     },
   );
 
+  const spentable = {
+    nodes: [step("a"), human("h"), endStep("done")],
+    edges: [
+      edge("a", "h"),
+      edge("h", "done", "approve"),
+      { from: "h", to: "a", on: "change", max_times: 2 },
+      edge("h", "done", "exhausted"),
+    ],
+  };
+
+  it("does not offer `exhausted` as what an unclear answer means", async () => {
+    const w = await going(spentable, from);
+    done(w, "a");
+    await advance(w);
+    answerOpen(w, "not sure yet");
+    await advance(w);
+    expect(last(w, "h")?.state).toBe("held");
+    expect(toOwner(w).at(-1)?.body).toContain("approve");
+    expect(toOwner(w).at(-1)?.body).not.toContain("exhausted");
+    expect(decide(w, { kind: "take", on: "exhausted" }, "h")).toBe("refused");
+    expect(last(w, "h")?.state).toBe("held");
+    expect(decide(w, { kind: "take", on: "approve" }, "h")).toBe("decided");
+  });
+
   it("asks anew when the owner decides again", async () => {
     const w = await going(one(), from);
     answerOpen(w, "not sure yet");

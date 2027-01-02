@@ -7,6 +7,7 @@ import type { UnitOfWork } from "../../../../core/shared/unit-of-work.ts";
 import { Task } from "../../../../core/task/domain/model/task.ts";
 import { ShapeRefusedError } from "../../domain/errors/shape-refused.error.ts";
 import { UnreadableShapeError } from "../../domain/errors/unreadable-shape.error.ts";
+import { settle } from "../../domain/model/engine-settle.ts";
 import { GRAPH_CAPS, type Graph } from "../../domain/model/graph.ts";
 import type { GraphProblem } from "../../domain/model/graph-check-problem.ts";
 import {
@@ -23,6 +24,11 @@ import {
   nestedShapes,
   nestedVersions,
 } from "../../domain/model/run-nodes.ts";
+import {
+  askedOf,
+  NOTHING_YET,
+  openedTaskInput,
+} from "../../domain/model/run-opening.ts";
 import type {
   RunRequester,
   StartAnswer,
@@ -42,18 +48,25 @@ import type { RunMade, StoredRun } from "../../domain/model/stored-run.ts";
 import type { CheckShapePort } from "../../ports/in/check-shape.port.ts";
 import type { DefineShapePort } from "../../ports/in/define-shape.port.ts";
 import type { StartRunPort } from "../../ports/in/start-run.port.ts";
+import type { StartServerRunPort } from "../../ports/in/start-server-run.port.ts";
 import type { AgentPowerReader } from "../../ports/out/agent-power.reader.ts";
+import type { NewOwnerTaskGateway } from "../../ports/out/new-owner-task.gateway.ts";
 import type { NodeTaskGateway } from "../../ports/out/node-task.gateway.ts";
 import type {
   OwnerTask,
   OwnerTaskReader,
 } from "../../ports/out/owner-task.reader.ts";
 import type { RunRepository } from "../../ports/out/run.repository.ts";
+import type { RunStepGateway } from "../../ports/out/run-step.gateway.ts";
 import type { ShapeRepository } from "../../ports/out/shape.repository.ts";
 import type { ShapeJsonGateway } from "../../ports/out/shape-json.gateway.ts";
 import { CheckShapeQuery } from "../../queries/check-shape/check-shape.query.ts";
 import { DefineShapeCommand } from "../define-shape/define-shape.command.ts";
-import type { StartRunCommand } from "./start-run.command.ts";
+import {
+  ConversationStartRunCommand,
+  ServerStartRunCommand,
+  StartRunCommand,
+} from "./start-run.command.ts";
 
 /** The shape a run is to have, and what is wrong with it. */
 type Source = {
@@ -74,12 +87,18 @@ type Checked = {
   readonly nested: readonly NestedShape[];
   readonly agents: readonly string[];
   readonly problems: readonly GraphProblem[];
+  /** The repo the start named, resolved to its top. */
+  readonly workspace?: string;
 };
 
 const refused = (problems: readonly GraphProblem[]): StartAnswer => ({
   kind: "refused",
   problems,
 });
+
+type Opening = NonNullable<
+  Extract<StartAnswer, { kind: "started" }>["opening"]
+>;
 
 const ADVICE =
   "A run belongs to an agent in a task; create a task and start it from there.";
@@ -93,16 +112,31 @@ function ownerProblem(
     return `The task \`${by.task}\` is not yours. ${ADVICE}`;
   }
   return Task.isFinal(owner.state)
-    ? `The task \`${by.task}\` is ${owner.state} and starts nothing any more.`
+    ? `The task \`${by.task}\` is ${owner.state} and starts nothing any more. Hand the work to an agent with create_task and let it start the shape there.`
     : undefined;
 }
 
-export class StartRunUseCase implements StartRunPort {
+/** The name that a run the server started records for its starter. */
+const SERVER = "server";
+
+/** Why the task is not one that the server has just made for its owner. */
+function madeForItProblem(owner: OwnerTask): string | undefined {
+  const made =
+    owner.topTask === owner.id &&
+    owner.turns === 0 &&
+    owner.requesters.every((from) => from === "human");
+  return made
+    ? undefined
+    : `The task \`${owner.id}\` is not one that the server made for \`${owner.agent}\`.`;
+}
+
+export class StartRunUseCase implements StartRunPort, StartServerRunPort {
   constructor(
     private readonly runs: Pick<
       RunRepository,
-      "open" | "ofOwnerTask" | "attempts"
+      "get" | "open" | "ofOwnerTask" | "attempts" | "changeAttempt"
     >,
+    private readonly steps: RunStepGateway,
     private readonly shapes: Pick<ShapeRepository, "list" | "get" | "add">,
     private readonly json: ShapeJsonGateway,
     /** `define-shape` over a store that keeps nothing. */
@@ -115,9 +149,277 @@ export class StartRunUseCase implements StartRunPort {
     private readonly ids: Pick<IdGenerator, "uuid">,
     private readonly clock: Pick<Clock, "now">,
     private readonly approvalLimitUsd: number = RUN_APPROVAL_LIMIT_USD,
+    private readonly newTasks?: NewOwnerTaskGateway,
   ) {}
 
-  async execute(command: StartRunCommand): Promise<StartAnswer> {
+  execute(command: ServerStartRunCommand): StartAnswer;
+  execute(
+    command: StartRunCommand | ConversationStartRunCommand,
+  ): Promise<StartAnswer>;
+  execute(
+    command:
+      | StartRunCommand
+      | ServerStartRunCommand
+      | ConversationStartRunCommand,
+  ): StartAnswer | Promise<StartAnswer> {
+    if (command instanceof ServerStartRunCommand) {
+      return this.unitOfWork.run(() => this.startOwn(command));
+    }
+    return command instanceof ConversationStartRunCommand
+      ? this.startInNewTask(command)
+      : this.startAsked(command);
+  }
+
+  /**
+   * A start outside a task: every check of an agent's start, with the task that
+   * is to be in the place of the owner's. The task, the run and the first
+   * message are written together, and only for a run that starts.
+   */
+  private async startInNewTask(
+    asking: ConversationStartRunCommand,
+  ): Promise<StartAnswer> {
+    const { trigger, by } = asking;
+    const newTasks = this.newTasks;
+    if (!newTasks) return refused([{ at: "task", problem: ADVICE }]);
+    const found = askedOf(trigger, (id) => newTasks.message(id));
+    if ("problem" in found) {
+      return refused([{ at: "task", problem: found.problem }]);
+    }
+    const earlier = this.unitOfWork.run(() => this.openedBefore(asking));
+    if (earlier) return earlier;
+
+    const named = this.namedRepo(asking, newTasks);
+    if ("problem" in named) {
+      return refused([{ at: "workspace", problem: named.problem }]);
+    }
+    const { repo, project } = named;
+    const { task, owner } = newTasks.toBe({
+      agent: by.agent,
+      thread: trigger.thread,
+      cause: trigger.id,
+      tainted: asking.tainted,
+      ...(repo && { workspace: repo }),
+    });
+    const command = new StartRunCommand(
+      { agent: by.agent, project, task: task.id },
+      asking.source,
+      asking.parameters,
+      asking.budgetUsd,
+      asking.agents,
+      asking.approved,
+      asking.dryRun,
+    );
+    const actor: ShapeActor = {
+      kind: "agent",
+      agent: by.agent,
+      topTask: task.id,
+      project,
+    };
+    const lost = repo && this.leftBehind(asking, actor, repo);
+    if (lost) return refused([{ at: "shape", problem: lost }]);
+    const checked = this.checked(command, actor, owner);
+    const gate = await this.gateProblems(checked, owner, task);
+    let announce = () => {};
+    const answer = this.unitOfWork.run((): StartAnswer => {
+      // The gate took a while: the message may have opened its task since.
+      const since = this.openedBefore(asking);
+      if (since) return since;
+      const stored = this.store(
+        command,
+        actor,
+        {
+          ...checked,
+          problems: [...checked.problems, ...gate],
+          ...(repo && { workspace: repo }),
+        },
+        undefined,
+        owner,
+      );
+      if (stored.kind !== "started") return stored;
+      const { run } = stored;
+      const title = checked.source.shape?.title ?? run.shape.id;
+      const input = openedTaskInput(found.asked, run.id, title);
+      announce = newTasks.create(task, input, () => {
+        // After the task is stored: the first pass of the engine reads it.
+        const step = this.firstStep(run.id)?.opening;
+        return {
+          body: `${input}\n\n${step?.body ?? NOTHING_YET}`,
+          sent: (id) => step?.delivered(id),
+        };
+      });
+      return { ...stored, task: task.id, ...(repo && { workspace: repo }) };
+    });
+    announce();
+    return answer;
+  }
+
+  /**
+   * The repo of the task to open and the project of the run: those of the
+   * conversation when the start names no repo.
+   */
+  private namedRepo(
+    { by, workspace }: ConversationStartRunCommand,
+    newTasks: NewOwnerTaskGateway,
+  ):
+    | { readonly repo?: string; readonly project: string | null }
+    | { readonly problem: string } {
+    if (!workspace) return { project: by.project };
+    const found = newTasks.repo(by.agent, workspace.folder);
+    if ("problem" in found) return found;
+    const { repo } = found;
+    if (!newTasks.mayWorkIn(by.agent, repo)) {
+      return {
+        problem: `\`${by.agent}\` may not work in \`${repo}\`: the gate refuses a task for it there (\`workspace_allowed/2\`). Its folders are \`workspace\` and \`workspaces\` in its agent.md.`,
+      };
+    }
+    return { repo, project: workspace.projectOf(repo) };
+  }
+
+  /**
+   * Why a named shape is not started in `repo`: in the conversation it means a
+   * shape of its project, which the repo's project neither sees nor replaces.
+   * So `list` there and this start never mean two shapes by one name unsaid.
+   */
+  private leftBehind(
+    { by, source }: ConversationStartRunCommand,
+    actor: Extract<ShapeActor, { kind: "agent" }>,
+    repo: string,
+  ): string | undefined {
+    if (source.kind === "drawn" || by.project === actor.project) return;
+    const meant = (project: string | null) => {
+      const as = { ...actor, project };
+      const visible = this.shapes.list().filter((s) => !seeProblem(s, as));
+      const found = findForActor(source.ref, visible, as);
+      return "shape" in found ? found.shape.scope : undefined;
+    };
+    const here = this.unitOfWork.run(() => meant(by.project));
+    if (here !== `project:${by.project}`) return;
+    const there = this.unitOfWork.run(() => meant(actor.project));
+    return there === `project:${actor.project}`
+      ? undefined
+      : `\`${source.ref}\` is a shape of this conversation's project, and a run in \`${repo}\` does not see it: it sees the shapes of that repo's project, the plugins' and the global ones. Start without \`workspace\`, or name one of those.`;
+  }
+
+  /**
+   * In a task: the repo a start names must be the one the task works in. It is
+   * never changed, so nothing but the check comes of it.
+   */
+  private sameRepo(
+    { workspace }: StartRunCommand,
+    owner: OwnerTask,
+  ): { readonly repo?: string } | { readonly problem: string } {
+    if (workspace === undefined) return {};
+    const asked = this.newTasks?.repo(owner.agent, workspace);
+    if (asked && "problem" in asked) return asked;
+    const own = this.newTasks?.repo(owner.agent, owner.workspace);
+    if (asked && own && "repo" in own && own.repo === asked.repo) {
+      return { repo: asked.repo };
+    }
+    return {
+      problem: `\`${workspace}\` is not the repo of your task, and the repo of a run is that of its task. To work in another repo, create a task with \`workspace\` for an agent there (create_task).`,
+    };
+  }
+
+  private openedBefore({
+    by,
+    trigger,
+  }: ConversationStartRunCommand): StartAnswer | undefined {
+    const task = this.newTasks
+      ?.openedFrom(trigger.thread)
+      .find((t) => t.cause === trigger.id && t.agent === by.agent);
+    if (!task) return undefined;
+    const run = this.runs.ofOwnerTask(task.id).find((r) => !r.parent);
+    return {
+      kind: "opened-before",
+      task: task.id,
+      ...(run && { run: run.id }),
+    };
+  }
+
+  /**
+   * The server's start: every check of an agent's, but none of the starter's
+   * powers or approvals. It cannot wait for the gate, so all steps are the
+   * owner's.
+   */
+  private startOwn({
+    owner: asked,
+    shape: name,
+    parameters,
+  }: ServerStartRunCommand): StartAnswer {
+    const command = new StartRunCommand(
+      { ...asked, project: null },
+      { kind: "shape", ref: `global:${name}` },
+      parameters,
+    );
+    const { by } = command;
+    const owner = this.ownerTasks.find(by.task);
+    const problem =
+      ownerProblem(by, owner) ?? (owner && madeForItProblem(owner));
+    if (!owner || problem) {
+      return refused([{ at: "task", problem: problem ?? ADVICE }]);
+    }
+    const actor: ShapeActor = {
+      kind: "agent",
+      agent: by.agent,
+      topTask: owner.topTask,
+      project: by.project,
+    };
+    const checked = this.checked(command, actor, owner);
+    const problems = [...checked.problems];
+    const { shape } = checked.source;
+    if (shape && !shape.system) {
+      problems.push({
+        at: "shape",
+        problem: `\`${name}\` is not a shape that the server starts.`,
+      });
+    }
+    if (this.runs.ofOwnerTask(owner.id).length > 0) {
+      problems.push({ at: "task", problem: "The task already has a run." });
+    }
+    const { graph, values, nested } = checked;
+    if (graph && agentTargets(graph, values, nested).size > 0) {
+      problems.push({
+        at: "shape",
+        problem: "A run that the server starts has only steps of its owner.",
+      });
+    }
+    if (this.powers.hasNoTools(owner.agent)) {
+      problems.push({
+        at: "task",
+        problem: `\`${owner.agent}\` is offered no tools, so it could not end a step.`,
+      });
+    }
+    const answer = this.store(command, actor, { ...checked, problems }, SERVER);
+    return answer.kind === "started"
+      ? { ...answer, ...this.firstStep(answer.run.id) }
+      : answer;
+  }
+
+  /**
+   * The engine's first pass, holding back the message of the owner's step: the
+   * task that the server made gets it in its first message, so one turn does.
+   */
+  private firstStep(runId: string) {
+    let found: { opening: Opening } | undefined;
+    this.steps.transact((announcements) => {
+      const view = this.steps.read(runId);
+      if (!view) return;
+      const plan = settle(view);
+      const step = plan.effects.find((e) => e.kind === "step");
+      const effects = plan.effects.filter((e) => e !== step);
+      this.steps.write(view, { ...plan, effects }, announcements);
+      if (step?.kind !== "step") return;
+      const delivered = (id: string) =>
+        this.runs.changeAttempt({
+          ...step.attempt,
+          by: { kind: "message", id },
+        });
+      found = { opening: { body: step.body, delivered } };
+    });
+    return found;
+  }
+
+  private async startAsked(command: StartRunCommand): Promise<StartAnswer> {
     const { by } = command;
     const owner = this.ownerTasks.find(by.task);
     const problem = ownerProblem(by, owner);
@@ -130,6 +432,10 @@ export class StartRunUseCase implements StartRunPort {
       topTask: owner.topTask,
       project: by.project,
     };
+    const named = this.sameRepo(command, owner);
+    if ("problem" in named) {
+      return refused([{ at: "workspace", problem: named.problem }]);
+    }
     const checked = this.checked(command, actor, owner);
     const gate = await this.gateProblems(checked, owner);
     // What the gate was asked over may have changed while it answered.
@@ -137,6 +443,7 @@ export class StartRunUseCase implements StartRunPort {
       this.store(command, actor, {
         ...checked,
         problems: [...checked.problems, ...gate],
+        ...(named.repo && { workspace: named.repo }),
       }),
     );
   }
@@ -268,6 +575,7 @@ export class StartRunUseCase implements StartRunPort {
   private async gateProblems(
     { graph, values, nested }: Checked,
     owner: OwnerTask,
+    opens?: Task,
   ): Promise<readonly GraphProblem[]> {
     if (!graph) return [];
     const problems: GraphProblem[] = [];
@@ -282,6 +590,7 @@ export class StartRunUseCase implements StartRunPort {
         ownerTask: owner.id,
         to,
         input: `A step of a workflow, at ${places.join(", ")}.`,
+        ...(opens && { opens }),
       });
       if (answer.decision !== "never") continue;
       for (const at of places) problems.push({ at, problem: answer.reason });
@@ -293,14 +602,18 @@ export class StartRunUseCase implements StartRunPort {
   private store(
     command: StartRunCommand,
     actor: ShapeActor,
-    { source, graph, values, nested, agents, problems: found }: Checked,
+    checked: Checked,
+    server?: typeof SERVER,
+    /** The owner's task when it is not stored yet. */
+    toBe?: OwnerTask,
   ): StartAnswer {
-    const owner = this.ownerTasks.find(command.by.task);
+    const { source, graph, values, nested, agents, workspace } = checked;
+    const owner = toBe ?? this.ownerTasks.find(command.by.task);
     const gone = ownerProblem(command.by, owner);
     if (!owner || gone) {
       return refused([{ at: "task", problem: gone ?? ADVICE }]);
     }
-    const problems = [...found];
+    const problems = [...checked.problems];
     const all = this.runs.ofOwnerTask(owner.id);
     if (all.filter((run) => !run.parent).length >= GRAPH_CAPS.runsPerTask) {
       problems.push({
@@ -338,7 +651,7 @@ export class StartRunUseCase implements StartRunPort {
       return refused(problems);
     }
 
-    if (!command.approved) {
+    if (!command.approved && !server) {
       const reasons = this.reasons(actor, owner, shape, nested, usd, all);
       if (reasons.length > 0) {
         const reason = reasons.join(" ");
@@ -352,6 +665,7 @@ export class StartRunUseCase implements StartRunPort {
           agents,
           title: shape.title,
           ...(version !== undefined && { version }),
+          ...(workspace && { workspace }),
           parameters: values,
           graph: this.json.write(graph),
           nested: everyNested(nested).map(({ key, shape: inner }) => ({
@@ -386,7 +700,7 @@ export class StartRunUseCase implements StartRunPort {
       graph,
       parameters: values,
       shapes: nestedVersions(nested),
-      by: owner.agent,
+      by: server ?? owner.agent,
       why: "start",
       at,
     });

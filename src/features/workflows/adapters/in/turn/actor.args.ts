@@ -30,6 +30,18 @@ export type Looking = {
   thread: { tainted?: boolean };
 };
 
+/** The project of the shapes and notes of a turn of the agent on `repo`. */
+export function projectOfRepo(
+  ctx: Pick<Looking, "features" | "spec" | "agent">,
+  repo: string,
+): string | null {
+  return (
+    ctx.features.memory.findProject.execute(
+      new FindMemoryProjectQuery(ctx.spec.id, repo, ctx.agent.memoryRoot),
+    )?.key ?? null
+  );
+}
+
 export function requesterOf(ctx: Looking) {
   const task = ctx.tasks.findThreadTask.execute(
     new FindThreadTaskQuery(ctx.trigger.thread),
@@ -38,11 +50,7 @@ export function requesterOf(ctx: Looking) {
     ? ctx.tasks.findTaskChain.execute(new FindTaskChainQuery(task.id)).at(-1)
     : undefined;
   const repo = workspaceOf(task, ctx.spec)?.repo;
-  const project = repo
-    ? (ctx.features.memory.findProject.execute(
-        new FindMemoryProjectQuery(ctx.spec.id, repo, ctx.agent.memoryRoot),
-      )?.key ?? null)
-    : null;
+  const project = repo ? projectOfRepo(ctx, repo) : null;
   return {
     actor: {
       kind: "agent",
@@ -62,9 +70,11 @@ export type Requester = ReturnType<typeof requesterOf>;
 export function writerOf(ctx: ChainContext, verb: string): Requester {
   const by = requesterOf(ctx);
   if (!by.task) {
-    throw new NoTaskError(
-      `\`${verb}\` works only in a task, and this thread is none. Use \`check\` to test a graph here, or hand the work to an agent with create_task and let it ${verb} the shape there.`,
-    );
+    const what =
+      verb === "cancel" || verb === "revise"
+        ? `\`${verb}\` works only from the task of the run, and this thread is no task. A run that you started here has a task of its own, where you go on with it; \`status\` with its id shows it here.`
+        : `\`${verb}\` works only in a task, and this thread is none. Use \`check\` to test a graph here, or hand the work to an agent with create_task and let it ${verb} the shape there.`;
+    throw new NoTaskError(what);
   }
   return by;
 }
@@ -124,21 +134,25 @@ const block = (head: string, text: string): string[] => [
 ];
 
 /** Every text of a graph in full, one entry a line: `drawn` cuts them. */
-export function textsInFull(graph: unknown): string[] {
+export const textsInFull = (graph: unknown): string[] =>
+  textBlocks(graph).flat();
+
+/** The texts of a graph, each with its heading: one text is one block. */
+export function textBlocks(graph: unknown): string[][] {
   const { nodes = [], documents = [] } = graph as Texts;
   return [
     ...nodes.flatMap((node) => [
       ...(node.instructions
-        ? block(`step ${node.id}, instructions`, node.instructions)
+        ? [block(`step ${node.id}, instructions`, node.instructions)]
         : []),
       ...(node.acceptance
-        ? block(`step ${node.id}, acceptance`, node.acceptance)
+        ? [block(`step ${node.id}, acceptance`, node.acceptance)]
         : []),
       ...(node.documents?.length
-        ? [`step ${node.id} attaches: ${node.documents.join(", ")}`]
+        ? [[`step ${node.id} attaches: ${node.documents.join(", ")}`]]
         : []),
     ]),
-    ...documents.flatMap((d) => block(`document ${d.name}`, d.text)),
+    ...documents.map((d) => block(`document ${d.name}`, d.text)),
   ];
 }
 

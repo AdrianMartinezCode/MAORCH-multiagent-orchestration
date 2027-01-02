@@ -1,18 +1,17 @@
 // Who is offered the `workflow` tool (docs/plan/workflow-graphs/w5-agents.md,
 // "The tool `workflow`").
 
-import type { AgentEntry } from "../../../../core/agent/domain/model/agent-entry.ts";
 import type { AgentSpec } from "../../../../core/agent/domain/model/agent-spec.ts";
 
 /**
- * An agent that may hand tasks to somebody, or has a workflow recommended to
- * it. `others` are the agents as a list shows them to this one.
+ * An agent with a workflow recommended to it, by its own file or as the lead of
+ * a team, or one that the rules let hand a task to somebody. The name of a
+ * workflow that a member has through its team alone is no recommendation: the
+ * member gets its steps and starts nothing.
  */
-export function offersWorkflowTool(
-  { id, workflows = [] }: Pick<AgentSpec, "id" | "workflows">,
-  others: readonly Pick<AgentEntry, "id" | "acceptsTasks">[],
-): boolean {
-  return (
-    workflows.length > 0 || others.some((o) => o.id !== id && o.acceptsTasks)
-  );
-}
+export const offersWorkflowTool = (
+  { workflows = [], teamRole }: Pick<AgentSpec, "workflows" | "teamRole">,
+  handsTasks: () => boolean,
+): boolean =>
+  workflows.some((w) => w.from === "agent" || teamRole === "lead") ||
+  handsTasks();

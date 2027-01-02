@@ -15,6 +15,7 @@ import { Harness } from "./harness.ts";
 import { prolog } from "./prolog.ts";
 import { fsProject } from "./support/agents.ts";
 import { createApp } from "./support/app.ts";
+import { syncPluginShapes } from "./support/tasks.ts";
 
 const TOKEN = "page-token";
 const BASE = "http://127.0.0.1:7777";
@@ -49,6 +50,8 @@ function appOver(entries: ReturnType<typeof entry>[], memoryRoot?: string) {
     serverRoot: h.root,
     ...(e.trustedHash && { trustedHash: e.trustedHash }),
   }));
+  const project = fsProject(agentsDir, roots);
+  syncPluginShapes(h.store, project, roots);
   const app = createApp({
     ids: systemIds,
     clock: systemClock,
@@ -57,7 +60,7 @@ function appOver(entries: ReturnType<typeof entry>[], memoryRoot?: string) {
     token: TOKEN,
     port: 7777,
     pluginsFile: file,
-    project: fsProject(agentsDir, roots),
+    project,
     ...(memoryRoot !== undefined && { memoryRoot }),
     ...prolog(agentsDir),
   });

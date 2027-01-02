@@ -118,7 +118,6 @@ describe("agentbus MCP endpoint", () => {
       "cancel_task",
       "get_task",
       "list_tasks",
-      "read_workflow",
       // Feature tools follow the built-in ones (ADR 0132, 0133).
       "remember",
       "recall",

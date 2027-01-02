@@ -3,6 +3,7 @@
 // stays the same while nothing happens, and the open runs of the task.
 
 import { Task } from "../../../../../core/task/domain/model/task.ts";
+import { recommendedShapes } from "../../../../../core/workflow/domain/model/recommended-shapes.ts";
 import type {
   FeatureRepositories,
   FeatureUseCases,
@@ -20,7 +21,7 @@ const RUNS = 10;
 const INTRO = [
   "## Workflow graphs",
   "A job that needs more than one agent or step is a workflow, run with the tool `workflow`.",
-  "Look for a shape that fits (`list`, then `get`), change one that nearly fits, or draw your own graph (`check`, then `start`).",
+  "Look for a shape that fits (`list`, then `get`), change one that nearly fits, or draw your own graph (`check`, then `start`). `help` is the guide.",
   "One agent and one step is a plain task (`create_task`). After `start`, end your turn: you are woken when something needs you, and at the end.",
 ];
 
@@ -63,11 +64,11 @@ export function workflowBlocks({
     };
 
     function shapeLines(): string[] {
-      const named = new Set((spec.workflows ?? []).map((w) => w.name));
       const found = features.shapes.list.execute(new ListShapesQuery(by.actor));
       // One that no longer reads cannot be started.
-      const shown = found
-        .filter((s) => named.has(s.name) && s.parameters)
+      const named = (spec.workflows ?? []).map((w) => w.name);
+      const shown = recommendedShapes(found, spec.id, named)
+        .filter((s) => s.parameters)
         .sort(
           (a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id),
         )

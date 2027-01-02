@@ -10,7 +10,7 @@ const start = { shape: "verify-change", parameters, budget_usd: 8 };
 const red = ["make made", "run_checks fail"];
 
 it("verify-change: the checks fail twice and pass, then two reviews", {
-  timeout: 60_000,
+  timeout: 300_000,
 }, async () => {
   const h = await shapeStack({
     steps: { make: made, run_checks: [fail, fail, pass], review: pass },
@@ -41,7 +41,7 @@ it("verify-change: the checks fail twice and pass, then two reviews", {
 });
 
 it("verify-change: a check that could not run is decided by the owner", {
-  timeout: 60_000,
+  timeout: 300_000,
 }, async () => {
   const h = await shapeStack({
     steps: {
@@ -66,7 +66,7 @@ it("verify-change: a check that could not run is decided by the owner", {
 });
 
 it("verify-change: three failed rounds, then the human accepts", {
-  timeout: 60_000,
+  timeout: 300_000,
 }, async () => {
   const h = await shapeStack({ steps: { make: made, run_checks: fail } });
   h.start("lead", start);

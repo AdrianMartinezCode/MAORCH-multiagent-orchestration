@@ -7,7 +7,7 @@
 
 :- dynamic agent/1, route/2, kind/2, can_message/2, bash_prefix/2, web/1, subagents/1.
 :- dynamic accepts_tasks_from/2, named_subagent/2, own_skill/2, workspace_root/2.
-:- dynamic own_tool/2, risky_tool/2, manages_tasks/1, own_workflow/2.
+:- dynamic own_tool/2, risky_tool/2, manages_tasks/1.
 % plugin_of(Agent, Plugin): a project plugin's agent; core's agents have none (ADR 0154).
 :- dynamic plugin_of/2.
 % plugin_repo(Plugin, Dir): the repo of a loaded plugin; acting_workspace(Ws): the
@@ -25,8 +25,6 @@
 :- dynamic manages_plugins/1.
 % claude_memory(Agent, read): it may recall the human's Claude Code notes (ADR 0151).
 :- dynamic claude_memory/2.
-% adaptive_workflow(Agent, Name): an own workflow of kind adaptive (ADR 0120).
-:- dynamic adaptive_workflow/2.
 % capability(Agent, Cap); capability_denied(Cap, Tool), capability_risky(Cap, Tool) (ADR 0100).
 :- dynamic capability/2, capability_denied/2, capability_risky/2.
 % team(T), team_lead(T, Agent), team_member(T, Agent) (ADR 0096); team_routes/2 uses them.
@@ -59,8 +57,8 @@
 % (ADR 0100) | none,
 % turn, create_task(Agent, Workspace), update_task, reply_task(Rel),
 % cancel_task(Rel), get_task(Rel) with Rel own | below | other and
-% list_tasks(mine | all) (ADR 0090), read_workflow(Path) (ADR 0108),
-% plan(Op, Workflow) with Op get | set | update (ADR 0120),
+% list_tasks(mine | all) (ADR 0090), workflow(Op, [Reach, Content]) and
+% finish_node(Outcome) (ADR 0221),
 % feedback(Op) with Op get | list | resolve, amend_memory(Target, Scope,
 % Op, NoteJson) with Op remember | forget (ADR 0126),
 % eval_check(Target, Cmd) for a case's command in a trial (ADR 0162),

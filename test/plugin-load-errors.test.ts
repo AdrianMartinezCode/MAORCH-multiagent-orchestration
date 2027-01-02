@@ -18,6 +18,7 @@ import { loadAllAgents } from "../src/adapters/out/definitions/agents.ts";
 import { pluginCodeHash } from "../src/adapters/out/definitions/plugin-code.ts";
 import type { AgentSpec } from "../src/core/agent/domain/model/agent-spec.ts";
 import type { PluginRoot } from "../src/core/plugin/domain/model/plugin-root.ts";
+import { FsPluginShapeReader } from "../src/features/workflows/adapters/out/fs/fs-plugin-shape.reader.ts";
 import { fsProject } from "./support/agents.ts";
 
 const repo = join(import.meta.dirname, "..");
@@ -436,8 +437,8 @@ describe("a plugin folder that is not a folder", () => {
       expect(() => loadAllAgents(agentsDir, roots)).not.toThrow();
       expect(ids(agentsDir, roots)).toEqual(["base", ...OTHER]);
       const defs = fsProject(agentsDir, roots);
-      expect(() => defs.workflows.workflows()).not.toThrow();
-      expect(defs.workflows.workflows().workflows.map((w) => w.name)).toContain(
+      const shapes = new FsPluginShapeReader(roots, agentsDir).all();
+      expect(shapes.flatMap((p) => p.files.map((f) => f.ref))).toContain(
         "video.change",
       );
       const { errors } = defs.plugins.all();

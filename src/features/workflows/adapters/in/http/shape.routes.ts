@@ -7,6 +7,7 @@ import { changeShapeRoute } from "./change-shape.route.ts";
 import { defineShapeRoute } from "./define-shape.route.ts";
 import { getShapeRoute } from "./get-shape.route.ts";
 import { listDefaultShapesRoute } from "./list-default-shapes.route.ts";
+import { listShapeVersionsRoute } from "./list-shape-versions.route.ts";
 import { listShapesRoute } from "./list-shapes.route.ts";
 import { switchDefaultShapesRoute } from "./switch-default-shapes.route.ts";
 
@@ -19,6 +20,7 @@ export function shapeRoutes(
   listDefaultShapesRoute(app, deps);
   switchDefaultShapesRoute(app, deps);
   getShapeRoute(app, deps);
+  listShapeVersionsRoute(app, deps);
   defineShapeRoute(app, deps);
   changeShapeRoute(app, deps);
   archiveShapeRoute(app, deps);

@@ -4,7 +4,7 @@ With W4 a run can be started and driven by use cases. This epic gives agents the
 
 ## The tool `workflow`
 
-One tool, with an `action`. Offered to an agent when one of its turns is in a task and it may hand tasks to somebody, or has a workflow recommended to it. An agent that works on a node has it too when it fits that rule: a lead may run a workflow of its own inside a node, and the limits on depth, budget and open tasks hold as for any task. Agents without tools get neither tool.
+One tool, with an `action`. Offered to an agent that has a workflow recommended to it, by its own file or as the lead of a team, or that the rules let hand a task to somebody. An agent that works on a node has it too when it fits that rule: a lead may run a workflow of its own inside a node, and the limits on depth, budget and open tasks hold as for any task. Agents without tools get neither tool.
 
 | Action | Takes | Answers |
 |---|---|---|
@@ -15,7 +15,7 @@ One tool, with an `action`. Offered to an agent when one of its turns is in a ta
 | `define` | `graph` with its texts, `persistent`, `scope`, or `shape` for a new version | The id, or every problem |
 | `persist` | `shape` or `run`, `name`, `scope` | The name |
 | `start` | `shape` or `graph` or both, `version`, `parameters`, `agents`, `budget_usd` | The run's id and what happens next, or every problem |
-| `status` | `run`; without it, the runs of this task | The steps with state, outcome, cost and loops, and what waits for whom |
+| `status` | `run`, `graph`; without `run`, the runs of this task | The steps with state, outcome, cost and loops, and what waits for whom. With `graph: true`, the graph that the run follows now, as `revise` takes it |
 | `revise` | `run`, `graph`, `parameters`, `reason` | What changed |
 | `decide` | `run`, `node`, `item`, `decision` (`take`, `again`, `skip`, `end`, `fail`), `on`, `outputs` | What happens next |
 | `cancel` | `run`, `reason` | |
@@ -75,6 +75,21 @@ In `shared/skills/`, in the form of the others: short, with the long parts in fi
 Every JSON in both is read from the file by a test and passes `check`.
 
 **Tried on a model, before it is called done.** An agent that has only the tool's texts and the skill gets eight requests: two that fit a default, two that fit one nearly, three that need a drawing (one with a list, one with a loop, one with two branches), and one that needs no workflow. Measured: the choice, how many calls until `check` is clean, and whether a reader finds the graph right. The skill is changed until the choice is right in at least seven of eight, and a drawing needs at most two corrections.
+
+**Result, 2027-01-02.** Sonnet at medium effort, as an agent on the real server code with both skills and no other text about workflows; only its first turn ran, and nobody else's. $1.15 for the eight.
+
+| Request | What it did | Right? |
+|---|---|---|
+| A small fix with a review | `quick-change` | Yes |
+| A bug hunt for at most $9 | Its own smaller graph, because `bug-hunt` is budgeted from $15; it told the caller so | Yes, though not the default |
+| A small change, and a look at the page | `quick-change` with the steps of `step-ui-check`; a fix of the page goes back to the review | Yes |
+| A change with a spec, and research before it | `dev-change` with a research step in front, wired to the spec | Yes |
+| The same question on six folders | A list, three at a time, and its own summary | Yes |
+| Writer and critic, at most three times, then ask | A loop with `exhausted` to a question to the human | Yes |
+| Two at once, then a choice | Two branches, `join: all`, a question to the human | Yes, with a small step in front, as a graph has one start |
+| One question to one agent | A plain task, no workflow | Yes |
+
+No `check` or `start` was refused. Not tried: an agent without the skills that has only `help`, other models, and the turns after the first.
 
 ## For people
 

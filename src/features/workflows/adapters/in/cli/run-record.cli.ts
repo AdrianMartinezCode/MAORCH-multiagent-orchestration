@@ -123,6 +123,7 @@ export function recordLines(run: RunRecord): string[] {
     `run ${run.id}  ${run.workflow}  ${run.status}${run.result ? `  ${run.result}` : ""}`,
     `shape: ${shape.id} v${shape.version}  made: ${made}${madeFrom ? `  from: ${madeFrom.id} v${madeFrom.version}` : ""}`,
     `owner: ${owner.agent}, task ${owner.task}`,
+    ...(run.startedBy ? [`started by: the ${run.startedBy}`] : []),
     ...(parent ? [`nested in run ${parent.run}, at step ${parent.step}`] : []),
     `started: ${run.startedAt}${run.endedAt ? `  ended: ${run.endedAt}` : ""}`,
     `spent: $${run.spentUsd.toFixed(2)} ${money}  executions: ${run.used.executions} of ${run.used.most}`,

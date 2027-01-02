@@ -1,5 +1,5 @@
 // `workflow` start: checked before the gate, asked once when it needs it.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { resolveApproval } from "../../support/seed-approval.ts";
 import { agentStep, content } from "./support/shape-use-cases.ts";
 import { persistent } from "./support/shapes.ts";
@@ -176,11 +176,53 @@ describe("start", () => {
     expect(out).toContain("`start` needs `shape`, `graph` or both");
   });
 
-  it("says what to do in a thread that is no task", async () => {
+  it("says what to do to an agent's message outside a task", async () => {
     const w = turns();
-    const out = await w.turn().call(cheap);
-    expect(out).toContain("works only in a task");
+    const out = await w.turn({ from: "reviewer" }).call(cheap);
+    expect(out).toContain("this one answers `reviewer`");
     expect(out).toContain("create_task");
+  });
+
+  it("leaves no task and no run when a write of the task fails", async () => {
+    const w = turns();
+    const opened = vi.spyOn(w.store.workflowRuns, "open");
+    vi.spyOn(w.store.tasks, "append").mockImplementationOnce(() => {
+      throw new Error("disk full");
+    });
+
+    await w
+      .turn()
+      .call(cheap)
+      .catch(() => {});
+
+    // The run was written, and rolled back with the task.
+    const run = opened.mock.calls[0]?.[0];
+    expect(run).toBeDefined();
+    expect(w.store.workflowRuns.get(run?.id as string)).toBeNull();
+    expect(w.store.tasks.list({ limit: 10 })).toEqual([]);
+  });
+
+  it("opens a task for the human's message, once, and shows its run there", async () => {
+    const w = turns();
+    const turn = w.turn();
+
+    const out = await turn.call(cheap);
+    const [, task, run] =
+      /Opened the task `(t_\w+)` and started the run `([^`]+)`/.exec(out) ?? [];
+    expect(out).toContain("told in this conversation when it ends");
+
+    const again = await turn.call(cheap);
+    expect(again).toContain(`already opened the task \`${task}\``);
+    expect(w.store.tasks.list({ limit: 10 })).toHaveLength(1);
+
+    const list = await turn.call({ action: "status" });
+    expect(list).toContain("Runs started from this conversation");
+    const status = await turn.call({ action: "status", run });
+    expect(status).toContain(run);
+    expect(status).not.toContain("error");
+
+    const refused = await turn.call({ action: "cancel", run, reason: "x" });
+    expect(refused).toContain("works only from the task of the run");
   });
 
   it("is refused in a turn that has completed its task", async () => {

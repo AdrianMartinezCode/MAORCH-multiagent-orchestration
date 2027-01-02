@@ -134,6 +134,9 @@ export function changeProblem(
  * does, so this is apart from `archiveProblem`.
  */
 export function defaultProblem(shape: ShapeSummary): string | undefined {
+  if (shape.origin.kind === "plugin") {
+    return `\`${shape.name}\` is a shape of the plugin \`${shape.origin.id}\` and is not archived or restored by hand, since the next sync would undo it; disable the plugin or remove the workflow instead.`;
+  }
   return shape.origin.kind === "maorch"
     ? `\`${shape.name}\` is a default of maorch and is not archived or restored by hand, since the next sync would undo it; switch the default off or on instead.`
     : undefined;

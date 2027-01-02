@@ -5,6 +5,7 @@ import type { ProcessScan } from "../../src/adapters/out/git/sweep-in-use.ts";
 import type { SweepPorts } from "../../src/adapters/out/git/sweep-ports.ts";
 import type { AgentSpec } from "../../src/core/agent/domain/model/agent-spec.ts";
 import type { ThreadReader } from "../../src/core/message/ports/out/thread.reader.ts";
+import type { TaskPlaceReader } from "../../src/core/task/ports/out/task-place.reader.ts";
 import { SweepWorktreesCommand } from "../../src/core/worktree/commands/sweep-worktrees/sweep-worktrees.command.ts";
 import { ListWorktreesQuery } from "../../src/core/worktree/queries/list-worktrees/list-worktrees.query.ts";
 import { threadReadsModule } from "../../src/main/message.module.ts";
@@ -50,7 +51,8 @@ export const runSweep = ({
   signal,
   ...options
 }: {
-  store: Pick<Repositories, "tasks"> & Pick<ThreadReader, "threadMessages">;
+  store: Pick<Repositories, "tasks"> &
+    Pick<ThreadReader, "threadMessages"> & { taskPlaces?: TaskPlaceReader };
   specs: () => readonly AgentSpec[];
   worktreesDir: string;
   dataDir: string;
@@ -62,6 +64,7 @@ export const runSweep = ({
   worktreeSweepModule({
     ...taskReads(store.tasks),
     ...threadReadsModule(store),
+    taskPlaces: store.taskPlaces,
     listSpecs: { execute: () => [...specs()] },
     clock: { now },
     ...options,
@@ -69,9 +72,11 @@ export const runSweep = ({
 
 /** What the sweep asks, answered from `store`. */
 export const sweepPorts = (
-  store: Pick<Repositories, "tasks"> & Pick<ThreadReader, "threadMessages">,
+  store: Pick<Repositories, "tasks"> &
+    Pick<ThreadReader, "threadMessages"> & { taskPlaces?: TaskPlaceReader },
 ): SweepPorts =>
   worktreeModule({
     ...taskReads(store.tasks),
     ...threadReadsModule(store),
+    taskPlaces: store.taskPlaces,
   });

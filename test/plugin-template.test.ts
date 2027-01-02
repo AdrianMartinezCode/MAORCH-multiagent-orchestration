@@ -71,6 +71,7 @@ describe("the plugin template", () => {
         "agents/assistant/agent.md",
         "plugin.md",
         "teams/dev/team.md",
+        "workflows/small-change.json",
       ]);
       expect(
         scaffoldFiles(template, { id: TEMPLATE_PLUGIN, agents: [] }),

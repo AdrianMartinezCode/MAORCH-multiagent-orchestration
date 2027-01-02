@@ -11,5 +11,7 @@ export class ReviseRunCommand {
     readonly change: RunRevision,
     /** The approval that an earlier call asked for was given. */
     readonly approved: boolean = false,
+    /** Every check, and nothing stored, also of what has happened meanwhile. */
+    readonly dryRun: boolean = false,
   ) {}
 }
