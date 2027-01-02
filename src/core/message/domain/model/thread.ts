@@ -3,11 +3,11 @@
 
 import type { Task } from "../../../task/domain/model/task.ts";
 import { withoutTaskHeader } from "../../../task/domain/model/task-notice.ts";
-import type { TurnMetrics } from "../../../turn/domain/model/turn-metrics.ts";
 import {
   runWorkflowName,
   workflowRequest,
-} from "../../../workflow/domain/model/workflow-title.ts";
+} from "../../../task/domain/model/workflow-title.ts";
+import type { TurnMetrics } from "../../../turn/domain/model/turn-metrics.ts";
 import { CANCELLED } from "./message.ts";
 
 /** A `failed` message of a thread, without its body. */

@@ -2,8 +2,8 @@
 // 0115). A task is about a workflow when its input starts `Workflow: <name>`.
 
 import { Task } from "../../../task/domain/model/task.ts";
+import { runWorkflowName } from "../../../task/domain/model/workflow-title.ts";
 import type { WorkflowStep } from "./workflow-listing.ts";
-import { runWorkflowName } from "./workflow-title.ts";
 
 /** One run in `GET /api/workflows/:name`. */
 export type WorkflowRun = {

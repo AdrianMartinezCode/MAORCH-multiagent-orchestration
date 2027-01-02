@@ -1,7 +1,8 @@
 // One bucket of a scorecard (ADR 0162 §2): the numbers of each dimension over
 // the facts created in it.
+
+import { parseVerdict } from "../../../../core/task/domain/model/loop-verdict.ts";
 import { Task } from "../../../../core/task/domain/model/task.ts";
-import { parseVerdict } from "../../../../core/workflow/domain/model/loop-verdict.ts";
 import type {
   Collaboration,
   Efficiency,

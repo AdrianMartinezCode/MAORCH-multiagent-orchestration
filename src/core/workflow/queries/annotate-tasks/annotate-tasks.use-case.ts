@@ -1,5 +1,5 @@
+import { runWorkflowName } from "../../../task/domain/model/workflow-title.ts";
 import type { RunLabel } from "../../domain/model/workflow-run.ts";
-import { runWorkflowName } from "../../domain/model/workflow-title.ts";
 import type { AnnotateTasksPort } from "../../ports/in/annotate-tasks.port.ts";
 import type { FindRunStepsPort } from "../../ports/in/find-run-steps.port.ts";
 import { FindRunStepsQuery } from "../find-run-steps/find-run-steps.query.ts";

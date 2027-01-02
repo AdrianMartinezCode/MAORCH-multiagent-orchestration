@@ -3,9 +3,9 @@
 // note; the page derives the loop's state from the run's subtasks.
 
 import { AgentConfigError } from "../../../../shared/agent-config.error.ts";
+import { WORKFLOW_PREFIX } from "../../../../task/domain/model/workflow-title.ts";
 import { byOrder } from "../file-order.ts";
 import type { Workflow, WorkflowFile } from "../workflow.ts";
-import { WORKFLOW_PREFIX } from "../workflow-title.ts";
 import type { WorkflowKindDef } from "./workflow-kind-def.ts";
 
 /** Iterations when `max_iterations` is absent (Aider and CrewAI also stop at 3). */

@@ -3,7 +3,7 @@
 
 import type { AgentId } from "../../../agent/domain/model/agent-id.ts";
 import { Task } from "../../../task/domain/model/task.ts";
-import { WORKFLOW_PREFIX } from "../../../workflow/domain/model/workflow-title.ts";
+import { WORKFLOW_PREFIX } from "../../../task/domain/model/workflow-title.ts";
 
 /** A URL with a host: `scheme://[user@]host/path` or `user@host:path`. */
 const HOSTED =

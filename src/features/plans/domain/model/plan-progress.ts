@@ -4,11 +4,11 @@
 // what each revision added or dropped.
 
 import { Task } from "../../../../core/task/domain/model/task.ts";
-import type { AdaptiveSettings } from "../../../../core/workflow/domain/model/adaptive-settings.ts";
 import {
   fileNamed,
   workflowRequest,
-} from "../../../../core/workflow/domain/model/workflow-title.ts";
+} from "../../../../core/task/domain/model/workflow-title.ts";
+import type { AdaptiveSettings } from "../../../../core/workflow/domain/model/adaptive-settings.ts";
 import type { PlanApproval, PlanStep, StepStatus, StoredPlan } from "./plan.ts";
 
 /** The agent a step goes to: its own, else its template's; undefined means the lead does it. */

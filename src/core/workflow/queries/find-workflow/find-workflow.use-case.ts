@@ -1,4 +1,5 @@
 import { AgentConfigError } from "../../../shared/agent-config.error.ts";
+import { workflowRequest } from "../../../task/domain/model/workflow-title.ts";
 import type { ListSubtasksPort } from "../../../task/ports/in/list-subtasks.port.ts";
 import type { ListWorkflowTasksPort } from "../../../task/ports/in/list-workflow-tasks.port.ts";
 import { ListSubtasksQuery } from "../../../task/queries/list-subtasks/list-subtasks.query.ts";
@@ -15,7 +16,6 @@ import {
 import type { Workflow } from "../../domain/model/workflow.ts";
 import type { WorkflowListing } from "../../domain/model/workflow-listing.ts";
 import { runTasks, type WorkflowRun } from "../../domain/model/workflow-run.ts";
-import { workflowRequest } from "../../domain/model/workflow-title.ts";
 import type { FindRunStepsPort } from "../../ports/in/find-run-steps.port.ts";
 import type {
   FindWorkflowPort,

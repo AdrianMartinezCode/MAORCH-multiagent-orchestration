@@ -1,7 +1,7 @@
 import type { Task } from "../../../task/domain/model/task.ts";
+import { runWorkflowName } from "../../../task/domain/model/workflow-title.ts";
 import type { ListWorkflowTasksPort } from "../../../task/ports/in/list-workflow-tasks.port.ts";
 import { ListWorkflowTasksQuery } from "../../../task/queries/list-workflow-tasks/list-workflow-tasks.query.ts";
-import { runWorkflowName } from "../../domain/model/workflow-title.ts";
 import type { FindRunStepsPort } from "../../ports/in/find-run-steps.port.ts";
 import type { ListThreadWorkflowsPort } from "../../ports/in/list-thread-workflows.port.ts";
 import { FindRunStepsQuery } from "../find-run-steps/find-run-steps.query.ts";

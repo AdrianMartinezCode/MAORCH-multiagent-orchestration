@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import type { Task } from "../src/core/task/domain/model/task.ts";
-import { runWorkflowName } from "../src/core/workflow/domain/model/workflow-title.ts";
+import { runWorkflowName } from "../src/core/task/domain/model/workflow-title.ts";
 import { systemClock } from "./clock.ts";
 import { prolog } from "./prolog.ts";
 import { createApp } from "./support/app.ts";

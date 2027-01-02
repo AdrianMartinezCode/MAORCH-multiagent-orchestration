@@ -1,5 +1,5 @@
 // The task that investigates a report (ADR 0173 §3).
-import { WORKFLOW_PREFIX } from "../../../../core/workflow/domain/model/workflow-title.ts";
+import { WORKFLOW_PREFIX } from "../../../../core/task/domain/model/workflow-title.ts";
 import type { Report } from "./report.ts";
 
 /** The agent that investigates; it takes tasks from the human only. */
