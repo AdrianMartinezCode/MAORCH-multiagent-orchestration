@@ -6,11 +6,20 @@ import { workflowRoutes } from "../../adapters/in/http/workflow/workflow.routes.
 import { WORKFLOWS_TOOLS } from "../../core/engine/workflow-tools/workflow-tools.ts";
 import { defineFeature } from "../adapter-types.ts";
 import { SHAPES_MIGRATION } from "./adapters/out/sqlite/migration.ts";
+import { SqliteShapeRepository } from "./adapters/out/sqlite/sqlite-shape.repository.ts";
+import type { ShapeRepository } from "./ports/out/shape.repository.ts";
+
+declare module "../types.ts" {
+  interface FeatureRepositories {
+    shapes: ShapeRepository;
+  }
+}
 
 export const workflows = defineFeature({
   id: "workflows",
   // The tables of workflow shapes (docs/plan/workflow-graphs/w2-store.md).
   migrations: [SHAPES_MIGRATION],
+  stores: (db) => ({ shapes: new SqliteShapeRepository(db) }),
   tools: WORKFLOWS_TOOLS,
   // The workflows it may start, read from the folders when its spec is loaded (ADR 0108).
   context: (spec) => spec.workflowContext ?? "",

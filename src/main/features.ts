@@ -53,6 +53,7 @@ import type {
   FeatureRepositories,
   FeatureUseCases,
 } from "../features/types.ts";
+import { shapeModule } from "../features/workflows/shape.module.ts";
 import { FEATURES, MEMORY_READS } from "./feature-list.ts";
 import { diskPluginSource, pluginRootModule } from "./plugin-root.module.ts";
 
@@ -169,6 +170,14 @@ export function featureUseCases(deps: FeatureUseCasesDeps): FeatureUseCases {
     plans: planModule({ ...deps, unitOfWork: new SqliteUnitOfWork(store) }),
     plugins: pluginUseCases(deps),
     memory,
+    shapes: shapeModule({
+      shapes: store.shapes,
+      listAgents: agents.list,
+      listTeams: agents.listTeams,
+      unitOfWork,
+      ids: deps.ids,
+      clock: deps.clock,
+    }),
     feedback: feedbackModule({
       ...deps,
       feedback: store.feedback,
