@@ -4,22 +4,22 @@
 // iteration is the line's `iteration: n/N`, else counted from maker tasks.
 // What a verifier's result says is read in loop-verdict.ts.
 
+import {
+  type Finding,
+  findingKey,
+  parseVerdict,
+  type Verdict,
+} from "../../../task/domain/model/loop-verdict.ts";
 import { Task } from "../../../task/domain/model/task.ts";
+import { fileNamed } from "../../../task/domain/model/workflow-title.ts";
 import {
   type LoopFile,
   type LoopSettings,
   loopFiles,
   loopSettings,
 } from "./kinds/verification-loop.ts";
-import {
-  type Finding,
-  findingKey,
-  parseVerdict,
-  type Verdict,
-} from "./loop-verdict.ts";
 import type { Workflow } from "./workflow.ts";
 import type { KindRunStep, WorkflowRun } from "./workflow-run.ts";
-import { fileNamed } from "./workflow-title.ts";
 
 /** One maker or verifier task of an iteration. */
 export type LoopTask = {

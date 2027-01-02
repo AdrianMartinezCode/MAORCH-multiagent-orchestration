@@ -2,8 +2,9 @@
 // 0115). A task is about a workflow when its input starts `Workflow: <name>`.
 
 import { Task } from "../../../task/domain/model/task.ts";
+import type { TaskPlace } from "../../../task/domain/model/task-place.ts";
+import { runWorkflowName } from "../../../task/domain/model/workflow-title.ts";
 import type { WorkflowStep } from "./workflow-listing.ts";
-import { runWorkflowName } from "./workflow-title.ts";
 
 /** One run in `GET /api/workflows/:name`. */
 export type WorkflowRun = {
@@ -29,6 +30,13 @@ export type WorkflowRun = {
  * and the step it is at (ADR 0115). Never stored.
  */
 export type RunLabel = { readonly workflow: string; readonly step?: string };
+
+/** The label of a task that is in a run: its step, or its newest run. */
+export function placeLabel(place: TaskPlace): RunLabel {
+  return place.kind === "step"
+    ? { workflow: place.shape, step: place.node }
+    : { workflow: place.runs[0].shape };
+}
 
 /** Where an open run is, for the step chip: `verify 2/3`, `build 3/5`. */
 export type KindRunStep = { step: string; stepIndex: number; steps: number };
@@ -62,6 +70,26 @@ export function stepOf(
   const agent = (open[open.length - 1] ?? task).agent;
   const named = steps.filter((s) => s.agent === agent);
   return named.length === 1 ? named[0] : undefined;
+}
+
+/**
+ * The runs that only the text tells of: a task that is in the run tables is
+ * neither listed as a run of its own nor as the run of another task.
+ */
+export function textRuns(
+  workflowTasks: readonly { task: Task; parent: Task | null }[],
+  places: {
+    placesOf(tasks: readonly string[]): ReadonlyMap<string, TaskPlace>;
+  },
+): { name: string; task: Task }[] {
+  const placed = places.placesOf(
+    workflowTasks.flatMap(({ task, parent }) =>
+      parent ? [task.id, parent.id] : [task.id],
+    ),
+  );
+  return runTasks(
+    workflowTasks.filter(({ task }) => !placed.has(task.id)),
+  ).filter((run) => !placed.has(run.task.id));
 }
 
 /**

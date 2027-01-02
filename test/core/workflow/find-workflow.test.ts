@@ -11,6 +11,8 @@ import {
   listingOf,
   listSubtasksOf,
   listWorkflowTasksOf,
+  noShapes,
+  placesFake,
   task,
 } from "./fakes.ts";
 
@@ -32,6 +34,8 @@ const useCase = (
     workflows,
     kinds,
     new FindRunStepsUseCase(subtasks, workflows, kinds),
+    placesFake(),
+    noShapes,
   );
 };
 
@@ -137,6 +141,8 @@ describe("FindWorkflowUseCase", () => {
       workflows,
       noKinds,
       { execute: () => new Map() },
+      placesFake(),
+      noShapes,
     );
     const execute = () => own.execute(new FindWorkflowQuery("dev-change"));
     expect(execute).toThrow("boom");

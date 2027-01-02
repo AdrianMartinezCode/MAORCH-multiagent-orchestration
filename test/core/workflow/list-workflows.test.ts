@@ -7,6 +7,8 @@ import {
   fakeWorkflows,
   listingOf,
   listWorkflowTasksOf,
+  noShapes,
+  placesFake,
   task,
 } from "./fakes.ts";
 
@@ -17,6 +19,8 @@ const list = (naming: Task[], others: Task[] = [], of = listing) =>
   new ListWorkflowsUseCase(
     listWorkflowTasksOf(naming, others),
     fakeWorkflows(of),
+    placesFake(),
+    noShapes,
   ).execute(new ListWorkflowsQuery());
 
 describe("ListWorkflowsUseCase", () => {

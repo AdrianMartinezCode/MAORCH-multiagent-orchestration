@@ -9,8 +9,8 @@ import type {
 } from "../../../core/task/domain/model/task-event.ts";
 import type { TaskState } from "../../../core/task/domain/model/task-state.ts";
 import { FINAL_STATES } from "../../../core/task/domain/model/task-state.ts";
+import { WORKFLOW_PREFIX } from "../../../core/task/domain/model/workflow-title.ts";
 import type { TaskRepository } from "../../../core/task/ports/out/task.repository.ts";
-import { WORKFLOW_PREFIX } from "../../../core/workflow/domain/model/workflow-title.ts";
 import { now } from "./rows.ts";
 
 type TaskRow = {

@@ -9,6 +9,7 @@ import { loadWorkflow } from "../src/adapters/out/definitions/workflows.ts";
 import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import { systemIds } from "../src/adapters/out/system/ids.ts";
 import { AgentConfigError } from "../src/core/shared/agent-config.error.ts";
+import { parseVerdict } from "../src/core/task/domain/model/loop-verdict.ts";
 import type { Task } from "../src/core/task/domain/model/task.ts";
 import {
   loopFiles,
@@ -21,7 +22,6 @@ import {
   loopOutcome,
   type VerificationLoopView,
 } from "../src/core/workflow/domain/model/loop-run.ts";
-import { parseVerdict } from "../src/core/workflow/domain/model/loop-verdict.ts";
 import { renderRouter } from "../src/core/workflow/domain/model/workflow-router.ts";
 import { systemClock } from "./clock.ts";
 import { prolog } from "./prolog.ts";
