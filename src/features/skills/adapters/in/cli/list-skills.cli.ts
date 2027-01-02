@@ -1,9 +1,10 @@
+import { table } from "../../../../../adapters/in/cli/table.ts";
 import { UsageError } from "../../../../../adapters/in/cli/usage-error.ts";
 import type { SkillListing } from "../../../domain/model/skill-detail.ts";
 import type { SkillScope } from "../../../domain/model/skill-scope.ts";
 import { SKILL_TAGS, type SkillTag } from "../../../domain/model/skill-tag.ts";
 import { ListSkillsQuery } from "../../../queries/list-skills/list-skills.query.ts";
-import { answer, args, type Ctx, table, textFlag } from "./format.cli.ts";
+import { answer, args, type Ctx, textFlag } from "./format.cli.ts";
 
 function tagFlag(ctx: Ctx): SkillTag | undefined {
   const raw = textFlag(ctx, "tag");

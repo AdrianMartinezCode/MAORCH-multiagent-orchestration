@@ -388,11 +388,39 @@ describe.each(stores)("%s", (_, open) => {
       },
     );
 
-    it("allows the same name in another scope", () => {
-      add();
-      add(created({ id: "s2", scope: "project:p1" }));
-      add(created({ id: "s3", scope: "plugin:x" }));
-      expect(repo.findByName("review")).toHaveLength(3);
+    it.each([
+      ["global", "project:p1", "active"],
+      ["global", "project:p1", "archived"],
+      ["project:p1", "global", "active"],
+      ["project:p1", "global", "archived"],
+    ])(
+      "refuses the name of a %s skill to a %s one, the holder %s",
+      (holder, scope, status) => {
+        const { skill } = add(created({ scope: holder }));
+        if (status === "archived") repo.save(skill, Skill.archive(skill, []));
+        const before = repo.revision();
+
+        const error = thrownBy(() => add(created({ id: "s2", scope })));
+
+        expect(error).toBeInstanceOf(SkillNameTakenError);
+        expect((error as Error).message).toContain(holder);
+        expect(held("s2")).toStrictEqual({
+          skill: null,
+          versions: [],
+          texts: [],
+          decisions: [],
+          revision: before,
+        });
+      },
+    );
+
+    it.each([
+      ["global", "plugin:x"],
+      ["project:a", "project:b"],
+    ])("allows the same name in %s and %s", (first, second) => {
+      add(created({ scope: first }));
+      add(created({ id: "s2", scope: second }));
+      expect(repo.findByName("review")).toHaveLength(2);
     });
   });
 
@@ -435,15 +463,15 @@ describe.each(stores)("%s", (_, open) => {
   describe("findByName", () => {
     it("finds the skills of every scope, archived included, by scope", () => {
       const inProject = add(created({ id: "p", scope: "project:p1" }));
-      const global = add(created({ id: "g" }));
+      const other = add(created({ id: "g", scope: "project:p2" }));
       const inPlugin = add(created({ id: "x", scope: "plugin:x" }));
       add(created({ id: "o", name: "other" }));
-      const archived = Skill.archive(global.skill, []);
-      repo.save(global.skill, archived);
+      const archived = Skill.archive(other.skill, []);
+      repo.save(other.skill, archived);
       expect(repo.findByName("review")).toStrictEqual([
-        archived,
         inPlugin.skill,
         inProject.skill,
+        archived,
       ]);
     });
 
@@ -503,17 +531,17 @@ describe.each(stores)("%s", (_, open) => {
     });
 
     it("orders by name, then scope, then version", () => {
-      const project = add(created({ id: "d", name: "b", scope: "project:p1" }));
+      const plugin = add(created({ id: "d", name: "b", scope: "plugin:x" }));
       const global = add(created({ id: "c", name: "b" }));
       add(created({ id: "z", name: "a", scope: "plugin:x" }));
-      addNext(project.skill);
+      addNext(plugin.skill);
       addNext(global.skill);
       expect(numbers()).toStrictEqual([
         "a plugin:x 1",
         "b global 1",
         "b global 2",
-        "b project:p1 1",
-        "b project:p1 2",
+        "b plugin:x 1",
+        "b plugin:x 2",
       ]);
     });
   });
@@ -584,10 +612,10 @@ describe.each(stores)("%s", (_, open) => {
 
     it("orders by name, then scope", () => {
       add(created({ id: "d", name: "b" }));
-      add(created({ id: "c", name: "a", scope: "project:p1" }));
+      add(created({ id: "c", name: "a", scope: "project:p2" }));
       add(created({ id: "b", name: "a", scope: "plugin:x" }));
-      add(created({ id: "x", name: "a" }));
-      expect(names()).toStrictEqual(["x", "b", "c", "d"]);
+      add(created({ id: "x", name: "a", scope: "project:p1" }));
+      expect(names()).toStrictEqual(["b", "x", "c", "d"]);
     });
 
     /** By name: archived, draft, plain, project. */

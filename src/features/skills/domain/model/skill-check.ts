@@ -13,6 +13,7 @@ import {
   warningAt,
 } from "./skill-check-problem.ts";
 import { isSkillName } from "./skill-ref.ts";
+import { scopesClash } from "./skill-scope.ts";
 import { LIKENESS_LIMIT, likeness } from "./skill-similarity.ts";
 
 export type {
@@ -43,6 +44,10 @@ const FRONTMATTER_KEYS = new Set([
 // after a word or a backtick, as in the code span `!`, runs nothing.
 const LOAD_SHELL = /```!|(?<![\w`])!`[^`]+`/;
 
+// Our YAML parser ends a line, and so a comment, only at `\n`. Another may end it
+// at a lone `\r` and read a key that was not checked.
+const LONE_CR = /\r(?!\n)/;
+
 export function checkSkill(
   skill: CheckedSkill,
   others: readonly OtherSkill[],
@@ -70,12 +75,9 @@ function scopeProblems(
   skill: CheckedSkill,
   others: readonly OtherSkill[],
 ): SkillProblem[] {
-  const clashes = (a: string, b: string) =>
-    a === "global" && b.startsWith("project:");
   const clash = others.some(
     (other) =>
-      other.name === skill.name &&
-      (clashes(skill.scope, other.scope) || clashes(other.scope, skill.scope)),
+      other.name === skill.name && scopesClash(skill.scope, other.scope),
   );
   return clash
     ? [
@@ -109,6 +111,11 @@ function mainProblems(text: string): SkillProblem[] {
   }
   if (LOAD_SHELL.test(text)) {
     error(`${MAIN} holds shell that runs when the skill loads.`);
+  }
+  if (LONE_CR.test(text)) {
+    error(
+      `${MAIN} has a carriage return with no line feed after it; end lines with LF or CRLF.`,
+    );
   }
   if (text.replace(/\n$/, "").split("\n").length > MAIN_LINES) {
     found.push(warningAt(MAIN, `${MAIN} is over ${MAIN_LINES} lines.`));

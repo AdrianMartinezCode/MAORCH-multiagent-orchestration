@@ -18,7 +18,8 @@ import type {
  * A write over a stored skill takes it as read and as it should be, and throws
  * `SkillConflictError` when its `rev` is not that of `read` any more. A write
  * throws `SkillNameTakenError` when another skill of the scope, archived ones
- * included, has the name.
+ * included, has the name; `add` also when one of a scope that clashes with it
+ * has (`scopesClash`).
  */
 export interface SkillRepository {
   /** Stores a new skill, its version 1 and the decision that publishes it. */
