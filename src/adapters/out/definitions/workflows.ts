@@ -223,7 +223,16 @@ export function workflowFields(
   for (const { owners, name: written, inPrompt } of wanted) {
     // A short name is the plugin's workflow first, then core's shared one (ADR 0154).
     const short = folderName(scope?.id, written);
-    const found = resolveScoped(root, owners, short, scope);
+    let found: ReturnType<typeof resolveScoped>;
+    try {
+      found = resolveScoped(root, owners, short, scope);
+    } catch (err) {
+      // A plugin's `.json` shape has no folder, so it is not offered here
+      // (w7-cutover.md, decision 4). Anything else that is not there still fails.
+      const json = join(root, "workflows", `${short}.json`);
+      if (scope && existsSync(json)) continue;
+      throw err;
+    }
     const name = scope && found.own ? qualify(scope.id, short) : short;
     if (seen.has(name)) continue;
     seen.add(name);
