@@ -59,6 +59,8 @@ A timer calls it for every open run when the server starts and every 2 seconds. 
 
 - **`$owner`:** a message in the owner's thread with the brief, ended with `finish_node`.
 - **`human`:** the question goes to the human with the outcomes as options, or to the caller of the owner's task when that is an agent or an outside session. An answer that is exactly one option ends the node by itself. Anything else is given to the owner, which says what it means and cannot choose against an exact answer. One question at a time in a run.
+- **An answer to the engine wakes nobody.** Today the answer to a question is a message to the agent that asked. Here the owner would wake to read "approve" and might do the next step itself. So the core learns a question that is asked quietly: for the human a `quiet` question, for a caller a quiet `input-required` on the owner's task. The answer is stored and announced as always, and no message is sent; the engine reads it at its next tick. The owner is only woken when the answer names no outcome clearly.
+- **While a quiet question is open** the owner's task shows `input-required` to its caller, other steps of the run go on, and a question that the owner itself asks comes after it: one question at a time in a task.
 - **Held:** one message that says what happened and what the owner may do: `decide` or `revise`.
 - **Reminder:** when the owner's thread is quiet, no work of the run goes on, and something still waits for it, it is reminded once. Quiet again: the run ends as `stopped`.
 - **Turns:** a thread has 30. When 3 are left the run ends as `stopped`, so that the owner can still report.
@@ -106,6 +108,7 @@ Ephemeral shapes expire when the timer sees that their top task ended.
 | Whether a thread is quiet | Reminders, and the missing `finish_node` |
 | A sender that is not an agent and not the human | So that the owner does not take the engine for a person |
 | An owner cannot end its task while a feature holds it, and is told why | `holdsTask` stops only the automatic end |
+| A question whose answer wakes nobody | So that the owner does not act on an answer that the engine acts on |
 | `onStart` may return how to stop | A timer that outlives the server's shutdown writes to a closed database |
 
 ## Slices
@@ -117,8 +120,10 @@ Ephemeral shapes expire when the timer sees that their top task ended.
 | 4c | Pure: the brief, the shares of a budget, the messages to the owner, the report | 4b |
 | 4d | `start-run`, `cancel-run` and the wiring | 4a, 4b |
 | 4d2 | `finish-node`, `advance-run` with agent nodes, tries, the timer | 4c, 4d |
-| 4e | `$owner`, `human`, held nodes, `decide-node`, reminders, turns | 4d2 |
-| 4f | Nested runs, `for_each`, `revise-run`, expiry, `list-runs`, `get-run` | 4e |
+| 4e1 | `$owner`, held nodes, `decide-node`, reminders, turns | 4d2 |
+| 4e2 | In the core: questions whose answer wakes nobody | 4a |
+| 4e3 | `human` nodes | 4e1, 4e2 |
+| 4f | Nested runs, `for_each`, `revise-run`, expiry, `list-runs`, `get-run` | 4e3 |
 | 4g | The whole with scripted agents on the real stack; random graphs with a crash after every write | 4f |
 
 ## How we know it works
