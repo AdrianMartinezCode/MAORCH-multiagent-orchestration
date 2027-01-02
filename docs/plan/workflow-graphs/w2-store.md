@@ -44,6 +44,8 @@ One feature migration, version 30.
 - The same write checks a graph and the shapes it nests, so a nested shape cannot be archived in between without being noticed. Starting a run checks again.
 - What a graph is checked against (agents, teams, shapes) comes through ports.
 - A refusal carries every problem, since an agent corrects its graph from the answer.
+- A shape of `maorch` is not archived or restored by hand, since the next sync would undo it. The answer says to switch the default off or on.
+- A persistent shape that an active persistent shape nests is not archived; the answer names the ones that nest it.
 
 ## Defaults
 
@@ -56,7 +58,7 @@ One feature migration, version 30.
 ## For the human
 
 - CLI: `pnpm cli shapes` with `list`, `show`, `export`, `import`, `archive`, `restore`, `defaults on|off [name]`.
-- Routes under `/api/workflow-shapes`, for the later page. The page itself does not change.
+- Routes under `/api/workflow-shapes`, for the later page. The page itself does not change, except that its database tab lists the three tables.
 
 ## Slices
 
