@@ -50,6 +50,8 @@ A timer calls it for every open run when the server starts and every 2 seconds. 
 - **No `finish_node`:** while nothing is stored, the feature holds the task open. Once its thread is quiet the engine asks for it there, one time. If it is quiet again without it, the hold is released and the owner decides, with the agent's last words.
 - **Error:** a failed task is tried again as often as the node says (1 when it says nothing), except when its budget was spent. Then the domain's error edge, or the owner.
 - **Canceled by someone:** held for the owner.
+- **`timeout`:** a task that runs longer is stopped by the engine, which is an error of the node and is tried again like one. Time in which it waits for a person does not count: the clock starts again with the answer.
+- **A list of agents:** the one `start-run` names for the node, or the first. The run's own graph holds the one that was chosen.
 - **The agent asks something:** the question of such a task reaches nobody by itself. The engine sends it to the owner, who answers with `reply_task`. An `ask_human` goes to the human as always.
 - **Side effects of the gate.** It is asked with the same facts as the owner's own `create_task`, the thread included, because taint counts only then. A refusal because of open tasks leaves the attempt `waiting` with that reason. `ask`, and any other refusal, hold it for the owner. Starting it again through the owner's tool is then an action that the human can approve.
 
@@ -66,7 +68,7 @@ A timer calls it for every open run when the server starts and every 2 seconds. 
 - A run has the budget it was given, or none of its own. What is left is the smaller of its own rest and the rest of the owner's task.
 - A tenth of it is kept for the owner's turns.
 - A node gets its `budget_usd`. Without one it gets an equal share of what is left among the attempts that wait at that moment; what it does not use comes back. Without shares the first of two reviews would take everything.
-- Under 5 cents nothing new starts, and the owner is told.
+- Under 5 cents, or after the `hours` of the run, nothing new starts, and the owner is told.
 - A nested run has its parent attempt's budget. Its executions and every second try count toward the cap of the outermost run.
 
 ## Nested runs and `for_each`
@@ -76,6 +78,12 @@ A `workflow` node is a run of its own with the same owner, and adds no depth of 
 ## Taint
 
 A thread is tainted today only by a message from a source, and a task does not pass it on. A task gets a mark that the same check reads. The engine sets it on the tasks of a tainted owner, and on the owner's task when a tainted node returns. Ordinary `create_task` does not change here.
+
+## What the parts of the core do not do by themselves
+
+- `postServerMessage` announces its message at once. Inside a transaction of the engine, send the message and announce it after the commit, as `ChangeTasks` does.
+- `check-task-creation` does not know a requested budget, an effort or `notifiesCaller`; the engine adds them, and never gives more than the budget it answers.
+- An agent may call `update_task completed` and start a run in the same turn, in either order. The second of the two is refused.
 
 ## Use cases
 
