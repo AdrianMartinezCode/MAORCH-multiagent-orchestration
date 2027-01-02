@@ -1,5 +1,5 @@
 // `workflow` start: checked before the gate, asked once when it needs it.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { resolveApproval } from "../../support/seed-approval.ts";
 import { agentStep, content } from "./support/shape-use-cases.ts";
 import { persistent } from "./support/shapes.ts";
@@ -181,6 +181,25 @@ describe("start", () => {
     const out = await w.turn({ from: "reviewer" }).call(cheap);
     expect(out).toContain("this one answers `reviewer`");
     expect(out).toContain("create_task");
+  });
+
+  it("leaves no task and no run when a write of the task fails", async () => {
+    const w = turns();
+    const opened = vi.spyOn(w.store.workflowRuns, "open");
+    vi.spyOn(w.store.tasks, "append").mockImplementationOnce(() => {
+      throw new Error("disk full");
+    });
+
+    await w
+      .turn()
+      .call(cheap)
+      .catch(() => {});
+
+    // The run was written, and rolled back with the task.
+    const run = opened.mock.calls[0]?.[0];
+    expect(run).toBeDefined();
+    expect(w.store.workflowRuns.get(run?.id as string)).toBeNull();
+    expect(w.store.tasks.list({ limit: 10 })).toEqual([]);
   });
 
   it("opens a task for the human's message, once, and shows its run there", async () => {

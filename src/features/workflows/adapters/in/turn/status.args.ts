@@ -167,7 +167,7 @@ export const STATUS: Verb = {
       own
         ? "Runs of this task, newest first:"
         : "Runs started from this conversation, newest first:",
-      ...runs.slice(0, SHOWN).map((entry) => runLine(entry, viewer, !!own)),
+      ...runs.slice(0, SHOWN).map((entry) => runLine(entry, viewer, true)),
       ...(more > 0 ? [`and ${more} more.`] : []),
     ].join("\n");
   },

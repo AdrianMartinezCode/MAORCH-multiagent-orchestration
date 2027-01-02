@@ -158,6 +158,14 @@ The usual "task completed" message is not sent for node tasks: the run has alrea
 
 It answers with `decide` (take an outcome, run the node again, skip it, end the run) or `revise`. Taking an outcome takes all its edges that do not lead to `$owner`, with their `when` and `else`, so a fork stays whole. When the node returned no outputs, the owner gives them with the decision. If its turn ends with no answer it is reminded once, then the run ends as `stopped`. Cancelling or ending the owner's task cancels the run.
 
+### A start outside a task
+
+- A `start` in a thread that is no task opens a task of the same agent and starts the run in it. Only a turn that answers the human or a schedule of this server may do it. An approval or an answer of the human counts by the message the turn that asked was answering, so an agent's or an outside caller's request does not become the human's by being approved. Another agent, an outside caller and a webhook are refused and told to use `create_task`, as is the thread of a task that has ended.
+- The task is asked for by the human, with the thread's taint, the agent's own workspace and project, and the agent's `max_budget_usd`. Its input quotes the message that asked, as data. Every check and approval of an ordinary start holds, with this task in the place of the owner's. The task, the run and its first message are written together, so a start that is refused, fails or waits for an approval leaves no task. The first step of the owner is in that first message.
+- One message opens one task. The task records the message the turn answered, and a second `start` for it, as by a turn that is run again, answers with the task and the run it already has. Two firings of a schedule are two messages.
+- When the task ends, the server tells its agent once in the conversation, which answers with the result in a few lines and starts nothing: a message of the server cannot open a task. Questions of the task go to the human as for any task the human asked for.
+- From the conversation `check`, `list`, `get`, `help` and `status` work. `define`, `revise` and `cancel` do not: the run is revised and cancelled from its task, and the human can cancel the task.
+
 ### Nodes of the owner
 
 A node with the agent `$owner` is **not a task**. An agent cannot give itself one, and it would lose its conversation, worktree and grants. It is a message in the owner's own thread, ended with `finish_node`. Inside it the owner may create ordinary tasks, as `onboard-repo` does to try out agents that did not exist when the run began.

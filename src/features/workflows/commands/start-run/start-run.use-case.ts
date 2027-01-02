@@ -110,7 +110,7 @@ function ownerProblem(
     return `The task \`${by.task}\` is not yours. ${ADVICE}`;
   }
   return Task.isFinal(owner.state)
-    ? `The task \`${by.task}\` is ${owner.state} and starts nothing any more.`
+    ? `The task \`${by.task}\` is ${owner.state} and starts nothing any more. Hand the work to an agent with create_task and let it start the shape there.`
     : undefined;
 }
 

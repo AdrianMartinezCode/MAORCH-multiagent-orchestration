@@ -3,7 +3,10 @@
 import { describe, expect, it } from "vitest";
 import { Task } from "../../../src/core/task/domain/model/task.ts";
 import type { TaskOpening } from "../../../src/core/task/domain/model/task-change.ts";
-import { ConversationStartRunCommand } from "../../../src/features/workflows/commands/start-run/start-run.command.ts";
+import {
+  ConversationStartRunCommand,
+  StartRunCommand,
+} from "../../../src/features/workflows/commands/start-run/start-run.command.ts";
 import type { AskingMessage } from "../../../src/features/workflows/domain/model/run-opening.ts";
 import type { NewOwnerTaskGateway } from "../../../src/features/workflows/ports/out/new-owner-task.gateway.ts";
 import { runWorld } from "./support/engine-fakes.ts";
@@ -281,6 +284,22 @@ describe("a start outside a task", () => {
     const { w, opened } = world();
 
     expect((await start(w, { dryRun: true })).kind).toBe("checked");
+    expect(opened).toEqual([]);
+  });
+
+  it("says what to do instead in the thread of a task that has ended", async () => {
+    const { w, opened } = world();
+    w.ownerTasks.put({ state: "completed" });
+
+    const answer = await w.start.execute(
+      new StartRunCommand(
+        { agent: "builder", task: "t1", project: "p1" },
+        { kind: "drawn", content: graph() },
+      ),
+    );
+
+    expect(said(answer)).toContain("is completed and starts nothing any more");
+    expect(said(answer)).toContain("create_task");
     expect(opened).toEqual([]);
   });
 
