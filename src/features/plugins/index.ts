@@ -102,7 +102,7 @@ export type PluginModuleDeps = {
   coreAgents: CoreAgentReader;
   /** The frontmatter keys a plugin agent may not set, for `plugin_format`. */
   coreOnlyKeys: readonly string[];
-  /** This server's root: where `data/`, `rules/` and `config/` are (ADR 0154). */
+  /** This server's root: where `data/` is (ADR 0154). */
   serverRoot: string;
   clock: Clock;
   /** Where the server's event bus is; the CLI has none. */
