@@ -76,12 +76,7 @@ function sandbox(): string {
     !src.split(sep).includes("memory") &&
     !src.endsWith(".pdf") &&
     basename(src) !== "agent.ts";
-  for (const dir of [
-    "agents",
-    "shared/skills",
-    "teams",
-    "rules",
-  ]) {
+  for (const dir of ["agents", "shared/skills", "teams", "rules"]) {
     cpSync(join(REPO, dir), join(root, dir), { recursive: true, filter });
   }
   mkdirSync(join(root, "config"), { recursive: true });
