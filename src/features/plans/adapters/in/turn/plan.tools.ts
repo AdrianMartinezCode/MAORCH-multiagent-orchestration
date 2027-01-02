@@ -47,6 +47,20 @@ const TASK_ID = {
     "The run's task: your own task by default, or your caller's when you are the workflow's planner",
 };
 
+/**
+ * What a call says now (w7-cutover.md, decision 10): the plan tools are gone,
+ * and the code behind them goes in 7f.
+ */
+const REPLACED_BY: Record<string, string> = {
+  get_plan: 'a run is read with the tool `workflow`, `action: "status"`.',
+  set_plan:
+    'store a graph with the tool `workflow`, `action: "define"`, which `action: "start"` runs.',
+  update_plan:
+    'change a run with the tool `workflow`, `action: "revise"`, as the server records its progress itself.',
+};
+const OLD_PLAN =
+  "An old plan can be read with `pnpm cli plan <task>`, which the human runs.";
+
 const PLAN_TOOL_SPECS: ToolSpec[] = [
   {
     name: "get_plan",
@@ -167,6 +181,7 @@ function toPlanAction(
 export const PLAN_TOOLS: FeatureTool[] = PLAN_TOOL_SPECS.map(
   ({ name, description, parameters }) => ({
     name,
+    retired: `\`${name}\` is gone: ${REPLACED_BY[name]} ${OLD_PLAN}`,
     kind: "plan",
     description,
     inputSchema: parameters as Record<string, unknown>,

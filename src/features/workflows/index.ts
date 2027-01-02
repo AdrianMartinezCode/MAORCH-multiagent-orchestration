@@ -56,8 +56,6 @@ export const workflows = defineFeature({
   holdsTask: ({ workflowRuns }, task) =>
     runsHold(workflowRuns.ofOwnerTask(task.id)) ??
     stepHold(workflowRuns.attemptOfTask(task.id)),
-  // The workflows it may start, read from the folders when its spec is loaded (ADR 0108).
-  context: (spec) => spec.workflowContext ?? "",
   cli: [...WORKFLOWS_CLI, SHAPES_CLI],
   routes: (app, deps) => {
     workflowRoutes(app, deps);

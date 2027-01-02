@@ -54,7 +54,10 @@ function specsOf(spec: AgentSpec): ToolSpec[] {
   // The feature tools this agent is offered (ADR 0128).
   const memoryless = isMemoryless(spec);
   const offered = [...registry.tools.values()].filter(
-    (t) => !(memoryless && t.memory) && t.offered?.(spec) !== false,
+    (t) =>
+      !t.retired &&
+      !(memoryless && t.memory) &&
+      t.offered?.(spec) !== false,
   );
   const specOf = ({ name, description, inputSchema }: (typeof offered)[0]) => ({
     name,

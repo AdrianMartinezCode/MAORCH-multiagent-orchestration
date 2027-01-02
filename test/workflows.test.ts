@@ -303,25 +303,27 @@ describe("attaching", () => {
   it("lists the agent's and the team's workflows for the lead, only its own for a member", () => {
     team("t", "a", ["b"], "workflows: [y]\n");
     const lead = spec("a");
-    const block = systemMessage(lead);
+    const block = lead.workflowContext ?? "";
     expect(block.match(/## Workflows/g)).toHaveLength(1);
     expect(block).toContain("- `x`: x workflow");
     expect(block).toContain("- `y`: y workflow");
     expect(block).toContain("read_workflow(name)");
     expect(lead.workflows?.map((w) => w.name)).toEqual(["x", "y"]);
+    // The loader still makes the block; no prompt holds it since the switch.
+    expect(systemMessage(lead)).not.toContain("## Workflows");
 
     team("t", "b", ["a"], "workflows: [y]\n");
     const member = spec("a");
-    const memberBlock = systemMessage(member);
+    const memberBlock = member.workflowContext ?? "";
     expect(memberBlock).toContain("- `x`: x workflow");
     expect(memberBlock).not.toContain("- `y`");
     expect(member.workflows?.map((w) => w.name)).toEqual(["x", "y"]);
     // b leads and reads y, a does not list it.
-    expect(systemMessage(spec("b"))).toContain("- `y`: y workflow");
+    expect(spec("b").workflowContext).toContain("- `y`: y workflow");
   });
 
   it("has no Workflows block without workflows", () => {
-    expect(systemMessage(spec("b"))).not.toContain("## Workflows");
+    expect(spec("b").workflowContext).toBeUndefined();
   });
 
   it("fails only the agent whose workflow is broken", () => {
@@ -496,20 +498,31 @@ describe("an agents folder not named agents (--agents ./crew)", () => {
   });
 });
 
-describe("read_workflow in a native turn", () => {
-  it("returns the router text", async () => {
+describe("the old workflow tools in a native turn", () => {
+  it("are offered to nobody, write no block, and answer a call with what to use", async () => {
     const h = new Harness();
     try {
       cpSync(join(FIXTURES, "oncall"), join(h.root, "workflows", "oncall"), {
         recursive: true,
       });
-      let seen: string | undefined;
+      const calls: [string, Record<string, unknown>][] = [
+        ["read_workflow", { workflow: "oncall" }],
+        ["get_plan", { workflow: "oncall" }],
+        // A call the gate would refuse, and one that does not parse.
+        ["set_plan", { workflow: "nope" }],
+        ["update_plan", {}],
+      ];
+      const seen: string[] = [];
+      const listed: string[] = [];
+      let prompt = "";
       const { runner, outcomes } = h.setup({
         planner: (req) => {
-          seen = lastToolResult(req.messages);
-          return seen
-            ? [text("ok")]
-            : [toolCall("read_workflow", { workflow: "oncall" })];
+          const last = lastToolResult(req.messages);
+          if (last) seen.push(last);
+          listed.push(...req.tools.map((t) => t.name));
+          prompt = JSON.stringify(req.messages);
+          const next = calls[seen.length];
+          return next ? [toolCall(next[0], next[1])] : [text("ok")];
         },
       });
       writeFileSync(
@@ -519,8 +532,16 @@ describe("read_workflow in a native turn", () => {
       h.fromHuman("planner", "go");
       await runner.runUntilIdle();
       expect(outcomes.map((o) => o.status)).toEqual(["done"]);
-      expect(seen).toContain("# Workflow oncall");
-      expect(seen).toContain("- checks/cpu.md — CPU is pegged.");
+      for (const [name] of calls) expect(listed).not.toContain(name);
+      expect(prompt).not.toContain("## Workflows");
+      const plan =
+        "An old plan can be read with `pnpm cli plan <task>`, which the human runs.";
+      expect(seen).toEqual([
+        'error: `read_workflow` is gone: workflows are shapes now. Use the tool `workflow`: `action: "list"` shows them and `action: "get"` reads one.',
+        `error: \`get_plan\` is gone: a run is read with the tool \`workflow\`, \`action: "status"\`. ${plan}`,
+        `error: \`set_plan\` is gone: store a graph with the tool \`workflow\`, \`action: "define"\`, which \`action: "start"\` runs. ${plan}`,
+        `error: \`update_plan\` is gone: change a run with the tool \`workflow\`, \`action: "revise"\`, as the server records its progress itself. ${plan}`,
+      ]);
     } finally {
       h.cleanup();
     }

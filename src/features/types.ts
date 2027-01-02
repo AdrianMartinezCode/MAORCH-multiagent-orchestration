@@ -98,6 +98,11 @@ export type FeatureTool<
   whole?: (action: FeatureAction) => Record<string, unknown> | undefined;
   /** Reads or writes memory notes: never offered to a memoryless agent. */
   memory?: true;
+  /**
+   * The tool is gone: offered to nobody, and a call (from a conversation that
+   * began while it existed) answers this and does nothing.
+   */
+  retired?: string;
   toAction: (call: ToolCall) => { action: FeatureAction } | { error: string };
   /** The action as the Prolog list `actionTerm` gives the rules. */
   term: (action: FeatureAction, input: GateInput) => PlValue[];
