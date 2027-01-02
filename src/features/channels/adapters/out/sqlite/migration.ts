@@ -5,7 +5,7 @@ import type { Migration } from "../../../../adapter-types.ts";
 // `OR REPLACE`, which fires no delete trigger. Nothing here refers to tasks or
 // runs, so nothing cascades in from them.
 const CHANNELS_SQL = `
--- One row per channel that has a message (version 33).
+-- One row per channel that has a message.
 CREATE TABLE IF NOT EXISTS channels (
   id         TEXT PRIMARY KEY,
   owner_kind TEXT NOT NULL CHECK (owner_kind IN ('task', 'run')),
@@ -13,7 +13,7 @@ CREATE TABLE IF NOT EXISTS channels (
   opened_at  TEXT NOT NULL
 );
 
--- Posts and replies, numbered in their channel (version 33).
+-- Posts and replies, numbered in their channel.
 CREATE TABLE IF NOT EXISTS channel_messages (
   id             TEXT PRIMARY KEY,
   channel_id     TEXT NOT NULL REFERENCES channels (id),
@@ -35,7 +35,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS channel_messages_once
 CREATE INDEX IF NOT EXISTS channel_messages_author
   ON channel_messages (author_task_id);
 
--- What each instance was given of a channel (version 33).
+-- What each instance was given of a channel.
 CREATE TABLE IF NOT EXISTS channel_reads (
   channel_id     TEXT NOT NULL REFERENCES channels (id),
   task_id        TEXT NOT NULL,
@@ -94,7 +94,7 @@ CREATE TRIGGER IF NOT EXISTS channel_reads_not_replaced
 
 /** Idempotent: it may run on a fresh file right after the core schema. */
 export const CHANNELS_MIGRATION: Migration = {
-  version: 33,
+  version: 35,
   up: (db) => {
     db.exec(CHANNELS_SQL);
   },

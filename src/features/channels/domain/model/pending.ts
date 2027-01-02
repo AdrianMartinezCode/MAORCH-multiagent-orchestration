@@ -56,6 +56,76 @@ export type NextStep = {
   readonly read: ReadState;
 };
 
+/** What an instance has to do with the messages of its channel. */
+function sortFor(reader: Reader, messages: readonly ChannelMessage[]) {
+  const mentionsReader = (message: ChannelMessage) =>
+    mentionsIn(message.text, message.authorTaskId).some((word) =>
+      matches(word, reader),
+    );
+  const ownPosts = new Set(
+    messages
+      .filter((m) => m.replyTo === null && m.authorTaskId === reader.taskId)
+      .map((m) => m.id),
+  );
+  const others = messages.filter((m) => m.authorTaskId !== reader.taskId);
+  return {
+    mentionsReader,
+    /** The posts of others and the replies that mention the reader. */
+    relevant: others.filter((m) => m.replyTo === null || mentionsReader(m)),
+    /** The other replies to its own posts: only counted. */
+    answers: others.filter(
+      (m) =>
+        m.replyTo !== null && ownPosts.has(m.replyTo) && !mentionsReader(m),
+    ),
+  };
+}
+
+/** What `read` gives: what is pending, and the new replies to own posts. */
+export function unread(
+  reader: Reader,
+  context: string,
+  stored: ReadState | null,
+  messages: readonly ChannelMessage[],
+): ChannelMessage[] {
+  const read = readIn(context, stored);
+  const { relevant, answers } = sortFor(reader, messages);
+  const wanted = new Set([
+    ...relevant.filter((m) => m.seq > read.given),
+    ...answers.filter((m) => m.seq > read.replies),
+  ]);
+  return messages.filter((m) => wanted.has(m));
+}
+
+/**
+ * The read state after the agent read `seen` itself, null when nothing changes.
+ * A number moves only up to the first message it has not seen.
+ */
+export function afterReading(
+  reader: Reader,
+  context: string,
+  stored: ReadState | null,
+  messages: readonly ChannelMessage[],
+  seen: readonly ChannelMessage[],
+): ReadState | null {
+  const read = readIn(context, stored);
+  const { relevant, answers } = sortFor(reader, messages);
+  const ids = new Set(seen.map((m) => m.id));
+  const upTo = (from: number, all: readonly ChannelMessage[]) => {
+    const missed = all.find((m) => m.seq > from && !ids.has(m.id));
+    return missed ? missed.seq - 1 : (messages.at(-1)?.seq ?? from);
+  };
+  const given = upTo(read.given, relevant);
+  const replies = upTo(read.replies, answers);
+  if (given === read.given && replies === read.replies) return null;
+  const ended = read.delivery !== null && given >= read.delivery;
+  return {
+    ...read,
+    given,
+    replies,
+    delivery: ended ? null : read.delivery,
+  };
+}
+
 /** The read state as `context` sees it: what another one was given is old. */
 function readIn(context: string, stored: ReadState | null): ReadState {
   if (stored?.context === context) return stored;
@@ -113,19 +183,15 @@ export function nextStep(
 ): NextStep | null {
   const read = readIn(at.context, stored);
   const last = messages.at(-1)?.seq ?? 0;
-  const mentioned = (message: ChannelMessage) =>
-    mentionsIn(message.text, message.authorTaskId);
-  const mentionsReader = (message: ChannelMessage) =>
-    mentioned(message).some((word) => matches(word, reader));
+  const { mentionsReader, relevant, answers } = sortFor(reader, messages);
   /** Older than the task: it is only ever a headline and starts nothing. */
   const isOld = (message: ChannelMessage) =>
     message.createdAt < reader.since &&
-    !(reader.firstOfAgent && mentioned(message).includes(reader.agent));
+    !(
+      reader.firstOfAgent &&
+      mentionsIn(message.text, message.authorTaskId).includes(reader.agent)
+    );
 
-  const others = messages.filter((m) => m.authorTaskId !== reader.taskId);
-  const relevant = others.filter(
-    (m) => m.replyTo === null || mentionsReader(m),
-  );
   const pending = relevant.filter((m) => m.seq > read.given && !isOld(m));
 
   const until = read.delivery;
@@ -155,18 +221,7 @@ export function nextStep(
     };
   }
 
-  const ownPosts = new Set(
-    messages
-      .filter((m) => m.replyTo === null && m.authorTaskId === reader.taskId)
-      .map((m) => m.id),
-  );
-  const count = others.filter(
-    (m) =>
-      m.seq > read.replies &&
-      m.replyTo !== null &&
-      ownPosts.has(m.replyTo) &&
-      !mentionsReader(m),
-  ).length;
+  const count = answers.filter((m) => m.seq > read.replies).length;
   if (count === 0) return null;
   return {
     addition: { kind: "replies", count },
