@@ -87,6 +87,8 @@ export type StackOptions = {
   stallMinutes?: number;
   /** Above this a workflow run needs an approval (`--run-approval-usd`). */
   runApprovalLimitUsd?: number;
+  /** The agents that may try the `workflow` tool, `*` for all; none when unset. */
+  workflowTool?: readonly string[];
   /** Turns the dispatcher runs at once; the watchdog waits while all are busy. */
   parallel?: number;
   /** Where agents' notes live; defaults to `data/memory` under the process root (ADR 0125). */

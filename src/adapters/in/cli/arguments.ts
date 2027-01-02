@@ -20,6 +20,7 @@ export function parse(argv: string[]) {
       parallel: { type: "string" },
       "stall-minutes": { type: "string" },
       "run-approval-usd": { type: "string" },
+      "workflow-tool": { type: "string" },
       "trace-max-mb": { type: "string" },
       "trace-max-days": { type: "string" },
       "url-file": { type: "string" },
@@ -191,9 +192,17 @@ export function runOptions(values: CliValues) {
       stallMinutes: toStallMinutes(values["stall-minutes"]),
     }),
     ...runApproval(values["run-approval-usd"]),
+    ...workflowTool(values["workflow-tool"]),
     ...(values.models !== undefined && { modelsConfig: values.models }),
     ...(values.memory !== undefined && { memoryDir: values.memory }),
   };
+}
+
+/** `--workflow-tool a,b` or `*`. */
+function workflowTool(raw: string | undefined): { workflowTool?: string[] } {
+  if (raw === undefined) return {};
+  const named = raw.split(",").map((id) => id.trim());
+  return { workflowTool: named.filter((id) => id !== "") };
 }
 
 /** What `serve` takes. */
@@ -205,6 +214,7 @@ export function serveOptions(values: CliValues) {
       stallMinutes: toStallMinutes(values["stall-minutes"]),
     }),
     ...runApproval(values["run-approval-usd"]),
+    ...workflowTool(values["workflow-tool"]),
     ...(values["url-file"] !== undefined && {
       urlFile: values["url-file"],
     }),

@@ -89,6 +89,7 @@ describe("registry", () => {
       "get_task",
       "list_tasks",
       "read_workflow",
+      "workflow",
       "get_plan",
       "set_plan",
       "update_plan",

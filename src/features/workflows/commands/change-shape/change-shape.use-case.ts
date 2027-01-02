@@ -29,7 +29,8 @@ export class ChangeShapeUseCase implements ChangeShapePort {
     return this.unitOfWork.run(() => this.change(command));
   }
 
-  private change({ by, ref, version, content }: ChangeShapeCommand): Shape {
+  private change(command: ChangeShapeCommand): Shape {
+    const { by, ref, version, content } = command;
     const { actor, tainted } = by;
     const visible = this.shapes.list().filter((s) => !seeProblem(s, actor));
     const found = findForActor(ref, visible, actor);
@@ -86,7 +87,7 @@ export class ChangeShapeUseCase implements ChangeShapePort {
     const { name: _, ...changed } = read.draft;
     // The summary stands for the shape: the change brings the whole content.
     const next = Shape.newVersion(shape as Shape, { ...author, ...changed });
-    this.shapes.addVersion(next);
+    if (!command.dryRun) this.shapes.addVersion(next);
     return next;
   }
 }

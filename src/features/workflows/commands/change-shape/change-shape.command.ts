@@ -8,5 +8,7 @@ export class ChangeShapeCommand {
     readonly version: number,
     /** The shape's whole content as JSON. */
     readonly content: unknown,
+    /** Checks everything and stores nothing. */
+    readonly dryRun = false,
   ) {}
 }

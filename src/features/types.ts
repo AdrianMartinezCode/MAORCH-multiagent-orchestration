@@ -104,10 +104,7 @@ export type FeatureTool<
    * `team:<id>` target resolved from (ADR 0096): it reaches the gate and
    * `execute` through the chain state, not the action, so audit args stay as called.
    */
-  prepare?: (
-    action: FeatureAction,
-    ctx: ChainContext,
-  ) => Checked;
+  prepare?: (action: FeatureAction, ctx: ChainContext) => Checked;
   facts?: (
     action: FeatureAction,
     ctx: ChainContext,
