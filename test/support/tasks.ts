@@ -191,6 +191,8 @@ export const taskApi = ({
     }),
     answerQuestion: lifecycle.answerQuestion,
     askQuestions: lifecycle.askQuestions,
+    findQuestion: lifecycle.findQuestion,
+    withdrawQuestion: lifecycle.withdrawQuestion,
     confirmAnswer: lifecycle.confirmAnswer,
     relayAnswer: lifecycle.relayAnswer,
     listPendingQuestions: lifecycle.listPendingQuestions,

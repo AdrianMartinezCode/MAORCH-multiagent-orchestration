@@ -8,13 +8,17 @@ import { AskQuestionsUseCase } from "../core/question/commands/ask-questions/ask
 import { ConfirmAnswerUseCase } from "../core/question/commands/confirm-answer/confirm-answer.use-case.ts";
 import { ProposeAnswerUseCase } from "../core/question/commands/propose-answer/propose-answer.use-case.ts";
 import { RelayAnswerUseCase } from "../core/question/commands/relay-answer/relay-answer.use-case.ts";
+import { WithdrawQuestionUseCase } from "../core/question/commands/withdraw-question/withdraw-question.use-case.ts";
 import type { AnswerQuestionPort } from "../core/question/ports/in/answer-question.port.ts";
 import type { AskQuestionsPort } from "../core/question/ports/in/ask-questions.port.ts";
 import type { ConfirmAnswerPort } from "../core/question/ports/in/confirm-answer.port.ts";
+import type { FindQuestionPort } from "../core/question/ports/in/find-question.port.ts";
 import type { ListPendingQuestionsPort } from "../core/question/ports/in/list-pending-questions.port.ts";
 import type { RelayAnswerPort } from "../core/question/ports/in/relay-answer.port.ts";
+import type { WithdrawQuestionPort } from "../core/question/ports/in/withdraw-question.port.ts";
 import type { QuestionRepository } from "../core/question/ports/out/question.repository.ts";
 import { CheckAnswerTrustUseCase } from "../core/question/queries/check-answer-trust/check-answer-trust.use-case.ts";
+import { FindQuestionUseCase } from "../core/question/queries/find-question/find-question.use-case.ts";
 import { ListPendingQuestionsUseCase } from "../core/question/queries/list-pending-questions/list-pending-questions.use-case.ts";
 import type { Clock } from "../core/shared/clock.ts";
 import type { EventPublisher } from "../core/shared/event.publisher.ts";
@@ -29,6 +33,8 @@ export type QuestionModule = {
   confirmAnswer: ConfirmAnswerPort;
   relayAnswer: RelayAnswerPort;
   listPendingQuestions: ListPendingQuestionsPort;
+  findQuestion: FindQuestionPort;
+  withdrawQuestion: WithdrawQuestionPort;
 };
 
 /** What is pending, for `readsModule`. */
@@ -87,5 +93,7 @@ export function questionModule({
       confirmAnswer,
     ),
     listPendingQuestions: reads.listPendingQuestions,
+    findQuestion: new FindQuestionUseCase(questions),
+    withdrawQuestion: new WithdrawQuestionUseCase(questions, clock),
   };
 }

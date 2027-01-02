@@ -5,11 +5,12 @@ import type { Question } from "../../domain/model/question.ts";
 
 /**
  * Marks the question answered and sends the answer to the agent, in one
- * transaction; events follow the commit. Only the human's entry points get it:
- * an outside session gets `RelayAnswerPort`.
+ * transaction; events follow the commit. A quiet question sends no message.
+ * Only the human's entry points get it: an outside session gets
+ * `RelayAnswerPort`.
  */
 export interface AnswerQuestionPort
   extends UseCase<
     AnswerQuestionCommand,
-    { question: Question; message: Message }
+    { question: Question; message?: Message }
   > {}
