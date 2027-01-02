@@ -237,6 +237,7 @@
     "out": [
       "labelling off: max running 2, $5.00 a day, $1.00 a task, spent today $0.00",
       "queued 87, working 1, labelled 73, needs_human 2, failed 1",
+      "no week judged yet; next starts 2026-12-28T00:00:00.000Z",
       "<task0>   overall          needs_human fail by feedback:human unsure",
       "<task1>   overall          failed      The labelling task ended without submitting a label.",
       "<task2>   overall          needs_human held_out",
@@ -264,10 +265,9 @@
       "<task23>   overall          queued      fail by feedback:human",
       "<task24>   overall          queued",
       "<task25>   overall          queued",
-      "<task26>   overall          queued",
       {
-        "<more>": 136,
-        "<digest>": "3ede674289c80bc3"
+        "<more>": 137,
+        "<digest>": "ac5f8d610679f355"
       }
     ]
   },
@@ -1189,13 +1189,13 @@
           }
         ],
         "judging": {
-          "week": null,
-          "items": 0,
+          "capped": false,
           "done": 0,
           "failed": 0,
           "finished": false,
-          "capped": false,
-          "nextAt": "2026-12-28T00:00:00.000Z"
+          "items": 0,
+          "nextAt": "2026-12-28T00:00:00.000Z",
+          "week": null
         },
         "settings": {
           "dailyUsd": 5,
