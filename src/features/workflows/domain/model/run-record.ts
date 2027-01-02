@@ -91,6 +91,8 @@ export type RunRecord = RunEntry & {
   readonly shape: ShapeVersionRef;
   readonly made: RunMade;
   readonly madeFrom?: ShapeVersionRef;
+  /** Present when the server started it, not its owner. */
+  readonly startedBy?: "server";
   /** What the run started with, by name, as of the last revision. */
   readonly parameters: RunValues;
   /** Every graph it had, the first one first. */
