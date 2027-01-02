@@ -1,9 +1,11 @@
-// `shapes runs`, `run`, `decide` and `cancel-run`: the human's view of runs and
-// what the human may do with one.
+// `shapes runs`, `run`, `decide`, `revise` and `cancel-run`: the human's view
+// of runs and what the human may do with one.
 
+import { readFileSync } from "node:fs";
 import { UsageError } from "../../../../../adapters/in/cli/usage-error.ts";
 import { CancelRunCommand } from "../../../commands/cancel-run/cancel-run.command.ts";
 import { DecideNodeCommand } from "../../../commands/decide-node/decide-node.command.ts";
+import { ReviseRunCommand } from "../../../commands/revise-run/revise-run.command.ts";
 import type { StepDecision } from "../../../domain/model/engine-decide.ts";
 import { sentRecord } from "../../../domain/model/run-record.ts";
 import { GetRunQuery } from "../../../queries/get-run/get-run.query.ts";
@@ -77,6 +79,47 @@ export function showRunCommand(ctx: Ctx, args: string[]): void {
     return;
   }
   for (const line of recordLines(run)) ctx.out(line);
+}
+
+const REVISE_USAGE =
+  "shapes revise <run> [--file <graph.json>] [--budget <usd>] [--reason <text>], with --file or --budget";
+
+function graphOf(file: string): Record<string, unknown> {
+  const text = readFileSync(file, "utf8");
+  try {
+    return JSON.parse(text);
+  } catch (e) {
+    throw new Error(`${file} does not read as JSON: ${(e as Error).message}`);
+  }
+}
+
+export async function reviseRunCommand(
+  ctx: Ctx,
+  args: string[],
+): Promise<void> {
+  const id = one(args, REVISE_USAGE);
+  const file = textFlag(ctx, "file");
+  const budget = textFlag(ctx, "budget");
+  const usd = budget === undefined ? undefined : Number(budget);
+  if (file === undefined && usd === undefined) {
+    throw new UsageError(REVISE_USAGE);
+  }
+  if (usd !== undefined && !(Number.isFinite(usd) && usd > 0)) {
+    throw new UsageError(`--budget must be above 0, got '${budget}'`);
+  }
+  const answer = await ctx.features.runs.revise.execute(
+    new ReviseRunCommand("human", id, {
+      ...(file !== undefined && { graph: graphOf(file) }),
+      ...(usd !== undefined && { budgetUsd: usd }),
+      reason: textFlag(ctx, "reason") ?? "revised by the human",
+    }),
+  );
+  if (answer.kind === "refused") {
+    throw new UsageError(
+      answer.problems.map((p) => `${p.at}: ${p.problem}`).join("\n"),
+    );
+  }
+  ctx.out(`revised ${id}`);
 }
 
 export function cancelRunCommand(ctx: Ctx, args: string[]): void {

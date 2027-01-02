@@ -1,4 +1,5 @@
 // `pnpm cli shapes` on runs: the human's record of what was executed.
+import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { main } from "../../src/main/cli-main.ts";
@@ -64,6 +65,41 @@ describe("shapes runs and run", () => {
     const { code, text } = await w.cli("run", "nope");
     expect(code).toBe(1);
     expect(text).toContain("nope");
+  });
+});
+
+describe("shapes revise", () => {
+  it("lets the human change the budget and the graph", async () => {
+    const w = await world();
+    const none = await w.cli("revise", w.run);
+    expect(none.code, none.text).toBe(2);
+    expect((await w.cli("revise", w.run, "--budget", "x")).code).toBe(2);
+
+    const done = await w.cli("revise", w.run, "--budget", "50");
+    expect(done.code, done.text).toBe(0);
+    expect(w.store.workflowRuns.get(w.run)?.budgetUsd).toBe(50);
+
+    const record = JSON.parse((await w.cli("run", w.run, "--json")).text);
+    const { graph } = record.revisions.at(-1);
+    const file = join(w.root, "graph.json");
+    const limits = { ...graph.limits, hours: 5 };
+    writeFileSync(file, JSON.stringify({ ...graph, limits }));
+    const revised = await w.cli(
+      "revise",
+      w.run,
+      "--file",
+      file,
+      "--reason",
+      "more time",
+    );
+    expect(revised.code, revised.text).toBe(0);
+    const state = w.store.workflowRuns.get(w.run)?.state;
+    expect(state?.graph.limits?.hours).toBe(5);
+
+    writeFileSync(file, JSON.stringify({ ...graph, start: "nowhere" }));
+    const refused = await w.cli("revise", w.run, "--file", file);
+    expect(refused.code).toBe(2);
+    expect(refused.text).toContain("nowhere");
   });
 });
 

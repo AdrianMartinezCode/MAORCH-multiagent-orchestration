@@ -11,6 +11,7 @@ import {
   cancelRunCommand,
   decideRunCommand,
   listRunsCommand,
+  reviseRunCommand,
   showRunCommand,
 } from "./runs.cli.ts";
 import { exportShapeCommand, showShapeCommand } from "./show-shape.cli.ts";
@@ -18,7 +19,7 @@ import { exportShapeCommand, showShapeCommand } from "./show-shape.cli.ts";
 export const SHAPES_CLI: CliCommand = {
   name: "shapes",
   usage: [
-    "shapes list [--all] [--json]            workflow shapes, active ones unless --all (being built: nothing runs them yet)",
+    "shapes list [--all] [--json]            workflow shapes, active ones unless --all",
     "shapes show <ref> [--version <n>] [--json]  one shape: its texts, versions and graph",
     "shapes export <ref> [--version <n>]     the JSON that import reads",
     "shapes import <file> [--scope <s>]      a new persistent shape of yours (scope global)",
@@ -31,6 +32,7 @@ export const SHAPES_CLI: CliCommand = {
     "shapes cancel-run <id> [--reason <text>]  cancel a run and its tasks",
     "shapes decide <run> <step> <decision> [<outcome>]  take, again, skip, end or fail a held step",
     "    decide ... [--item <n>] [--outputs <json>]  one item of a list; outputs the step lacks",
+    "shapes revise <run> [--file <graph.json>] [--budget <usd>] [--reason <text>]  change an open run",
   ].join("\n  "),
   async run(ctx, rest) {
     const [sub, ...args] = rest;
@@ -57,9 +59,11 @@ export const SHAPES_CLI: CliCommand = {
         return cancelRunCommand(ctx, args);
       case "decide":
         return decideRunCommand(ctx, args);
+      case "revise":
+        return reviseRunCommand(ctx, args);
       default:
         throw new UsageError(
-          "shapes needs: list | show | export | import | archive | restore | defaults | runs | run | cancel-run | decide",
+          "shapes needs: list | show | export | import | archive | restore | defaults | runs | run | cancel-run | decide | revise",
         );
     }
   },
