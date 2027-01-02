@@ -15,6 +15,7 @@ import { gateModule } from "./gate.module.ts";
 import { threadReadsModule } from "./message.module.ts";
 import { modelCatalogOf } from "./model.module.ts";
 import { questionModule } from "./question.module.ts";
+import { runEngineModule } from "./run-engine.module.ts";
 import type { StackOptions } from "./stack.ts";
 import type { StackCore } from "./stack-core.ts";
 import { subscriptionModule } from "./subscription.module.ts";
@@ -145,6 +146,14 @@ export async function stackServices(core: StackCore, opts: StackOptions) {
     gate,
     worktreesDir,
     parallel: opts.parallel,
+    runEngine: runEngineModule({
+      tasks,
+      agents: entities.agents,
+      checkApprovalGrant: approvals.checkGrant,
+      store,
+      gate,
+    }),
+    runApprovalLimitUsd: opts.runApprovalLimitUsd,
   });
   // One for the runners' turns and the server's `/mcp`.
   const toolCalls = toolCallModule({

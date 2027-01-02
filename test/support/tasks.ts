@@ -67,6 +67,10 @@ import {
 import { readsModule } from "../../src/main/reads.module.ts";
 import type { Repositories } from "../../src/main/repositories.ts";
 import {
+  type RunEnginePorts,
+  runEngineModule,
+} from "../../src/main/run-engine.module.ts";
+import {
   type SubscriptionModule,
   subscriptionModule,
 } from "../../src/main/subscription.module.ts";
@@ -394,6 +398,7 @@ export const featuresApi = ({
     createTask,
     noteReviewer,
     ...noTaskWork,
+    runEngine: noRunEngine,
     findMessage: new FindMessageUseCase(store),
     gate: {
       decide: () => Promise.reject(new Error("featuresApi has no gate")),
@@ -414,6 +419,20 @@ export const featuresApi = ({
     }).listRejected,
     ...(memoryRoot !== undefined && { memoryRoot }),
   });
+
+const noRun = (): never => {
+  throw new Error("no workflow run is started or canceled here");
+};
+
+/** For a test that runs no workflow. */
+export const noRunEngine: RunEnginePorts = {
+  checkTaskCreation: { execute: noRun },
+  checkThreadQuiet: { execute: noRun },
+  checkThreadEnded: { execute: noRun },
+  checkApprovalGrant: { execute: noRun },
+  getThreadContext: { execute: noRun },
+  threads: { threadMessages: noRun },
+};
 
 /** For a test whose features run no eval: waiting, stopping or messaging is a mistake. */
 export const noTaskWork = {
@@ -457,6 +476,13 @@ export const withTasks = <D extends Parameters<typeof taskApi>[0]>(
       listPendingApprovals: approvals.listPending,
       grantApproval: approvals.grant,
       listRejectedApprovals: approvals.listRejected,
+      runEngine: runEngineModule({
+        tasks,
+        agents: entities.agents,
+        checkApprovalGrant: approvals.checkGrant,
+        store: deps.store,
+        gate: deps.gate,
+      }),
       ...deps,
     }),
     ...deps,

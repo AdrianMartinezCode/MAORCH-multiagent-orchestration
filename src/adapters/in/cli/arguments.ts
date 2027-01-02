@@ -19,6 +19,7 @@ export function parse(argv: string[]) {
       port: { type: "string" },
       parallel: { type: "string" },
       "stall-minutes": { type: "string" },
+      "run-approval-usd": { type: "string" },
       "trace-max-mb": { type: "string" },
       "trace-max-days": { type: "string" },
       "url-file": { type: "string" },
@@ -101,6 +102,18 @@ function toStallMinutes(raw: string): number {
   return n;
 }
 
+/** `--run-approval-usd`, when given. */
+function runApproval(raw: string | undefined): {
+  runApprovalLimitUsd?: number;
+} {
+  if (raw === undefined) return {};
+  const n = Number(raw);
+  if (raw.trim() === "" || !Number.isFinite(n) || n < 0) {
+    throw new UsageError(`--run-approval-usd must be 0 or more, got '${raw}'`);
+  }
+  return { runApprovalLimitUsd: n };
+}
+
 /** How much of the gate's traces to keep: `--trace-max-mb` (default 200) and `--trace-max-days` (default 30). */
 export function traceLimits(
   mb: string | undefined,
@@ -177,6 +190,7 @@ export function runOptions(values: CliValues) {
     ...(values["stall-minutes"] !== undefined && {
       stallMinutes: toStallMinutes(values["stall-minutes"]),
     }),
+    ...runApproval(values["run-approval-usd"]),
     ...(values.models !== undefined && { modelsConfig: values.models }),
     ...(values.memory !== undefined && { memoryDir: values.memory }),
   };
@@ -190,6 +204,7 @@ export function serveOptions(values: CliValues) {
     ...(values["stall-minutes"] !== undefined && {
       stallMinutes: toStallMinutes(values["stall-minutes"]),
     }),
+    ...runApproval(values["run-approval-usd"]),
     ...(values["url-file"] !== undefined && {
       urlFile: values["url-file"],
     }),

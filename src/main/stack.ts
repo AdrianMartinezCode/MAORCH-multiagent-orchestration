@@ -85,6 +85,8 @@ export type StackOptions = {
   query?: QueryFn;
   /** Minutes without progress before a task stalls; 0 turns the watchdog off (ADR 0117). */
   stallMinutes?: number;
+  /** Above this a workflow run needs an approval (`--run-approval-usd`). */
+  runApprovalLimitUsd?: number;
   /** Turns the dispatcher runs at once; the watchdog waits while all are busy. */
   parallel?: number;
   /** Where agents' notes live; defaults to `data/memory` under the process root (ADR 0125). */
