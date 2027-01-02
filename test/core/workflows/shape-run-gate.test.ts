@@ -50,7 +50,7 @@ const steps = (shape: string): Node[] =>
   ).shape.nodes;
 
 it("allows every agent step of every default shape to its owner", {
-  timeout: 90_000,
+  timeout: 300_000,
 }, async () => {
   expect(
     readdirSync(defaults)

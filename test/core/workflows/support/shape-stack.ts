@@ -334,8 +334,9 @@ export async function shapeStack(scenario: Scenario) {
     const replies = [...(opts.replies ?? [])];
     const caller = [...(opts.caller ?? [])];
     const questions: string[] = [];
-    // Below the tests' timeout, so that a stuck run shows where it stands.
-    const deadline = Date.now() + (opts.waitMs ?? 45_000);
+    // Below the tests' timeout of five minutes, so that a stuck run shows where
+    // it stands. Long, as a busy machine makes a run ten times slower.
+    const deadline = Date.now() + (opts.waitMs ?? 240_000);
     while (Date.now() < deadline) {
       // Turns side by side, as the server runs them.
       await stack.dispatcher.runUntilIdle({

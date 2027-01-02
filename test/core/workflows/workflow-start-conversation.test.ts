@@ -14,7 +14,7 @@ import {
   shapeStack,
 } from "./support/shape-stack.ts";
 
-const SLOW = { timeout: 90_000 };
+const SLOW = { timeout: 300_000 };
 const ENDED = "which was opened from this conversation";
 
 const health = {

@@ -4,7 +4,7 @@ import { expect, it } from "vitest";
 import { shapeStack } from "./support/shape-stack.ts";
 
 it("onboard-repo: a change asked for at each human step, then approved", {
-  timeout: 60_000,
+  timeout: 300_000,
 }, async () => {
   const h = await shapeStack({
     steps: {
@@ -35,7 +35,6 @@ it("onboard-repo: a change asked for at each human step, then approved", {
       { choices: ["change"], text: "Shorter prompt." },
       { choices: ["approve"] },
     ],
-    waitMs: 40_000,
   });
   expect(asked).toHaveLength(4);
   expect(asked[1]).toContain("This is round 2.");

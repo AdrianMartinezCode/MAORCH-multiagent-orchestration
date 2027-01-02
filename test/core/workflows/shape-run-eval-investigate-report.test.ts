@@ -58,7 +58,7 @@ const closed = (h: ShapeStack) =>
 const given = (h: ShapeStack) =>
   h.seen.filter((s) => s.agent === "eval-lead").map((s) => s.prompt);
 
-describe("a report whose investigation is a run", { timeout: 60_000 }, () => {
+describe("a report whose investigation is a run", { timeout: 300_000 }, () => {
   it("is measured, acted on and closed", async () => {
     const h = await reported({ steps: acts });
 

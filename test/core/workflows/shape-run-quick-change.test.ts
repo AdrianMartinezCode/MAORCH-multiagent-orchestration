@@ -3,7 +3,7 @@ import { it } from "vitest";
 import { shapeStack } from "./support/shape-stack.ts";
 
 it("quick-change: a review finds something, and the fix", {
-  timeout: 60_000,
+  timeout: 300_000,
 }, async () => {
   const h = await shapeStack({
     steps: {

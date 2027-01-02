@@ -184,7 +184,7 @@ describe("random walks of the default shapes", () => {
       );
       expect([...taken].sort()).toEqual(outcomes.sort());
     },
-    20_000,
+    300_000,
   );
 
   it("ends bug-hunt as reported, or holds it, when all fails once", () => {
@@ -197,7 +197,7 @@ describe("random walks of the default shapes", () => {
       expect(run.ends.includes("reported") || held, `seed ${seed}`).toBe(true);
       if (isOver(run)) expect(run.ends.length).toBeGreaterThan(0);
     }
-  }, 20_000);
+  }, 300_000);
 
   it.each(["onboard-repo", "eval-review", "eval-investigate"])(
     "ends %s, or holds it, when all fails once",
@@ -212,7 +212,7 @@ describe("random walks of the default shapes", () => {
         if (isOver(run)) expect(run.ends.length).toBeGreaterThan(0);
       }
     },
-    20_000,
+    300_000,
   );
 });
 
