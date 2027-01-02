@@ -6,6 +6,7 @@ import type { TaskCheckContext } from "../core/engine/task-tools/prepare-task.ts
 import type { ActionPolicy } from "../core/gate/ports/out/action.policy.ts";
 import type { AuditLog } from "../core/gate/ports/out/audit.log.ts";
 import type { ThreadReader } from "../core/message/ports/out/thread.reader.ts";
+import type { TurnReader } from "../core/turn/ports/out/turn.reader.ts";
 import type { RunModuleDeps } from "../features/workflows/run.module.ts";
 
 export type RunEnginePorts = Pick<
@@ -16,6 +17,7 @@ export type RunEnginePorts = Pick<
   | "checkApprovalGrant"
   | "getThreadContext"
   | "threads"
+  | "turns"
   | "askQuestions"
   | "findQuestion"
   | "withdrawQuestion"
@@ -44,7 +46,8 @@ export function runEngineModule({
     >;
   agents: ConstructorParameters<typeof CheckTaskCreationUseCase>[0];
   checkApprovalGrant: RunModuleDeps["checkApprovalGrant"];
-  store: Pick<ThreadReader, "threadMessages"> & Pick<AuditLog, "audit">;
+  store: Pick<ThreadReader, "threadMessages"> &
+    Pick<AuditLog, "audit"> & { turnReader: Pick<TurnReader, "lastAnswer"> };
   gate: ActionPolicy;
 }): RunEnginePorts {
   const { checkThreadQuiet, checkThreadEnded, getThreadContext } = tasks;
@@ -62,6 +65,7 @@ export function runEngineModule({
     checkApprovalGrant,
     getThreadContext,
     threads: store,
+    turns: store.turnReader,
     askQuestions: tasks.askQuestions,
     findQuestion: tasks.findQuestion,
     withdrawQuestion: tasks.withdrawQuestion,

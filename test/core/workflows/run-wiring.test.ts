@@ -239,6 +239,7 @@ describe("workflow runs on SQLite", () => {
     const ownerThread = new CoreOwnerThreadGateway(
       s.tasks.sendMessage,
       h.store,
+      h.store.turnReader,
       engine.checkThreadEnded,
       engine.checkThreadQuiet,
       events,

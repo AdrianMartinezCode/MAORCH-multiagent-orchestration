@@ -1,6 +1,7 @@
 // The owner's thread. `post-server-message` announces at once, so the engine
 // sends as the server itself and leaves the announcing to after its commit.
-import { SendMessageCommand } from "../../../../../core/message/commands/send-message/send-message.command.ts";
+import type { AgentId } from "../../../../../core/agent/domain/model/agent-id.ts";
+import { SendMessageCommand } from"../../../../../core/message/commands/send-message/send-message.command.ts";
 import { SERVER_SENDER } from "../../../../../core/message/domain/model/message.ts";
 import type { SendMessagePort } from "../../../../../core/message/ports/in/send-message.port.ts";
 import type { ThreadReader } from "../../../../../core/message/ports/out/thread.reader.ts";
@@ -9,6 +10,7 @@ import type { CheckThreadEndedPort } from "../../../../../core/task/ports/in/che
 import type { CheckThreadQuietPort } from "../../../../../core/task/ports/in/check-thread-quiet.port.ts";
 import { CheckThreadEndedQuery } from "../../../../../core/task/queries/check-thread-ended/check-thread-ended.query.ts";
 import { CheckThreadQuietQuery } from "../../../../../core/task/queries/check-thread-quiet/check-thread-quiet.query.ts";
+import type { TurnReader } from "../../../../../core/turn/ports/out/turn.reader.ts";
 import type { Announce } from "../../../ports/out/node-task.gateway.ts";
 import type {
   OwnerThreadGateway,
@@ -20,6 +22,7 @@ export class CoreOwnerThreadGateway implements OwnerThreadGateway {
   constructor(
     private readonly sendMessage: SendMessagePort,
     private readonly threads: Pick<ThreadReader, "threadMessages">,
+    private readonly turns: Pick<TurnReader, "lastAnswer">,
     private readonly checkThreadEnded: CheckThreadEndedPort,
     private readonly checkThreadQuiet: CheckThreadQuietPort,
     private readonly events: Pick<EventPublisher, "publish"> | undefined,
@@ -59,7 +62,10 @@ export class CoreOwnerThreadGateway implements OwnerThreadGateway {
     );
   }
 
+  /** A turn's answer is no message, so it is asked for first. */
   lastWords(thread: string, agent: string): string {
+    const answer = this.turns.lastAnswer(thread, agent as AgentId);
+    if (answer) return answer;
     const said = this.threads.threadMessages(thread);
     return said.findLast((m) => m.from === agent)?.body ?? "";
   }

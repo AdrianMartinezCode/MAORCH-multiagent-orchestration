@@ -86,6 +86,11 @@ export class InMemoryTurnReader implements TurnReader {
     });
   }
 
+  lastAnswer(thread: string, agent: string): string | undefined {
+    const mine = this.activity(agent, Number.MAX_SAFE_INTEGER).turns;
+    return mine.find((t) => t.thread === thread)?.output;
+  }
+
   turnSteps(agent: string, messageId: string): TurnStep[] | undefined {
     const mine = this.turns
       .saved()

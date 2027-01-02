@@ -10,6 +10,7 @@ import type { AnnounceEndedThreadsPort } from "../../core/message/ports/in/annou
 import type { GetThreadContextPort } from "../../core/message/ports/in/get-thread-context.port.ts";
 import type { SendMessagePort } from "../../core/message/ports/in/send-message.port.ts";
 import type { ThreadReader } from "../../core/message/ports/out/thread.reader.ts";
+import type { TurnReader } from "../../core/turn/ports/out/turn.reader.ts";
 import type { AskQuestionsPort } from "../../core/question/ports/in/ask-questions.port.ts";
 import type { FindQuestionPort } from "../../core/question/ports/in/find-question.port.ts";
 import type { WithdrawQuestionPort } from "../../core/question/ports/in/withdraw-question.port.ts";
@@ -94,6 +95,7 @@ export type RunModuleDeps = {
   getThreadContext: GetThreadContextPort;
   sendMessage: SendMessagePort;
   threads: Pick<ThreadReader, "threadMessages">;
+  turns: Pick<TurnReader, "lastAnswer">;
   announceEndedThreads: AnnounceEndedThreadsPort;
   events: EventPublisher | undefined;
   /** Over the store of the feature's tables and the core's. */
@@ -146,6 +148,7 @@ export function runModule(deps: RunModuleDeps): RunUseCases {
   const ownerThreads = new CoreOwnerThreadGateway(
     deps.sendMessage,
     deps.threads,
+    deps.turns,
     deps.checkThreadEnded,
     deps.checkThreadQuiet,
     deps.events,
