@@ -258,6 +258,18 @@ describe("checkSkill of the files", () => {
   });
 
   it.each([
+    ["a file then a folder", "a", "a", "a/b"],
+    ["a folder then a file", "a", "a/b", "a"],
+    ["a folder deeper down", "x/a", "x/a", "x/a/b/c"],
+  ])("reports a path that is also %s", (_name, at, first, second) => {
+    expectOne(holding(file(first), file(second)), at);
+  });
+
+  it("accepts a file beside a folder whose name starts with its own", () => {
+    expectValid(holding(file("a"), file("ab/c")));
+  });
+
+  it.each([
     ["a NUL", "a\u0000b"],
     ["a lone surrogate", "a\ud800b"],
   ])("reports text with %s", (_name, text) => {

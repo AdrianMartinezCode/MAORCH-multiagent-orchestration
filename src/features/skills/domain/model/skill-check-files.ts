@@ -20,6 +20,7 @@ export function fileProblems(files: readonly CheckedFile[]): SkillProblem[] {
   }
   const spellings = new Map<string, string>();
   const paths = new Set<string>();
+  const folders = new Set(files.flatMap((file) => foldersOf(file.path)));
   let total = 0;
   for (const [index, { path, text }] of files.entries()) {
     // A path that holds a secret is not named.
@@ -38,6 +39,7 @@ export function fileProblems(files: readonly CheckedFile[]): SkillProblem[] {
       error("differs only in case from another path.");
     }
     paths.add(path);
+    if (folders.has(path)) error("is both a file and a folder.");
 
     if (text.includes("\0")) error("holds a NUL byte: only text is kept.");
     if (/\p{Surrogate}/u.test(text)) error("is not valid UTF-8.");
@@ -64,6 +66,12 @@ function pathProblem(path: string): string | null {
     return "has a hidden part in its path.";
   }
   return null;
+}
+
+/** The folders a path is in: `a` and `a/b` for `a/b/c`. */
+function foldersOf(path: string): string[] {
+  const parts = path.split("/");
+  return parts.slice(1).map((_, i) => parts.slice(0, i + 1).join("/"));
 }
 
 /**
