@@ -145,7 +145,10 @@ it.each(["input-required", "completed"] as const)(
     });
     expect(s.tasks.get("a")).toEqual(before);
     expect(s.tasks.eventsOfType("a", "task.state")).toHaveLength(events);
-    expect(queued.map((m) => m.to)).toEqual(["worker"]);
+    // From the server, so the agent does not take it for a person.
+    expect(queued.map((m) => [m.from, m.to, m.kind])).toEqual([
+      ["server", "worker", "tell"],
+    ]);
     expect(queued[0]?.body).toMatch(/waits for an answer/);
     expect(s.find()).toMatchObject({ question: "which?", open: true });
   },

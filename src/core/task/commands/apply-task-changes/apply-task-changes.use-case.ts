@@ -2,9 +2,10 @@ import { CancelThreadMessagesCommand } from "../../../message/commands/cancel-th
 import { EndThreadCommand } from "../../../message/commands/end-thread/end-thread.command.ts";
 import { SendMessageCommand } from "../../../message/commands/send-message/send-message.command.ts";
 import { EndedThread } from "../../../message/domain/model/ended-thread.ts";
-import type {
-  Message,
-  NewMessage,
+import {
+  type Message,
+  type NewMessage,
+  SERVER_SENDER,
 } from "../../../message/domain/model/message.ts";
 import type { CancelThreadMessagesPort } from "../../../message/ports/in/cancel-thread-messages.port.ts";
 import type { EndThreadPort } from "../../../message/ports/in/end-thread.port.ts";
@@ -246,9 +247,9 @@ export class ApplyTaskChangesUseCase implements ApplyTaskChangesPort {
         : "Your question was not asked";
     return this.send({
       thread: task.thread,
-      from: "human",
+      from: SERVER_SENDER,
       to: task.agent,
-      kind: "reply",
+      kind: "tell",
       body: `${what}: ${why}.`,
       hops: 0,
     });
