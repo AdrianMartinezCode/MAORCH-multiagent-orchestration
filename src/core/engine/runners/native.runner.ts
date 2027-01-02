@@ -110,10 +110,9 @@ export class NativeRunner implements AgentRunner {
     // Fresh read, with agent.ts: edits apply on this turn (ADR 0082).
     const loaded = await agent.loadWithCode();
     const featured = this.withFeatures(loaded.spec, agent, trigger);
-    if (!featured.model) {
-      throw new Error(`agent '${featured.id}' has no model`);
-    }
-    const model = this.models.get(featured.model);
+    const modelName = featured.model;
+    if (!modelName) throw new Error(`agent '${featured.id}' has no model`);
+    const model = this.models.get(modelName);
     const { spec, context: prompted } = withTurnBlocks(
       featured,
       await contextText(loaded.code, featured, trigger),
@@ -147,7 +146,7 @@ export class NativeRunner implements AgentRunner {
         ...(session && { capabilities: session }),
       },
       model,
-      request: { model: spec.model, messages, tools, context },
+      request: { model: modelName, messages, tools, context },
       effects,
       // Tokens, context and time (ADR 0053); a native turn has no process of its own.
       tracker: new MetricsTracker(() => this.clock.now(), model.contextWindow),
