@@ -8,6 +8,7 @@ import { Task } from "../../../task/domain/model/task.ts";
 import type { CheckThreadVisiblePort } from "../../../task/ports/in/check-thread-visible.port.ts";
 import { CheckThreadVisibleQuery } from "../../../task/queries/check-thread-visible/check-thread-visible.query.ts";
 import { PendingQuestionNotFoundError } from "../../domain/errors/pending-question-not-found.error.ts";
+import { QuestionAlreadyAnsweredError } from "../../domain/errors/question-already-answered.error.ts";
 import { Question } from "../../domain/model/question.ts";
 import type { ProposeAnswerPort } from "../../ports/in/propose-answer.port.ts";
 import type { QuestionRepository } from "../../ports/out/question.repository.ts";
@@ -30,7 +31,8 @@ export class ProposeAnswerUseCase implements ProposeAnswerPort {
     const out = this.unitOfWork.run(() => {
       const refused = new PendingQuestionNotFoundError(id);
       const current = this.questions.get(id);
-      if (current?.status !== "pending") throw refused;
+      // One dismissed with its thread says no more than an unknown one.
+      if (!current || current.answeredBy === "cancel") throw refused;
       const taskId = Task.idOf(current.thread);
       if (
         !taskId ||
@@ -39,6 +41,10 @@ export class ProposeAnswerUseCase implements ProposeAnswerPort {
         )
       ) {
         throw refused;
+      }
+      // Only inside the caller's trees is it told apart (ADR 0223).
+      if (current.status !== "pending") {
+        throw new QuestionAlreadyAnsweredError(current);
       }
       const line = Question.answerText(current, answer);
       const text = answer.text?.trim();

@@ -17,7 +17,7 @@ import { Harness, text } from "./harness.ts";
 import { prolog } from "./prolog.ts";
 import { fsProject, projectDeps } from "./support/agents.ts";
 import { createApp } from "./support/app.ts";
-import { addExternal } from "./support/externals.ts";
+import { addExternal, trustExternal } from "./support/externals.ts";
 import { requestApproval } from "./support/seed-approval.ts";
 import { seedQuestion } from "./support/seed-question.ts";
 import { moveTask, seedTask } from "./support/seed-task.ts";
@@ -204,6 +204,26 @@ describe("session subscriptions (ADR 0118)", () => {
     expect(line).toContain("answer_question");
   });
 
+  it("words a question's notice by the caller's trust at that moment (ADR 0223)", () => {
+    task("t_c");
+    subscribe(h.store, A, "task:t_c");
+    seedQuestion(h.store.questions, {
+      id: "q1",
+      agent: "writer",
+      thread: "task:t_c",
+      messageId: "m1",
+      question: "Ship it?",
+      options: [],
+      multiple: false,
+    });
+    const line = () => pendingNotices(h.store, A)?.notices.at(-1)?.line;
+    expect(line()).toContain("for them to confirm");
+    trustExternal(h.store, "term", true);
+    expect(line()).toContain("reaches the agent at once");
+    trustExternal(h.store, "term", false);
+    expect(line()).toContain("for them to confirm");
+  });
+
   it("waits for a waking notice and returns at once when following nothing", async () => {
     expect(
       await waitNotices(h.store, A, { waitSeconds: 1, clock: systemClock }),
@@ -275,6 +295,18 @@ describe("notices over agentbus (ADR 0118)", () => {
     expect(got.notices.at(-1)).toMatch(/input-required: "Tone\?"/);
     const other = await connect("sess-b");
     expect(await call(other, "read_notices")).toEqual({ notices: [] });
+  });
+
+  it("tells an untrusted session the human confirms its relays, a trusted one that they reach the agent at once (ADR 0223)", async () => {
+    addExternal(h.store.externals, "other");
+    trustExternal(h.store, "other", true);
+    const untrusted = (await connect()).getInstructions() ?? "";
+    expect(untrusted).toContain("they confirm it on the page.");
+    expect(untrusted).not.toContain("reaches the agent at once");
+    trustExternal(h.store, "term", true);
+    const trusted = (await connect()).getInstructions() ?? "";
+    expect(trusted).toContain("reaches the agent at once");
+    expect(trusted).not.toContain("they confirm it on the page");
   });
 
   it("subscribe refuses targets outside the caller's trees", async () => {

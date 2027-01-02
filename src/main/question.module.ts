@@ -11,6 +11,7 @@ import { RelayAnswerUseCase } from "../core/question/commands/relay-answer/relay
 import { WithdrawQuestionUseCase } from "../core/question/commands/withdraw-question/withdraw-question.use-case.ts";
 import type { AnswerQuestionPort } from "../core/question/ports/in/answer-question.port.ts";
 import type { AskQuestionsPort } from "../core/question/ports/in/ask-questions.port.ts";
+import type { CheckAnswerTrustPort } from "../core/question/ports/in/check-answer-trust.port.ts";
 import type { ConfirmAnswerPort } from "../core/question/ports/in/confirm-answer.port.ts";
 import type { FindQuestionPort } from "../core/question/ports/in/find-question.port.ts";
 import type { ListPendingQuestionsPort } from "../core/question/ports/in/list-pending-questions.port.ts";
@@ -32,6 +33,7 @@ export type QuestionModule = {
   answerQuestion: AnswerQuestionPort;
   confirmAnswer: ConfirmAnswerPort;
   relayAnswer: RelayAnswerPort;
+  checkAnswerTrust: CheckAnswerTrustPort;
   listPendingQuestions: ListPendingQuestionsPort;
   findQuestion: FindQuestionPort;
   withdrawQuestion: WithdrawQuestionPort;
@@ -77,6 +79,7 @@ export function questionModule({
     events,
   );
   const confirmAnswer = new ConfirmAnswerUseCase(questions, answerQuestion);
+  const checkAnswerTrust = new CheckAnswerTrustUseCase(externalCallers.find);
   return {
     askQuestions: new AskQuestionsUseCase(questions, clock),
     answerQuestion,
@@ -89,9 +92,10 @@ export function questionModule({
         clock,
         events,
       ),
-      new CheckAnswerTrustUseCase(externalCallers.find),
+      checkAnswerTrust,
       confirmAnswer,
     ),
+    checkAnswerTrust,
     listPendingQuestions: reads.listPendingQuestions,
     findQuestion: new FindQuestionUseCase(questions),
     withdrawQuestion: new WithdrawQuestionUseCase(questions, clock),

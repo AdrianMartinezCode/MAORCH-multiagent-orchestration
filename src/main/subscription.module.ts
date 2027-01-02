@@ -4,6 +4,7 @@ import { RegistryNoticeHintReader } from "../adapters/out/registry/registry-noti
 import { SqliteUnitOfWork } from "../adapters/out/sqlite/sqlite-unit-of-work.ts";
 import type { CheckAgentExistsPort } from "../core/agent/ports/in/check-agent-exists.port.ts";
 import type { ListPendingApprovalsPort } from "../core/approval/ports/in/list-pending-approvals.port.ts";
+import type { CheckAnswerTrustPort } from "../core/question/ports/in/check-answer-trust.port.ts";
 import type { ListPendingQuestionsPort } from "../core/question/ports/in/list-pending-questions.port.ts";
 import type { Clock } from "../core/shared/clock.ts";
 import { ClaimSubscriptionsUseCase } from "../core/subscription/commands/claim-subscriptions/claim-subscriptions.use-case.ts";
@@ -51,6 +52,7 @@ export function subscriptionModule({
   listTasks,
   listPendingApprovals,
   listPendingQuestions,
+  checkAnswerTrust,
   findTaskChain,
 }: {
   /** From `taskLifecycleModule`. */
@@ -70,6 +72,7 @@ export function subscriptionModule({
   listPendingApprovals: ListPendingApprovalsPort;
   /** From `questionModule`. */
   listPendingQuestions: ListPendingQuestionsPort;
+  checkAnswerTrust: CheckAnswerTrustPort;
 }): SubscriptionModule {
   const { subscriptions, tasks } = store;
   const unitOfWork = new SqliteUnitOfWork(store);
@@ -80,6 +83,7 @@ export function subscriptionModule({
     findTaskChain,
     listPendingApprovals,
     listPendingQuestions,
+    checkAnswerTrust,
     new RegistryNoticeHintReader(),
   );
   const deliverNotices = new DeliverNoticesUseCase(

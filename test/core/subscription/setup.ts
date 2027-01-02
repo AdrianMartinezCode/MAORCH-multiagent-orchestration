@@ -59,7 +59,13 @@ function counted<T extends object>(name: string, inner: T, log: string[]): T {
   });
 }
 
-export function world({ hints = [] }: { hints?: string[] } = {}) {
+export function world({
+  hints = [],
+  trusted = false,
+}: {
+  hints?: string[];
+  trusted?: boolean;
+} = {}) {
   /** The calls the use cases made on the repositories. */
   const calls: string[] = [];
   const tasks = new InMemoryTaskRepository();
@@ -92,6 +98,7 @@ export function world({ hints = [] }: { hints?: string[] } = {}) {
     findTaskChain,
     listPendingApprovals,
     listPendingQuestions,
+    { execute: () => trusted },
     { hints: () => hints },
   );
   const deliverNotices = new DeliverNoticesUseCase(

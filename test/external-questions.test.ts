@@ -12,7 +12,7 @@ import { Harness } from "./harness.ts";
 import { prolog } from "./prolog.ts";
 import { createApp } from "./support/app.ts";
 import { addExternal, trustExternal } from "./support/externals.ts";
-import { seedQuestion } from "./support/seed-question.ts";
+import { resolveQuestion, seedQuestion } from "./support/seed-question.ts";
 import { moveTask } from "./support/seed-task.ts";
 import { pendingApproval, waitingTask } from "./waits.ts";
 
@@ -325,6 +325,42 @@ describe("a trusted session's relay applies at once (ADR 0146)", () => {
     expect(h.store.threadMessages("task:t_c")[0]?.body).toMatch(
       /\(relayed by external:term, confirmed by the human\)$/,
     );
+  });
+});
+
+describe("an answered question is told apart from one that is not yours (ADR 0223)", () => {
+  const relay = (choices: string[]) =>
+    tool("answer_question", { question_id: "q1", choices });
+
+  it("says the human already answered a question of the caller's own tree", async () => {
+    ask("task:t_c");
+    await relay(["Yes"]);
+    const before = h.store.questions.get("q1")?.proposal;
+    const { answeredAt } = resolveQuestion(h.store.questions, "q1", "No");
+    expect(await relay(["Yes"])).toContain(
+      `question q1 was already answered by the human at ${answeredAt}`,
+    );
+    expect(h.store.questions.get("q1")?.proposal).toEqual(before);
+  });
+
+  it("says a trusted relay already answered it, and by whom", async () => {
+    trustExternal(h.store, "term", true);
+    ask("task:t_c");
+    expect(await relay(["Yes"])).toMatchObject({ status: "answered" });
+    const at = h.store.questions.get("q1")?.answeredAt;
+    expect(await relay(["No"])).toContain(
+      `question q1 was already answered by external:term (trusted relay) at ${at}`,
+    );
+    expect(h.store.questions.get("q1")?.answer).toBe("Yes");
+  });
+
+  it("keeps an answered question of another caller's task as not yours", async () => {
+    waitingTask(h.store, "t_x", "external:other");
+    ask("task:t_x");
+    resolveQuestion(h.store.questions, "q1", "Yes");
+    const out = await relay(["Yes"]);
+    expect(out).toContain("no pending question q1 of yours");
+    expect(out).not.toContain("already answered");
   });
 });
 
