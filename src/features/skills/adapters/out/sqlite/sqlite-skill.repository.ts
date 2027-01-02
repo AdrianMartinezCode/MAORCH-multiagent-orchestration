@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import type Database from "better-sqlite3";
 import { SkillConflictError } from "../../../domain/errors/skill-conflict.error.ts";
 import { SkillNameTakenError } from "../../../domain/errors/skill-name-taken.error.ts";
+import type { Skill } from "../../../domain/model/skill.ts";
 import type { SkillScope } from "../../../domain/model/skill-scope.ts";
 import type {
   SkillFileSummary,
@@ -18,7 +19,6 @@ import type {
   SkillFile,
   SkillVersion,
 } from "../../../domain/model/skill-version.ts";
-import type { Skill } from "../../../domain/model/skill.ts";
 import type { SkillRepository } from "../../../ports/out/skill.repository.ts";
 
 type SkillRow = {

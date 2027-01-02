@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { SkillConflictError } from "../../../src/features/skills/domain/errors/skill-conflict.error.ts";
 import { SkillNameTakenError } from "../../../src/features/skills/domain/errors/skill-name-taken.error.ts";
+import type { Skill } from "../../../src/features/skills/domain/model/skill.ts";
 import type {
   SkillFilter,
   SkillSummary,
@@ -11,7 +12,6 @@ import {
   type SkillDecision,
   type SkillVersion,
 } from "../../../src/features/skills/domain/model/skill-version.ts";
-import type { Skill } from "../../../src/features/skills/domain/model/skill.ts";
 import type { SkillRepository } from "../../../src/features/skills/ports/out/skill.repository.ts";
 
 type Row = {
@@ -120,9 +120,8 @@ export class InMemorySkillRepository implements SkillRepository {
         return {
           skill: structuredClone(skill),
           description: published?.description ?? null,
-          drafts: row.versions.filter((v) =>
-            isDraft(v.version, row.decisions),
-          ).length,
+          drafts: row.versions.filter((v) => isDraft(v.version, row.decisions))
+            .length,
         };
       })
       .filter((s) => !drafts || s.drafts > 0);

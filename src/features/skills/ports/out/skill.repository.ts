@@ -1,3 +1,4 @@
+import type { Skill } from "../../domain/model/skill.ts";
 import type {
   SkillFilter,
   SkillSummary,
@@ -7,7 +8,6 @@ import type {
   SkillDecision,
   SkillVersion,
 } from "../../domain/model/skill-version.ts";
-import type { Skill } from "../../domain/model/skill.ts";
 
 /**
  * Skills, every version of each and the decisions about them; nothing of them

@@ -8,8 +8,8 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { openDatabase } from "../../../src/adapters/out/sqlite/schema.ts";
 import { SqliteDatabase } from "../../../src/adapters/out/sqlite/sqlite-database.ts";
 import { SqliteSkillRepository } from "../../../src/features/skills/adapters/out/sqlite/sqlite-skill.repository.ts";
-import type { SkillFile } from "../../../src/features/skills/domain/model/skill-version.ts";
 import { Skill } from "../../../src/features/skills/domain/model/skill.ts";
+import type { SkillFile } from "../../../src/features/skills/domain/model/skill-version.ts";
 import { seedTask } from "../../support/seed-task.ts";
 
 let dir: string;

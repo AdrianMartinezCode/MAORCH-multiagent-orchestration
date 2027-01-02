@@ -1,10 +1,10 @@
 // What lists of skills and of their versions show, without any text
 // (docs/plan/skill-store/s1-store.md, "Domain").
 
+import type { Skill } from "./skill.ts";
 import type { SkillScope } from "./skill-scope.ts";
 import type { SkillTag } from "./skill-tag.ts";
 import type { SkillVersion } from "./skill-version.ts";
-import type { Skill } from "./skill.ts";
 
 export type SkillSummary = {
   readonly skill: Skill;

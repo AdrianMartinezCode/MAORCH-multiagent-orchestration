@@ -7,17 +7,17 @@ import { DomainError } from "../../../src/core/shared/domain.error.ts";
 import { SqliteSkillRepository } from "../../../src/features/skills/adapters/out/sqlite/sqlite-skill.repository.ts";
 import { SkillConflictError } from "../../../src/features/skills/domain/errors/skill-conflict.error.ts";
 import { SkillNameTakenError } from "../../../src/features/skills/domain/errors/skill-name-taken.error.ts";
-import type { SkillFilter } from "../../../src/features/skills/domain/model/skill-summary.ts";
-import type {
-  SkillAuthor,
-  SkillFile,
-} from "../../../src/features/skills/domain/model/skill-version.ts";
 import {
   type NewSkill,
   Skill,
   type SkillContent,
   type SkillVersionWrite,
 } from "../../../src/features/skills/domain/model/skill.ts";
+import type { SkillFilter } from "../../../src/features/skills/domain/model/skill-summary.ts";
+import type {
+  SkillAuthor,
+  SkillFile,
+} from "../../../src/features/skills/domain/model/skill-version.ts";
 import type { SkillRepository } from "../../../src/features/skills/ports/out/skill.repository.ts";
 import { InMemorySkillRepository } from "../fakes/in-memory-skill.repository.ts";
 
@@ -167,7 +167,7 @@ describe.each(stores)("%s", (_, open) => {
       ["a plugin", { by: { kind: "plugin", id: "x", task: null } }],
       ["an external", { by: { kind: "external", id: "term", task: "t_2" } }],
       ["a tainted writer", { tainted: true }],
-      ["a reason", { why: "Because \"it's\" needed\nnow." }],
+      ["a reason", { why: 'Because "it\'s" needed\nnow.' }],
     ] as const)("keeps the version and decision of %s", (_, change) => {
       const { version, decision } = add(created({}, true, change));
       expect(repo.version("s1", 1)).toStrictEqual(version);
