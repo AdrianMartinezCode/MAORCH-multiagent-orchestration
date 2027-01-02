@@ -71,6 +71,14 @@ export function threadTitle(
   return asked.trimStart().split("\n", 1)[0] ?? "";
 }
 
+/**
+ * The thread of a step of a run: its brief reads alike from step to step, so the
+ * step and the workflow name it.
+ */
+export function stepTitle(step: string, workflow: string): string {
+  return `${step} · ${workflow}`;
+}
+
 export const Thread = {
   /** The id of a new thread, from a fresh short id. */
   idFrom: (shortId: string) => `t-${shortId}`,

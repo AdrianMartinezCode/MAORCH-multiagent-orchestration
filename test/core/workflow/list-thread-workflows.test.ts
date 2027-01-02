@@ -57,7 +57,11 @@ describe("ListThreadWorkflowsUseCase", () => {
     );
     expect(Object.fromEntries(got)).toStrictEqual({
       old: { workflow: "dev-change", step: "spec" },
-      step: { workflow: "quick-change", step: "build" },
+      step: {
+        workflow: "quick-change",
+        step: "build",
+        title: "build · quick-change",
+      },
       other: { workflow: "bug-hunt" },
       owner: { workflow: "spec-review" },
       prose: { workflow: "dev-change" },

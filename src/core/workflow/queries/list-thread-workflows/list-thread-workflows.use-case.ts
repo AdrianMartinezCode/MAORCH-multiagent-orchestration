@@ -1,3 +1,4 @@
+import { stepTitle } from "../../../message/domain/model/thread.ts";
 import type { Task } from "../../../task/domain/model/task.ts";
 import type {
   TaskPlace,
@@ -26,10 +27,7 @@ export class ListThreadWorkflowsUseCase implements ListThreadWorkflowsPort {
 
   execute({
     threads,
-  }: ListThreadWorkflowsQuery): Map<
-    string,
-    { workflow: string; step?: string }
-  > {
+  }: ListThreadWorkflowsQuery): Map<string, RunLabel & { title?: string }> {
     const newest = new Map<string, { name: string; task: Task }>();
     for (const { task } of this.listWorkflowTasks.execute(
       new ListWorkflowTasksQuery(),
@@ -60,13 +58,18 @@ export class ListThreadWorkflowsUseCase implements ListThreadWorkflowsPort {
       ),
     );
     return new Map(
-      [...picked].flatMap(([thread, id]): [string, RunLabel][] => {
+      [...picked].flatMap(([thread, id]) => {
+        type Row = [string, RunLabel & { title?: string }];
         const place = places.get(id);
-        if (place) return [[thread, placeLabel(place)]];
+        if (place?.kind === "step") {
+          const title = stepTitle(place.node, place.shape);
+          return [[thread, { ...placeLabel(place), title }] as Row];
+        }
+        if (place) return [[thread, placeLabel(place)] as Row];
         const name = newest.get(thread)?.name;
         if (name === undefined) return [];
         const step = steps.get(id)?.step;
-        return [[thread, { workflow: name, ...(step && { step }) }]];
+        return [[thread, { workflow: name, ...(step && { step }) }] as Row];
       }),
     );
   }
