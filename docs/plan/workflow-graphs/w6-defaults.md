@@ -20,12 +20,12 @@ A default's JSON may hold `{ "$file": "<path>" }` in place of any text. The read
 |---|---|
 | `quick-change` | `build` (builder) → `review` (reviewer); findings once to `fix`, then `review` again; ends `reviewed`, `findings_left` |
 | `dev-change` | `spec` (architect) → `approve` (human: approve, change; change back to `spec`, at most 3 times, then the end `not_approved`) → `build` → `review` → `fix` as above. A big or unfamiliar area: the owner starts it with a `scout` node in front |
-| `verify-change` | `make` (builder) → `run_checks` (verifier) → `review` (reviewer); either one's `fail` goes back to `make`, which runs at most 3 times; then a human decides: accept with findings, or stop |
+| `verify-change` | `make` (builder) → `run_checks` (verifier) → `review` (reviewer); either one's `fail` goes back to `make`, which runs at most 3 times; then a human decides: accept with findings, or stop. A check that could not run (`not_checked`) goes to `unchecked` (owner): accept, fail or stop |
 | `bug-hunt`, with `bug-hunt-package` inside | Below |
-| `onboard-repo` | `prepare` (owner, returns the questions) → `explore` (scout, each question, at most 4) → `research` → `draft` (owner) → `challenge` (advocate) → `propose` (owner) → `approval` (human; `deny` ends it) → `build` (owner) → `check_files` (human) → `land` (owner; evaluates if chosen) |
+| `onboard-repo` | `prepare` (owner, returns the questions) → `explore` (scout, each question, at most 4) → `research` → `draft` (owner) → `challenge` (advocate) → `propose` (owner) → `approval` (the human, never the caller; `deny` ends it, and after 3 changes the owner decides) → `build` (owner) → `check_files` (the human) → `land` (owner; evaluates if chosen) |
 | `eval-review` | `pick` (owner) → `error_analysis` (designer, each target, at most 2) → `findings` (owner) → `cases` (designer) → `propose` (owner: runs, conclusions, the batch) → `confirm` (owner, only with proposals) |
-| `eval-investigate`, `system` | The owner's nodes: `measure` (intake, classify, measure), whose outcomes are the four verdicts → `act` only for `confirmed` and `not_an_agent_problem`. The others close the report in `measure` |
-| `server-health` | `check` (owner) with the outcomes `healthy`, `act`, `hand_off` → `confirm` (human) → `act` (owner) |
+| `eval-investigate`, `system` | The owner's nodes: `measure` (intake, classify, measure), whose outcomes are the four verdicts → `act` only for `confirmed`. The others close the report in `measure` |
+| `server-health` | `check` (owner) with the outcomes `healthy`, `reported` (only the human has something to do), `act`, `hand_off` → `confirm` (human) → `act` (owner) |
 | `step-scout`, `step-research`, `step-spec`, `step-build`, `step-review`, `step-debug`, `step-ui-check` | One node each. They are the box of steps of `adaptive-change`: to nest in a graph, or to copy the node from |
 
 `adaptive-change` itself is not a shape: choosing steps is what drawing a graph is. Its rules for choosing and for changing a plan go into the two skills (W5).
@@ -42,7 +42,7 @@ A default's JSON may hold `{ "$file": "<path>" }` in place of any text. The read
 6. `merge` (owner): merges what passed, returns the next packages (none to merge the first time) → `packages` (`bug-hunt-package`, at most 2 a round, both at once) → `merge`; at most 4 rounds. A `for_each` reads one list, so `merge` also makes the first packages.
 7. `final_check` (verifier), once `final_repair` (builder) and `merge_repair` (owner) → `look_at_fixes` (ux-evaluator, only with fixes of the UI) → `report` (owner).
 
-`bug-hunt-package`: `fix` (builder) → `review` (reviewer); `repair` once → `repair_check` (verifier); ends `passed`, `parked`, `returned`.
+`bug-hunt-package`: `fix` (builder) → `review` (reviewer); `repair` once → `repair_check` (verifier); a check that could not run goes to `unchecked` (owner): accept or park; ends `passed`, `parked`, `returned`. `step-debug` also ends `not_fixed`.
 
 The money is the run's `budget_usd` of 45. The run counts executions, which hold the owner's steps too, so the limit of 20 subtasks is kept by the owner's nodes (`bug-hunt/limits.md`). A hunt that is continued from an earlier folder starts in `scope`, which can lead to `crawl`, `sort`, `rank` or `packages`.
 
