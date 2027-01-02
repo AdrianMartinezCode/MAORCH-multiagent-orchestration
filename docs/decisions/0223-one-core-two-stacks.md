@@ -76,7 +76,7 @@ The brief's ninth point, on talking, is not decided here. Team and workflow chan
 
 **Decision 4. A turn makes at most 20 messages, task changes and questions together.** The tool call above the limit is refused, so the agent reads why.
 
-- Reason: nothing limits this today, and 20 keeps the worst case under the 100 items of a DynamoDB transaction. The number is checked against the baseline of E2.
+- Reason: nothing limits this today, and 20 keeps the worst case under the 100 items of a DynamoDB transaction, since a turn creates at most 4 tasks (the limit of open tasks), each 5 items. The number is checked against the baseline of E2.
 - Rejected: another number before the baseline says so; no limit.
 
 **Decision 5. Only the turn cycle (10 places) becomes ports before E5.** The other places follow in E5.
@@ -89,7 +89,7 @@ The brief's ninth point, on talking, is not decided here. Team and workflow chan
 | # | Question | Recommended | Blocks |
 |---|---|---|---|
 | 7 | A task that resumes on another machine. The rest is closed: task containers are Docker on both stacks | A new container from a snapshot, with the same folder and session. Rejected: run a task only on the machine that started it | E8 (several machines) |
-| 8 | Whether SQLite stays at the end | Decide after E6, leaning to keep it as the smallest stack, since `pnpm check` must not need Docker | E6 |
+| 8 | Whether SQLite stays at the end | Decide after E6, leaning to keep it as the smallest stack, since `pnpm check` must not need Docker | No epic: only the removal of SQLite |
 | 9 | The data now in SQLite | Start empty; the old file stays readable. An import tool only if the history is wanted on the new stack | E6 |
 | 10 | Login and users | Their own ADR before anyone else uses the server. Until then the startup token | No epic of this plan |
 | 11 | Who pays for Claude when others use the server | Each user brings their own key; decided with login | No epic of this plan |
@@ -107,7 +107,7 @@ Decision 12 is closed: see "Decided by the human".
 7. **One container for a task's whole life, and none while it waits.** On Docker both hold on one machine: stop it and start it again. Another machine has no copy. There it comes back from a snapshot, as a new container with the same folder and session (decision 7). The brief also speaks only of tasks: a thread without a task gets a container of its own, which stops after the turn.
 8. **A clean root.** The files are easy to move. The folders are not: an agent's `workspace: .` means the folder that holds `agents/`, so the repo root and the definitions root must become two settings first (decision 6, E12).
 9. **A server in a container** cannot be reached through a published port while it listens on loopback. It uses host networking until E7.
-10. **A run on a real AWS account.** Not done: see "Never real AWS". The brief's table column "On real AWS" and its fourth kind of test do not apply.
+10. **A run on a real AWS account.** Not done: see "Never real AWS". The table column "On real AWS" of the brief's first version and its fourth kind of test do not apply.
 
 ## Rejected
 

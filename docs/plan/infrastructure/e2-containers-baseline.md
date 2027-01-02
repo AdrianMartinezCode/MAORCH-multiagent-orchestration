@@ -71,7 +71,7 @@ For the last two rows:
 - Count a turn's changes from its audit rows (`send_message`, `ask_human`, `create_task`, `update_task`, `reply_task`, `cancel_task`, decision allow), grouped by `message_id`. Read `src/core/engine/tool-call/steps/label-of.ts` for the exact action names.
 - Only numbers go in `baseline.md`. No message text, agent names of private projects or paths. The repo is public.
 
-**This checks decision 4.** The proposed limit is 20 changes per turn. If real turns go over it, nobody waits: take a higher limit before slice 3d of [E3](e3-turn-steps.md), and write it in `baseline.md`, decision 4 of the ADR and E3 as proposed, with its reason and the numbers. A turn must still fit in 100 items: the worst case of [E4](e4-thin-slice.md) allows about 22, so a higher limit also says how real turns fit, with the exact count of the adapter as the guard.
+**This checks decision 4.** The proposed limit is 20 changes per turn. If real turns go over it, nobody waits: take a higher limit before slice 3d of [E3](e3-turn-steps.md), and write it in `baseline.md`, decision 4 of the ADR and E3 as proposed, with its reason and the numbers. A turn must still fit in 100 items: the worst case of [E4](e4-thin-slice.md) allows about 27 (4 new tasks, then about 3 items for each other change), so a higher limit also says how real turns fit, with the exact count of the adapter as the guard.
 
 ## Login test
 

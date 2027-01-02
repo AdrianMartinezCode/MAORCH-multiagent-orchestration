@@ -1,6 +1,6 @@
 # E3: Turn steps as ports
 
-Part of [one core, two stacks](README.md) ([ADR 0223](../../decisions/0223-one-core-two-stacks.md)). Starts after W7, the cutover of the [workflow graphs](../workflow-graphs/README.md). Needs decisions 1 to 5 of the ADR accepted.
+Part of [one core, two stacks](README.md) ([ADR 0223](../../decisions/0223-one-core-two-stacks.md)). Starts after W7, the cutover of the [workflow graphs](../workflow-graphs/README.md); slice 3d also needs the numbers of [E2](e2-containers-baseline.md). Needs decisions 1 to 5 of the ADR accepted.
 
 From the brief: task data and the queue, claims with a `claim_no` (proposed 2), whole steps as ports (proposed 4), the synchronous `UnitOfWork` and the transaction limits (obstacles), the second step of the proposed order, and the contract tests.
 
@@ -55,6 +55,11 @@ Not in it: transactions that adapters open themselves (among them the claim, `sr
 | 10 | `src/adapters/out/claude/turn-stream.ts:177` | `chargeRun` |
 
 And the claim itself: `MessageQueue.claimNext` becomes `claimTask`.
+
+Two more places are not among the 66, or not only a turn's:
+
+- `dispatcher.process.ts:332` (`refuse`: unknown agent, or no runner) fails a claimed message directly with `queue.fail`, which would leave the lease held until it expires. Slice 3f makes it `releaseTask` as `fail`, with the error and no changes.
+- `src/features/feedback/commands/review-note/review-note.use-case.ts:159` charges a task inside its own transaction, with no claim and no draft. It stays so until E5 (group G): `src/main/` hands it `charge-task` over the real repositories. It only adds cost, which needs no claim and no version. Row 9 is about the turn's use of `charge-task`.
 
 ## The approach: load, draft, write
 
@@ -148,7 +153,7 @@ Use the type names that exist when E3 starts.
 
 ## Rules of the port
 
-**Lease.** It is on an agent and a thread, or on the agent alone when the agent is `static` (proposed decision 1). Claim order and limits are as in `claimNext` today: messages of one instance in order, never two at once, a task's first message waits while its agent is at `max_concurrent_tasks`.
+**Lease.** It is on an agent and a thread, or on the agent alone when the agent is `static` (proposed decision 1). It records the message and the thread it serves: a `static` agent has one lease for all its threads. A cancel raises `claim_no` on a lease only while it serves a message of the cancelled thread; the cancel's write also checks that no other lease of that thread's agents has started to serve it, else `stale`. Claim order and limits are as in `claimNext` today: messages of one instance in order, never two at once, a task's first message waits while its agent is at `max_concurrent_tasks`.
 
 **Expiry** is used only to take a lease over, never to refuse its owner. If nobody took it, late work is kept.
 
@@ -158,7 +163,7 @@ Use the type names that exist when E3 starts.
 
 **Records saved early** (proposed decision 2, a change to [ADR 0014](../../decisions/0014-atomic-turn-commit.md)). The audit rows and steps held in a turn's effects (`native` and `code` runners) are written by `addTurnRecords` before the end, and count only once the turn is stored. Rows that today are written at once stay as they are: the gate's hook and MCP decisions (`run-tool-call.use-case.ts`, path `agentbus`), refusals and denials.
 
-**Tasks above that ended badly** (proposed decision 3). A claim or a finish is refused when **any** task above, not only the parent, is `canceled` or `failed`. `completed` does not count: open subtasks of a completed task run on. The task itself needs no such check, since its cancel raises `claim_no` on every lease of its thread in the same write. The answer is `lost`, and it wins over `stale`. The worker stops the run, charges its cost and stores nothing else. The message stays claimed or queued until its own cancellation arrives.
+**Tasks above that ended badly** (proposed decision 3). A claim or a finish is refused when **any** task above, not only the parent, is `canceled` or `failed`. `completed` does not count: open subtasks of a completed task run on. The task itself needs no such check, since its cancel raises `claim_no` on every lease serving its thread in the same write. The answer is `lost`, and it wins over `stale`. The worker stops the run, charges its cost and stores nothing else. The message stays claimed or queued until its own cancellation arrives.
 
 **The tree ends in steps.** The finish ends the named task only and marks it `ending`. The rest follows: until E5, SQLite runs today's `CancelSubtasks` in one transaction right after the finish, and again at each poll for what a crash left. `ending` is cleared when nothing below is open.
 
@@ -191,7 +196,7 @@ No two slices that run together share a file.
 | | What | Files | After |
 |---|---|---|---|
 | 3a | Port, types, contract cases, in-memory fake, the bad end states | New: `src/core/engine/work.queue.ts`, `src/core/engine/turn-changes.ts`, `test/work-queue.contract.test.ts`, `test/support/work-queue-cases.ts`, `test/core/fakes/in-memory-work.queue.ts`. Changed: `src/core/task/domain/model/task-state.ts`, `task.ts` (`endedBadly`), `test/core/task/task-ended-badly.test.ts` | W7 |
-| 3b | SQLite adapter: lease table, `version`, the four task fields, `claim_no` on messages, migration | `src/adapters/out/sqlite/schema.ts`, new `sqlite-work.queue.ts`, `sqlite-database.ts` (versions on enqueue; `cancelThread` raises `claim_no`; `recover` frees leases), `sqlite-task.repository.ts`, `sqlite-question.repository.ts`, `sqlite-approval.repository.ts`, `test/work-queue.contract.test.ts` | 3a |
+| 3b | SQLite adapter: lease table, `version`, the four task fields, `claim_no` on messages, migration | `src/adapters/out/sqlite/schema.ts`, new `sqlite-work.queue.ts`, `sqlite-database.ts` (versions on enqueue; `cancelThread` raises `claim_no` on the leases serving the thread; `recover` frees leases), `sqlite-task.repository.ts`, `sqlite-question.repository.ts`, `sqlite-approval.repository.ts`, `test/work-queue.contract.test.ts` | 3a |
 | 3c | The draft, its loader, the rules factory | New: `src/core/engine/turn-draft.ts`, `src/core/engine/load-turn-draft.ts`, `src/main/turn-draft.module.ts`, `test/core/engine/turn-draft.test.ts` | 3a, beside 3b |
 | 3d | Limit per turn | New `src/core/engine/turn-limit.ts`; `src/core/engine/tool-call/steps/send-message.ts`, `src/core/engine/question-tools/execute-question.ts`, `src/core/engine/task-tools/execute-task.ts`, new `test/core/engine/turn-limit.test.ts` | E2's numbers, beside 3b, 3c, 3e |
 | 3e | The six turn ports answer with a `Promise`, still on `UnitOfWork`; callers await. No change in behaviour | `src/core/engine/{start,commit,release,fail,unclaim,deny}-turn/`, `dispatcher.process.ts`, `when-free.ts`, `runners/native.runner.ts`, `runners/code.runner.ts`, `src/adapters/out/headless/turn-end.ts`, `src/adapters/out/claude/claude-cli.runner.ts`, `claude-sdk.runner.ts`, `src/adapters/out/antigravity/antigravity.runner.ts`, `src/main/engine.module.ts`, `src/main/headless-runners.module.ts`, their tests | W7, beside 3b, 3c, 3d |
@@ -228,6 +233,7 @@ The contract cases live in `test/support/work-queue-cases.ts` and run on every a
 17. Given a cost added to a task after another turn loaded it, when that turn finishes, then both costs are there.
 18. Given a lost run charged twice under one claim, then the cost is added once.
 19. `startTurn` and `endRun` answer `stale` when a version moved; `startTurn` answers `lost` for a cancelled message.
+20. Given a `static` agent that had a message in task T1 and runs a turn on task T2, when T1 is cancelled, then the T2 turn finishes with `written`. Given it runs T1's message when T1 is cancelled, then `lost`.
 
 In cases 12 to 16 the task above is cancelled through `finishTurn` of another turn, so no other call is needed.
 

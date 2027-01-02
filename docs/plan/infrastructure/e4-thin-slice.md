@@ -67,7 +67,7 @@ Its contract test (`test/support/aws-client-cases.ts`) runs against the function
 
 | Table | Key | Columns that matter |
 |---|---|---|
-| `work_leases` | `agent, thread` (`*` for a `static` agent) | `claim_no`, `worker_id`, `lease_until` |
+| `work_leases` | `agent, thread` (`*` for a `static` agent) | `claim_no`, `worker_id`, `lease_until`, `message_id`, `serves_thread` |
 | `messages` | `id`; `seq` identity | `agent`, `thread`, `status`, `attempts`, `claim_no`, body and links |
 | `tasks` | `id` | today's fields, `version`, `cost_usd`, `above`, `children`, `agents`, `ending` |
 | `task_events` | `task_id, seq` | `type`, `data` |
@@ -77,9 +77,7 @@ Its contract test (`test/support/aws-client-cases.ts`) runs against the function
 | `sessions` | `agent, thread` | totals |
 | `waits` | `id` | `kind`, `thread`, `status`, data |
 
-The claim picks a row with `FOR UPDATE SKIP LOCKED`. Expiry is compared with the database's clock.
-
-Every step locks in one order: tasks by id, then lease, then message. A reported deadlock is tried again.
+Every step locks in one order: tasks by id, then lease, then message. So the claim reads its candidate without a lock, locks the tasks above, and uses `FOR UPDATE SKIP LOCKED` only at the lease and message step. A reported deadlock is tried again. Expiry is compared with the database's clock.
 
 ## DynamoDB
 
@@ -87,7 +85,7 @@ One table, keys `pk` and `sk`.
 
 | Item | `pk` / `sk` | Attributes that matter |
 |---|---|---|
-| Lease | `WORK#<agent>#<thread>` / `LEASE` | `claim_no`, `worker_id`, `lease_until`, `next_seq`; `ready` only while something is queued |
+| Lease | `WORK#<agent>#<thread>` / `LEASE` | `claim_no`, `worker_id`, `lease_until`, `message_id`, `serves_thread`, `next_seq`; `ready` only while something is queued |
 | Message | `WORK#<agent>#<thread>` / `MSG#<seq>` | `status`, `attempts`, `claim_no`, body |
 | Task | `TASK#<id>` / `TASK` | `version`, `next_event`, `cost_usd`, state, `above`, `children`, `agents`, `ending` |
 | Task event | `TASK#<id>` / `EVENT#<seq>` | `type`, `data` |
@@ -97,13 +95,15 @@ One table, keys `pk` and `sk`.
 | Session | `SESSION#<agent>#<thread>` / `SESSION` | totals |
 | Wait | `WAIT#<id>` / `WAIT` | `kind`, `thread`, `status`, data |
 
+For a `static` agent `<thread>` in the `pk` of its lease and messages is `*` (`WORK#<agent>#*`), and each message keeps its real thread as an attribute.
+
 One sparse index on `ready` finds candidates. It lags and is only a hint: the claim then reads the lease and its messages with a strong read. There is no store-wide order: messages are in order within an instance, and by time between instances. A DynamoDB TTL is never used for a lease: it can take days.
 
 ## The condition on each write
 
 | Step | Write | Condition |
 |---|---|---|
-| Claim | Lease: `claim_no` + 1, worker, expiry | No holder, or expired; and `claim_no` as read |
+| Claim | Lease: `claim_no` + 1, worker, expiry, the message and thread it serves | No holder, or expired; and `claim_no` as read |
 | | Message: claimed, `attempts` + 1, new `claim_no` | `queued`, or `claimed` under the old `claim_no` |
 | | Each task above | State is not `canceled` or `failed` |
 | Renew | Lease: expiry | `claim_no` and worker are mine |
@@ -123,12 +123,12 @@ One sparse index on `ready` finds candidates. It lags and is only a hint: the cl
 | End run | Tasks, events, messages; an orphaned claim if named | `version` as read; the orphan's `claim_no` as read, and it is raised |
 
 - On DynamoDB the clock is the worker's, so a taker waits 10 more seconds past expiry. Expiry never refuses the owner.
-- A cancel raises `claim_no` on every lease of the task's thread, which shuts the worker out.
+- A cancel raises `claim_no` on each lease whose `serves_thread` is the task's thread, which shuts the worker out. On the other leases of that thread's agents it only checks that they still do not serve it, else `stale`. A `static` agent's turn on another thread is not touched.
 - A save never writes `cost_usd`: cost is only added.
 
 **Tasks above that ended badly.**
 
-- Postgres: find a candidate, lock the tasks above with `FOR SHARE`, read their state again, then lock lease and message. On finish, lock each task it writes with `FOR NO KEY UPDATE` and each it only checks with `FOR SHARE`, then check the state. A plain read is not enough, since a cancel can commit right after it.
+- Postgres: find a candidate without a lock, lock the tasks above with `FOR SHARE`, read their state again, then lock lease and message with `SKIP LOCKED` and check them again. On finish, lock each task it writes with `FOR NO KEY UPDATE` and each it only checks with `FOR SHARE`, then check the state. A plain read is not enough, since a cancel can commit right after it.
 - DynamoDB: one `ConditionCheck` per task above in the claim's transaction. A claim is then 4 items (lease, message, 2 tasks above at depth 3). On finish the condition sits on the cost update each task above already gets, or a `ConditionCheck` when there is no cost. An item may appear once in a transaction, so a parent that also gets a notice has both conditions on one update.
 - The answer is `lost`, and it wins over `stale`: ask DynamoDB to return the old item when a condition fails (to check) and read its state.
 
@@ -142,7 +142,7 @@ The limits: 100 items and 4 MB for a transaction, 400 KB for an item.
 What makes it fit:
 
 1. Audit rows, traces and steps go before the transaction, under the `claim_no`. The turn item makes them count. Those of a lost attempt are never read, and a cleanup deletes them.
-2. At most 20 messages, task changes and questions per turn. Worst case: 20 × 4 items (task, two events, message) plus about 10 fixed (lease, message, turn, own task, two events, notice, the tasks above) is about 90. The lease of a new receiver is one item more. The adapter counts exactly and refuses above 100 with a named error. Dismissed waits count too.
+2. At most 20 messages, task changes and questions per turn. A created task has a new thread, so it is 5 items (task, two events, message, the receiver's lease), and a turn creates at most 4: the limit of open tasks per caller (`max_open_tasks(4)`) counts those created earlier in the turn. Worst case: 4 × 5, plus 16 other changes of about 3 items (event, message, receiver's lease), plus about 10 fixed (lease, message, turn, own task, two events, notice, the tasks above) is about 78. The adapter counts exactly and refuses above 100 with a named error. Dismissed waits, and the leases a cancel raises or checks, count too.
 3. A tree ends in steps (E3): the first write ends the named task, the next ones its children.
 4. A text above 32 KB is stored as a file and the item holds its key (E6, E9). In the slice the adapter refuses an item over 400 KB with a named error.
 
@@ -154,7 +154,7 @@ Postgres needs none of this, but the port has one meaning, so points 1 to 3 hold
 
 ## Tests
 
-The cases of `test/support/work-queue-cases.ts` (1 to 19 in [E3](e3-turn-steps.md)) run on both adapters. `test/support/wake-up-cases.ts`: a listener gets a wake-up; a closed one does not; two publishes may arrive once or twice.
+The cases of `test/support/work-queue-cases.ts` (1 to 20 in [E3](e3-turn-steps.md)) run on both adapters. `test/support/wake-up-cases.ts`: a listener gets a wake-up; a closed one does not; two publishes may arrive once or twice.
 
 Injected failures:
 

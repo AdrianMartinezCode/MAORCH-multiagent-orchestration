@@ -36,7 +36,7 @@ The orchestrator is the outside Claude session that runs this plan. It works on 
 |---|---|---|---|---|---|---|---|
 | E1 | Clean root, [`e1-clean-root.md`](e1-clean-root.md) | Three files leave the root; `infra/` is the place for new ones | | Can start | No | Yes | W7 |
 | E2 | Containers and baseline, [`e2-containers-baseline.md`](e2-containers-baseline.md) | Compose files, an image of today's server, the local products, a measured baseline, Claude's login in a container | E1 | Can start after E1 | No | Yes | W7 |
-| E3 | Turn steps as ports, [`e3-turn-steps.md`](e3-turn-steps.md) | The port for claim, renew, records, finish and release, its contract tests, SQLite first, the engine on it | W7 | Waits for W7 | Yes | No | E4, once slice 3a is merged |
+| E3 | Turn steps as ports, [`e3-turn-steps.md`](e3-turn-steps.md) | The port for claim, renew, records, finish and release, its contract tests, SQLite first, the engine on it | W7; E2 (slice 3d) | Waits for W7 | Yes | No | E4, once slice 3a is merged |
 | E4 | Thin slice, [`e4-thin-slice.md`](e4-thin-slice.md) | The same port on Postgres with NATS and on ExtendDB with ElasticMQ, with injected failures; the guard against real AWS; not wired to `serve` | E2, slice 3a | Waits | No (new adapters only) | No | The rest of E3 |
 | E5 | The other ports, [`e5-other-ports.md`](e5-other-ports.md) | The remaining transactions become asynchronous ports; `UnitOfWork` goes | E3, E4 | Not started | Yes | No | |
 | E6 | Open stack, [`e6-open-stack.md`](e6-open-stack.md) | Postgres for all data, NATS events, Garage files, one file per stack | E4, E5 | Not started | Yes (store) | No | |
@@ -69,7 +69,7 @@ Decisions 1 to 5 are proposed in the ADR and are decided when it is accepted; th
 |---|---|---|---|
 | 6 | The name of the folder for the definitions (a proposal only) | `agentbus/`, like a plugin's `.agentbus/`; or `definitions/` | E12 |
 | 7 | A task that resumes on another machine | A new container from a snapshot, with the same folder and session | E8 (several machines) |
-| 8 | Whether SQLite stays at the end | Decide after E6, leaning to keep it | E6 |
+| 8 | Whether SQLite stays at the end | Decide after E6, leaning to keep it | No epic: only the removal of SQLite |
 | 9 | The data now in SQLite | Start empty; the old file stays readable | E6 |
 | 10 | Login and users | Their own ADR before anyone else uses the server | No epic here |
 | 11 | Who pays for Claude when others use the server | Each user brings their own key | No epic here |

@@ -34,7 +34,7 @@ Read at `a8338397`: 56, as [counted in E3](e3-turn-steps.md#how-the-66-were-coun
 | `features/plugins/commands/unregister-plugin/unregister-plugin.use-case.ts:46` | The open tasks of the plugin |
 | `message/commands/dismiss-all-stale-waits/dismiss-all-stale-waits.use-case.ts:23` | Approvals and questions of ended threads |
 
-New port `core/task/ports/out/task-work.repository.ts` (new, proposed name). `endWork` ends **one task per write**, as E3 ends a tree: it marks the task `ending`, raises `claim_no` on the leases of its thread, and fails its messages and waits in the same write. Then one child per write. `changeTasks` writes a batch that does not end a tree.
+New port `core/task/ports/out/task-work.repository.ts` (new, proposed name). `endWork` ends **one task per write**, as E3 ends a tree: it marks the task `ending`, raises `claim_no` on the leases serving its thread, and fails its messages and waits in the same write. Then one child per write. `changeTasks` writes a batch that does not end a tree.
 
 ### C. Posting (4), step `postMessage`
 
@@ -121,7 +121,7 @@ All under `features/workflows/`.
 | `commands/cancel-run/cancel-run.use-case.ts:35`, `start-run/start-run.use-case.ts:136`, `advance-run/advance-run.use-case.ts:67`, `decide-node/decide-node.use-case.ts:27`, `finish-node/finish-node.use-case.ts:64`, `revise-run/revise-run.use-case.ts:144` | `advanceRun` on `run.repository.ts`: the run, its attempts and the core changes, with the run's version |
 | `commands/start-run/start-run.use-case.ts:150`, `advance-run/advance-run.use-case.ts:46`, `revise-run/revise-run.use-case.ts:141` | Read and prepare: loads only, to check |
 
-Four of these go through `adapters/out/core/core-run-step.gateway.ts` (`transact`, line 91). It becomes load, decide, write, and it announces after the write.
+Six of these, in four commands, go through `adapters/out/core/core-run-step.gateway.ts` (`transact`, line 91). It becomes load, decide, write, and it announces after the write.
 
 ## Features and the core in one write
 

@@ -1,6 +1,6 @@
 # E6: Open stack
 
-Part of [one core, two stacks](README.md) ([ADR 0223](../../decisions/0223-one-core-two-stacks.md)). Needs [E4](e4-thin-slice.md) and [E5](e5-other-ports.md). Decisions 8 and 9 are read before it starts.
+Part of [one core, two stacks](README.md) ([ADR 0223](../../decisions/0223-one-core-two-stacks.md)). Needs [E4](e4-thin-slice.md) and [E5](e5-other-ports.md). Decision 9 is read before it starts.
 
 From the brief: task data, wake-ups, files and live events on the open stack (the table); one file per stack (goal); the fifth step of the proposed order; the whole-system test.
 
