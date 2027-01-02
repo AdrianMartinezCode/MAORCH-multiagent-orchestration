@@ -30913,5 +30913,44 @@
         "error": "No shape is named `nope`; use a listed name, or an id."
       }
     }
+  ],
+  "GET /api/skills": [
+    {
+      "url": "/api/skills",
+      "status": 200,
+      "type": "application/json",
+      "body": {
+        "skills": []
+      }
+    },
+    {
+      "url": "/api/skills?tag=nope",
+      "status": 400,
+      "type": "application/json",
+      "body": {
+        "error": "tag is one of: testing, ui, review, evals, ml, planning, research, ops, onboarding, architecture, writing",
+        "field": "tag"
+      }
+    }
+  ],
+  "GET /api/skills/:id": [
+    {
+      "url": "/api/skills/nope",
+      "status": 404,
+      "type": "application/json",
+      "body": {
+        "error": "No skill `nope`. `skills list --all` shows every skill."
+      }
+    }
+  ],
+  "GET /api/skills/:id/versions/:version": [
+    {
+      "url": "/api/skills/nope/versions/1",
+      "status": 404,
+      "type": "application/json",
+      "body": {
+        "error": "No skill `nope`. `skills list --all` shows every skill."
+      }
+    }
   ]
 }

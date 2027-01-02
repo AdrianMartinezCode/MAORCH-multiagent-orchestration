@@ -518,6 +518,28 @@ describe.each(stores)("%s", (_, open) => {
     });
   });
 
+  describe("lastChanges", () => {
+    const LATER = "2027-02-01T00:00:00.000Z";
+    const lastOfS1 = () => repo.lastChanges().get("s1");
+
+    it("is empty for an empty store", () => {
+      expect(repo.lastChanges()).toStrictEqual(new Map());
+    });
+
+    it("is the latest version's when a draft is newer than every decision", () => {
+      const first = add();
+      addNext(first.skill, false, { by: agent, at: LATER });
+      expect(lastOfS1()).toStrictEqual({ by: agent, at: LATER });
+    });
+
+    it("is the latest decision's when made at or after that version", () => {
+      const first = add(created({}, false, { by: agent }));
+      expect(lastOfS1()).toStrictEqual({ by: agent, at: AT });
+      verdict(first.skill, 1, "published");
+      expect(lastOfS1()).toStrictEqual({ by: human, at: AT });
+    });
+  });
+
   describe("list", () => {
     it("is empty for an empty store", () => {
       expect(repo.list()).toStrictEqual([]);
