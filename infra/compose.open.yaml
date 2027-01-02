@@ -1,0 +1,75 @@
+# Open stack: Postgres, NATS, Garage. For local development only.
+#
+#   docker compose -f infra/compose.open.yaml up -d --wait
+#   docker compose -f infra/compose.open.yaml down      (add -v to delete the data)
+#
+# Every password and key below is a local dummy, not a secret. Ports are
+# published on 127.0.0.1 only; change a host port with the variable beside it.
+name: maorch-open
+
+services:
+  postgres:
+    image: postgres:18.7
+    environment:
+      POSTGRES_USER: maorch
+      POSTGRES_PASSWORD: maorch-local-dummy
+      POSTGRES_DB: maorch
+    ports:
+      - "127.0.0.1:${MAORCH_OPEN_POSTGRES_PORT:-5432}:5432"
+    volumes:
+      # Version 18 keeps PGDATA in a subfolder of this one (18/docker).
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      # Over TCP: the temporary server of the first start listens on a socket
+      # only, so it does not count as ready.
+      test:
+        ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "maorch", "-d", "maorch"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  nats:
+    image: nats:2.15.4-alpine
+    # The image's own /etc/nats/nats-server.conf: clients 4222, monitoring 8222.
+    ports:
+      - "127.0.0.1:${MAORCH_OPEN_NATS_PORT:-4222}:4222"
+      - "127.0.0.1:${MAORCH_OPEN_NATS_MONITOR_PORT:-8222}:8222"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "wget",
+          "-q",
+          "-O",
+          "/dev/null",
+          "http://127.0.0.1:8222/healthz",
+        ]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  garage:
+    image: dxflrs/garage:v2.6.0
+    # These two flags (Garage 2.3 and later) make the layout, the key and the
+    # bucket at start, so nothing is done by hand. The image has no shell.
+    command: ["/garage", "server", "--single-node", "--default-bucket"]
+    environment:
+      GARAGE_DEFAULT_ACCESS_KEY: GKmaorchlocaldummy
+      GARAGE_DEFAULT_SECRET_KEY: maorch-local-dummy-secret
+      GARAGE_DEFAULT_BUCKET: maorch
+    ports:
+      - "127.0.0.1:${MAORCH_OPEN_GARAGE_PORT:-3900}:3900"
+    volumes:
+      - ./garage.toml:/etc/garage.toml:ro
+      - garage-meta:/var/lib/garage/meta
+      - garage-data:/var/lib/garage/data
+    healthcheck:
+      test: ["CMD", "/garage", "status"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+volumes:
+  postgres-data:
+  garage-meta:
+  garage-data:

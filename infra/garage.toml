@@ -1,0 +1,20 @@
+# Garage, the local S3 store of both stacks. One node, no copies of the data.
+# The layout, the key and the bucket are made at start by the command in the
+# compose files.
+metadata_dir = "/var/lib/garage/meta"
+data_dir = "/var/lib/garage/data"
+db_engine = "sqlite"
+
+replication_factor = 1
+
+# RPC is used inside the container only (`/garage status`); it is not published.
+rpc_bind_addr = "0.0.0.0:3901"
+rpc_public_addr = "127.0.0.1:3901"
+# A local dummy, not a secret. 32 bytes in hex.
+rpc_secret = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+
+[s3_api]
+api_bind_addr = "0.0.0.0:3900"
+# A label that clients must sign with. The same region as ExtendDB and ElasticMQ.
+s3_region = "us-east-1"
+# No root_domain, so requests are path style: http://127.0.0.1:3900/maorch/<key>
