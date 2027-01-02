@@ -66,7 +66,7 @@ A timer calls it for every open run when the server starts and every 2 seconds. 
 ## Budget
 
 - A run has the budget it was given, or none of its own. What is left is the smaller of its own rest and the rest of the owner's task.
-- A tenth of it is kept for the owner's turns.
+- A tenth of what is left is kept for the owner's turns.
 - A node gets its `budget_usd`. Without one it gets an equal share of what is left among the attempts that wait at that moment; what it does not use comes back. Without shares the first of two reviews would take everything.
 - Under 5 cents, or after the `hours` of the run, nothing new starts, and the owner is told.
 - A nested run has its parent attempt's budget. Its executions and every second try count toward the cap of the outermost run.
@@ -109,8 +109,9 @@ A thread is tainted today only by a message from a source, and a task does not p
 | 4a | What the core lacks | W2 |
 | 4b | The three tables and their repository | W2 |
 | 4c | Pure: the brief, the shares of a budget, the messages to the owner, the report | 4b |
-| 4d | `start-run`, `cancel-run`, `finish-node`, `advance-run` with agent nodes, tries, the timer | 4a, 4c |
-| 4e | `$owner`, `human`, held nodes, `decide-node`, reminders, turns | 4d |
+| 4d | `start-run`, `cancel-run` and the wiring | 4a, 4b |
+| 4d2 | `finish-node`, `advance-run` with agent nodes, tries, the timer | 4c, 4d |
+| 4e | `$owner`, `human`, held nodes, `decide-node`, reminders, turns | 4d2 |
 | 4f | Nested runs, `for_each`, `revise-run`, expiry, `list-runs`, `get-run` | 4e |
 | 4g | The whole with scripted agents on the real stack; random graphs with a crash after every write | 4f |
 

@@ -1,0 +1,121 @@
+// The question of a `human` node, and what its answer means.
+
+import { MAX_OPTIONS } from "../../../../core/question/domain/model/question.ts";
+import { oneLine } from "./data-block.ts";
+import type { GraphDocument } from "./graph.ts";
+import { inputSection } from "./node-brief.ts";
+import type { NodeInput } from "./run-inputs.ts";
+
+export type HumanAsk = {
+  readonly workflow: string;
+  readonly step: string;
+  /** Filled already: `instructionsOf`. */
+  readonly text: string;
+  readonly inputs: readonly NodeInput[];
+  readonly documents: readonly GraphDocument[];
+  /** From best to worst. */
+  readonly options: readonly string[];
+  readonly multiple: boolean;
+};
+
+export type HumanQuestion = {
+  readonly text: string;
+  /** Empty when the core cannot offer them all as choices. */
+  readonly options: readonly string[];
+  readonly multiple: boolean;
+};
+
+function howToAnswer(
+  to: "human" | "caller",
+  offered: boolean,
+  multiple: boolean,
+): string {
+  const many = multiple ? "one or more options" : "one option";
+  if (to === "human" && offered) {
+    return `Pick ${many}. You may add a note.`;
+  }
+  const how = multiple ? ", each exactly as written, joined with `, `" : "";
+  const first =
+    to === "caller"
+      ? `Answer with \`reply_task\`: ${many}${how || ", exactly as written"}.`
+      : `Type ${many}${how || ", exactly as written"}.`;
+  return `${first} To add a note, write \` — \` and the note after it. The one who started the workflow reads any other answer and says what it means.`;
+}
+
+/** `caller` is the caller of the owner's task: an agent or an outside session. */
+export function humanQuestion(
+  ask: HumanAsk,
+  to: "human" | "caller",
+): HumanQuestion {
+  const { options, multiple } = ask;
+  const offered = options.length <= MAX_OPTIONS;
+  const text = [
+    `The workflow \`${oneLine(ask.workflow)}\` has a question at its step \`${oneLine(ask.step)}\`.`,
+    ask.text,
+    ...inputSection(ask),
+    ...ask.documents.flatMap((d) => [`## ${oneLine(d.name)}`, d.text]),
+    [
+      "Options, from best to worst:",
+      ...options.map((o) => `- ${oneLine(o)}`),
+    ].join("\n"),
+    howToAnswer(to, offered, multiple),
+  ].join("\n\n");
+  return { text, options: offered ? options : [], multiple };
+}
+
+export type AnswerReading =
+  | {
+      readonly kind: "read";
+      readonly outcome: string;
+      readonly choices: readonly string[];
+      readonly text: string;
+    }
+  | { readonly kind: "unclear" };
+
+type Picked = { readonly choices: readonly string[]; readonly text: string };
+
+/**
+ * Every way to read `answer` as options joined with `, ` and then ` — text`.
+ * Stops at two: that is enough to know that it is not clear.
+ */
+function readings(
+  options: readonly string[],
+  multiple: boolean,
+  answer: string,
+): readonly Picked[] {
+  const found = new Map<string, Picked>();
+  const walk = (rest: string, before: readonly string[]): void => {
+    for (const option of options) {
+      const written = option.trim();
+      if (found.size > 1) return;
+      if (!written || before.includes(option) || !rest.startsWith(written)) {
+        continue;
+      }
+      const choices = [...before, option];
+      const after = rest.slice(written.length);
+      const text = after.startsWith(" — ") ? after.slice(3) : "";
+      if (after === "" || (text !== "" && text === text.trim())) {
+        const key = JSON.stringify([[...choices].sort(), text]);
+        found.set(key, { choices, text });
+      }
+      if (multiple && after.startsWith(", ")) walk(after.slice(2), choices);
+    }
+  };
+  walk(answer, []);
+  return [...found.values()];
+}
+
+/**
+ * Reads the text that the core stores for an answer (`Question.answerText`).
+ * `options` are the outcomes from best to worst.
+ */
+export function readAnswer(
+  options: readonly string[],
+  multiple: boolean,
+  answer: string,
+): AnswerReading {
+  const [only, other] = readings(options, multiple, answer.trim());
+  const outcome = options.findLast((o) => only?.choices.includes(o));
+  if (!only || other || outcome === undefined) return { kind: "unclear" };
+  return { kind: "read", outcome, ...only };
+}
