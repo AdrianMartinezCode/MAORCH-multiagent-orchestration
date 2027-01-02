@@ -185,9 +185,9 @@ Errors go through `error.mapper.ts`. Response types go in `src/contract/skills.t
 
 | | What | After |
 |---|---|---|
-| 1a | Scope, tags, reference, checks, likeness, errors, `secretIn` | |
+| 1a | Reference, checks, likeness, `secretIn` (`skill-ref`, `skill-check`, `skill-similarity`). Takes files and other skills as plain shapes, and imports nothing from 1c | |
 | 1b | Migration, `skill.repository.ts`, SQLite repository, the in-memory fake, `index.ts`, `feature-list.ts`, tables and goldens | 1c |
-| 1c | `Skill`, `SkillVersion`, decisions, seed rule | |
+| 1c | Scope, tags, `Skill`, `SkillVersion`, decisions, seed rule, all error files | |
 | 1d | Content and folder gateways, seed reader (`adapters/out/{json,fs}`) | 1a, 1c |
 | 1e | The five write use cases and their ports | 1a, 1b |
 | 1f | `sync-seed-skills`, `skill.module.ts`, `features.ts`, start hook, empty CLI and route lists | 1d, 1e, 1g |
@@ -196,7 +196,7 @@ Errors go through `error.mapper.ts`. Response types go in `src/contract/skills.t
 | 1i | Routes, `src/contract/skills.ts` and their golden | 1f |
 | 1j | Guide and docs | 1h, 1i |
 
-These run together: 1a with 1c; 1b with 1d; 1e with 1g; 1h with 1i. 1a owns all error files. 1f is the only slice after 1b that edits `index.ts`.
+These run together: 1a with 1c; 1b with 1d; 1e with 1g; 1h with 1i. 1c owns all error files and shared types. 1f is the only slice after 1b that edits `index.ts`.
 
 ## Tests to write first
 

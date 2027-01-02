@@ -29,7 +29,7 @@ The last point matters most here: an agent that writes its own skill in passing 
 |---|---|---|
 | Files in this repo (today) | Review and history for free | An edit takes a pull request and a server update, which is why people copy instead |
 | A separate git repo | Real git history, edits without a release | Scopes, rights, use and the version per turn need a second store anyway, and it is one more thing to run on both planned stacks |
-| **The database, versions never changed** | Edits apply on the next task; rights, use and version per turn in one place; the same model as [workflow shapes](../workflow-graphs/w2-store.md) | Must be written to disk for each run; a fresh clone needs a seed |
+| **The database, versions never changed** | Edits apply on the next task; rights, use and version per turn in one place; the same model as [workflow shapes](../workflow-graphs/w2-store.md) | Claude needs files, so the disk holds a cache of them; a fresh clone needs a seed |
 
 **Recommended: the database**, as the feature `src/features/skills/`, built like the store of workflow shapes.
 
