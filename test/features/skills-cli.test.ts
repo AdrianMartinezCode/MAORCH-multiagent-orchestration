@@ -136,6 +136,17 @@ describe("cli skills", () => {
     expect(await names()).toEqual([]);
   });
 
+  it("refuses a folder without a SKILL.md, and one that is not there", async () => {
+    const dir = folder("plain", { "notes.md": "Notes.\n" });
+
+    const plain = await refused("add", dir);
+    const none = await refused("add", join(h.root, "none"));
+
+    expect(plain.all).toContain("SKILL.md");
+    expect(none.all).toContain("It cannot be read");
+    expect(await names()).toEqual([]);
+  });
+
   it("shows a skill's text, or one of its files", async () => {
     const dir = source("demo", "Cut the release.", {
       "references/notes.md": "Only in the notes.\n",
