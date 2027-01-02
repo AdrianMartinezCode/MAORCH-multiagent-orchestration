@@ -24,6 +24,7 @@ import {
 } from "../../../core/plugin/domain/model/plugin-id.ts";
 import {
   agentsDirOf,
+  corePluginRoot,
   type PluginRoot,
   type PluginRoots,
   pluginRootOfAgent,
@@ -185,7 +186,12 @@ export class FsAgentFolderReader implements AgentFolderReader {
     // A short agent name in a plugin's frontmatter means its own agent, else core's.
     const names = agentNamesFor(agentsDirOf(this.dir), scope);
     const soul = readSoul(this.dir);
-    const user = readUser(root.serverRoot);
+    // A plugin's agent reads core's USER.md, not one of its own repo.
+    const user = readUser(
+      scope
+        ? corePluginRoot(scope.coreAgentsDir).definitionsDir
+        : root.definitionsDir,
+    );
     const spec: AgentSpec = {
       id: this.id,
       ...(scope && {

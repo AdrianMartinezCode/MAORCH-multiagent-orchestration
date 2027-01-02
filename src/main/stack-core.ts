@@ -85,13 +85,13 @@ export async function stackCore(opts: StackOptions) {
   const cancels = new RunningTurnRegistry(clock);
   cancels.follow(events);
   const token = ids.token();
-  const { serverRoot } = entities.projectRoot;
+  const { definitionsDir } = entities.projectRoot;
   // config/events.json, then each agent's own events.json (ADR 0085), then
   // those of the plugins whose code is trusted and current (ADR 0154).
   const sources = addPluginSources(
     addAgentSources(
       loadSources(
-        opts.eventsConfig ?? join(serverRoot, "config", "events.json"),
+        opts.eventsConfig ?? join(definitionsDir, "config", "events.json"),
         opts.env,
       ),
       agentsDir,
