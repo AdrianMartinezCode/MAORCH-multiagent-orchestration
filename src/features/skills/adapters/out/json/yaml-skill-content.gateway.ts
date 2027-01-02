@@ -3,6 +3,10 @@
 import { createHash } from "node:crypto";
 import { splitFrontmatter } from "../../../../../adapters/out/definitions/frontmatter.ts";
 import { AgentConfigError } from "../../../../../core/shared/agent-config.error.ts";
+import {
+  type SkillSetItem,
+  skillSetValue,
+} from "../../../domain/model/skill-set.ts";
 import type { SkillFile } from "../../../domain/model/skill-version.ts";
 import type {
   SkillContent,
@@ -53,5 +57,9 @@ export class YamlSkillContentGateway implements SkillContentGateway {
       description: descriptionOf(frontmatter),
       frontmatter,
     };
+  }
+
+  setHash(items: readonly SkillSetItem[]): string {
+    return textSha256(skillSetValue(items));
   }
 }
