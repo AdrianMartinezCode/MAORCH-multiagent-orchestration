@@ -6,16 +6,15 @@ import type { Reader } from "./pending.ts";
 
 export function readerOf(taskId: string, joined: JoinedChannel): Reader {
   const task = joined.members.find((member) => member.id === taskId) as Task;
+  // The oldest of the agent; at the same time, the first in `members`.
+  const first = joined.members
+    .filter((other) => other.agent === task.agent)
+    .reduce((a, b) => (b.createdAt < a.createdAt ? b : a));
   return {
     taskId,
     agent: task.agent,
     ownsChannel: joined.ownsChannel,
     since: task.createdAt,
-    firstOfAgent: !joined.members.some(
-      (other) =>
-        other.agent === task.agent &&
-        other.id !== taskId &&
-        other.createdAt < task.createdAt,
-    ),
+    firstOfAgent: first.id === taskId,
   };
 }
