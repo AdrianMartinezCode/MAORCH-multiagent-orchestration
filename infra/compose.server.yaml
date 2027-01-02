@@ -51,12 +51,14 @@ services:
       # Claude's sessions, so that a new container can resume them.
       - claude-home:/home/node/.claude
     healthcheck:
-      # Only that the port answers: the API needs the token of this start.
+      # Healthy once data/url holds the token of this start. The file is written
+      # some seconds after the port opens, and the one of the last start stays
+      # in the volume until then: the server answers 303 to its token only.
       test:
         - CMD
         - node
         - -e
-        - "require('node:net').connect(${MAORCH_SERVER_PORT:-7877}, '127.0.0.1').on('connect', () => process.exit(0)).on('error', () => process.exit(1))"
+        - "fetch(require('node:fs').readFileSync('data/url', 'utf8').trim(), { redirect: 'manual' }).then((r) => process.exit(r.status === 303 ? 0 : 1), () => process.exit(1))"
       interval: 5s
       timeout: 5s
       retries: 24
