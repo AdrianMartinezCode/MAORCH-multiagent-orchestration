@@ -125,6 +125,8 @@ Counts are for the whole run and are never reset, also for a loop inside a loop:
 
 A `workflow` node gives the parameters of its shape in `with`: a fixed value, a parameter of its own graph, an output of an earlier node, or the item of its `for_each` (or one field of it).
 
+A parameter of type `list` may have `min_items`, a whole number from 1: the fewest items a value of it may have. A `default` or a fixed `with` with fewer is a problem of the shape, and a run that is given a shorter list, or whose nested node fills one with a shorter result, does not start.
+
 A parameter that was filled from an output or an item is data that an agent wrote. In the instructions of the nested workflow it is not put into the text: its place says "see the input `name`", and it arrives as an input, marked as data. The same holds when it is passed on to a further nested workflow.
 
 Such a parameter may choose the agent of a node only when its declaration lists the `allowed` values, so that a result cannot send work to just any agent. The same holds for a node's `effort`.

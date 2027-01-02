@@ -9,7 +9,12 @@ import {
   type GraphProblem,
   type KnownParts,
 } from "./graph-check-problem.ts";
-import { fits, isOneOf, parameterOf } from "./graph-check-values.ts";
+import {
+  fits,
+  isOneOf,
+  parameterOf,
+  tooShort,
+} from "./graph-check-values.ts";
 import { forwardReach } from "./graph-paths.ts";
 import {
   activeExecutions,
@@ -89,12 +94,22 @@ function valueProblems(
           name,
           `The run's value ${JSON.stringify(held)} is not among \`allowed\`; keep it there.`,
         );
+      } else if (tooShort(held, rest.minItems)) {
+        add(
+          name,
+          `The run's value has fewer items than \`min_items\` (${rest.minItems}); lower it.`,
+        );
       }
     } else if (given !== undefined) {
       if (!fits(given, type)) {
         add(name, `The value given is not of type ${type}.`);
       } else if (!allows(allowed, given)) {
         add(name, "The value given is not among `allowed`; use one of them.");
+      } else if (tooShort(given, rest.minItems)) {
+        add(
+          name,
+          `The value given has fewer items than \`min_items\` (${rest.minItems}); give more.`,
+        );
       }
     } else if (required && !old?.required && rest.default === undefined) {
       add(

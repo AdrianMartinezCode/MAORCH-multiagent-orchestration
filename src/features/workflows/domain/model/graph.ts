@@ -109,6 +109,8 @@ export type GraphParameter = {
   readonly required: boolean;
   readonly default?: GraphValue;
   readonly allowed?: readonly GraphValue[];
+  /** JSON `min_items`: the fewest items of a `list` value. */
+  readonly minItems?: number;
 };
 
 export type GraphOutput = { readonly name: string; readonly type: ValueType };

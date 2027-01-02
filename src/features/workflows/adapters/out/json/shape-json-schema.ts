@@ -191,6 +191,7 @@ export const parameter = object("a parameter", {
   required: boolean,
   default: json.optional(),
   allowed: z.array(json).optional(),
+  min_items: number.optional(),
 } satisfies Fields<GraphParameter>);
 
 export const output = object("an output", {

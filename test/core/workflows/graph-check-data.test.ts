@@ -165,6 +165,26 @@ describe("checkGraph of agents, parameters and documents", () => {
     expectOne({ ...line, parameters }, "parameter p");
   });
 
+  it.each<[string, ValueType, Partial<GraphParameter>, RegExp]>([
+    ["on a type that is no list", "text", { minItems: 1 }, /min_items.*list/],
+    ["of 0", "list", { minItems: 0 }, /min_items/],
+    ["that is no whole number", "list", { minItems: 1.5 }, /min_items/],
+    [
+      "above the items of the default",
+      "list",
+      { minItems: 2, default: ["x"] },
+      /min_items/,
+    ],
+  ])("reports min_items %s", (_, type, extra, problem) => {
+    const parameters = [parameter(type, extra)];
+    expectOne({ ...line, parameters }, "parameter p", problem);
+  });
+
+  it("finds nothing in a list default with enough items for min_items", () => {
+    const parameters = [parameter("list", { minItems: 1, default: ["x"] })];
+    expectValid({ ...line, parameters });
+  });
+
   it("reports an unknown document on a node", () => {
     expectOne(changed(line, "b", { documents: ["nope"] }), "node b");
   });
