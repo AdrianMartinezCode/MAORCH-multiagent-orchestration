@@ -87,7 +87,13 @@ A thread is tainted today only by a message from a source, and a task does not p
 
 ## Use cases
 
-`start-run`, `advance-run`, `finish-node`, `decide-node`, `revise-run`, `cancel-run`, `list-runs`, `get-run`. `start-run` takes a shape with parameters, a shape with a changed graph, or a graph. The last two first define an ephemeral shape, so every run has one. It returns every problem at once: of the graph, of the values, of each node at the gate. Ephemeral shapes expire when the timer sees that their top task ended.
+`start-run`, `advance-run`, `finish-node`, `decide-node`, `revise-run`, `cancel-run`, `list-runs`, `get-run`. `start-run` takes a shape with parameters, a shape with a changed graph, or a graph. The last two first define an ephemeral shape, so every run has one. It returns every problem at once: of the graph, of the values, of each node at the gate. At the start:
+
+- A node that the gate refuses for good is a problem. One that wants an approval, or that only has to wait, is not: the run starts, and the node is held or waits when it is due.
+- The run needs a limit in money: its own budget, `limits.budget_usd`, or the rest of the owner's task. Without any of them the start is refused and asks for one.
+- The smaller of them, with what the open runs of the same task may still spend, is compared with the approval limit ($10). Above it, and for the shapes that semantics.md names, `start-run` answers that it needs an approval and why, and starts only when told that there is one. A budget that the human gave the owner's task is that approval, and so is one from an outside session that may decide approvals.
+
+Ephemeral shapes expire when the timer sees that their top task ended.
 
 `same_as` on a node of another agent than the owner starts a new conversation, and the brief says which branch to go on with. W8 decides whether more is needed.
 
