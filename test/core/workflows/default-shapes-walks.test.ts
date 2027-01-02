@@ -160,8 +160,17 @@ describe("random walks of the default shapes", () => {
       const taken = new Set<string>();
       for (let seed = 1; seed <= RUNS; seed++) {
         const run = walk(graph, seed, { taken });
-        expect(isOver(run)).toBe(true);
-        expect(run.ends.length).toBeGreaterThan(0);
+        // A run stops at an end, or held by an edge that leads to the owner.
+        const held = activeExecutions(run).filter((e) => e.state === "held");
+        if (held.length === 0) {
+          expect(isOver(run)).toBe(true);
+          expect(run.ends.length).toBeGreaterThan(0);
+        } else {
+          const toOwner = graph.edges.filter((e) => e.to === "$owner");
+          expect(toOwner.map((e) => e.from)).toEqual(
+            expect.arrayContaining(held.map((e) => e.node)),
+          );
+        }
         for (const end of run.ends) reached.add(end);
         for (const node of graph.nodes) {
           const runs = run.executions.filter((e) => e.node === node.id).length;

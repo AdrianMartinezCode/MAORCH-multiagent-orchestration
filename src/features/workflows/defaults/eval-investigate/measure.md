@@ -27,4 +27,4 @@ A report that is only a doubt (`suspicious`, `other`) may well end as `one_off` 
 
 Return `verdict` (the outcome you picked), `severity` (`low`, `medium`, `high`, or `none` when not confirmed), `summary` (two or three sentences a reporter can act on: what you found, from which tasks, and what happens next) and `evidence` (the tasks read, the repeats out of them, the dimension numbers, the finding ids, the run id with its pass@1 and the designer's branch and files if any, and what each does not show).
 
-With `not_reproduced` or `one_off`, close the report now as the document `closing` says, before you finish. With the other two verdicts, leave it open.
+With `not_reproduced`, `one_off` or `not_an_agent_problem`, close the report now as the document `closing` says, before you finish; with `not_an_agent_problem` the `summary` says who should look and at what. With `confirmed`, leave it open.

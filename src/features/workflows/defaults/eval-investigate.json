@@ -92,6 +92,15 @@
         ]
       },
       {
+        "id": "not_an_agent_problem",
+        "kind": "end",
+        "name": "not_an_agent_problem",
+        "result": "success",
+        "outputs": [
+          { "name": "summary", "node": "measure", "output": "summary" }
+        ]
+      },
+      {
         "id": "acted",
         "kind": "end",
         "name": "acted",
@@ -105,7 +114,11 @@
     "edges": [
       { "from": "measure", "to": "not_reproduced", "on": "not_reproduced" },
       { "from": "measure", "to": "one_off", "on": "one_off" },
-      { "from": "measure", "to": "act", "on": "not_an_agent_problem" },
+      {
+        "from": "measure",
+        "to": "not_an_agent_problem",
+        "on": "not_an_agent_problem"
+      },
       { "from": "measure", "to": "act", "on": "confirmed" },
       { "from": "act", "to": "acted", "on": "closed" }
     ]
