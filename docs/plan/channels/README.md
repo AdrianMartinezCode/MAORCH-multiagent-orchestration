@@ -1,6 +1,6 @@
 # Plan: channels
 
-What it is: [ADR 0226](../../decisions/0226-channels.md). Exact rules: [semantics.md](semantics.md), which wins where the two differ.
+What it is: [ADR 0228](../../decisions/0228-channels.md). Exact rules: [semantics.md](semantics.md), which wins where the two differ.
 
 ## How an epic runs
 
@@ -15,7 +15,7 @@ The orchestrator is the outside Claude session that wrote this plan. It writes t
 
 | # | Epic | Spec | State |
 |---|---|---|---|
-| C0 | Rules, independent review, ADR | [semantics.md](semantics.md) | Being reviewed |
+| C0 | Rules, independent review, ADR | [semantics.md](semantics.md) | Done |
 | C1 | Domain and store | [c1-store.md](c1-store.md) | |
 | C2 | The tool, gate rules, `channel:` in `agent.md` and `team.md`, subagents kept out | | |
 | C3 | Delivery at each step | | |
@@ -23,3 +23,5 @@ The orchestrator is the outside Claude session that wrote this plan. It writes t
 | C5 | Prompts and a shared skill | | |
 | C6 | The page and the CLI | | |
 | C7 | Real runs, comparison of turns and cost, guides, live update | | |
+
+C1 is first. C2 needs C1, C3 needs C2, C5 needs C3. A first sandbox run with real models, which compares turns and cost, comes right after C5 and before the rest. C4 needs C1, and C6 needs only C1.
