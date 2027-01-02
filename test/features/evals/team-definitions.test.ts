@@ -52,6 +52,7 @@ describe("the evals agents", () => {
     expect(names(spec("eval-lead").skills)).toEqual([
       "proposal-writing",
       "error-analysis-review",
+      "shared:running-workflows",
       "shared:reporting-behaviour",
     ]);
     expect(names(spec("eval-designer").skills)).toEqual([

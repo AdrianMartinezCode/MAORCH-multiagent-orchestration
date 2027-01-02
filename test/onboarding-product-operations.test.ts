@@ -36,6 +36,10 @@ const sizing = read("agents/advocate/skills/roster-sizing/SKILL.md");
 const lead = read("agents/onboarding-lead/agent.md");
 
 /** The lines of `text` that start the numbered step `n` of an agent prompt. */
+/** A step's text of the default shape `onboard-repo`, which the lead starts. */
+const shape = (file: string): string =>
+  read("src/features/workflows/defaults/onboard-repo", file);
+
 const step = (text: string, n: number): string => {
   const m = new RegExp(`^${n}\\. \\*\\*.*$`, "m").exec(text);
   if (!m) throw new Error(`no step ${n}`);
@@ -289,20 +293,18 @@ describe("(b) the advocate flags a roster that covers development only", () => {
 
 describe("(c) the lead proposes domain agents that use the product's tools", () => {
   it("asks the researcher for the operations with the product's tool for each, and expects both tables", () => {
-    const s = step(lead, 2);
+    const s = shape("research.md");
     expect(s).toMatch(
-      /the operations of the product \(from its README, docs, MCP tool list and API routes\) with the product's own tool for each/,
+      /the operations of the product \(from its README, docs, MCP tool list and API routes\) with the product's own MCP or API tool for each/,
     );
     expect(s).toMatch(
-      /Expect two tables: "Recurring tasks" and "Operations of the product"/,
+      /two tables, "Recurring tasks" and "Operations of the product"/,
     );
   });
 
   it("drafts from both tables and weighs domain agents before a coding agent", () => {
-    const s = step(lead, 3);
-    expect(s).toMatch(
-      /Draft the roster .* from both of the researcher's tables/,
-    );
+    const s = shape("draft.md");
+    expect(s).toMatch(/Draft the roster from both tables of the profile/);
     expect(s).toMatch(
       /Weigh the domain agents \(one per recurring product operation or group of them\) before you settle on a coding agent/,
     );
@@ -312,16 +314,16 @@ describe("(c) the lead proposes domain agents that use the product's tools", () 
   });
 
   it("tells the agent that does the product's operations to use its MCP or API tools and not to edit the product's files", () => {
-    expect(step(lead, 3)).toMatch(
-      /the prompt of the agent that does its operations must tell it to use those tools for the product's work and not to edit the product's own files directly, and its rules and permissions must match/,
+    expect(shape("tool-access.md")).toMatch(
+      /The prompt of a plugin agent that does a product operation tells it to use the product's MCP or API tools and not to edit the product's own files, and its rules and permissions match/,
     );
   });
 
   it("states the wrapper-tool limits in the proposal step, before any file review", () => {
-    const s = step(lead, 3);
-    expect(s).toMatch(
-      /state these limits in the proposal, before the human reviews any file/,
+    expect(shape("propose.md")).toMatch(
+      /the proposal states the four limits of the document `tool-access`, before the human reviews any file/,
     );
+    const s = shape("tool-access.md");
     expect(s).toMatch(/no MCP server can be attached to a plugin agent/);
     expect(s).toMatch(/`land_plugin` refuses `agent\.ts`/);
     expect(s).toMatch(/untrusted `agent\.ts` disables the agent/);
@@ -330,15 +332,12 @@ describe("(c) the lead proposes domain agents that use the product's tools", () 
     );
   });
 
-  it("the lead prompt, the proposal skill and the propose step all state the four wrapper-tool limits", () => {
+  it("the proposal skill and the shape's tool-access document state the four wrapper-tool limits", () => {
     const files = {
-      "agents/onboarding-lead/agent.md": lead,
       "agents/onboarding-lead/skills/proposal/SKILL.md": read(
         "agents/onboarding-lead/skills/proposal/SKILL.md",
       ),
-      "workflows/onboard-repo/propose.md": read(
-        "workflows/onboard-repo/propose.md",
-      ),
+      "defaults/onboard-repo/tool-access.md": shape("tool-access.md"),
     };
     for (const [path, text] of Object.entries(files)) {
       const flat = text.replace(/\s+/g, " ");
@@ -358,32 +357,33 @@ describe("(c) the lead proposes domain agents that use the product's tools", () 
   });
 
   it("sends the advocate both tables, asks for gaps, and adds an agent for an accepted gap before asking the human", () => {
-    const s = step(lead, 3);
+    const s = shape("challenge.md");
     expect(s).toMatch(
-      /Send one `advocate` task with the repo profile, both tables/,
+      /two tables \(recurring tasks, and operations of the product/,
     );
-    expect(s).toMatch(/lists the gaps, recurring operations with no agent/);
-    expect(s).toMatch(
-      /add an agent for a gap you accept \(revise the draft before you ask the human\)/,
-    );
+    expect(s).toMatch(/list the gaps: recurring operations with no agent/);
+    expect(shape("propose.md")).toMatch(/Add an agent for a gap you accept/);
   });
 
-  describe("the workflow the lead follows says the same, step by step", () => {
-    const flow = (f: string) => read("workflows", "onboard-repo", f);
+  describe("the shape the lead starts says the same, step by step", () => {
+    const flow = shape;
 
     it("research.md asks for the product's operations beside the recurring tasks", () => {
       expect(flow("research.md")).toMatch(/operations of the product/i);
       expect(flow("research.md")).toMatch(/MCP or API tool/);
     });
 
-    it("advocate.md hands over the operations table and takes the gaps", () => {
-      expect(flow("advocate.md")).toMatch(/operations of the product/i);
-      expect(flow("advocate.md")).toMatch(/gaps/);
+    it("challenge.md hands over the operations table and takes the gaps", () => {
+      expect(flow("challenge.md")).toMatch(/operations of the product/i);
+      expect(flow("challenge.md")).toMatch(/gaps/);
     });
 
     it("build.md has the plugin agent that runs a product operation use the product's tools, not file edits", () => {
-      expect(flow("build.md")).toMatch(/use the product's (MCP or API )?tools/);
-      expect(flow("build.md")).toMatch(/not edit/i);
+      expect(flow("build.md")).toMatch(/as the document `tool-access` says/);
+      expect(flow("tool-access.md")).toMatch(
+        /use the product's (MCP or API )?tools/,
+      );
+      expect(flow("tool-access.md")).toMatch(/not to edit/i);
     });
   });
 });

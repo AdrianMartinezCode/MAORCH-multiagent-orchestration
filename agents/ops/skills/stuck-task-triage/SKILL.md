@@ -1,10 +1,10 @@
 ---
 name: stuck-task-triage
-description: How to tell a stuck task from a slow or waiting one (events, timeouts, the watchdog, slots, subtasks), what to check before proposing a cancel, and what to tell the human. Use after the `server-health` check `stuck-tasks` lists a candidate, or when someone says a task is stuck or will not stop.
+description: How to tell a stuck task from a slow or waiting one (events, timeouts, the watchdog, slots, subtasks), what to check before proposing a cancel, and what to tell the human. Use after the `server-health` check of stuck tasks lists a candidate, or when someone says a task is stuck or will not stop.
 ---
 # Stuck-task triage
 
-The `stuck-tasks` check lists candidates. This is how to decide which are really stuck. A cancel stops work and costs what was spent, so be sure first.
+The check of stuck tasks lists candidates. It and the documents named below are in the shape `server-health` (`workflow`, `get`). This is how to decide which are really stuck. A cancel stops work and costs what was spent, so be sure first.
 
 ## 1. Read the task
 
@@ -21,7 +21,7 @@ The watchdog sees model calls and tool results that you cannot (they are not eve
 
 | What you see | It is | Do |
 | --- | --- | --- |
-| `input-required` | waiting on its caller, not stuck | name who must answer (`requested_by`); pending approvals and questions are not visible to you (`checks/pending-human.md`) |
+| `input-required` | waiting on its caller, not stuck | name who must answer (`requested_by`); pending approvals and questions are not visible to you (document `check-pending-human`) |
 | `submitted`, and the same agent has `max_concurrent_tasks` tasks `working` | queued fairly, slow not stuck | look at the holders: they are the problem or they are working |
 | `working`, open subtasks | waiting for its children | judge the children, not the parent |
 | `working`, parent already final | orphan, stuck | cancel proposal (ADR 0090 cancels children with a parent, so this should not exist: say so) |
@@ -46,6 +46,6 @@ A blocked slot is the usual cause of a task that looks stuck. Find which task ho
 
 ## 4. What to tell the human
 
-For each candidate: task id, agent, state, age, last event and its age, and one of: *stuck (why)*, *slow or queued (waiting for what)*, *waiting on <who>*, *already ended by the system (error)*. Then the cancel you propose, per `protocols/confirm-before-acting.md`, with the tasks it stops. If the cause looks like a bug (a resumed message never claimed, a watchdog that did not fire, an orphan with a final parent), hand it to `debugger` with the task ids, event `seq`s and times (`protocols/hand-off.md`); a cancel clears the symptom, not the cause.
+For each candidate: task id, agent, state, age, last event and its age, and one of: *stuck (why)*, *slow or queued (waiting for what)*, *waiting on <who>*, *already ended by the system (error)*. Then the cancel you propose, per the document `confirm-before-acting`, with the tasks it stops. If the cause looks like a bug (a resumed message never claimed, a watchdog that did not fire, an orphan with a final parent), hand it to `debugger` with the task ids, event `seq`s and times (document `hand-off`); a cancel clears the symptom, not the cause.
 
 Written from this repo's ADRs 0090, 0116 and 0117; no outside source.
