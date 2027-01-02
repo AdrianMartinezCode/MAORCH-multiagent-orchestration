@@ -10,12 +10,13 @@ import type {
   TaskSeen,
 } from "../../../domain/model/engine-plan.ts";
 import type { HandOut } from "../../../domain/model/engine-settle.ts";
-import { workGoesOn } from "../../../domain/model/engine-wait.ts";
+import { asksOwner, workGoesOn } from "../../../domain/model/engine-wait.ts";
 import { runsHold } from "../../../domain/model/run-tree.ts";
 import type { StoredRun } from "../../../domain/model/stored-run.ts";
 import type {
   Announce,
   NodeTaskGateway,
+  NodeTaskState,
 } from "../../../ports/out/node-task.gateway.ts";
 import type {
   OwnerTask,
@@ -133,26 +134,26 @@ export class CoreRunStepGateway implements RunStepGateway {
    * not subtasks it waits for, and what the other runs do is told apart.
    */
   private ownerWait(run: StoredRun, owner: OwnerTask | null): OwnerWait {
-    if (!owner) return { quiet: false, othersWork: false };
+    if (!owner) return { quiet: false, othersWork: false, asked: false };
     const stepTasks: string[] = [];
-    let othersWork = false;
+    const tasks = new Map<string, NodeTaskState>();
     const open = this.runs
       .ofOwnerTask(run.ownerTask)
-      .filter((r) => r.status === "open");
-    for (const { id } of open) {
-      const attempts = this.runs.attempts(id);
-      const tasks = new Map<string, TaskSeen>();
-      for (const { by, state } of attempts) {
-        if (by?.kind !== "task") continue;
-        stepTasks.push(by.id);
-        if (state !== "running" || id === run.id) continue;
-        const seen = this.seen(by.id);
-        if (seen) tasks.set(by.id, seen);
-      }
-      if (id === run.id) continue;
-      const nodes = this.runs.get(id)?.state.graph.nodes ?? [];
-      othersWork ||= workGoesOn(attempts, tasks, nodes);
+      .filter((r) => r.status === "open")
+      .map(({ id }) => ({ id, attempts: this.runs.attempts(id) }));
+    for (const { by, state } of open.flatMap((r) => r.attempts)) {
+      if (by?.kind !== "task") continue;
+      stepTasks.push(by.id);
+      if (state !== "running") continue;
+      const task = this.nodeTasks.state(by.id);
+      if (task) tasks.set(by.id, task);
     }
+    const asked = [...tasks.values()].some(asksOwner);
+    const othersWork = open.some(({ id, attempts }) => {
+      if (id === run.id) return false;
+      const nodes = this.runs.get(id)?.state.graph.nodes ?? [];
+      return workGoesOn(attempts, tasks, nodes, asked);
+    });
     const thread = this.ownerThreads.quiet(owner.thread, stepTasks);
     const quiet =
       thread.quiet &&
@@ -160,7 +161,7 @@ export class CoreRunStepGateway implements RunStepGateway {
       !thread.waitsOnHuman &&
       owner.state !== "input-required" &&
       this.nodeTasks.state(owner.id)?.heldElsewhere !== true;
-    return { quiet, othersWork };
+    return { quiet, othersWork, asked };
   }
 
   private seen(taskId: string): TaskSeen | undefined {

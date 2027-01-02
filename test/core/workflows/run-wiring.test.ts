@@ -7,7 +7,7 @@ import { GitWorkspaceGateway } from "../../../src/adapters/out/git/git-workspace
 import { EventBus } from "../../../src/adapters/out/memory/event-bus.ts";
 import { systemIds } from "../../../src/adapters/out/system/ids.ts";
 import { ApplyTaskChangesCommand } from "../../../src/core/task/commands/apply-task-changes/apply-task-changes.command.ts";
-import { CreateTaskCommand }from "../../../src/core/task/commands/create-task/create-task.command.ts";
+import { CreateTaskCommand } from "../../../src/core/task/commands/create-task/create-task.command.ts";
 import { SettleTaskRunCommand } from "../../../src/core/task/commands/settle-task-run/settle-task-run.command.ts";
 import { StartTaskRunCommand } from "../../../src/core/task/commands/start-task-run/start-task-run.command.ts";
 import { CoreNodeTaskGateway } from "../../../src/features/workflows/adapters/out/core/core-node-task.gateway.ts";

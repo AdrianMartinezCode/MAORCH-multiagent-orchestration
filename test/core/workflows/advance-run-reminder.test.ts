@@ -1,15 +1,20 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { DecideNodeCommand } from "../../../src/features/workflows/commands/decide-node/decide-node.command.ts";
 import { FinishNodeCommand } from "../../../src/features/workflows/commands/finish-node/finish-node.command.ts";
+import { THREAD_TURNS } from "../../../src/features/workflows/domain/model/engine-limits.ts";
+import { runWorld } from "./support/engine-fakes.ts";
 import {
   advance,
   attempts,
+  done,
   edge,
   endStep,
   run,
   started,
   startIn,
   step,
+  taskOf,
   toOwner,
   type World,
 } from "./support/engine-run.ts";
@@ -178,6 +183,53 @@ describe("advance-run: a quiet owner", () => {
     await ticks(w, 8);
     expect(run(w).status).toBe("ended");
     expect(attempts(w).every((a) => a.state === "ended")).toBe(true);
+  });
+
+  /** What the gate says while the open tasks are at their limit. */
+  const full = { decision: "wait", reason: "too many open tasks" } as const;
+  const asks = { state: "input-required", question: "Which?" } as const;
+
+  it("closes a run whose question keeps another step waiting", async () => {
+    const w = runWorld();
+    w.nodeTasks.answers.set("reviewer", full);
+    await startIn(w, {
+      nodes: [
+        step("s"),
+        step("a"),
+        step("b", { agent: "reviewer" }),
+        endStep("done"),
+      ],
+      start: "s",
+      edges: [
+        edge("s", "a"),
+        edge("s", "b"),
+        edge("a", "done"),
+        edge("b", "done"),
+      ],
+    });
+    await advance(w);
+    done(w, "s");
+    await advance(w);
+    w.nodeTasks.set(taskOf(w, "a"), asks);
+    await ticks(w, 8);
+    expect(reminders(w)).toHaveLength(1);
+    expect(run(w)).toMatchObject(STOPPED);
+  });
+
+  it("closes a run whose question keeps another run waiting", async () => {
+    const w = runWorld();
+    w.nodeTasks.answers.set("reviewer", full);
+    const asking = await startIn(w, graph());
+    await startIn(w, graph({ agent: "reviewer" }));
+    await ticks(w, 1);
+    w.nodeTasks.set("task-1", asks);
+    await ticks(w, 8);
+    expect(w.runs.get(asking)).toMatchObject(STOPPED);
+  });
+
+  it("keeps as many turns as the rules allow", () => {
+    const rules = readFileSync("rules/core/limits.pl", "utf8");
+    expect(rules).toContain(`max_thread_turns(${THREAD_TURNS}).`);
   });
 
   it("closes a run stuck on a refused task within a few ticks", async () => {

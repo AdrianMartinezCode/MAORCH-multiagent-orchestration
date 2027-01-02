@@ -34,6 +34,8 @@ export type OwnerWait = {
   readonly quiet: boolean;
   /** Another open run of its task has work that goes on. */
   readonly othersWork: boolean;
+  /** The agent of a step of an open run of its task asks it something. */
+  readonly asked: boolean;
 };
 
 /** A node's task, with what its thread does. */
