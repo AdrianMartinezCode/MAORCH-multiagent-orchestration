@@ -18,7 +18,8 @@ An edge has `from`, `to` and what takes it:
 - An `error` without an edge goes to `$owner`. `exhausted` needs an edge wherever a loop edge leaves.
 - An edge is counted by `from`, `to` and `on`, so drawing it again does not reset its count.
 - Several edges on one outcome are all taken: that is how branches start.
-- `when` narrows an edge. If every edge of an outcome has a `when`, one more edge with `else: true` is required, and it is taken when none of the others is.
+- `max_runs` limits how often a loop may lead into a node, so it is allowed only on a node that a loop edge enters.
+- `when` narrows an edge. If every edge of an outcome has a `when`, one more edge with `else: true` is required, and it is taken when none of the others is. An `else` beside an edge with no `when` would never be taken, so it is a problem.
 
 ## Checks before a graph is stored or started
 
@@ -28,7 +29,7 @@ All problems are returned at once, each naming its node or edge.
 2. **The forward edges alone have no cycle.** So every cycle contains a loop edge, and every loop has a limit.
 3. Every node is reachable from the start and can reach an `end`.
 4. Every outcome of every node has an edge that is certain to be taken.
-5. `instructions` may use parameters only. Results of other nodes arrive as `inputs`, which are marked as data. An input names a node that has always returned by then; one that may not have is marked optional and is empty until it has.
+5. `instructions` and `acceptance` may use parameters only. Results of other nodes arrive as `inputs`, which are marked as data. An input names a node that has always returned by then; one that may not have is marked optional and is empty until it has.
 6. `same_as` names a node with the same agent that has always returned before, and nodes that share a context never run side by side. Nodes of `$owner` all share one context, and the server runs them one at a time.
 7. Two nodes tagged `writes` that may run side by side do not share a worktree.
 8. Nested workflows are at most 3 deep and never contain themselves.
@@ -52,6 +53,7 @@ All problems are returned at once, each naming its node or edge.
 | Items of a `for_each` | 20 |
 | Revisions of a run | 10 |
 | Runs started by one task | 5, and their budgets count together for approval |
+| Retries of a node | 3 |
 | One output | 16 KB; larger results are passed as a path or a branch |
 
 The caps on revisions and runs matter: without them an owner could loop for ever by revising or starting again.
@@ -87,7 +89,9 @@ Without this, T could start with P's work missing.
 
 **When a node ends**, its edges are chosen as above, counts go up, and new arrivals are stored with the result in one transaction.
 
-**When the run ends.** When nothing is running and nothing waits. The result is the worst `end` reached: `failed`, then `stopped`, then `success`. A run that reached no `end`, because every join dropped its arrivals, is `stopped`, and the owner is told which joins dropped what.
+**At the cap on executions** no further node starts. Its arrivals stay where they are, so nothing behind them starts as if it had run. `end` nodes are still reached. If the human raises the cap while something still runs, the waiting nodes start.
+
+**When the run ends.** When nothing is running and nothing waits, or all that waits is held back by the cap; then the run is `stopped`. The result is the worst `end` reached: `failed`, then `stopped`, then `success`. A run that reached no `end`, because every join dropped its arrivals, is `stopped`, and the owner is told which joins dropped what.
 
 An `end` has a name, a result and, when needed, outputs.
 
@@ -107,7 +111,7 @@ Counts are for the whole run and are never reset, also for a loop inside a loop:
 - The agent of a node calls `finish_node(outcome, outputs)`. Unknown outcomes and wrong types are refused with the reason, in the same turn.
 - A node whose conversation has gone quiet without the call is asked for it once, in the same conversation. Quiet means what it means for a task today: no message in progress, no open question or approval, no open subtask of its own, and nothing that holds the task, such as an eval run. If it is still missing, the owner decides.
 - Outputs are `text`, `number`, `boolean`, `list` or `json`. An input gives the value of the node's last execution, or with `rounds: all` a list with one entry per execution.
-- A `workflow` node ends with the name of the `end` it reached and returns that end's outputs.
+- A `workflow` node ends with the name of the `end` it reached and returns that end's outputs. Ends may return different ones, so an output that the reached end does not give is missing, and a node that requires it is held for the owner. The size cap was applied where each value was made.
 - A missing value counts as empty: `empty` is true for it and every other comparison false.
 - The brief an agent gets holds the instructions, the inputs it declared, the acceptance criteria, its documents, and how to finish. Inputs that come from other agents are marked as data, not instructions.
 
@@ -117,7 +121,9 @@ A `workflow` node gives the parameters of its shape in `with`: a fixed value, a 
 
 A parameter that was filled from an output or an item is data that an agent wrote. In the instructions of the nested workflow it is not put into the text: its place says "see the input `name`", and it arrives as an input, marked as data. The same holds when it is passed on to a further nested workflow.
 
-Such a parameter may choose the agent of a node only when its declaration lists the `allowed` values, so that a result cannot send work to just any agent.
+Such a parameter may choose the agent of a node only when its declaration lists the `allowed` values, so that a result cannot send work to just any agent. The same holds for a node's `effort`.
+
+An object in `with` that has a field of a reference, but is not exactly one, is a problem: it is most likely a typing error.
 
 ## `for_each`
 
@@ -169,16 +175,16 @@ They ask the caller of the owner's task when there is one, and the human otherwi
 - An agent makes new versions only of shapes that agents made: its own ephemeral tree's, or persistent ones of its own project. The rules for making a shape persistent hold for a new version of a persistent one too: no tainted thread, and no ephemeral shape nested. Shapes of MAORCH, a plugin or the human are copied under another name.
 - An agent can only make persistent what it can see, so not a shape that has expired. The human can.
 - The server starts its own workflows by their full name, such as `global:eval-investigate`.
-- Agents with special powers (`manages_tasks`, `manages_plugins`, `runs_evals`) run shapes that came from MAORCH or the human, and shapes they made themselves. Any other shape needs approval, ephemeral or not.
+- Agents with special powers (`manages_tasks`, `manages_plugins`, `runs_evals`) run shapes that came from MAORCH or the human, and shapes they made themselves. Any other shape needs approval, ephemeral or not. This holds for every shape nested inside as well.
 - A tainted owner passes the taint to its nodes, a tainted node passes it back, and a tainted thread cannot make a shape persistent, not even later from one of its runs.
 
 ## Revising
 
-- A new version needs a reason and passes all checks.
+- A new version needs a reason and passes all checks. A parameter it adds takes the value given for it, or its default.
 - Nodes that ran, are running or have an arrival keep their id, kind and agent. An active node also keeps the outcomes and outputs it was told of, and its `for_each`. The start stays. An end that was reached keeps its name and result.
 - An agent cannot raise `max_times`, `max_runs` or `max_executions`; the human can. It may draw a new loop, so a limit can be got round by removing and drawing again; the caps on executions and revisions are what bounds the whole run.
 - Counts stay. They belong to `from`, `to` and `on`, so an edge that is removed and drawn again goes on counting where it was.
-- Marks stay when their two nodes exist and the first still leads to the second by forward edges, but go when an edge that the first took now leads there. The edges that a node took stay taken. A branch that turned away before a join existed is not counted against the new join: its owner saw that when it drew it.
+- Marks stay when their two nodes exist and the first still leads to the second by forward edges, but go when an edge that the first took now leads there. The edge whose work was lost, into the node or join that the mark goes with, does not count as one. The edges that a node took stay taken. A branch that turned away before a join existed is not counted against the new join: its owner saw that when it drew it.
 - Because of that, and because a node may run that the first graph did not have, a required input can turn out to have no value when its node is due. Then the node does not start, and the owner decides.
 - A revision that raises the budget above the approval limit needs approval again; meanwhile running nodes finish and nothing new starts.
 
