@@ -31,8 +31,12 @@ const acts: Scenario["steps"] = {
 };
 
 /** Opens a report through the route, and follows the task it starts. */
-async function reported(scenario: Scenario): Promise<ShapeStack> {
+async function reported(
+  scenario: Scenario,
+  before?: (h: ShapeStack) => void,
+): Promise<ShapeStack> {
   const h = await shapeStack(scenario);
+  before?.(h);
   await h.post("/api/evals/reports", {
     target: "builder",
     kind: "bug",
@@ -114,6 +118,42 @@ describe("a report whose investigation is a run", { timeout: 60_000 }, () => {
     h.whole({ result: "success", steps: ["measure confirmed", "act closed"] });
     expect(closed(h)).toEqual([{ status: "closed", verdict: "confirmed" }]);
     expect(h.runs()).toHaveLength(1);
+  });
+
+  it("is today's task when the run cannot start, and the report says why", async () => {
+    let note: string | null | undefined;
+    const h = await reported(
+      {
+        steps: {},
+        other: async (turn) => {
+          if (turn.agent !== "eval-lead") return undefined;
+          [{ note } = { note: undefined }] = h.sql<{ note: string | null }>(
+            "SELECT summary AS note FROM eval_reports",
+          );
+          await close(turn, "one-off");
+          return "Closed.";
+        },
+      },
+      (stack) => {
+        const shape = stack.store.shapes
+          .list()
+          .find((s) => s.name === "eval-investigate");
+        if (!shape) throw new Error("no eval-investigate");
+        stack.store.shapes.setStatus(shape, "archived");
+      },
+    );
+
+    await h.drive();
+
+    expect(h.unexpected).toEqual([]);
+    expect(h.runs()).toEqual([]);
+    expect(note).toContain("plain task, not a workflow run: shape: ");
+    expect(given(h)[0]).toContain("What happened: It skipped the tests.");
+    expect(given(h)[0]).not.toContain("> What happened");
+    // Closing the report writes the verdict's summary over the note.
+    expect(h.sql("SELECT summary FROM eval_reports")).toEqual([
+      { summary: "The verdict is one-off." },
+    ]);
   });
 
   it("is a plain task when the workflow tool is not offered", async () => {
