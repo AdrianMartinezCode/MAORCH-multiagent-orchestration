@@ -1,6 +1,6 @@
 # Plan: one store of skills
 
-- Status: accepted by the human on 2027-01-02 ([ADR 0224](../../decisions/0224-one-store-of-skills.md)). Nothing is built.
+- Status: accepted by the human on 2027-01-02 ([ADR 0224](../../decisions/0224-one-store-of-skills.md)). Nothing is built. Exact epics and contracts: [epics.md](epics.md); where they differ from this file, they win. First epic: [s1-store.md](s1-store.md).
 - Changes: [0078](../../decisions/0078-agent-skills.md), [0127](../../decisions/0127-shared-skills-architecture-fit.md), [0155](../../decisions/0155-plugin-skill-names.md).
 
 ## What we have
@@ -35,7 +35,7 @@ The last point matters most here: an agent that writes its own skill in passing 
 
 - **A skill** has a name, scope, tags, status and a pointer to its published version.
 - **A version** is a full snapshot: description, body, bundled files, who made it, in which task, why, and whether the thread was tainted. It is never changed or deleted. Diffs are computed from snapshots. Rolling back moves the pointer.
-- **The disk is a cache.** The published versions that an agent lists give one content hash, which names a folder that is loaded as one local plugin. It is written only when it does not exist, so once per change and not once per run, and parallel runs share it. It is written asynchronously to a temporary folder and renamed into place, so the server does not stop and no run reads half a skill. Folders that no open task uses can be deleted. Measured here: 42 ms to write the skills of `builder`, 90 ms for `ui-designer`, the largest, and about 0.01 ms to see that a folder exists.
+- **The disk is a cache.** The published versions that an agent lists give one content hash, which names a parent folder. Below it, plugin folders keep today's names, because Claude names a skill after its plugin folder. It is written only when it does not exist, so once per change and not once per run, and parallel runs share it. It is written asynchronously to a temporary folder and renamed into place, so the server does not stop and no run reads half a skill. Folders that no open task uses can be deleted. Measured here: 42 ms to write the skills of `builder`, 90 ms for `ui-designer`, the largest, and about 0.01 ms to see that a folder exists.
 - **A task keeps its versions** until it ends, and each turn records them.
 - **The seed** is one folder in the repo, `skills/<name>/`. It fills an empty database. After that the store is the source. When a release changes a seed that was also edited in the store, the new text becomes a draft and never overwrites the edit. `pnpm cli skills export` writes the store back to the folder.
 - **Plugins** keep skills as files in their own repo. They are copied to the store when the plugin loads, with scope `plugin:<id>`, and are read-only there.
@@ -46,8 +46,8 @@ The last point matters most here: an agent that writes its own skill in passing 
 
 They answer different questions, so they are separate fields.
 
-- **Scope: who may use it.** `global`, `plugin:<id>` or `project:<path>`, as for shapes. The server enforces it.
-- **Tags: what it is about.** For example `testing`, `ui`, `review`, `evals`, `ml`, from a short list that the store keeps. They only help people and agents find a skill, and grant nothing.
+- **Scope: who may use it.** `global`, `plugin:<id>` or `project:<path>`, as for shapes. The server enforces it. Agent definitions are read without a project, so agents can use `project:` skills only after a later step that adds them when a turn starts.
+- **Tags: what it is about.** For example `testing`, `ui`, `review`, `evals`, `ml`, from a short fixed list. They only help people and agents find a skill, and grant nothing.
 
 No scope means "belongs to one agent". `agent.md` lists what an agent uses (`skills: [review-method]`, or `review-method@3` to stay on a version), and the store derives who uses a skill. With 58 names and one true duplicate, no skill has to be renamed. `shared:<name>` keeps working during the move.
 
@@ -62,13 +62,13 @@ A new agent, **`skill-editor`**, is the only agent that writes skills. It is kep
 
 | Who | How |
 |---|---|
-| An agent, such as `builder` | `request_skill_change(skill, change, why)`. It makes the small task, does not wait for it and does not count against the caller's four open tasks |
+| An agent, such as `builder` | `request_skill_change(skill, change, why)`. The server starts the small task by itself, so it meets neither the caller's depth limit nor its four open tasks. The request carries the caller's taint |
 | A Claude desktop session | The same tool on agentbus, or `propose_skill_version` with the full text when the session and the human have already written it |
 | The human | Edits on the page or with the CLI |
 
 **What is published without asking:** a new version that passes the checks and is used by one agent, or belongs to one project. **What asks the human once:** a change to a skill that two or more agents use, a new global skill, anything from a tainted thread, and bundled scripts. The question shows the diff and who uses the skill.
 
-**The checks** run in code on every write: format and size, name and scope, secrets, a description too close to another skill's, and a named agent, tool or command that does not exist.
+**The checks** run in code on every write: format and size, name and scope, secrets, a description too close to another skill's. A named agent, tool or command that does not exist is a warning, since skills also describe other repos.
 
 **Against shortcuts:** the gate denies agents a write below a skill folder of this repo, and the refusal names `request_skill_change`. A test fails on a `SKILL.md` in an agent's folder. The easy way is then also the right one.
 
@@ -84,24 +84,27 @@ A **Skills** tab, designed and built through `team:ui`.
 
 ## Epics
 
-| # | Epic | Needs |
-|---|---|---|
-| S1 | Domain and store: versions, scopes, tags, checks, CLI, read routes | |
-| S2 | Loading: write out by hash, versions fixed per task and recorded per turn, gate facts, definitions cache | S1 |
-| S3 | Move the 58 skills to `skills/`, give them tags, remove the copies, keep old names working | S2, W7 of workflow graphs |
-| S4 | Changes: agentbus tools, `skill-editor`, approvals, the gate's refusal | S2 |
-| S5 | The Skills tab | S1; agree on the navigation with the workflow page rework |
-| S6 | Proof: one real change from a desktop session and one from `builder`, an eval of a skill before and after, guides | S3, S4, S5 |
+In this order; the slices and what collides with other work are in [epics.md](epics.md).
 
-S1 can start at once, since it touches no file that other work is changing.
+| # | Epic | Needs | State |
+|---|---|---|---|
+| S1 | The store: versions, checks, seed from today's folders, CLI, read routes | | Being built |
+| S2 | Core agents load from the store; versions fixed per task, recorded per turn | S1 | |
+| S4 | Changes: agentbus tools, `skill-editor`, approvals | S2 | |
+| S5a | Skills tab, read only | S1, the navigation agreed with the workflow page | |
+| S5b | Edit, publish, roll back and archive on the page | S4, S5a | |
+| S3 | Move the skills to `skills/`, give them tags, remove the copies, refuse writes around the store | S2, W7 of workflow graphs | |
+| S7 | Plugin skills in the store, read only | S2, W7 | |
+| S6 | Proof with real changes, an eval before and after, guides | S3, S4, S5b | |
 
 ## Risks
 
-- **Other work in flight.** W7 rewrites agents' texts and skills, and the infrastructure plan moves the root folders and adds a second database. S3 waits for W7, and S1 keeps storage behind a repository port.
+- **Other work in flight.** W7 rewrites agents' texts and skills, and the infrastructure plan moves the root folders and adds a second database. S3 and S7 wait for W7. S1 changes a few shared lists and goldens, which are small merges, and keeps storage behind a repository port.
 - **The gate reads definitions on each decision** from a cache signed by files. S2 must add the store's state to that signature, or an edit is not seen.
 - **A bad version reaches many agents at once.** That is why shared skills ask, versions are kept and a rollback takes one action.
 - **Native and Antigravity agents** do not load skills today. Out of scope, but the store makes a `read_skill` tool simple later.
 
 ## Not checked
 
-The `researcher` agent could not take the outside research, because the shared outside caller already had four open tasks. The sources above were read directly, and two long pages only in part. How a task that resumes a Claude session reacts when a skill's folder changes is to be tried in S2.
+- Two of the outside sources were read only in part.
+- How a resumed Claude session reacts when a skill's folder changes: tried in S2.
