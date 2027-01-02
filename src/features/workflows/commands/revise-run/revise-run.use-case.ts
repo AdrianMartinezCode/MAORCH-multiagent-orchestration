@@ -151,7 +151,7 @@ export class ReviseRunUseCase implements ReviseRunPort {
       if (answer !== CHANGED) return answer;
     }
     return no(
-      `The run \`${command.runId}\` changed meanwhile, each time it was being revised; look at it again with \`get_run\` and try once more.`,
+      `The run \`${command.runId}\` changed meanwhile, each time it was being revised; look at it again with \`workflow\` (\`action: "status"\`, \`run: "${command.runId}"\`) and try once more.`,
     );
   }
 

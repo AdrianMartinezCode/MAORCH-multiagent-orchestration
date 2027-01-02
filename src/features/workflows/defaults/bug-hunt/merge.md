@@ -10,7 +10,7 @@ Mark each bug `fixed`, `parked` or `returned` in `bugs.md`; keep minor review fi
 
 **Next packages.** Group the `picked` bugs that are not yet sent into packages of 3 or 4 bugs that share files, at most 4 packages in the whole hunt. Packages that share no files start from the base commit (input `scope.base`) and may run side by side. Packages that share files run in order: the next one starts from your own branch after the one before is merged. You give out decision record numbers, so two branches never take the same one. Recordings and documents of a big change are a package of their own. Return at most 2.
 
-Each package is one item: `{bugs, branch, start, decision_number}`. `bugs` is the text of each bug's whole block in `bugs.md`, with every trigger, its verdict line and its proof; the builder sees nothing else of it. `branch` is a new branch name, `start` the commit or branch to start from.
+Each package is one item: `{bugs, branch, start, decision_number}`. `bugs` is the text of each bug's whole block in `bugs.md`, with every trigger, its verdict line and its proof; the builder sees nothing else of it. `branch` is a new branch name, `start` the commit or branch to start from. Every value is text, `decision_number` too (`"0007"`, never the number 7): a number fails the package.
 
 A list may not pass 16 KB. When `packages` or `ui_checks` would, write the bugs of its largest item into a file in the hunt's folder, and put as that item's `bugs` only `the file <absolute path> holds them`.
 

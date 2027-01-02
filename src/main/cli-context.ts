@@ -124,6 +124,7 @@ export function openCliContext(
         checkApprovalGrant: approvals.checkGrant,
         getThreadContext: tasks.getThreadContext,
         threads: store,
+        turns: store.turnReader,
         askQuestions: tasks.askQuestions,
         findQuestion: tasks.findQuestion,
         withdrawQuestion: tasks.withdrawQuestion,

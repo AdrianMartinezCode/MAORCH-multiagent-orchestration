@@ -25,6 +25,7 @@ import type { FindTaskChainPort } from "../../core/task/ports/in/find-task-chain
 import type { ListTaskEventsOfTypePort } from "../../core/task/ports/in/list-task-events-of-type.port.ts";
 import type { WithdrawTaskQuestionPort } from "../../core/task/ports/in/withdraw-task-question.port.ts";
 import type { TaskHoldReader } from "../../core/task/ports/out/task-hold.reader.ts";
+import type { TurnReader } from "../../core/turn/ports/out/turn.reader.ts";
 import { CoreAgentPowerReader } from "./adapters/out/core/core-agent-power.reader.ts";
 import { CoreNodeTaskGateway } from "./adapters/out/core/core-node-task.gateway.ts";
 import { CoreOwnerTaskReader } from "./adapters/out/core/core-owner-task.reader.ts";
@@ -94,6 +95,7 @@ export type RunModuleDeps = {
   getThreadContext: GetThreadContextPort;
   sendMessage: SendMessagePort;
   threads: Pick<ThreadReader, "threadMessages">;
+  turns: Pick<TurnReader, "lastAnswer">;
   announceEndedThreads: AnnounceEndedThreadsPort;
   events: EventPublisher | undefined;
   /** Over the store of the feature's tables and the core's. */
@@ -146,6 +148,7 @@ export function runModule(deps: RunModuleDeps): RunUseCases {
   const ownerThreads = new CoreOwnerThreadGateway(
     deps.sendMessage,
     deps.threads,
+    deps.turns,
     deps.checkThreadEnded,
     deps.checkThreadQuiet,
     deps.events,

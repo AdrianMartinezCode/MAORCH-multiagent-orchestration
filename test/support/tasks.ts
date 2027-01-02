@@ -436,6 +436,7 @@ export const noRunEngine: RunEnginePorts = {
   checkApprovalGrant: { execute: noRun },
   getThreadContext: { execute: noRun },
   threads: { threadMessages: noRun },
+  turns: { lastAnswer: noRun },
   askQuestions: { execute: noRun },
   findQuestion: { execute: noRun },
   withdrawQuestion: { execute: noRun },
