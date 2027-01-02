@@ -41,7 +41,7 @@ export function seeProblem(
 }
 
 export function startProblem(
-  shape: Shape,
+  shape: ShapeSummary,
   actor: ShapeActor,
 ): string | undefined {
   const hidden = seeProblem(shape, actor);
@@ -83,7 +83,7 @@ export function approvalReason(
 }
 
 /** A persistent shape cannot nest an ephemeral one, which would expire. */
-function nestingProblem(nested: readonly Shape[]): string | undefined {
+function nestingProblem(nested: readonly ShapeSummary[]): string | undefined {
   const passing = nested.filter((n) => n.lifetime === "ephemeral");
   if (passing.length === 0) return undefined;
   const names = passing.map((n) => `\`${n.name}\` (${n.id})`).join(", ");
@@ -95,7 +95,7 @@ export type ChangeRequest = {
   /** The thread that asks is tainted. */
   readonly tainted: boolean;
   /** Every shape the new graph nests, at any level. */
-  readonly nested: readonly Shape[];
+  readonly nested: readonly ShapeSummary[];
 };
 
 /** Why `actor` may not make a new version of the shape. */
@@ -130,24 +130,45 @@ export function changeProblem(
 }
 
 /**
+ * Why nobody archives or restores the shape by hand. The sync of the defaults
+ * does, so this is apart from `archiveProblem`.
+ */
+export function defaultProblem(shape: ShapeSummary): string | undefined {
+  return shape.origin.kind === "maorch"
+    ? `\`${shape.name}\` is a default of maorch and is not archived or restored by hand, since the next sync would undo it; switch the default off or on instead.`
+    : undefined;
+}
+
+/** An archived shape is hidden from agents, which would keep it from restoring. */
+export const inUse = <S extends ShapeSummary>(shape: S): S =>
+  shape.status === "archived" ? { ...shape, status: "active" } : shape;
+
+export type ArchiveRequest = Pick<ChangeRequest, "actor" | "tainted"> & {
+  /** The active persistent shapes that nest it, when it is to be archived. */
+  readonly nestedBy?: readonly ShapeSummary[];
+};
+
+/**
  * Why `actor` may not archive the shape or bring it back: the human may for any
- * persistent one, an agent for one it may change, archived or not.
+ * persistent one, an agent for one it may change, archived or not. A nested
+ * shape stays in use.
  */
 export function archiveProblem(
   shape: ShapeSummary,
-  { actor, tainted }: Pick<ChangeRequest, "actor" | "tainted">,
+  { actor, tainted, nestedBy = [] }: ArchiveRequest,
 ): string | undefined {
-  // An archived shape is hidden from agents, which would keep it from restoring.
-  const inUse: ShapeSummary =
-    shape.status === "archived" ? { ...shape, status: "active" } : shape;
-  const hidden = seeProblem(inUse, actor);
+  const hidden = seeProblem(inUse(shape), actor);
   if (hidden) return hidden;
   if (shape.lifetime === "ephemeral") {
     return `\`${shape.name}\` is ephemeral and is not archived; it expires with its tree.`;
   }
-  return actor.kind === "human"
-    ? undefined
-    : changeProblem(inUse, { actor, tainted, nested: [] });
+  const refused =
+    actor.kind === "human"
+      ? undefined
+      : changeProblem(inUse(shape), { actor, tainted, nested: [] });
+  if (refused || nestedBy.length === 0) return refused;
+  const names = nestedBy.map((s) => `\`${s.name}\` (${s.scope})`).join(", ");
+  return `\`${shape.name}\` is nested by ${names}; change or archive those first.`;
 }
 
 export type PersistRequest = {
@@ -158,13 +179,13 @@ export type PersistRequest = {
   readonly name: string;
   readonly scope: ShapeScope;
   /** Every shape it nests, at any level. */
-  readonly nested: readonly Shape[];
+  readonly nested: readonly ShapeSummary[];
   /** The shapes that may already have the name. */
-  readonly shapes: readonly Shape[];
+  readonly shapes: readonly ShapeSummary[];
 };
 
 export function persistProblem(
-  shape: Shape,
+  shape: ShapeSummary,
   { actor, tainted, name, scope, nested, shapes }: PersistRequest,
 ): string | undefined {
   const hidden = seeProblem(shape, actor);

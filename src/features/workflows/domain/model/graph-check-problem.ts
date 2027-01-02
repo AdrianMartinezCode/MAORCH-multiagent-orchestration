@@ -33,6 +33,8 @@ export type KnownParts = {
   readonly teams: readonly string[];
   /** The shapes a graph may nest, by name. */
   readonly shapes: Readonly<Record<string, KnownShape>>;
+  /** Why a name that a graph gives cannot be nested. */
+  readonly unusable?: Readonly<Record<string, string>>;
 };
 
 export const atNode = (id: string): string => `node ${id}`;

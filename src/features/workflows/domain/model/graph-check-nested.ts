@@ -193,7 +193,11 @@ function shapeProblems(
     return [`\`${node.shape}\` would make the workflow contain itself.`];
   }
   if (!shape) {
-    return [`No shape is named \`${node.shape}\`; use one that exists.`];
+    const why =
+      known.unusable && Object.hasOwn(known.unusable, node.shape)
+        ? known.unusable[node.shape]
+        : undefined;
+    return [why ?? `No shape is named \`${node.shape}\`; use one that exists.`];
   }
   const problems: (string | undefined)[] = [];
   if (shape.depth + 1 > GRAPH_CAPS.nestingDepth) {
