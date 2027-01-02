@@ -1,20 +1,15 @@
-import type { ListPendingApprovalsPort } from "../../../approval/ports/in/list-pending-approvals.port.ts";
-import { ListPendingApprovalsQuery } from "../../../approval/queries/list-pending-approvals/list-pending-approvals.query.ts";
 import type { EndedThread } from "../../../message/domain/model/ended-thread.ts";
 import type { Message } from "../../../message/domain/model/message.ts";
-import type { CheckThreadBusyPort } from "../../../message/ports/in/check-thread-busy.port.ts";
-import { CheckThreadBusyQuery } from "../../../message/queries/check-thread-busy/check-thread-busy.query.ts";
-import type { ListPendingQuestionsPort } from "../../../question/ports/in/list-pending-questions.port.ts";
-import { ListPendingQuestionsQuery } from "../../../question/queries/list-pending-questions/list-pending-questions.query.ts";
 import type { Task } from "../../domain/model/task.ts";
-import { humanWaits, waitsOnSubtask } from "../../domain/model/task-run.ts";
 import type { ChargeTaskPort } from "../../ports/in/charge-task.port.ts";
+import type { CheckThreadQuietPort } from "../../ports/in/check-thread-quiet.port.ts";
 import type { FailTaskPort } from "../../ports/in/fail-task.port.ts";
 import type { MoveTaskPort } from "../../ports/in/move-task.port.ts";
 import type { NotifyTaskCallerPort } from "../../ports/in/notify-task-caller.port.ts";
 import type { SettleTaskRunPort } from "../../ports/in/settle-task-run.port.ts";
 import type { TaskRepository } from "../../ports/out/task.repository.ts";
 import type { TaskHoldReader } from "../../ports/out/task-hold.reader.ts";
+import { CheckThreadQuietQuery } from "../../queries/check-thread-quiet/check-thread-quiet.query.ts";
 import { ChargeTaskCommand } from "../charge-task/charge-task.command.ts";
 import { FailTaskCommand } from "../fail-task/fail-task.command.ts";
 import { MoveTaskCommand } from "../move-task/move-task.command.ts";
@@ -30,14 +25,9 @@ import type { SettleTaskRunCommand } from "./settle-task-run.command.ts";
  */
 export class SettleTaskRunUseCase implements SettleTaskRunPort {
   constructor(
-    private readonly tasks: Pick<
-      TaskRepository,
-      "ofThread" | "append" | "get" | "children"
-    >,
+    private readonly tasks: Pick<TaskRepository, "ofThread" | "append" | "get">,
     private readonly moveTask: MoveTaskPort,
-    private readonly checkThreadBusy: CheckThreadBusyPort,
-    private readonly listPendingApprovals: ListPendingApprovalsPort,
-    private readonly listPendingQuestions: ListPendingQuestionsPort,
+    private readonly checkThreadQuiet: CheckThreadQuietPort,
     private readonly holds: TaskHoldReader,
     private readonly chargeTask: ChargeTaskPort,
     private readonly failTask: FailTaskPort,
@@ -59,16 +49,13 @@ export class SettleTaskRunUseCase implements SettleTaskRunPort {
     });
     const current = this.tasks.get(task.id) as Task;
     if (current.state !== "working") return nothing;
-    if (
-      this.checkThreadBusy.execute(new CheckThreadBusyQuery(task.thread)) ||
-      this.waitsOnHuman(task.thread) ||
-      waitsOnSubtask(this.tasks.children(current.id)) ||
-      this.holds.isHeld(current)
-    )
-      return nothing;
+    const { quiet, openSubtasks } = this.checkThreadQuiet.execute(
+      new CheckThreadQuietQuery(task.thread),
+    );
+    if (!quiet || openSubtasks || this.holds.isHeld(current)) return nothing;
     if (agent !== task.agent) {
-      const quiet = `the thread went quiet after ${agent}'s turn, without an answer from ${task.agent}`;
-      return this.failTask.execute(new FailTaskCommand(task, quiet, true));
+      const why = `the thread went quiet after ${agent}'s turn, without an answer from ${task.agent}`;
+      return this.failTask.execute(new FailTaskCommand(task, why, true));
     }
     const done = this.moveTask.execute(
       new MoveTaskCommand(task.id, "completed", {
@@ -80,15 +67,5 @@ export class SettleTaskRunUseCase implements SettleTaskRunPort {
       new NotifyTaskCallerCommand(done),
     );
     return { notice, ended: [] };
-  }
-
-  /** Whether something in the thread waits on the human: a question or an approval. */
-  private waitsOnHuman(thread: string): boolean {
-    const { question, approval } = humanWaits(
-      thread,
-      this.listPendingQuestions.execute(new ListPendingQuestionsQuery()),
-      this.listPendingApprovals.execute(new ListPendingApprovalsQuery()),
-    );
-    return question !== undefined || approval !== undefined;
   }
 }

@@ -25,6 +25,7 @@ import type { ApplyTaskChangesPort } from "../core/task/ports/in/apply-task-chan
 import type { CancelSubtasksPort } from "../core/task/ports/in/cancel-subtasks.port.ts";
 import type { CancelThreadTaskPort } from "../core/task/ports/in/cancel-thread-task.port.ts";
 import type { ChargeTaskPort } from "../core/task/ports/in/charge-task.port.ts";
+import type { CheckThreadQuietPort } from "../core/task/ports/in/check-thread-quiet.port.ts";
 import type { FailTaskPort } from "../core/task/ports/in/fail-task.port.ts";
 import type { FailTaskRunPort } from "../core/task/ports/in/fail-task-run.port.ts";
 import type { FindTaskChainPort } from "../core/task/ports/in/find-task-chain.port.ts";
@@ -42,6 +43,7 @@ import type { SettleTaskRunPort } from "../core/task/ports/in/settle-task-run.po
 import type { StartTaskRunPort } from "../core/task/ports/in/start-task-run.port.ts";
 import type { TaskRepository } from "../core/task/ports/out/task.repository.ts";
 import type { TaskBranchReader } from "../core/task/ports/out/task-branch.reader.ts";
+import { CheckThreadQuietUseCase } from "../core/task/queries/check-thread-quiet/check-thread-quiet.use-case.ts";
 import { FindTaskChainUseCase } from "../core/task/queries/find-task-chain/find-task-chain.use-case.ts";
 import { FindThreadTaskUseCase } from "../core/task/queries/find-thread-task/find-thread-task.use-case.ts";
 import { GetTaskUseCase } from "../core/task/queries/get-task/get-task.use-case.ts";
@@ -61,6 +63,7 @@ export type TaskLifecycleModule = MessageModule &
     cancelSubtasks: CancelSubtasksPort;
     cancelThreadTask: CancelThreadTaskPort;
     chargeTask: ChargeTaskPort;
+    checkThreadQuiet: CheckThreadQuietPort;
     failTask: FailTaskPort;
     failTaskRun: FailTaskRunPort;
     findThreadTask: FindThreadTaskPort;
@@ -137,8 +140,15 @@ export function taskLifecycleModule({
     cancelSubtasks,
     notifyTaskCaller,
   );
+  const checkThreadQuiet = new CheckThreadQuietUseCase(
+    tasks,
+    checkThreadBusy,
+    reads.listPendingApprovals,
+    reads.listPendingQuestions,
+  );
   return {
     ...message,
+    checkThreadQuiet,
     applyTaskChanges: new ApplyTaskChangesUseCase(
       tasks,
       moveTask,
@@ -184,9 +194,7 @@ export function taskLifecycleModule({
     settleTaskRun: new SettleTaskRunUseCase(
       tasks,
       moveTask,
-      checkThreadBusy,
-      reads.listPendingApprovals,
-      reads.listPendingQuestions,
+      checkThreadQuiet,
       new RegistryTaskHoldReader(store),
       chargeTask,
       failTask,

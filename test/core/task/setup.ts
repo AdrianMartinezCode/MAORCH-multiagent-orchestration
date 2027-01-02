@@ -24,6 +24,7 @@ import { SettleTaskRunUseCase } from "../../../src/core/task/commands/settle-tas
 import { StartTaskRunUseCase } from "../../../src/core/task/commands/start-task-run/start-task-run.use-case.ts";
 import { Task } from "../../../src/core/task/domain/model/task.ts";
 import type { TaskState } from "../../../src/core/task/domain/model/task-state.ts";
+import { CheckThreadQuietUseCase } from "../../../src/core/task/queries/check-thread-quiet/check-thread-quiet.use-case.ts";
 import { aTask } from "../fakes/a-task.ts";
 import { FakeClock } from "../fakes/fake-clock.ts";
 import { FakeTaskBranchReader } from "../fakes/fake-task-branch.reader.ts";
@@ -122,9 +123,12 @@ export function setup() {
     settle: new SettleTaskRunUseCase(
       tasks,
       moveTask,
-      new CheckThreadBusyUseCase(queue),
-      new ListPendingApprovalsUseCase(approvals),
-      new ListPendingQuestionsUseCase(questions),
+      new CheckThreadQuietUseCase(
+        tasks,
+        new CheckThreadBusyUseCase(queue),
+        new ListPendingApprovalsUseCase(approvals),
+        new ListPendingQuestionsUseCase(questions),
+      ),
       holds,
       charge,
       fail,
