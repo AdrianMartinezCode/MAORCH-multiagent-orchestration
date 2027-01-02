@@ -64,15 +64,15 @@ const task = (
 };
 
 describe("the judge weeks table", () => {
-  it("is in a fresh store at user_version 34", () => {
+  it("is in a fresh store at user_version 33", () => {
     expect(columns(db, "eval_judge_weeks")).toEqual(WEEK_COLUMNS);
-    expect(version(db)).toBe(34);
+    expect(version(db)).toBe(33);
   });
 
   it("has a migration that runs twice without error", () => {
-    const m = migrations.EVALS_MIGRATION_V34;
+    const m = migrations.EVALS_MIGRATION_V33;
     expect(m).toBeDefined();
-    expect(m.version).toBe(34);
+    expect(m.version).toBe(33);
     expect(() => {
       m.up(db);
       m.up(db);
@@ -90,7 +90,7 @@ describe("the judge weeks table", () => {
 
       const again = openDatabase(path);
       expect(columns(again, "eval_judge_weeks")).toEqual(WEEK_COLUMNS);
-      expect(version(again)).toBe(34);
+      expect(version(again)).toBe(33);
       again.close();
     } finally {
       rmSync(dir, { recursive: true, force: true });

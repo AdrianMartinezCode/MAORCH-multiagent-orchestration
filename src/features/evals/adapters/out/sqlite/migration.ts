@@ -204,12 +204,12 @@ CREATE INDEX IF NOT EXISTS eval_run_waits_thread ON eval_run_waits (thread);
 };
 
 /**
- * Version 34 (ADR 0227, weekly judging): the weeks already judged. A week's items
+ * Version 33 (ADR 0227, weekly judging): the weeks already judged. A week's items
  * and how far they are follow from the judge rows; that a week is finished does
  * not, as a later rating would pick more of its tasks. Idempotent.
  */
-export const EVALS_MIGRATION_V34: Migration = {
-  version: 34,
+export const EVALS_MIGRATION_V33: Migration = {
+  version: 33,
   up: (db) => {
     db.exec(`
 CREATE TABLE IF NOT EXISTS eval_judge_weeks (

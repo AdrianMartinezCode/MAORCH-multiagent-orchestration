@@ -48,7 +48,7 @@ import {
   EVALS_MIGRATION_V24,
   EVALS_MIGRATION_V27,
   EVALS_MIGRATION_V28,
-  EVALS_MIGRATION_V34,
+  EVALS_MIGRATION_V33,
 } from "./adapters/out/sqlite/migration.ts";
 import {
   EVAL_PROFILE,
@@ -163,7 +163,7 @@ export const evals = defineFeature({
     EVALS_MIGRATION_V24,
     EVALS_MIGRATION_V27,
     EVALS_MIGRATION_V28,
-    EVALS_MIGRATION_V34,
+    EVALS_MIGRATION_V33,
   ],
   stores: (db) => sqliteEvalsRepository(db, new SqliteDecisionReader(db)),
   external: EVALS_EXTERNAL,

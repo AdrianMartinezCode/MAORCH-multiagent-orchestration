@@ -13,7 +13,7 @@ Automatic labelling ([ADR 0180](0180-evals-automatic-labelling.md)) picks up jud
 - **The week's cap is $5**, not $1. A week of about 150 items costs about $4 to $5 at about $0.03 a task, so $1 would leave most of it unjudged. A judge task that did not complete is charged its whole budget. A week that reaches the cap ends with items not done, and the labelling view says so. The 40-item limit of a hand-made call does not apply.
 - **No pace between starts.** One start a minute existed only for the old model's rate limit; one item at a time already takes at most one of the server's turns.
 - An `unknown` whose judge task failed or was never made is tried again after the other items, 3 tries in all.
-- Only a finished week is stored (`eval_judge_weeks`, schema version 34). Everything else follows from the judge rows and the judge tasks, so a restart goes on where it was.
+- Only a finished week is stored (`eval_judge_weeks`, schema version 33). Everything else follows from the judge rows and the judge tasks, so a restart goes on where it was.
 - A judge task still open on the very same input is waited on, not made again. This holds for a hand-made sample too. The weekly judging also reads a task that ended with nobody left to write its row, instead of paying for it again.
 
 ## Consequences

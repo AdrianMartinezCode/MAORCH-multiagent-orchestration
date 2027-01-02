@@ -23,7 +23,7 @@ Status: built ([ADR 0227](../../decisions/0227-evals-weekly-judging.md), [guide]
 
 All under `src/features/evals/`.
 
-- **Store.** `eval_judge_weeks` at schema version 34 (`EVALS_MIGRATION_V34`). Ports `judgeWeeks` (`find`, `latest`, `add`) and `judgeTasks` (`spend`, `openTask`, `endedTask`), with their SQLite adapters, both in `EvalsRepository`.
+- **Store.** `eval_judge_weeks` at schema version 33 (`EVALS_MIGRATION_V33`). Ports `judgeWeeks` (`find`, `latest`, `add`) and `judgeTasks` (`spend`, `openTask`, `endedTask`), with their SQLite adapters, both in `EvalsRepository`.
 - **Pure logic.** `domain/model/judge-week.ts`: `WEEKLY_REQUESTER`, the $5 cap, the 3 tries, the week's bounds, how far each item is, which is next, and the status. `pickSample` and `periodPicks` take an `until`.
 - **Picks.** `queries/list-sample-picks/` is the item gathering of `judge-sample`, moved out so the week uses it too; `queries/list-week-items/` adds how far each pick of a week is.
 - **One item.** `commands/judge-item/` waits on a task already open on the same input, and for the week also reads one that ended with no row. The cost of another call's task is not this call's (`heldBy` on the grade).
@@ -35,6 +35,6 @@ Tests: `test/core/evals/` (`judge-week`, `judge-item`, `judge-sample`, `get-judg
 
 ## Landing
 
-Feature migrations run when their version is above the file's `user_version`. The skill store's version 33, on an unmerged branch, must land before this one reaches a running database, or it is skipped there. If this branch lands first, one of the two must be renumbered: this one to 33 and the skill store above it.
+Feature migrations run when their version is above the file's `user_version`, so a branch that lands later must take a higher version than this one's 33.
 
 Never run the judge or the labeller on the live database, and do not restart or update the server for a test: use fakes.
