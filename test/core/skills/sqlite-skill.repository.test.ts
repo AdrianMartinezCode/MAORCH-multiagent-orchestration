@@ -151,7 +151,7 @@ describe("the tables of skills", () => {
   });
 });
 
-describe("a database of version 32", () => {
+describe("a database of version 33", () => {
   const TABLES = `('skills', 'skill_versions', 'skill_texts', 'skill_decisions', 'skill_store_state')`;
   const schema = (db: ReturnType<typeof openDatabase>) =>
     db
@@ -182,12 +182,12 @@ describe("a database of version 32", () => {
       DROP TABLE skill_texts;
       DROP TABLE skill_store_state;
       DROP TABLE skills;`);
-    old.pragma("user_version = 32");
+    old.pragma("user_version = 33");
     old.close();
 
     const db = openDatabase(path);
     expect(schema(db)).toEqual(fresh);
-    expect(db.pragma("user_version", { simple: true })).toBe(33);
+    expect(db.pragma("user_version", { simple: true })).toBe(34);
     expect(tasks(db)).toEqual(seeded);
     expect(new SqliteSkillRepository(db).revision()).toBe(0);
     db.close();

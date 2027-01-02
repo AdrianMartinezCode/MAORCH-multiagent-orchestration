@@ -4,7 +4,7 @@ import type { Migration } from "../../../../adapter-types.ts";
 // the triggers refuse it, also as an `OR REPLACE`, which fires no delete
 // trigger. Nothing here refers to tasks or plugins.
 const SKILLS_SQL = `
--- Skills, one row per skill (version 33).
+-- Skills, one row per skill (version 34).
 CREATE TABLE IF NOT EXISTS skills (
   id                TEXT PRIMARY KEY,
   name              TEXT NOT NULL,
@@ -18,7 +18,7 @@ CREATE TABLE IF NOT EXISTS skills (
   UNIQUE (scope, name)
 );
 
--- Every version of a skill; files is a list of path, sha256 and bytes (version 33).
+-- Every version of a skill; files is a list of path, sha256 and bytes (version 34).
 CREATE TABLE IF NOT EXISTS skill_versions (
   skill_id     TEXT NOT NULL REFERENCES skills (id),
   version      INTEGER NOT NULL,
@@ -36,13 +36,13 @@ CREATE TABLE IF NOT EXISTS skill_versions (
   PRIMARY KEY (skill_id, version)
 );
 
--- Each text once, shared by the versions that hold it (version 33).
+-- Each text once, shared by the versions that hold it (version 34).
 CREATE TABLE IF NOT EXISTS skill_texts (
   sha256 TEXT PRIMARY KEY,
   text   TEXT NOT NULL
 );
 
--- What was decided about versions, only ever added (version 33).
+-- What was decided about versions, only ever added (version 34).
 CREATE TABLE IF NOT EXISTS skill_decisions (
   skill_id TEXT NOT NULL REFERENCES skills (id),
   seq      INTEGER NOT NULL,
@@ -56,7 +56,7 @@ CREATE TABLE IF NOT EXISTS skill_decisions (
   PRIMARY KEY (skill_id, seq)
 );
 
--- One row: how many writes the store has had (version 33).
+-- One row: how many writes the store has had (version 34).
 CREATE TABLE IF NOT EXISTS skill_store_state (
   id       INTEGER PRIMARY KEY CHECK (id = 1),
   revision INTEGER NOT NULL
@@ -110,7 +110,7 @@ CREATE TRIGGER IF NOT EXISTS skill_store_state_kept
 
 /** Idempotent: it may run on a fresh file right after the core schema. */
 export const SKILLS_MIGRATION: Migration = {
-  version: 33,
+  version: 34,
   up: (db) => {
     db.exec(SKILLS_SQL);
   },
