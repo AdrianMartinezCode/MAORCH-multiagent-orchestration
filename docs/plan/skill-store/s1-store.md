@@ -78,7 +78,7 @@ interface SkillRepository {
 - `SkillContentGateway`: above.
 - `SkillFolderGateway`: `read(dir)` and `write(dir, files)`, for the CLI.
 - `SeedSkillReader`: `all()`.
-- `SkillUserReader`: which agents list a skill, from `agents.listSpecs`.
+- `SkillUserReader`: which agents list a skill, from the agent listings, which also name the agents that do not load.
 
 ### Use cases
 
