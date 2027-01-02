@@ -1248,6 +1248,12 @@
     },
     "status": 400
   },
+  "POST /api/workflow-runs/:id/revise :: body with no change [wrong-shape]": {
+    "body": {
+      "error": "expected JSON { \"graph\"?, \"parameters\"?, \"budget_usd\"?, \"reason\"? } with at least one of the first three"
+    },
+    "status": 400
+  },
   "POST /api/workflow-shapes :: [wrong-shape]": {
     "body": {
       "error": "expected JSON { \"shape\": {…}, \"scope\"?: string }"
