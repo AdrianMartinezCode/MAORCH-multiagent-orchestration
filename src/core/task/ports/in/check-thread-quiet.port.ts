@@ -4,6 +4,8 @@ import type { CheckThreadQuietQuery } from "../../queries/check-thread-quiet/che
 export type ThreadQuiet = {
   /** No message is queued or claimed, and no question or approval is pending. */
   quiet: boolean;
+  /** Set when a question or an approval in the thread waits for a person. */
+  waitsOnHuman?: true;
   /** The thread's task has a subtask that has not ended. */
   openSubtasks: boolean;
 };
