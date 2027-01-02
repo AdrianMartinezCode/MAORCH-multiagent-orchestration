@@ -505,6 +505,35 @@ describe("reviseRun", () => {
     expect(running(run)).toEqual(["c"]);
   });
 
+  it("keeps the edges that a node took", () => {
+    const forking = (onDone: string, onOther: string): Graph => ({
+      start: "a",
+      nodes: [
+        agent("a", { outcomes: ["done", "other"] }),
+        agent("b"),
+        agent("c"),
+        end("done"),
+      ],
+      edges: [
+        edge("a", onDone),
+        edge("a", onOther, "other"),
+        edge("b", "done"),
+        edge("c", "done"),
+      ],
+    });
+    const old = forking("b", "c");
+    expectValid(old);
+    const finished = finishNode(begin(old), "a", "done", {});
+
+    const run = go(accepted(finished, forking("c", "b")));
+
+    expect(running(run)).toEqual(["b"]);
+    expect(run.executions.map((e) => e.node)).toEqual(["a", "b"]);
+    expect(run.executions.find((e) => e.node === "a")?.took).toEqual([
+      { to: "b", on: "done" },
+    ]);
+  });
+
   it("runs a join that a new edge reaches from a running node", () => {
     const old: Graph = {
       start: "a",
