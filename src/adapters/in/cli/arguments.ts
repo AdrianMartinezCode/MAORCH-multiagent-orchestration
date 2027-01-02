@@ -60,6 +60,8 @@ export function parse(argv: string[]) {
       models: { type: "string" },
       model: { type: "string" },
       reason: { type: "string" },
+      item: { type: "string" },
+      outputs: { type: "string" },
       id: { type: "string" },
       json: { type: "boolean", default: false },
       fact: { type: "string", multiple: true },

@@ -14,6 +14,7 @@ import type { GetRunPort } from "../../ports/in/get-run.port.ts";
 import type { OwnerTaskReader } from "../../ports/out/owner-task.reader.ts";
 import type { RunRepository } from "../../ports/out/run.repository.ts";
 import type { RunContextReader } from "../../ports/out/run-context.reader.ts";
+import type { ShapeJsonGateway } from "../../ports/out/shape-json.gateway.ts";
 import type { GetRunQuery } from "./get-run.query.ts";
 
 export class GetRunUseCase implements GetRunPort {
@@ -24,6 +25,7 @@ export class GetRunUseCase implements GetRunPort {
     >,
     private readonly ownerTasks: OwnerTaskReader,
     private readonly context: RunContextReader,
+    private readonly json: Pick<ShapeJsonGateway, "write">,
   ) {}
 
   execute({ runId, by, task }: GetRunQuery): RunRecord {
@@ -51,9 +53,10 @@ export class GetRunUseCase implements GetRunPort {
       made: run.made,
       ...(run.madeFrom && { madeFrom: run.madeFrom }),
       parameters: state.parameters,
-      revisions: this.runs
-        .graphs(runId)
-        .map(({ runId: _, ...revision }) => revision),
+      revisions: this.runs.graphs(runId).map(({ runId: _, ...revision }) => ({
+        ...revision,
+        json: this.json.write(revision.graph),
+      })),
       // A step that goes on costs what its work costs at this moment.
       attempts: attempts.map((a) => {
         const costUsd =

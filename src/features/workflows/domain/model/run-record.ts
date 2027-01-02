@@ -94,7 +94,10 @@ export type RunRecord = RunEntry & {
   /** What the run started with, by name, as of the last revision. */
   readonly parameters: RunValues;
   /** Every graph it had, the first one first. */
-  readonly revisions: readonly Omit<GraphRevision, "runId">[];
+  readonly revisions: readonly (Omit<GraphRevision, "runId"> & {
+    /** The graph as its shape file has it. */
+    readonly json: Readonly<Record<string, unknown>>;
+  })[];
   /** In the order they were made. */
   readonly attempts: readonly AttemptRecord[];
   /** Where the run went, as the domain has it. */

@@ -28,14 +28,14 @@
       "  shapes archive|restore <ref>            take a shape out of use, or back in",
       "  shapes defaults [--json]                the MAORCH defaults and their state",
       "      defaults on|off [<name>]            switch all of them, or one",
-      "  plan <task_id> [--json]                 an adaptive run's plan: steps, status, agents, revisions",
-      "  memory [<agent>] [--json]               agents' notes: a count line per agent, or one agent's",
-      "                                          role and project topics (--json: the API view)",
-      "  memory --projects [--json]              every agent's notes by project, with the human's Claude",
-      "                                          notes next to them (--json: GET /api/memory)",
+      "  shapes runs [--task <id>] [--all] [--json]  runs, the 20 newest unless --all; * marks the open ones",
+      "  shapes run <id> [--json]                a run's whole record: revisions, attempts, outputs",
+      "  shapes cancel-run <id> [--reason <text>]  cancel a run and its tasks",
+      "  shapes decide <run> <step> <decision> [<outcome>]  take, again, skip, end or fail a held step",
+      "      decide ... [--item <n>] [--outputs <json>]  one item of a list; outputs the step lacks",
       {
-        "<more>": 93,
-        "<digest>": "8dc01c83c7871cd3"
+        "<more>": 98,
+        "<digest>": "c120943f348c64cb"
       }
     ]
   },
@@ -2761,7 +2761,7 @@
   "shapes": {
     "code": 2,
     "err": [
-      "error: shapes needs: list | show | export | import | archive | restore | defaults"
+      "error: shapes needs: list | show | export | import | archive | restore | defaults | runs | run | cancel-run | decide"
     ],
     "out": [""]
   },
