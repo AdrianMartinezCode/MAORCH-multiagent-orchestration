@@ -9,7 +9,7 @@ One tool, with an `action`. Offered to an agent when one of its turns is in a ta
 | Action | Takes | Answers |
 |---|---|---|
 | `help` | `topic`: `defining` or `running` | The text of the skill of that name, so that agents that cannot load skills read the same guide |
-| `list` | `query` | The shapes this task can see: name, scope, title, `when_to_use`, `not_for`, parameters. Recommended ones first |
+| `list` | `query` | The shapes this task can see: name, scope, title, `when_to_use`, `not_for`, parameters. Recommended ones first: those that `workflows:` of the agent or its team names |
 | `get` | `shape`, `version` | The shape as JSON, and its graph in lines |
 | `check` | `graph` | Every problem, or the graph in lines and the most it can cost in executions |
 | `define` | `graph` with its texts, `persistent`, `scope`, or `shape` for a new version | The id, or every problem |
@@ -35,7 +35,7 @@ One tool, with an `action`. Offered to an agent when one of its turns is in a ta
 
 - `prepare` and `execute` of a feature's tool may be asynchronous. The chain already waits for its steps.
 - The key of an approval holds the whole content of the call, as JSON with sorted keys: a grant for one graph starts no other. What changes by itself between the two calls (money left, the reason in words) is not in the key.
-- The human sees in the approval: the workflow's title, why it needs one, the most it may spend, the agents, the graph in lines.
+- The human sees in the approval: the workflow's title, why it needs one, the most it may spend, the agents, the graph in lines, and below it every text of the graph in full: instructions, acceptance criteria and documents. Nobody approves a text that was not shown.
 - `revise` that raises the budget above the limit, and `decide` with `again` on a step that the gate wants an approval for, go the same way.
 - `update_task completed` and a `start` in the same turn: the second of the two is refused. The tool sees the changes that the turn holds back until its end.
 
