@@ -1015,7 +1015,7 @@
     "scope": "agent:lead",
     "file": "agents/lead/rules/flow.pl",
     "strength": "default",
-    "adrs": ["0086", "0119", "0120"]
+    "adrs": ["0086"]
   },
   {
     "name": "uses(no_edit(no_code))",
@@ -1023,7 +1023,7 @@
     "scope": "agent:lead",
     "file": "agents/lead/rules/flow.pl",
     "strength": "default",
-    "adrs": ["0086", "0119", "0120"]
+    "adrs": ["0086"]
   },
   {
     "name": "uses(edit_only(own_area,['/ml/model','/runs']))",
