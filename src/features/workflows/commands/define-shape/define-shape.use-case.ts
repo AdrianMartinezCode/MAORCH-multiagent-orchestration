@@ -11,7 +11,11 @@ import {
   type ShapeScope,
 } from "../../domain/model/shape.ts";
 import { persistProblem } from "../../domain/model/shape-access.ts";
-import { takenProblem, textProblems } from "../../domain/model/shape-name.ts";
+import {
+  scopeProblem,
+  takenProblem,
+  textProblems,
+} from "../../domain/model/shape-name.ts";
 import { authorOf } from "../../domain/model/shape-write.ts";
 import type { CheckShapePort } from "../../ports/in/check-shape.port.ts";
 import type { DefineShapePort } from "../../ports/in/define-shape.port.ts";
@@ -53,6 +57,8 @@ export class DefineShapeUseCase implements DefineShapePort {
         problem: "Only a persistent shape chooses its scope; leave it out.",
       });
     }
+    const noScope = scope === undefined ? undefined : scopeProblem(scope);
+    if (noScope) problems.push({ at: "scope", problem: noScope });
     const candidate = this.built(problems, {
       name: "",
       title: "",

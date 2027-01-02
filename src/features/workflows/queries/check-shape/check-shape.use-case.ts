@@ -15,11 +15,10 @@ import {
   seeProblem,
   startProblem,
 } from "../../domain/model/shape-access.ts";
-import { resolveShape } from "../../domain/model/shape-name.ts";
 import {
   knownShapeOf,
   nestedRefs,
-  projectOfScope,
+  resolveNested,
 } from "../../domain/model/shape-nesting.ts";
 import type {
   CheckShapePort,
@@ -173,7 +172,7 @@ export class CheckShapeUseCase implements CheckShapePort {
       const shapes: [string, KnownShape][] = [];
       const unusable: [string, string][] = [];
       for (const ref of nestedRefs(of)) {
-        const found = resolveShape(ref, visible, projectOfScope(holder.scope));
+        const found = resolveNested(ref, holder, visible);
         const child =
           "shape" in found
             ? knownOf(found.shape, above)

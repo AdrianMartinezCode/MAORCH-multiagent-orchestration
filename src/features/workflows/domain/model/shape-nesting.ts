@@ -6,7 +6,8 @@ import type { Graph, GraphOutput, ValueType } from "./graph.ts";
 import { agentParameters, effortParameters } from "./graph-check-nested.ts";
 import type { KnownShape } from "./graph-check-problem.ts";
 import { outputOf } from "./graph-check-values.ts";
-import type { ShapeScope } from "./shape.ts";
+import type { ShapeScope, ShapeSummary } from "./shape.ts";
+import { resolveShape } from "./shape-name.ts";
 
 /** The names the `workflow` nodes of `graph` give, each once. */
 export function nestedRefs(graph: Graph): readonly string[] {
@@ -20,6 +21,23 @@ export function nestedRefs(graph: Graph): readonly string[] {
 /** The project whose names a shape of `scope` sees first. */
 export function projectOfScope(scope: ShapeScope): string | null {
   return scope.startsWith("project:") ? scope.slice("project:".length) : null;
+}
+
+/**
+ * The shape a node of `holder` means by `ref`. A default nests defaults only, so
+ * that no shape of anyone else can stand in for one. The check of a graph asks
+ * this, and so does the start of a run.
+ */
+export function resolveNested<S extends ShapeSummary>(
+  ref: string,
+  holder: Pick<ShapeSummary, "scope" | "origin">,
+  shapes: readonly S[],
+): { readonly shape: S } | { readonly problem: string } {
+  const among =
+    holder.origin.kind === "maorch"
+      ? shapes.filter((s) => s.origin.kind === "maorch")
+      : shapes;
+  return resolveShape(ref, among, projectOfScope(holder.scope));
 }
 
 /** An output of any end; `json` when the ends disagree on its type. */

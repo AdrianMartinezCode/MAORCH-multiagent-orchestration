@@ -35,6 +35,24 @@ export type DefaultResult = {
   readonly system: boolean;
   /** Empty when nothing changed. */
   readonly changes: readonly DefaultChange[];
+  /** The `system` defaults that nest it, at any level, and so keep it on. */
+  readonly neededBy?: readonly string[];
+  /** It is on, but archived because of this default it nests. */
+  readonly offFor?: string;
+};
+
+/** A default as it is now, which `list-default-shapes` answers. */
+export type DefaultState = {
+  readonly name: string;
+  /** `missing`: not in the store. */
+  readonly status: "active" | "archived" | "missing";
+  readonly version: number | null;
+  readonly system: boolean;
+  /** The human's setting, whatever `system` says. */
+  readonly switchedOn: boolean;
+  readonly neededBy: readonly string[];
+  /** A nested default that is not active, when this one is not either. */
+  readonly offFor: string | null;
 };
 
 /** Something a sync could not do, or a shape of the user that it broke. */

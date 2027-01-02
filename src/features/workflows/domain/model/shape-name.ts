@@ -4,6 +4,7 @@
 
 import type { GraphProblem } from "./graph-check-problem.ts";
 import type { ShapeScope, ShapeSummary } from "./shape.ts";
+import type { ShapeActor } from "./shape-access.ts";
 import type { ShapeTexts } from "./shape-request.ts";
 
 const GLOBAL_PREFIX = "global:";
@@ -82,6 +83,76 @@ export function findShape<S extends ShapeSummary>(
     if (shape) return { shape };
   }
   return "problem" in inUse ? inUse : { shape: inUse.shape };
+}
+
+/**
+ * The human has no project, so a name can be of shapes in several scopes: it is
+ * taken when it fits one persistent shape, and refused with their ids when it
+ * fits more. Shapes in use come before archived ones, or after with `first`.
+ */
+function findForHuman<S extends ShapeSummary>(
+  ref: string,
+  visible: readonly S[],
+  first: "in-use" | "archived",
+): { readonly shape: S } | { readonly problem: string } {
+  const byId = visible.find((s) => s.id === ref);
+  if (byId) return { shape: byId };
+  const exact = ref.startsWith(GLOBAL_PREFIX);
+  const name = exact ? ref.slice(GLOBAL_PREFIX.length) : ref;
+  const named = visible.filter(
+    (s) =>
+      s.lifetime === "persistent" &&
+      s.name === name &&
+      (!exact || s.scope === "global"),
+  );
+  const archived = named.filter((s) => s.status === "archived");
+  const others = named.filter((s) => s.status !== "archived");
+  const order =
+    first === "in-use" ? [others, archived] : ([archived, others] as const);
+  const found = order.find((level) => level.length > 0) ?? [];
+  const [one, two] = found;
+  if (!one) {
+    return {
+      problem: `No shape is named \`${ref}\`; use a listed name, or an id.`,
+    };
+  }
+  if (!two) return { shape: one };
+  const all = found.map((s) => `\`${s.id}\` (${s.scope})`).join(", ");
+  return { problem: `\`${ref}\` fits several shapes; use an id: ${all}.` };
+}
+
+/** `findShape` for the actor that asks. What a graph names is not read so. */
+export function findForActor<S extends ShapeSummary>(
+  ref: string,
+  visible: readonly S[],
+  actor: ShapeActor,
+  first: "in-use" | "archived" = "in-use",
+): { readonly shape: S } | { readonly problem: string } {
+  return actor.kind === "human"
+    ? findForHuman(ref, visible, first)
+    : findShape(ref, visible, actor.project, first);
+}
+
+/** What `actor` writes to name `shape`: its name when that finds it, else its id. */
+export function refFor(
+  shape: ShapeSummary,
+  visible: readonly ShapeSummary[],
+  actor: ShapeActor,
+): string {
+  if (actor.kind !== "human") return shapeRef(shape, visible, actor.project);
+  const named = [shape.name, `${GLOBAL_PREFIX}${shape.name}`].find((ref) => {
+    const found = findForHuman(ref, visible, "in-use");
+    return "shape" in found && found.shape.id === shape.id;
+  });
+  return shape.lifetime === "persistent" && named ? named : shape.id;
+}
+
+const SCOPE = /^(global|(plugin|project):.+)$/;
+
+export function scopeProblem(scope: string): string | undefined {
+  return SCOPE.test(scope)
+    ? undefined
+    : `\`${scope}\` is no scope; use \`global\`, \`project:<name>\` or \`plugin:<id>\`.`;
 }
 
 /** What to write to name `shape`: its name when that finds it, else its id. */

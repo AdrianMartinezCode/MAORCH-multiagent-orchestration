@@ -36,6 +36,30 @@ export function nestedDefaults(graph: Graph): readonly string[] {
 }
 
 /**
+ * For each default that a `system` one nests, at any level, the `system` ones
+ * that need it, by name. It stays on with them, as if it were `system`.
+ */
+export function neededBy(
+  system: readonly string[],
+  nests: (name: string) => readonly string[],
+): ReadonlyMap<string, readonly string[]> {
+  const out = new Map<string, string[]>();
+  for (const root of [...system].sort()) {
+    const seen = new Set<string>([root]);
+    const queue = [root];
+    for (const name of queue) {
+      for (const nested of nests(name)) {
+        if (seen.has(nested)) continue;
+        seen.add(nested);
+        queue.push(nested);
+        out.set(nested, [...(out.get(nested) ?? []), root]);
+      }
+    }
+  }
+  return out;
+}
+
+/**
  * Adds to `out` every default that nests one of `out` or one there is not, at
  * any level, with the reason. `why` says what is the matter with the nested one.
  */

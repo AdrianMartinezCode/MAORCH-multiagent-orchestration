@@ -195,15 +195,15 @@ describe("syncing the default shapes", () => {
     });
   });
 
-  it("leaves a default that nests one that is off as it was", () => {
+  it("archives a default that nests one that is off", () => {
     w.shapes.setSwitch("review-loop", false);
     w.files.write("review-loop");
     w.files.write("outer-flow", outerOn("done"));
     w.files.write("top-flow", nesting("outer-flow", { name: "top-flow" }));
 
-    expect(named(w.run().problems)).toEqual(["outer-flow", "top-flow"]);
-    expect(w.stored("outer-flow")).toBeUndefined();
-    expect(w.stored("top-flow")).toBeUndefined();
+    expect(w.run().problems).toEqual([]);
+    expect(w.stored("outer-flow")?.status).toBe("archived");
+    expect(w.stored("top-flow")?.status).toBe("archived");
   });
 
   it("stores a version that breaks a user's shape, and names that shape once", () => {
