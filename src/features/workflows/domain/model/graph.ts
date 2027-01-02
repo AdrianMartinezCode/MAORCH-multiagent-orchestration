@@ -82,6 +82,18 @@ export const WithValue = {
     }
     return { fixed: value as GraphValue };
   },
+  /** An object with a field of a reference that is not exactly one. */
+  nearlyReference(value: WithValue): boolean {
+    return (
+      typeof value === "object" &&
+      value !== null &&
+      !Array.isArray(value) &&
+      ["parameter", "node", "output", "item"].some((key) =>
+        Object.hasOwn(value, key),
+      ) &&
+      "fixed" in WithValue.filling(value)
+    );
+  },
 };
 
 export type GraphParameter = {

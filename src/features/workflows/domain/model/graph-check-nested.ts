@@ -80,6 +80,9 @@ function valueProblem(
   notReturned: MayNotHaveReturned,
 ): string | undefined {
   const { name, type, allowed } = wanted;
+  if (WithValue.nearlyReference(value)) {
+    return `\`with.${name}\` is nearly a reference; write exactly \`{ "parameter": "<name>" }\`, \`{ "node": "<id>", "output": "<name>" }\` or \`{ "item": true }\` (or a field of the item).`;
+  }
   const given = WithValue.filling(value);
   if ("item" in given) {
     return node.forEach
