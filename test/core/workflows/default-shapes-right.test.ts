@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { FsDefaultShapeReader } from "../../../src/features/workflows/adapters/out/fs/fs-default-shape.reader.ts";
 import { checkGraph } from "../../../src/features/workflows/domain/model/graph-check.ts";
+import { knownShapeOf } from "../../../src/features/workflows/domain/model/shape-nesting.ts";
 import type { ShapeDraft } from "../../../src/features/workflows/domain/model/shape-request.ts";
 
 const root = join(import.meta.dirname, "../../..");
@@ -32,6 +33,10 @@ describe("the default shapes", () => {
   });
 
   it.each(drafts)("$name passes the check", (draft) => {
-    expect(checkGraph(draft.graph, parts)).toEqual([]);
+    // A shape may nest another default.
+    const shapes = Object.fromEntries(
+      drafts.map((d) => [d.name, knownShapeOf(d.graph, d.name, {})]),
+    );
+    expect(checkGraph(draft.graph, { ...parts, shapes })).toEqual([]);
   });
 });
