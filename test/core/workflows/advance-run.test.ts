@@ -228,6 +228,21 @@ describe("advance-run: agent nodes", () => {
 });
 
 describe("advance-run: gate, taint and other nodes", () => {
+  it.each([
+    ["stops it without an outcome", { quiet: true }],
+    ["passes its question on", { quiet: false }],
+  ])("taints the owner when the engine %s", async (_, thread) => {
+    const w = await going(one());
+    const asks = thread.quiet
+      ? {}
+      : { state: "input-required" as const, question: "Which one?" };
+    w.nodeTasks.set("task-1", { tainted: true, ...asks });
+    quietTask(w, thread);
+    await advance(w);
+    await advance(w);
+    expect(w.nodeTasks.tainted).toContain("t1");
+  });
+
   it("leaves the attempt waiting with the reason of a `wait`", async () => {
     const w = await started(one());
     w.nodeTasks.answers.set("builder", {

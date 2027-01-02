@@ -144,15 +144,20 @@ function failed(
   draft.startDue();
 }
 
+/** What a tainted node hands to its owner taints the owner's task. */
+function taintBack(draft: EngineDraft, task: TaskSeen): void {
+  if (task.tainted && !draft.view.owner?.tainted) {
+    draft.send({ kind: "taint-owner" });
+  }
+}
+
 function taskEnded(
   draft: EngineDraft,
   attempt: Attempt,
   id: string,
   task: TaskSeen,
 ): void {
-  if (task.tainted && !draft.view.owner?.tainted) {
-    draft.send({ kind: "taint-owner" });
-  }
+  taintBack(draft, task);
   if (attempt.outcome !== undefined) finished(draft, attempt, id);
   else if (task.state === "failed") {
     const error = task.error ?? "the task failed";
@@ -176,6 +181,8 @@ function asks(
     draft.move(holdNode(draft.run, attempt.node, "answer"));
   }
   if (attempt.reason === question) return;
+  const task = draft.view.tasks.get(id);
+  if (task) taintBack(draft, task);
   draft.put({ ...attempt, reason: question, told: true });
   draft.tell(
     // The attempt stays `running`: the owner answers, it does not decide.
@@ -252,6 +259,7 @@ export function collectTask(
   const minutes = timedOut(draft, now);
   if (minutes !== undefined) {
     const error = `It ran longer than ${minutes} minutes and was stopped.`;
+    taintBack(draft, task);
     draft.send({ kind: "cancel", taskId: id, reason: error });
     if (now.outcome !== undefined) finished(draft, now, id);
     else failed(draft, now, error, id, !task.spent);
@@ -280,6 +288,7 @@ export function collectTask(
     return;
   }
   const { lastWords } = task;
+  taintBack(draft, task);
   draft.hold(now, { kind: "no-outcome", lastWords }, id);
   draft.send({
     kind: "cancel",
