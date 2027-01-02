@@ -439,6 +439,47 @@ describe("workflow runs on SQLite", () => {
     expect(stateOf(id)).toBe("completed");
   });
 
+  it("reminds a quiet owner of a question, then stops the run", async () => {
+    const s = server();
+    const { id, thread } = await ownerTask(s);
+    const turn = turnsOf(s);
+    let runId = "";
+    const advance = () =>
+      s.features.runs.advance.execute(new AdvanceRunCommand(runId));
+
+    await turn(async () => {
+      runId = (await started(s, id)).id;
+    });
+    await advance();
+    const node = await turn((task) =>
+      s.tasks.applyTaskChanges.execute(
+        new ApplyTaskChangesCommand([
+          {
+            op: "update",
+            taskId: task,
+            state: "input-required",
+            message: "Which branch?",
+          },
+        ]),
+      ),
+    );
+    await advance();
+    // The owner ends both turns without an answer.
+    expect((await turn()).body).toContain("Which branch?");
+    await advance();
+    expect((await turn()).body).toContain("This is the only reminder");
+    await advance();
+
+    expect(h.store.workflowRuns.get(runId)).toMatchObject({
+      status: "ended",
+      result: "stopped",
+    });
+    expect(stateOf(node.task)).toBe("canceled");
+    expect(h.store.threadMessages(thread).at(-1)?.body).toContain("stopped");
+    await turn();
+    expect(stateOf(id)).toBe("completed");
+  });
+
   it("leaves nothing of a start that fails halfway", async () => {
     const s = server();
     const { id } = await ownerTask(s);
