@@ -246,7 +246,7 @@ Copy the style of the named neighbour in `test/core/workflows/`.
 - Given `name@2` where 2 is a draft, when the human reads it, then it is shown as a draft.
 
 **`test/core/skills/sync-seed-skills.test.ts`**
-- Given this repo's real folders and an empty store, when synced, then every distinct name is published (58 today), there is one `web-design-guidelines`, and no problem is reported. Work the count out from the folders.
+- Given this repo's real folders and an empty store, when synced, then every distinct name is published (60 on 2027-01-02), there is one `web-design-guidelines`, and no problem is reported. Work the count out from the folders.
 - Given that store, when synced again, then nothing changes, the revision included.
 - Given two different texts for one name, when synced, then that name is reported and the others are stored.
 

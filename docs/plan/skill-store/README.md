@@ -1,11 +1,11 @@
 # Plan: one store of skills
 
-- Status: accepted by the human on 2027-01-02 ([ADR 0224](../../decisions/0224-one-store-of-skills.md)). Nothing is built. Exact epics and contracts: [epics.md](epics.md); where they differ from this file, they win. Specs: [s1-store.md](s1-store.md), [s2-loading.md](s2-loading.md).
+- Status: accepted by the human on 2027-01-02 ([ADR 0224](../../decisions/0224-one-store-of-skills.md)). S1 is built, and slices 2a and 2b of S2; how to use it: [guide](../../guides/skills.md). Exact epics and contracts: [epics.md](epics.md); where they differ from this file, they win. Specs: [s1-store.md](s1-store.md), [s2-loading.md](s2-loading.md).
 - Changes: [0078](../../decisions/0078-agent-skills.md), [0127](../../decisions/0127-shared-skills-architecture-fit.md), [0155](../../decisions/0155-plugin-skill-names.md).
 
 ## What we have
 
-Measured on this checkout and, read-only, on the live database (turns since 2026-12-14).
+Measured on 2027-01-02, before the work began, on this checkout and, read-only, on the live database (turns since 2026-12-14).
 
 - 60 skill folders with 58 distinct names. 7 are shared (`shared/skills/`), 53 sit in one agent's folder.
 - Sharing exists, but an agent's own skill cannot be reused without moving it. `web-design-guidelines` was copied to three agents, byte for byte. It is the only name that occurs twice.
@@ -37,7 +37,7 @@ The last point matters most here: an agent that writes its own skill in passing 
 - **A version** is a full snapshot: description, body, bundled files, who made it, in which task, why, and whether the thread was tainted. It is never changed or deleted. Diffs are computed from snapshots. Rolling back moves the pointer.
 - **The disk is a cache.** The published versions that an agent lists give one content hash, which names a parent folder. Below it, plugin folders keep today's names, because Claude names a skill after its plugin folder. It is written only when it does not exist, so once per change and not once per run, and parallel runs share it. It is written asynchronously to a temporary folder and renamed into place, so the server does not stop and no run reads half a skill. Folders that no open task uses can be deleted. Measured here: 42 ms to write the skills of `builder`, 90 ms for `ui-designer`, the largest, and about 0.01 ms to see that a folder exists.
 - **A task keeps its versions** until it ends, and each turn records them.
-- **The seed** is one folder in the repo, `skills/<name>/`. It fills an empty database. After that the store is the source. When a release changes a seed that was also edited in the store, the new text becomes a draft and never overwrites the edit. `pnpm cli skills export` writes the store back to the folder.
+- **The seed** is one folder in the repo, `skills/<name>/`. Until S3 makes that folder, it is read from `shared/skills/` and `agents/*/skills/`. A start adds the skills the store does not have; after that the store is the source. When a release changes a seed that was also edited in the store, the new text becomes a draft and never overwrites the edit. `pnpm cli skills export` writes the store back to the folder.
 - **Plugins** keep skills as files in their own repo. They are copied to the store when the plugin loads, with scope `plugin:<id>`, and are read-only there.
 
 `plugin/skills/orchestrate` and `.claude/skills/add-agent` stay files: outside Claude Code sessions load them, not our agents.
@@ -68,7 +68,7 @@ A new agent, **`skill-editor`**, is the only agent that writes skills. It is kep
 
 **What is published without asking:** a new version that passes the checks and is used by one agent, or belongs to one project. **What asks the human once:** a change to a skill that two or more agents use, a new global skill, anything from a tainted thread, and bundled scripts. The question shows the diff and who uses the skill.
 
-**The checks** run in code on every write: format and size, name and scope, secrets, a description too close to another skill's. A named agent, tool or command that does not exist is a warning, since skills also describe other repos.
+**The checks** run in code on every write: format and size, name and scope, secrets, a description too close to another skill's. A named agent, tool or command that does not exist is a warning, since skills also describe other repos (that warning comes in S4).
 
 **Against shortcuts:** the gate denies agents a write below a skill folder of this repo, and the refusal names `request_skill_change`. A test fails on a `SKILL.md` in an agent's folder. The easy way is then also the right one.
 
@@ -88,7 +88,7 @@ In this order; the slices and what collides with other work are in [epics.md](ep
 
 | # | Epic | Needs | State |
 |---|---|---|---|
-| S1 | The store: versions, checks, seed from today's folders, CLI, read routes | | Being built |
+| S1 | The store: versions, checks, seed from today's folders, CLI, read routes | | Built and reviewed |
 | S2 | Core agents load from the store; versions fixed per task, recorded per turn | S1 | Spec done, 2a and 2b built |
 | S4 | Changes: agentbus tools, `skill-editor`, approvals | S2 | |
 | S5a | Skills tab, read only | S1 | Place agreed with the workflow page: the tab right after Agents, and its scope filter reused when it is on main |
