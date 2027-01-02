@@ -20,7 +20,7 @@
       "  models                                  providers, models, chains, routers and what each agent uses",
       "  teams [--json]                          teams (lead, members), broken team files, agents in no team",
       "  workflows [--json]                      workflow folders (owner, files), who attaches them, errors",
-      "  shapes list [--all] [--json]            workflow shapes, active ones unless --all (being built: nothing runs them yet)",
+      "  shapes list [--all] [--json]            workflow shapes, active ones unless --all",
       "  shapes show <ref> [--version <n>] [--json]  one shape: its texts, versions and graph",
       "  shapes export <ref> [--version <n>]     the JSON that import reads",
       "  shapes import <file> [--scope <s>]      a new persistent shape of yours (scope global)",
@@ -34,8 +34,8 @@
       "  shapes decide <run> <step> <decision> [<outcome>]  take, again, skip, end or fail a held step",
       "      decide ... [--item <n>] [--outputs <json>]  one item of a list; outputs the step lacks",
       {
-        "<more>": 98,
-        "<digest>": "c120943f348c64cb"
+        "<more>": 99,
+        "<digest>": "40f513d4e276e319"
       }
     ]
   },
@@ -2761,7 +2761,7 @@
   "shapes": {
     "code": 2,
     "err": [
-      "error: shapes needs: list | show | export | import | archive | restore | defaults | runs | run | cancel-run | decide"
+      "error: shapes needs: list | show | export | import | archive | restore | defaults | runs | run | cancel-run | decide | revise"
     ],
     "out": [""]
   },

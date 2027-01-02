@@ -694,6 +694,12 @@ const writes: Case[] = [
     "/api/workflow-runs/none/decide",
     { raw: "{}" },
   ),
+  post(
+    "/api/workflow-runs/:id/revise",
+    "body with no change [wrong-shape]",
+    "/api/workflow-runs/none/revise",
+    { raw: "{}" },
+  ),
 
   post(rate, "a finished task", taskPath(DONE, "/feedback"), {
     body: {

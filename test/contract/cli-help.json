@@ -19,7 +19,7 @@
       "  models                                  providers, models, chains, routers and what each agent uses",
       "  teams [--json]                          teams (lead, members), broken team files, agents in no team",
       "  workflows [--json]                      workflow folders (owner, files), who attaches them, errors",
-      "  shapes list [--all] [--json]            workflow shapes, active ones unless --all (being built: nothing runs them yet)",
+      "  shapes list [--all] [--json]            workflow shapes, active ones unless --all",
       "  shapes show <ref> [--version <n>] [--json]  one shape: its texts, versions and graph",
       "  shapes export <ref> [--version <n>]     the JSON that import reads",
       "  shapes import <file> [--scope <s>]      a new persistent shape of yours (scope global)",
@@ -32,6 +32,7 @@
       "  shapes cancel-run <id> [--reason <text>]  cancel a run and its tasks",
       "  shapes decide <run> <step> <decision> [<outcome>]  take, again, skip, end or fail a held step",
       "      decide ... [--item <n>] [--outputs <json>]  one item of a list; outputs the step lacks",
+      "  shapes revise <run> [--file <graph.json>] [--budget <usd>] [--reason <text>]  change an open run",
       "  plan <task_id> [--json]                 an adaptive run's plan: steps, status, agents, revisions",
       "  memory [<agent>] [--json]               agents' notes: a count line per agent, or one agent's",
       "                                          role and project topics (--json: the API view)",
@@ -275,7 +276,7 @@
   "shapes --help": {
     "code": 0,
     "out": [
-      "usage: pnpm cli shapes list [--all] [--json]            workflow shapes, active ones unless --all (being built: nothing runs them yet)",
+      "usage: pnpm cli shapes list [--all] [--json]            workflow shapes, active ones unless --all",
       "  shapes show <ref> [--version <n>] [--json]  one shape: its texts, versions and graph",
       "  shapes export <ref> [--version <n>]     the JSON that import reads",
       "  shapes import <file> [--scope <s>]      a new persistent shape of yours (scope global)",
@@ -287,7 +288,8 @@
       "  shapes run <id> [--json]                a run's whole record: revisions, attempts, outputs",
       "  shapes cancel-run <id> [--reason <text>]  cancel a run and its tasks",
       "  shapes decide <run> <step> <decision> [<outcome>]  take, again, skip, end or fail a held step",
-      "      decide ... [--item <n>] [--outputs <json>]  one item of a list; outputs the step lacks"
+      "      decide ... [--item <n>] [--outputs <json>]  one item of a list; outputs the step lacks",
+      "  shapes revise <run> [--file <graph.json>] [--budget <usd>] [--reason <text>]  change an open run"
     ]
   },
   "teams --help": {
