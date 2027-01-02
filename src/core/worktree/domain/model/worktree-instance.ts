@@ -29,3 +29,9 @@ export type WorktreeInstance = WorktreeFolder & {
    */
   kept: boolean;
 };
+
+/** The instances listed, and how many there are in all. */
+export type ListedInstances = {
+  instances: WorktreeInstance[];
+  total: number;
+};

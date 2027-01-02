@@ -231,6 +231,7 @@ describe("the details panel", () => {
     live: [{ messageId: "m9", agent: "coder", thread: "t9", metrics: claude }],
     approvals: [],
     instances: [],
+    instancesTotal: 0,
     turns: [
       {
         messageId: "m1",

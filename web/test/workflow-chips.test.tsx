@@ -159,6 +159,7 @@ describe("agent details drawer", () => {
       live: [],
       approvals: [],
       instances: [],
+      instancesTotal: 0,
       turns: [],
     } as never);
     vi.spyOn(api, "tasks").mockResolvedValue([]);

@@ -24,7 +24,7 @@ const taskReads = (tasks: Repositories["tasks"]) => {
 };
 
 /** The instances `list-worktrees` gives over `store`. */
-export const listInstances = ({
+export const listInstances = async ({
   store,
   specs,
   worktreesDir,
@@ -33,12 +33,14 @@ export const listInstances = ({
   specs: readonly AgentSpec[];
   worktreesDir: string;
 }) =>
-  worktreeListModule({
-    ...taskReads(store.tasks),
-    ...threadReadsModule(store),
-    listSpecs: { execute: () => [...specs] },
-    worktreesDir,
-  }).listWorktrees.execute(new ListWorktreesQuery());
+  (
+    await worktreeListModule({
+      ...taskReads(store.tasks),
+      ...threadReadsModule(store),
+      listSpecs: { execute: () => [...specs] },
+      worktreesDir,
+    }).listWorktrees.execute(new ListWorktreesQuery())
+  ).instances;
 
 /** One sweep over `store`, as `main` builds it. */
 export const runSweep = ({

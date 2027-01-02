@@ -14,6 +14,7 @@ export function agentDetailsResponse({
   approvals,
   live,
   instances,
+  instancesTotal,
   workflows,
   activity,
 }: FoundAgentDetails): AgentDetailsResponse {
@@ -28,6 +29,7 @@ export function agentDetailsResponse({
     approvals,
     live,
     instances: instances.map(({ path: _, workspace: __, ...rest }) => rest),
+    instancesTotal,
     workflows,
     ...activity,
   };

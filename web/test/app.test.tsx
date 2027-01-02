@@ -270,6 +270,7 @@ beforeEach(() => {
         pending: [],
         turns: [],
         instances: [],
+        instancesTotal: 0,
       });
     }
     if (path.startsWith("/api/threads/t1/messages")) return json(conversation);
