@@ -23,10 +23,12 @@ export class CheckThreadQuietUseCase implements CheckThreadQuietPort {
   execute({ thread, ignoreSubtasks }: CheckThreadQuietQuery): ThreadQuiet {
     const task = this.tasks.ofThread(thread);
     const subtasks = task ? this.tasks.children(task.id) : [];
+    const waits = this.waitsOnHuman(thread);
     return {
       quiet:
         !this.checkThreadBusy.execute(new CheckThreadBusyQuery(thread)) &&
-        !this.waitsOnHuman(thread),
+        !waits,
+      ...(waits && { waitsOnHuman: true as const }),
       openSubtasks: waitsOnSubtask(
         subtasks.filter((s) => !ignoreSubtasks.includes(s.id)),
       ),

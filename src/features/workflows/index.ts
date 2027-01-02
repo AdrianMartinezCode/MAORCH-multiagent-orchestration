@@ -7,12 +7,13 @@ import { WORKFLOWS_TOOLS } from "../../core/engine/workflow-tools/workflow-tools
 import { defineFeature } from "../adapter-types.ts";
 import { SHAPES_CLI } from "./adapters/in/cli/shapes.commands.ts";
 import { shapeRoutes } from "./adapters/in/http/shape.routes.ts";
+import { startRunTimer } from "./adapters/in/server/run-timer.ts";
 import { syncDefaultsAtStart } from "./adapters/in/server/sync-defaults.ts";
 import { SHAPES_MIGRATION } from "./adapters/out/sqlite/migration.ts";
 import { RUNS_MIGRATION } from "./adapters/out/sqlite/run-migration.ts";
 import { SqliteRunRepository } from "./adapters/out/sqlite/sqlite-run.repository.ts";
 import { SqliteShapeRepository } from "./adapters/out/sqlite/sqlite-shape.repository.ts";
-import { runsHold } from "./domain/model/run-tree.ts";
+import { runsHold, stepHold } from "./domain/model/run-tree.ts";
 import type { RunRepository } from "./ports/out/run.repository.ts";
 import type { ShapeRepository } from "./ports/out/shape.repository.ts";
 
@@ -34,8 +35,10 @@ export const workflows = defineFeature({
   }),
   tools: WORKFLOWS_TOOLS,
   // A task is not over while it has an open run.
+  // The task of a step is not over before `finish_node` either.
   holdsTask: ({ workflowRuns }, task) =>
-    runsHold(workflowRuns.ofOwnerTask(task.id)),
+    runsHold(workflowRuns.ofOwnerTask(task.id)) ??
+    stepHold(workflowRuns.attemptOfTask(task.id)),
   // The workflows it may start, read from the folders when its spec is loaded (ADR 0108).
   context: (spec) => spec.workflowContext ?? "",
   cli: [...WORKFLOWS_CLI, SHAPES_CLI],
@@ -43,5 +46,8 @@ export const workflows = defineFeature({
     workflowRoutes(app, deps);
     shapeRoutes(app, deps);
   },
-  onStart: ({ features }) => syncDefaultsAtStart(features.shapes.syncDefaults),
+  onStart: ({ features }) => {
+    syncDefaultsAtStart(features.shapes.syncDefaults);
+    return startRunTimer(features.runs.advanceOpen);
+  },
 });

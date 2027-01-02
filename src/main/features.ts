@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import { RegistryTaskHoldReader } from "../adapters/out/registry/registry-task-hold.reader.ts";
 import { SqliteUnitOfWork } from "../adapters/out/sqlite/sqlite-unit-of-work.ts";
 import { commonFields } from "../core/agent/domain/model/agent-fields.ts";
 import { coreOnlyKeys } from "../core/agent/domain/model/plugin-agent.ts";
@@ -200,6 +201,7 @@ export function featureUseCases(deps: FeatureUseCasesDeps): FeatureUseCases {
       unitOfWork,
       ids: deps.ids,
       clock: deps.clock,
+      otherHolds: new RegistryTaskHoldReader(store, "workflows"),
       approvalLimitUsd: deps.runApprovalLimitUsd,
     }),
     feedback: feedbackModule({

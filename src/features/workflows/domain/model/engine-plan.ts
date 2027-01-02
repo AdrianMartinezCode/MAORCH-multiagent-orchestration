@@ -1,0 +1,245 @@
+// What the engine read of the world, what it wants written and sent, and the
+// draft in which the rules of a step build that plan. All of it is pure.
+
+import type { TaskState } from "../../../../core/task/domain/model/task-state.ts";
+import type { Attempt, AttemptKey } from "./attempt.ts";
+import { GraphNode, OWNER } from "./graph.ts";
+import {
+  droppedMessage,
+  type HeldReason,
+  heldMessage,
+} from "./owner-messages.ts";
+import type { RunResult, WorkflowRun } from "./run.ts";
+import { holdNode } from "./run-hold.ts";
+import { missingInputs } from "./run-inputs.ts";
+import { startDue } from "./run-start.ts";
+import type { RunStatus, StoredRun } from "./stored-run.ts";
+
+export type OwnerSeen = {
+  readonly agent: string;
+  readonly state: TaskState;
+  readonly thread: string;
+  readonly leftUsd?: number;
+  readonly tainted: boolean;
+};
+
+/** A node's task, with what its thread does. */
+export type TaskSeen = {
+  readonly state: TaskState;
+  readonly result?: string;
+  readonly error?: string;
+  readonly question?: string;
+  readonly costUsd: number;
+  readonly tainted: boolean;
+  readonly agent: string;
+  readonly thread: string;
+  readonly budgetUsd?: number;
+  readonly spent?: boolean;
+  readonly heldElsewhere?: boolean;
+  readonly quiet: boolean;
+  readonly openSubtasks: boolean;
+  readonly waitsOnHuman?: boolean;
+  /** The task has an open run of its own. */
+  readonly ownRuns: boolean;
+  readonly lastWords: string;
+};
+
+export type EngineView = {
+  readonly run: StoredRun;
+  /** The name of the run's shape. */
+  readonly workflow: string;
+  readonly attempts: readonly Attempt[];
+  readonly owner: OwnerSeen | null;
+  /** By task id, of the attempts that have not ended. */
+  readonly tasks: ReadonlyMap<string, TaskSeen>;
+  readonly now: number;
+};
+
+export type Effect =
+  | { readonly kind: "tell"; readonly body: string }
+  | {
+      readonly kind: "remind";
+      readonly thread: string;
+      readonly agent: string;
+      readonly body: string;
+    }
+  | {
+      readonly kind: "cancel";
+      readonly taskId: string;
+      readonly reason: string;
+    }
+  | { readonly kind: "taint-owner" };
+
+export type Plan = {
+  /** Absent when the run itself does not change. */
+  readonly run?: StoredRun;
+  readonly changed: readonly Attempt[];
+  readonly added: readonly Attempt[];
+  readonly effects: readonly Effect[];
+};
+
+/** How an execution that just started is taken on, by the kind of its node. */
+export type BeginStep = (
+  draft: EngineDraft,
+  node: GraphNode,
+  key: AttemptKey,
+) => void;
+
+export const keyOf = (a: AttemptKey): string =>
+  JSON.stringify([a.node, a.execution, a.item ?? null, a.try]);
+
+export class EngineDraft {
+  private state: WorkflowRun;
+  private closed: Partial<StoredRun> | undefined;
+  private readonly attempts: Map<string, Attempt>;
+  private readonly changed = new Set<string>();
+  private readonly added = new Set<string>();
+  private readonly effects: Effect[] = [];
+
+  constructor(
+    readonly view: EngineView,
+    private readonly begin: BeginStep,
+  ) {
+    this.state = view.run.state;
+    this.attempts = new Map(view.attempts.map((a) => [keyOf(a), a]));
+  }
+
+  get run(): WorkflowRun {
+    return this.state;
+  }
+
+  move(state: WorkflowRun): void {
+    this.state = state;
+  }
+
+  all(): readonly Attempt[] {
+    return [...this.attempts.values()];
+  }
+
+  put(attempt: Attempt): void {
+    const key = keyOf(attempt);
+    if (!this.attempts.has(key)) this.added.add(key);
+    else if (!this.added.has(key)) this.changed.add(key);
+    this.attempts.set(key, attempt);
+  }
+
+  send(effect: Effect): void {
+    this.effects.push(effect);
+  }
+
+  tell(body: string): void {
+    this.send({ kind: "tell", body });
+  }
+
+  node(id: string): GraphNode {
+    const found = this.state.graph.nodes.find((n) => n.id === id);
+    if (!found) throw new Error(`there is no node ${id}`);
+    return found;
+  }
+
+  executionOf({ node, execution }: AttemptKey) {
+    return this.state.executions.find(
+      (e) => e.node === node && e.number === execution,
+    );
+  }
+
+  ref() {
+    return { workflow: this.view.workflow, run: this.view.run.id };
+  }
+
+  /** Starts what is due and takes each new execution on. */
+  startDue(): void {
+    const { run, started, dropped } = startDue(this.state);
+    this.state = run;
+    if (dropped.length > 0) this.tell(droppedMessage(this.ref(), dropped));
+    for (const { node, number } of started) {
+      const key = {
+        runId: this.view.run.id,
+        node,
+        execution: number,
+        try: 1,
+      };
+      const missing = missingInputs(this.state, this.node(node), []);
+      if (missing.length === 0) this.begin(this, this.node(node), key);
+      else {
+        const attempt = fresh(key);
+        this.hold(attempt, { kind: "missing-input", inputs: missing });
+      }
+    }
+  }
+
+  /** The attempt and its node wait for the owner, who is told at once. */
+  hold(attempt: Attempt, reason: HeldReason, task?: string): void {
+    if (this.executionOf(attempt)?.state === "running") {
+      this.state = holdNode(this.state, attempt.node, "owner");
+    }
+    const node = this.node(attempt.node);
+    const outputs = this.executionOf(attempt)?.outputs;
+    const takeable = this.state.graph.edges
+      .filter((e) => e.from === node.id && e.to !== OWNER)
+      .map((e) => e.on);
+    this.put({ ...attempt, state: "held", reason: why(reason), told: true });
+    this.tell(
+      heldMessage({
+        ...this.ref(),
+        step: node.id,
+        ...(task !== undefined && { task }),
+        takeable: [...new Set(takeable)],
+        needs: outputs ? [] : GraphNode.outputsOf(node),
+        reason,
+      }),
+    );
+  }
+
+  close(status: RunStatus, result?: RunResult): void {
+    this.closed = {
+      status,
+      ...(result !== undefined && { result }),
+      endedAt: new Date(this.view.now).toISOString(),
+    };
+  }
+
+  plan(): Plan {
+    const { run } = this.view;
+    const moved = this.state !== run.state || this.closed !== undefined;
+    const pick = (keys: ReadonlySet<string>) =>
+      [...keys].flatMap((k) => this.attempts.get(k) ?? []);
+    return {
+      ...(moved && { run: { ...run, ...this.closed, state: this.state } }),
+      changed: pick(this.changed),
+      added: pick(this.added),
+      effects: this.effects,
+    };
+  }
+}
+
+/** What the attempt keeps of why it is held. */
+function why(reason: HeldReason): string {
+  switch (reason.kind) {
+    case "edge":
+      return `the graph leaves \`${reason.on}\` to the owner`;
+    case "no-outcome":
+      return "no `finish_node`, also after a reminder";
+    case "missing-input":
+      return `no value for ${reason.inputs.join(", ")}`;
+    case "canceled":
+      return "its task was canceled";
+    case "not-built":
+      return `${reason.what} is not built yet`;
+    case "approval":
+    case "refused":
+      return reason.why;
+    default:
+      return reason.kind;
+  }
+}
+
+export function fresh(key: AttemptKey): Attempt {
+  return {
+    ...key,
+    state: "waiting",
+    costUsd: 0,
+    told: false,
+    reminded: false,
+  };
+}

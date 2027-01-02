@@ -45,4 +45,9 @@ export class CoreOwnerThreadGateway implements OwnerThreadGateway {
   quiet(thread: string): OwnerThreadState {
     return this.checkThreadQuiet.execute(new CheckThreadQuietQuery(thread));
   }
+
+  lastWords(thread: string, agent: string): string {
+    const said = this.threads.threadMessages(thread);
+    return said.findLast((m) => m.from === agent)?.body ?? "";
+  }
 }
