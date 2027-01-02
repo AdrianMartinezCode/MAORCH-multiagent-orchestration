@@ -498,6 +498,15 @@ const reads: Case[] = [
   get("/api/db/:table", "bad limit", "/api/db/messages?limit=201"),
   get("/api/db/:table", "unknown table", "/api/db/nothing"),
   get("/api/plugins", "registered", "/api/plugins"),
+  get("/api/workflow-shapes", "active shapes", "/api/workflow-shapes"),
+  get(
+    "/api/workflow-shapes/defaults",
+    "no defaults",
+    "/api/workflow-shapes/defaults",
+  ),
+  get("/api/workflow-shapes/:ref", "unknown id", "/api/workflow-shapes/none"),
+  get("/api/workflow-runs", "no runs", "/api/workflow-runs"),
+  get("/api/workflow-runs/:id", "unknown id", "/api/workflow-runs/none"),
   get("/api/workflows", "every workflow", "/api/workflows", { keep: 20 }),
   get("/api/workflows/:name", "adaptive", "/api/workflows/adaptive-change", {
     keep: 4,
@@ -543,7 +552,41 @@ const onApproval = (o: Opened) => `/api/approvals/${approval(o).id}`;
 const onChange = (tail: string) => async (o: Opened) =>
   `/api/memory/changes/${change(o).id}/${tail}`;
 
+const shapes = "/api/workflow-shapes";
+const aShape = {
+  name: "one-step",
+  title: "One step",
+  description: "Builds",
+  when_to_use: "A change",
+  not_for: "A question",
+  start: "a",
+  nodes: [
+    {
+      id: "a",
+      kind: "agent",
+      agent: "builder",
+      instructions: "Do it",
+      outcomes: ["done"],
+    },
+    { id: "done", kind: "end", name: "done", result: "success" },
+  ],
+  edges: [{ from: "a", to: "done", on: "done" }],
+};
+
 const writes: Case[] = [
+  post(shapes, "refused shape", shapes, { body: { shape: {} } }),
+  post(shapes, "[wrong-shape]", shapes, { body: { scope: 1 } }),
+  {
+    ...post(`${shapes}/:ref`, "unknown id", `${shapes}/none`, {
+      body: { version: 1, shape: aShape },
+    }),
+    route: `PUT ${shapes}/:ref`,
+  },
+  post(`${shapes}/:ref/archive`, "unknown id", `${shapes}/none/archive`),
+  post(`${shapes}/:ref/restore`, "unknown id", `${shapes}/none/restore`),
+  post(`${shapes}/defaults`, "all off", `${shapes}/defaults`, {
+    body: { on: false },
+  }),
   post(messages, "to an agent", messages, {
     body: { to: "lead", body: "Hello." },
     after: posted,
@@ -639,6 +682,18 @@ const writes: Case[] = [
     raw: "nope",
   }),
   post(cancel, "unknown id", "/api/tasks/t_00000000/cancel"),
+
+  post(
+    "/api/workflow-runs/:id/cancel",
+    "unknown id",
+    "/api/workflow-runs/none/cancel",
+  ),
+  post(
+    "/api/workflow-runs/:id/decide",
+    "body not a decision [wrong-shape]",
+    "/api/workflow-runs/none/decide",
+    { raw: "{}" },
+  ),
 
   post(rate, "a finished task", taskPath(DONE, "/feedback"), {
     body: {

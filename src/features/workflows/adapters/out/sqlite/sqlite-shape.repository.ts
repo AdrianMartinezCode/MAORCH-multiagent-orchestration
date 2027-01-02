@@ -168,6 +168,13 @@ export class SqliteShapeRepository implements ShapeRepository {
     });
   }
 
+  setSystem(id: string, system: boolean): void {
+    const { changes } = this.db
+      .prepare("UPDATE workflow_shapes SET system = ? WHERE id = ?")
+      .run(system ? 1 : 0, id);
+    if (changes === 0) throw new ShapeConflictError(id);
+  }
+
   get(id: string, version?: number): Shape | null {
     const row = this.db
       .prepare(

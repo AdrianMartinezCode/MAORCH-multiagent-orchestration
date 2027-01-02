@@ -21,12 +21,15 @@ import { RecordTaskEventUseCase } from "../core/task/commands/record-task-event/
 import { RecordTaskToolCallUseCase } from "../core/task/commands/record-task-tool-call/record-task-tool-call.use-case.ts";
 import { SettleTaskRunUseCase } from "../core/task/commands/settle-task-run/settle-task-run.use-case.ts";
 import { StartTaskRunUseCase } from "../core/task/commands/start-task-run/start-task-run.use-case.ts";
+import { WithdrawTaskQuestionUseCase } from "../core/task/commands/withdraw-task-question/withdraw-task-question.use-case.ts";
 import type { ApplyTaskChangesPort } from "../core/task/ports/in/apply-task-changes.port.ts";
 import type { CancelSubtasksPort } from "../core/task/ports/in/cancel-subtasks.port.ts";
 import type { CancelThreadTaskPort } from "../core/task/ports/in/cancel-thread-task.port.ts";
 import type { ChargeTaskPort } from "../core/task/ports/in/charge-task.port.ts";
+import type { CheckThreadQuietPort } from "../core/task/ports/in/check-thread-quiet.port.ts";
 import type { FailTaskPort } from "../core/task/ports/in/fail-task.port.ts";
 import type { FailTaskRunPort } from "../core/task/ports/in/fail-task-run.port.ts";
+import type { FindQuietQuestionPort } from "../core/task/ports/in/find-quiet-question.port.ts";
 import type { FindTaskChainPort } from "../core/task/ports/in/find-task-chain.port.ts";
 import type { FindThreadTaskPort } from "../core/task/ports/in/find-thread-task.port.ts";
 import type { GetTaskPort } from "../core/task/ports/in/get-task.port.ts";
@@ -40,8 +43,12 @@ import type { RecordTaskEventPort } from "../core/task/ports/in/record-task-even
 import type { RecordTaskToolCallPort } from "../core/task/ports/in/record-task-tool-call.port.ts";
 import type { SettleTaskRunPort } from "../core/task/ports/in/settle-task-run.port.ts";
 import type { StartTaskRunPort } from "../core/task/ports/in/start-task-run.port.ts";
+import type { WithdrawTaskQuestionPort } from "../core/task/ports/in/withdraw-task-question.port.ts";
 import type { TaskRepository } from "../core/task/ports/out/task.repository.ts";
 import type { TaskBranchReader } from "../core/task/ports/out/task-branch.reader.ts";
+import type { TaskHoldReader } from "../core/task/ports/out/task-hold.reader.ts";
+import { CheckThreadQuietUseCase } from "../core/task/queries/check-thread-quiet/check-thread-quiet.use-case.ts";
+import { FindQuietQuestionUseCase } from "../core/task/queries/find-quiet-question/find-quiet-question.use-case.ts";
 import { FindTaskChainUseCase } from "../core/task/queries/find-task-chain/find-task-chain.use-case.ts";
 import { FindThreadTaskUseCase } from "../core/task/queries/find-thread-task/find-thread-task.use-case.ts";
 import { GetTaskUseCase } from "../core/task/queries/get-task/get-task.use-case.ts";
@@ -61,6 +68,7 @@ export type TaskLifecycleModule = MessageModule &
     cancelSubtasks: CancelSubtasksPort;
     cancelThreadTask: CancelThreadTaskPort;
     chargeTask: ChargeTaskPort;
+    checkThreadQuiet: CheckThreadQuietPort;
     failTask: FailTaskPort;
     failTaskRun: FailTaskRunPort;
     findThreadTask: FindThreadTaskPort;
@@ -76,6 +84,9 @@ export type TaskLifecycleModule = MessageModule &
     recordTaskToolCall: RecordTaskToolCallPort;
     settleTaskRun: SettleTaskRunPort;
     startTaskRun: StartTaskRunPort;
+    taskHolds: TaskHoldReader;
+    findQuietQuestion: FindQuietQuestionPort;
+    withdrawTaskQuestion: WithdrawTaskQuestionPort;
   };
 
 export type TaskReadsModule = {
@@ -137,8 +148,17 @@ export function taskLifecycleModule({
     cancelSubtasks,
     notifyTaskCaller,
   );
+  const checkThreadQuiet = new CheckThreadQuietUseCase(
+    tasks,
+    checkThreadBusy,
+    reads.listPendingApprovals,
+    reads.listPendingQuestions,
+  );
+  const taskHolds = new RegistryTaskHoldReader(store);
   return {
     ...message,
+    checkThreadQuiet,
+    taskHolds,
     applyTaskChanges: new ApplyTaskChangesUseCase(
       tasks,
       moveTask,
@@ -184,14 +204,14 @@ export function taskLifecycleModule({
     settleTaskRun: new SettleTaskRunUseCase(
       tasks,
       moveTask,
-      checkThreadBusy,
-      reads.listPendingApprovals,
-      reads.listPendingQuestions,
-      new RegistryTaskHoldReader(store),
+      checkThreadQuiet,
+      taskHolds,
       chargeTask,
       failTask,
       notifyTaskCaller,
     ),
     startTaskRun: new StartTaskRunUseCase(tasks, moveTask),
+    findQuietQuestion: new FindQuietQuestionUseCase(tasks),
+    withdrawTaskQuestion: new WithdrawTaskQuestionUseCase(tasks, moveTask),
   };
 }

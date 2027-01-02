@@ -114,6 +114,23 @@ export function openCliContext(
       listTasks: tasks.listTasks,
       applyTaskChanges: tasks.applyTaskChanges,
       announceEndedThreads: tasks.announceEndedThreads,
+      runEngine: {
+        // No command starts a run, and the gate is built only on first use.
+        checkTaskCreation: {
+          execute: () => Promise.reject(new Error("the CLI starts no run")),
+        },
+        checkThreadQuiet: tasks.checkThreadQuiet,
+        checkThreadEnded: tasks.checkThreadEnded,
+        checkApprovalGrant: approvals.checkGrant,
+        getThreadContext: tasks.getThreadContext,
+        threads: store,
+        turns: store.turnReader,
+        askQuestions: tasks.askQuestions,
+        findQuestion: tasks.findQuestion,
+        withdrawQuestion: tasks.withdrawQuestion,
+        findQuietQuestion: tasks.findQuietQuestion,
+        withdrawTaskQuestion: tasks.withdrawTaskQuestion,
+      },
       getTask: tasks.getTask,
       createTask: {
         execute: async (command) =>

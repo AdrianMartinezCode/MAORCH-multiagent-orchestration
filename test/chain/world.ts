@@ -212,7 +212,8 @@ export class World {
       }),
       ids: systemIds,
       clock: systemClock,
-      toolOffers: new RegistryToolOfferReader(this.store),
+      // Every opt-in tool, so that each tool has its row in the chain's tests.
+      toolOffers: new RegistryToolOfferReader(this.store, () => true),
       approvals: approvalApi({ store: this.store }),
       audit: (e) => audit.push(e),
       outgoing: [],

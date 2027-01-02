@@ -6,6 +6,7 @@ import type { DispatcherProcess } from "../core/engine/dispatcher.process.ts";
 import { STALL_MINUTES_DEFAULT } from "../core/engine/watchdog.process.ts";
 import { FireDueSchedulesCommand } from "../core/schedule/commands/fire-due-schedules/fire-due-schedules.command.ts";
 import { adapterRegistry } from "../features/adapter-registry.ts";
+import type { FeatureStop } from "../features/adapter-types.ts";
 import { watchdogProcess } from "./engine.module.ts";
 import { scheduleModule } from "./schedule.module.ts";
 import type { StackOptions } from "./stack.ts";
@@ -42,8 +43,9 @@ export function startBackground(
     kept,
   } = services;
   // What each feature does once at start, such as marking dead eval runs (E3).
+  const featureStops: FeatureStop[] = [];
   for (const { run } of adapterRegistry.starts) {
-    run({
+    const stop = run({
       features,
       tasks,
       approvals,
@@ -54,7 +56,15 @@ export function startBackground(
       clock,
       events,
     });
+    if (stop) featureStops.push(stop);
   }
+  // A stop that fails keeps neither the others nor the close from finishing.
+  const stopFeatures = async () => {
+    const done = await Promise.allSettled(featureStops.map(async (s) => s()));
+    for (const r of done) {
+      if (r.status === "rejected") warn(`a feature did not stop: ${r.reason}`);
+    }
+  };
   // Tasks whose work stopped moving are resumed once or failed (ADR 0117).
   const watchdog = watchdogProcess({
     store,
@@ -101,5 +111,6 @@ export function startBackground(
       ),
     stopWatchdog,
     stopSweeps,
+    stopFeatures,
   };
 }

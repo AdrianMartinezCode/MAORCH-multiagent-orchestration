@@ -1,0 +1,230 @@
+{
+  "shape": {
+    "name": "onboard-repo",
+    "title": "Set up a project plugin for a repo that has none",
+    "description": "Maps and profiles the repo, has the draft roster challenged once, asks the human to approve the proposal, writes the plugin files, asks the human to review them, then lands, registers and, if chosen, tries out the new agents. Start it as the onboarding lead, on the target repo.",
+    "when_to_use": "A repo has no project plugin yet and its agents are wanted: onboard the repo.",
+    "not_for": "A repo that already has a plugin. A change to the repo's code (use dev-change). A review of how an agent is doing (use eval-review).",
+    "start": "prepare",
+    "limits": { "budget_usd": 25 },
+    "parameters": [
+      {
+        "name": "request",
+        "type": "text",
+        "description": "The task in your caller's words: which repo to set up, and anything asked about the plugin.",
+        "required": true
+      }
+    ],
+    "documents": [
+      {
+        "name": "target-data",
+        "text": { "$file": "onboard-repo/target-data.md" }
+      },
+      {
+        "name": "tool-access",
+        "text": { "$file": "onboard-repo/tool-access.md" }
+      },
+      { "name": "refusals", "text": { "$file": "onboard-repo/refusals.md" } }
+    ],
+    "nodes": [
+      {
+        "id": "prepare",
+        "kind": "agent",
+        "agent": "$owner",
+        "instructions": { "$file": "onboard-repo/prepare.md" },
+        "outcomes": ["ready"],
+        "outputs": [
+          { "name": "questions", "type": "list" },
+          { "name": "roster", "type": "text" }
+        ],
+        "documents": ["target-data"]
+      },
+      {
+        "id": "explore",
+        "kind": "agent",
+        "agent": "scout",
+        "instructions": { "$file": "onboard-repo/explore.md" },
+        "outcomes": ["mapped"],
+        "outputs": [{ "name": "map", "type": "text" }],
+        "documents": ["target-data"],
+        "for_each": {
+          "over": { "node": "prepare", "output": "questions" },
+          "max": 4,
+          "at_once": 4,
+          "allow_failed_items": true
+        },
+        "retry": 1
+      },
+      {
+        "id": "research",
+        "kind": "agent",
+        "agent": "onboard-researcher",
+        "instructions": { "$file": "onboard-repo/research.md" },
+        "inputs": [
+          { "node": "prepare", "output": "roster" },
+          { "node": "explore", "output": "results", "optional": true }
+        ],
+        "outcomes": ["profiled"],
+        "outputs": [{ "name": "profile", "type": "text" }],
+        "documents": ["target-data"],
+        "retry": 1
+      },
+      {
+        "id": "draft",
+        "kind": "agent",
+        "agent": "$owner",
+        "instructions": { "$file": "onboard-repo/draft.md" },
+        "inputs": [
+          { "node": "prepare", "output": "roster" },
+          { "node": "research", "output": "profile" }
+        ],
+        "outcomes": ["drafted"],
+        "outputs": [{ "name": "draft", "type": "text" }],
+        "documents": ["target-data", "tool-access"]
+      },
+      {
+        "id": "challenge",
+        "kind": "agent",
+        "agent": "advocate",
+        "instructions": { "$file": "onboard-repo/challenge.md" },
+        "inputs": [
+          { "node": "research", "output": "profile" },
+          { "node": "prepare", "output": "roster" },
+          { "node": "draft", "output": "draft" }
+        ],
+        "outcomes": ["judged"],
+        "outputs": [{ "name": "verdicts", "type": "text" }],
+        "retry": 1
+      },
+      {
+        "id": "propose",
+        "kind": "agent",
+        "agent": "$owner",
+        "instructions": { "$file": "onboard-repo/propose.md" },
+        "inputs": [
+          { "node": "research", "output": "profile" },
+          { "node": "draft", "output": "draft" },
+          { "node": "challenge", "output": "verdicts" },
+          { "node": "propose", "output": "proposal", "optional": true },
+          { "node": "approval", "output": "text", "optional": true }
+        ],
+        "outcomes": ["proposed"],
+        "outputs": [{ "name": "proposal", "type": "text" }],
+        "documents": ["target-data", "tool-access"]
+      },
+      {
+        "id": "approval",
+        "kind": "human",
+        "instructions": { "$file": "onboard-repo/approval.md" },
+        "inputs": [{ "node": "propose", "output": "proposal" }],
+        "outcomes": ["evaluate_now", "evaluate_later", "modify", "deny"],
+        "multiple": true,
+        "asks": "human"
+      },
+      {
+        "id": "build",
+        "kind": "agent",
+        "agent": "$owner",
+        "join": "some",
+        "instructions": { "$file": "onboard-repo/build.md" },
+        "inputs": [
+          { "node": "research", "output": "profile" },
+          { "node": "explore", "output": "results", "optional": true },
+          { "node": "propose", "output": "proposal" },
+          { "node": "approval", "output": "text" },
+          { "node": "build", "output": "commit", "optional": true },
+          { "node": "check_files", "output": "text", "optional": true }
+        ],
+        "outcomes": ["built", "stopped"],
+        "outputs": [
+          { "name": "commit", "type": "text" },
+          { "name": "files", "type": "text" },
+          { "name": "warnings", "type": "text" }
+        ],
+        "documents": ["target-data", "tool-access", "refusals"]
+      },
+      {
+        "id": "check_files",
+        "kind": "human",
+        "instructions": { "$file": "onboard-repo/check-files.md" },
+        "inputs": [
+          { "node": "build", "output": "commit" },
+          { "node": "build", "output": "files" },
+          { "node": "build", "output": "warnings" }
+        ],
+        "outcomes": ["approve", "change", "stop"],
+        "asks": "human"
+      },
+      {
+        "id": "land",
+        "kind": "agent",
+        "agent": "$owner",
+        "instructions": { "$file": "onboard-repo/land.md" },
+        "inputs": [
+          { "node": "approval", "output": "choices" },
+          { "node": "propose", "output": "proposal" },
+          { "node": "build", "output": "commit" },
+          { "node": "build", "output": "files" },
+          { "node": "build", "output": "warnings" },
+          { "node": "check_files", "output": "text" }
+        ],
+        "outcomes": ["onboarded", "not_landed"],
+        "outputs": [{ "name": "report", "type": "text" }],
+        "documents": ["target-data", "refusals"]
+      },
+      {
+        "id": "onboarded",
+        "kind": "end",
+        "name": "onboarded",
+        "result": "success",
+        "outputs": [{ "name": "report", "node": "land", "output": "report" }]
+      },
+      {
+        "id": "denied",
+        "kind": "end",
+        "name": "denied",
+        "result": "stopped",
+        "outputs": [
+          { "name": "proposal", "node": "propose", "output": "proposal" }
+        ]
+      },
+      {
+        "id": "not_landed",
+        "kind": "end",
+        "name": "not_landed",
+        "result": "stopped",
+        "outputs": [
+          { "name": "commit", "node": "build", "output": "commit" },
+          {
+            "name": "report",
+            "node": "land",
+            "output": "report",
+            "optional": true
+          }
+        ]
+      }
+    ],
+    "edges": [
+      { "from": "prepare", "to": "explore", "on": "ready" },
+      { "from": "explore", "to": "research", "on": "mapped" },
+      { "from": "explore", "to": "research", "on": "error" },
+      { "from": "research", "to": "draft", "on": "profiled" },
+      { "from": "draft", "to": "challenge", "on": "drafted" },
+      { "from": "challenge", "to": "propose", "on": "judged" },
+      { "from": "propose", "to": "approval", "on": "proposed" },
+      { "from": "approval", "to": "build", "on": "evaluate_now" },
+      { "from": "approval", "to": "build", "on": "evaluate_later" },
+      { "from": "approval", "to": "propose", "on": "modify", "max_times": 3 },
+      { "from": "approval", "to": "$owner", "on": "exhausted" },
+      { "from": "approval", "to": "denied", "on": "deny" },
+      { "from": "build", "to": "check_files", "on": "built" },
+      { "from": "build", "to": "not_landed", "on": "stopped" },
+      { "from": "check_files", "to": "land", "on": "approve" },
+      { "from": "check_files", "to": "build", "on": "change", "max_times": 2 },
+      { "from": "check_files", "to": "not_landed", "on": "exhausted" },
+      { "from": "check_files", "to": "not_landed", "on": "stop" },
+      { "from": "land", "to": "onboarded", "on": "onboarded" },
+      { "from": "land", "to": "not_landed", "on": "not_landed" }
+    ]
+  }
+}

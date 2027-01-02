@@ -10,7 +10,7 @@ import {
 import type { Graph } from "../../../src/features/workflows/domain/model/graph.ts";
 import { checkGraph } from "../../../src/features/workflows/domain/model/graph-check.ts";
 import { devChange, known, verifyChange } from "./support/graphs.ts";
-import { readValue } from "./support/shape-json.ts";
+import { problemsOf, readValue } from "./support/shape-json.ts";
 
 const base = { start: "a", nodes: [], edges: [] };
 
@@ -240,6 +240,41 @@ const ROWS: Row[] = [
     ] as const;
     return [["parameters", { parameters }, { parameters }]];
   })(),
+  ...((): Row[] => {
+    const nodes = (["caller", "human"] as const).map((asks) => ({
+      id: asks,
+      kind: "human" as const,
+      instructions: "Ok?",
+      outcomes: ["yes"],
+      asks,
+    }));
+    return [["whom a human node asks", { nodes }, { nodes }]];
+  })(),
+  [
+    "the min_items of a parameter",
+    {
+      parameters: [
+        {
+          name: "many",
+          type: "list",
+          description: "",
+          required: false,
+          minItems: 2,
+        },
+      ],
+    },
+    {
+      parameters: [
+        {
+          name: "many",
+          type: "list",
+          description: "",
+          required: false,
+          min_items: 2,
+        },
+      ],
+    },
+  ],
   [
     "every field of an edge",
     {
@@ -402,6 +437,22 @@ describe("readGraph and writeGraph", () => {
       JSON.stringify(json).match(/"__proto__"/g)?.length ?? 0,
     );
     expect({}).not.toHaveProperty("polluted");
+  });
+});
+
+describe("readGraph of `asks`", () => {
+  it("refuses another value than caller or human", () => {
+    const node = {
+      id: "a",
+      kind: "human",
+      instructions: "Ok?",
+      outcomes: ["yes"],
+    };
+    const read = (asks: string) =>
+      readGraph({ ...base, nodes: [{ ...node, asks }] });
+
+    readValue(read("human"));
+    expect(problemsOf(read("owner"))).not.toEqual([]);
   });
 });
 

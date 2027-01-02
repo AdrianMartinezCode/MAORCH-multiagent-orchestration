@@ -28,12 +28,12 @@ The live server is not updated before W7 is merged and a run in a sandbox has wo
 | # | Epic | Contents | Needs | State |
 |---|---|---|---|---|
 | W1 | Domain | Spec: [w1-domain.md](w1-domain.md). Shape, checks, run state, joins, loops, `for_each`, nesting, revisions; property tests | | Built, reviewed |
-| W2 | Store | Spec: [w2-store.md](w2-store.md). Tables, repositories, scopes, lifetimes, versions; define, persist, archive, list, get; defaults source and switches; CLI and routes | W1 | Tables and use cases built; defaults, CLI and routes open |
+| W2 | Store | Spec: [w2-store.md](w2-store.md). Tables, repositories, scopes, lifetimes, versions; define, persist, archive, list, get; defaults source and switches; CLI and routes | W1 | Built |
 | W3 | Core seams | Per task: `effort`, no notice to the caller; `budget_usd` on `create_task`; a tool offered by turn | | Built, reviewed |
-| W4 | Engine | `start-run`, `advance-run`, `finish-node`, owner and human nodes, `decide`, `revise`, `cancel`, limits, approval, recovery | W1, W2, W3 | |
-| W5 | Agents' side | The `workflow` tool, gate rules, the prompt block, the two skills | W4 | |
-| W6 | Defaults | The eight workflows as shapes, and the node presets; each compared with its folder | W2 | |
-| W7 | Cutover | Prompts, charters and planner; run data behind the page, CLI and sweep; plugins; old plans copied; old code, tools and folders removed | W5, W6 | |
+| W4 | Engine | Spec: [w4-engine.md](w4-engine.md). `start-run`, `advance-run`, `finish-node`, owner and human nodes, `decide`, `revise`, `cancel`, limits, approval, recovery | W1, W2, W3 | Built |
+| W5 | Agents' side | Spec: [w5-agents.md](w5-agents.md). The `workflow` tool, gate rules, the prompt block, the two skills | W4 | Being built |
+| W6 | Defaults | Spec: [w6-defaults.md](w6-defaults.md). The eight workflows as shapes, and the node presets; each compared with its folder | W2 | Built |
+| W7 | Cutover | Spec: [w7-cutover.md](w7-cutover.md). Run data behind the page, CLI and sweep; plugins' shapes; prompts, charters and planner; old code, tools and folders removed, old plans still readable | W5, W6 | Being built |
 | W8 | Proof | Real runs, eval cases, use counted by kind, guides; `same_as` for other agents built or dropped | W7 | |
 
 W1 and W3 share no files and run side by side. So do W5 and W6 once W4 stands.

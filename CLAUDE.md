@@ -87,7 +87,7 @@ Decided on 2026-12-19 ([ADR 0162](docs/decisions/0162-evals.md), [plan](docs/pla
 
 ## Workflow graphs (building)
 
-[ADR 0221](docs/decisions/0221-workflow-graphs.md) ([plan](docs/plan/workflow-graphs/README.md), [exact rules](docs/plan/workflow-graphs/semantics.md)): a workflow becomes a graph with a start, ends and bounded loops, stored as a versioned shape that agents can define, reuse and run. Shapes are ephemeral by default and persistent on request, and no version is ever deleted. The domain, the store and its use cases are in `src/features/workflows/`; nothing runs them yet. Today's folders of markdown (ADR 0108, 0119, 0120) stay in use until the cutover (W7).
+[ADR 0221](docs/decisions/0221-workflow-graphs.md) ([plan](docs/plan/workflow-graphs/README.md), [exact rules](docs/plan/workflow-graphs/semantics.md)): a workflow becomes a graph with a start, ends and bounded loops, stored as a versioned shape that agents can define, reuse and run. Shapes are ephemeral by default and persistent on request, and no version is ever deleted. The domain, the store, the engine, the `workflow` tool and the default shapes are in `src/features/workflows/`; the tool is offered to no agent yet, and no shape has run with a real model. Today's folders of markdown (ADR 0108, 0119, 0120) stay in use until the cutover (W7).
 
 ## Antigravity agents (built)
 

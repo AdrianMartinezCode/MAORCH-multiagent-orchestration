@@ -9,5 +9,7 @@ export class PersistShapeCommand {
     /** Its own name and scope when left out. */
     readonly name?: string,
     readonly scope?: ShapeScope,
+    /** Checks everything and stores nothing. */
+    readonly dryRun = false,
   ) {}
 }

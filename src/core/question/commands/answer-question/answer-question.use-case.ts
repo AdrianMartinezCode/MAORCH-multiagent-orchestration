@@ -38,7 +38,7 @@ export class AnswerQuestionUseCase implements AnswerQuestionPort {
 
   execute({ id, answer, relay }: AnswerQuestionCommand): {
     question: Question;
-    message: Message;
+    message?: Message;
   } {
     // `save` checks nothing: the question is read, checked and saved in here.
     const out = this.unitOfWork.run(() => {
@@ -64,7 +64,13 @@ export class AnswerQuestionUseCase implements AnswerQuestionPort {
       );
       if (!question) throw new QuestionAnsweredError(id);
       this.questions.save(question);
-      return { question, message: this.wake(question, line, relay) };
+      // A quiet question has no message, and its answer wakes nobody.
+      const { messageId } = question;
+      if (messageId === undefined) return { question };
+      return {
+        question,
+        message: this.wake(question, messageId, line, relay),
+      };
     });
     if ("stale" in out) {
       this.announceEndedThreads.execute(
@@ -74,6 +80,7 @@ export class AnswerQuestionUseCase implements AnswerQuestionPort {
     }
     const { question, message } = out;
     this.events.publish({ type: "question_answered", question });
+    if (!message) return { question };
     this.events.publish({ type: "message_queued", message });
     return { question, message };
   }
@@ -81,20 +88,19 @@ export class AnswerQuestionUseCase implements AnswerQuestionPort {
   /** The message that takes the answer to the agent. */
   private wake(
     question: Question,
+    messageId: string,
     line: string,
     relay: AnswerRelay | undefined,
   ): Message {
-    const trigger = this.findMessage.execute(
-      new FindMessageQuery(question.messageId),
-    );
+    const trigger = this.findMessage.execute(new FindMessageQuery(messageId));
     return this.sendMessage.execute(
       new SendMessageCommand({
         thread: question.thread,
         from: "human",
         to: question.agent,
         kind: "reply",
-        replyTo: question.messageId,
-        cause: question.messageId,
+        replyTo: messageId,
+        cause: messageId,
         body: `Answer to your question ${question.id} ("${firstLine(question.question)}"): ${line}${relay ? ` (relayed by ${relay.by}, ${relay.how === "trusted" ? "trusted by the human setting" : "confirmed by the human"})` : ""}`,
         hops: trigger?.hops ?? 0,
       }),

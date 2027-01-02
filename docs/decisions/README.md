@@ -218,6 +218,7 @@ One file per design decision, numbered in order: `NNNN-short-title.md`. Never re
 | [0219](0219-branch-age-from-the-reflog-entry.md) | The sweep reads a branch's age from the time in its last reflog entry, not the reflog file's mtime, which `git gc` renews; an empty or unreadable one still counts by the file; refines 0207 |
 | [0220](0220-unreadable-definitions-hold-their-agents.md) | A `teams/` or `rules/` folder or an `agent.md` that cannot be read holds its agents instead of dropping their rules; only `ENOENT` says nothing is there; extends 0195 |
 | [0221](0221-workflow-graphs.md) | Workflows are graphs in the database, run by the server |
+| [0222](0222-quiet-questions.md) | A quiet question, to the human or to a task's caller, is answered with no message to the agent that asked; extends 0055 and 0065 |
 
 ## Template
 

@@ -9,7 +9,8 @@ import type {
 import type { AgentFolderReader } from "../../../core/agent/ports/out/agent-folder.reader.ts";
 import type { Message } from "../../../core/message/domain/model/message.ts";
 import type { TaskRepository } from "../../../core/task/ports/out/task.repository.ts";
-import { withTurnContext } from "../../../features/context.ts";
+import { withTurnBlocks, withTurnContext } from "../../../features/context.ts";
+import type { TurnBlocks } from "../../../features/types.ts";
 import { turnWorkdir } from "./workdir.ts";
 
 /** What a turn is run with, read when it starts. */
@@ -27,6 +28,7 @@ export async function prepareTurn(
   worktreesDir: string,
   /** The thread's task's effort, in place of the agent's. */
   taskEffort?: Effort,
+  turnBlocks?: TurnBlocks,
 ): Promise<Prepared> {
   // agent.ts too: its context hook (ADR 0084); a broken one fails the turn.
   const loaded = await agent.loadWithCode();
@@ -38,8 +40,11 @@ export async function prepareTurn(
     agent.memoryRoot,
     agent.pluginAgentsOf,
   );
-  const context = await contextText(loaded.code, spec, message);
+  const own = await contextText(loaded.code, spec, message);
   // Per thread for instantiated agents (ADR 0051) and tasks naming a repo (ADR 0073).
   const workdir = turnWorkdir(tasks, spec, message.thread, worktreesDir);
-  return { spec, context, workdir };
+  return {
+    ...withTurnBlocks(spec, own, turnBlocks, message.thread, agent.memoryRoot),
+    workdir,
+  };
 }

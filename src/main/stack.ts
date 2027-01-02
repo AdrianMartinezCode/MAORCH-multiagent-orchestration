@@ -85,6 +85,10 @@ export type StackOptions = {
   query?: QueryFn;
   /** Minutes without progress before a task stalls; 0 turns the watchdog off (ADR 0117). */
   stallMinutes?: number;
+  /** Above this a workflow run needs an approval (`--run-approval-usd`). */
+  runApprovalLimitUsd?: number;
+  /** The agents that may try the `workflow` tool, `*` for all; none when unset. */
+  workflowTool?: readonly string[];
   /** Turns the dispatcher runs at once; the watchdog waits while all are busy. */
   parallel?: number;
   /** Where agents' notes live; defaults to `data/memory` under the process root (ADR 0125). */
@@ -120,12 +124,8 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
   const services = await stackServices(core, opts);
   const { server, stopPluginsWatch } = await startHttp(core, services, opts);
   const dispatcher = stackDispatcher(core, services, opts);
-  const { fireSchedules, stopWatchdog, stopSweeps } = startBackground(
-    core,
-    services,
-    dispatcher,
-    opts,
-  );
+  const { fireSchedules, stopWatchdog, stopSweeps, stopFeatures } =
+    startBackground(core, services, dispatcher, opts);
   return {
     dispatcher,
     fireSchedules,
@@ -136,8 +136,11 @@ export async function startStack(opts: StackOptions): Promise<Stack> {
       stopPluginsWatch();
       // Aborted at once; awaited last, so nothing is removed once closed.
       const swept = stopSweeps();
+      // The caller closes the database after this resolves.
+      const stopped = stopFeatures();
       await server.close();
       await swept;
+      await stopped;
     },
   };
 }

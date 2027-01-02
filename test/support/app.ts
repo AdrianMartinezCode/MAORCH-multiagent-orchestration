@@ -52,6 +52,7 @@ import {
   chargeTaskApi,
   externalCallerApi,
   messageApi,
+  noRunEngine,
   subscriptionsApi,
   taskApi,
 } from "./tasks.ts";
@@ -155,6 +156,7 @@ export function createApp({
     grantApproval: approvals.grant,
     listRejectedApprovals: approvals.listRejected,
     reactionReader: deps.reactionReader,
+    runEngine: noRunEngine,
   });
   const toolUse = decideToolUseModule({
     store: deps.store,

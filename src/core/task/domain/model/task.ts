@@ -41,6 +41,8 @@ export type Task = {
    * notice of it. Absent means true.
    */
   readonly notifiesCaller?: boolean;
+  /** Its thread is tainted (ADR 0039). Once set it is never taken away. */
+  readonly tainted?: boolean;
   readonly costUsd: number;
   readonly createdAt: string;
   readonly updatedAt: string;
@@ -132,6 +134,7 @@ export type NewTask = Pick<Task, "agent" | "requestedBy" | "input"> &
       | "team"
       | "effort"
       | "notifiesCaller"
+      | "tainted"
     >
   >;
 

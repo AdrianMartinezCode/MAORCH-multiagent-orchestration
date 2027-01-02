@@ -8,6 +8,7 @@ import { TaskStateError } from "../../../src/core/task/domain/errors/task-state.
 import type { TaskChange } from "../../../src/core/task/domain/model/task-change.ts";
 import { CheckTaskActionUseCase } from "../../../src/core/task/queries/check-task-action/check-task-action.use-case.ts";
 import { aTask } from "../fakes/a-task.ts";
+import { FakeTaskHoldReader } from "../fakes/fake-task-hold.reader.ts";
 import { InMemoryApprovalRepository } from "../fakes/in-memory-approval.repository.ts";
 import { InMemoryQuestionRepository } from "../fakes/in-memory-question.repository.ts";
 import { InMemoryTaskRepository } from "../fakes/in-memory-task.repository.ts";
@@ -71,6 +72,7 @@ describe("CancelTaskUseCase", () => {
         tasks,
         new ListPendingApprovalsUseCase(new InMemoryApprovalRepository()),
         new ListPendingQuestionsUseCase(new InMemoryQuestionRepository()),
+        new FakeTaskHoldReader(),
       ),
       { execute: () => gate },
       {

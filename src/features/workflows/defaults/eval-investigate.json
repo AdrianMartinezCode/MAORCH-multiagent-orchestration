@@ -1,0 +1,126 @@
+{
+  "system": true,
+  "shape": {
+    "name": "eval-investigate",
+    "title": "Investigate one behaviour report",
+    "description": "Reads one behaviour report and the tasks it cites, measures whether it repeats, reaches a verdict, acts on it when it calls for action and closes the report so the reporter hears. At most one run, and at most one question to the human.",
+    "when_to_use": "One behaviour report about an agent waits for a verdict; the server starts it for the eval lead.",
+    "not_for": "A review of how an agent or team is doing (use eval-review). A bug in code with no report (use step-debug).",
+    "start": "measure",
+    "limits": { "budget_usd": 3 },
+    "parameters": [
+      {
+        "name": "report",
+        "type": "text",
+        "description": "The id of the report.",
+        "required": true
+      },
+      {
+        "name": "target",
+        "type": "text",
+        "description": "Who the report is about: an agent id or team:<id>.",
+        "required": true
+      },
+      {
+        "name": "tasks",
+        "type": "text",
+        "description": "The task ids the report names, separated by commas.",
+        "required": false,
+        "default": "none named"
+      }
+    ],
+    "documents": [
+      {
+        "name": "reported-data",
+        "text": { "$file": "eval-investigate/reported-data.md" }
+      },
+      { "name": "closing", "text": { "$file": "eval-investigate/closing.md" } }
+    ],
+    "nodes": [
+      {
+        "id": "measure",
+        "kind": "agent",
+        "agent": "$owner",
+        "instructions": { "$file": "eval-investigate/measure.md" },
+        "outcomes": [
+          "not_reproduced",
+          "one_off",
+          "not_an_agent_problem",
+          "confirmed"
+        ],
+        "outputs": [
+          { "name": "verdict", "type": "text" },
+          { "name": "severity", "type": "text" },
+          { "name": "summary", "type": "text" },
+          { "name": "evidence", "type": "text" }
+        ],
+        "documents": ["reported-data", "closing"],
+        "retry": 1
+      },
+      {
+        "id": "act",
+        "kind": "agent",
+        "agent": "$owner",
+        "instructions": { "$file": "eval-investigate/act.md" },
+        "inputs": [
+          { "node": "measure", "output": "verdict" },
+          { "node": "measure", "output": "severity" },
+          { "node": "measure", "output": "summary" },
+          { "node": "measure", "output": "evidence" }
+        ],
+        "outcomes": ["closed"],
+        "outputs": [{ "name": "report", "type": "text" }],
+        "documents": ["reported-data", "closing"],
+        "retry": 1
+      },
+      {
+        "id": "not_reproduced",
+        "kind": "end",
+        "name": "not_reproduced",
+        "result": "success",
+        "outputs": [
+          { "name": "summary", "node": "measure", "output": "summary" }
+        ]
+      },
+      {
+        "id": "one_off",
+        "kind": "end",
+        "name": "one_off",
+        "result": "success",
+        "outputs": [
+          { "name": "summary", "node": "measure", "output": "summary" }
+        ]
+      },
+      {
+        "id": "not_an_agent_problem",
+        "kind": "end",
+        "name": "not_an_agent_problem",
+        "result": "success",
+        "outputs": [
+          { "name": "summary", "node": "measure", "output": "summary" }
+        ]
+      },
+      {
+        "id": "acted",
+        "kind": "end",
+        "name": "acted",
+        "result": "success",
+        "outputs": [
+          { "name": "verdict", "node": "measure", "output": "verdict" },
+          { "name": "report", "node": "act", "output": "report" }
+        ]
+      }
+    ],
+    "edges": [
+      { "from": "measure", "to": "not_reproduced", "on": "not_reproduced" },
+      { "from": "measure", "to": "one_off", "on": "one_off" },
+      {
+        "from": "measure",
+        "to": "not_an_agent_problem",
+        "on": "not_an_agent_problem"
+      },
+      { "from": "measure", "to": "act", "on": "confirmed" },
+      { "from": "act", "to": "acted", "on": "closed" }
+    ]
+  }
+}

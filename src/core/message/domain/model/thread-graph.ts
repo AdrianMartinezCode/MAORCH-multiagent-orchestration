@@ -1,11 +1,11 @@
 import type { SubagentUse } from "../../../turn/domain/model/subagent.ts";
-import type { Message } from "./message.ts";
+import { type Message, SERVER_SENDER } from "./message.ts";
 
 // The subconversation graph of one thread (ADR 0040, 0043), derived on read.
 
 export type GraphNode = {
   readonly id: string;
-  readonly kind: "human" | "source" | "agent";
+  readonly kind: "human" | "source" | "server" | "agent";
 };
 
 /** The messages between two agents in a thread, both directions. */
@@ -50,10 +50,14 @@ export type ThreadGraph = {
 const isSource = (id: string) =>
   id.startsWith("source:") || id.startsWith("schedule:");
 
-const isOutside = (id: string) => id === "human" || isSource(id);
+const isOutside = (id: string) =>
+  id === "human" || id === SERVER_SENDER || isSource(id);
 
-const kindOf = (id: string): GraphNode["kind"] =>
-  id === "human" ? "human" : isSource(id) ? "source" : "agent";
+const kindOf = (id: string): GraphNode["kind"] => {
+  if (id === "human") return "human";
+  if (id === SERVER_SENDER) return "server";
+  return isSource(id) ? "source" : "agent";
+};
 
 /** The id of the conversation a message belongs to: a pair key, or its outside sender. */
 const conversationOf = (m: Message) =>

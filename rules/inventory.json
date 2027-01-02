@@ -558,6 +558,42 @@
     "adrs": ["0035", "0067"]
   },
   {
+    "name": "workflow_wide_scope/2",
+    "kind": "decide",
+    "scope": "feature:workflows",
+    "file": "rules/features/workflows.pl",
+    "strength": "firm",
+    "decisions": ["ask"],
+    "adrs": ["0108", "0110"]
+  },
+  {
+    "name": "workflow_approval/2",
+    "kind": "decide",
+    "scope": "feature:workflows",
+    "file": "rules/features/workflows.pl",
+    "strength": "default",
+    "decisions": ["ask"],
+    "adrs": ["0108", "0110"]
+  },
+  {
+    "name": "workflow/2",
+    "kind": "decide",
+    "scope": "feature:workflows",
+    "file": "rules/features/workflows.pl",
+    "strength": "default",
+    "decisions": ["allow"],
+    "adrs": ["0108", "0110"]
+  },
+  {
+    "name": "finish_node/1",
+    "kind": "decide",
+    "scope": "feature:workflows",
+    "file": "rules/features/workflows.pl",
+    "strength": "default",
+    "decisions": ["allow"],
+    "adrs": ["0108", "0110"]
+  },
+  {
     "name": "own_workflow/2",
     "kind": "decide",
     "scope": "feature:workflows",
@@ -613,6 +649,15 @@
   },
   {
     "name": "no_delegation/0",
+    "kind": "lib_rule",
+    "scope": "global",
+    "file": "rules/lib/delegation.pl",
+    "strength": "default",
+    "params": [],
+    "adrs": ["0086", "0147"]
+  },
+  {
+    "name": "no_workflows/0",
     "kind": "lib_rule",
     "scope": "global",
     "file": "rules/lib/delegation.pl",

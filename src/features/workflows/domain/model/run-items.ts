@@ -6,8 +6,8 @@
 import { InvalidRunStepError } from "../errors/invalid-run-step.error.ts";
 import { ForEach, type GraphValue } from "./graph.ts";
 import {
-  executionsUsed,
-  maxExecutionsOf,
+  capOf,
+  executionsLeft,
   outputValue,
   type RunItem,
   returnedExecutions,
@@ -76,7 +76,7 @@ export function startItems(run: WorkflowRun, node: string): StartedItems {
   const list = [...items];
   const started: StartedItems["started"][number][] = [];
   let free = freePlaces(found, items);
-  let used = executionsUsed(run);
+  let left = executionsLeft(run);
   // From here on, the cap leaves the items out: none of them ever ran.
   let cut = list.length;
   for (const [index, { queued, ...item }] of items.entries()) {
@@ -84,11 +84,11 @@ export function startItems(run: WorkflowRun, node: string): StartedItems {
     if (item.state !== "waiting") continue;
     if (!queued) {
       if (stops) continue;
-      if (used >= maxExecutionsOf(run.graph)) {
+      if (left <= 0) {
         cut = index;
         break;
       }
-      used += 1;
+      left -= 1;
     }
     const runs = queued ? item.runs : item.runs + 1;
     list[index] = { ...item, state: "running", runs };
@@ -106,7 +106,7 @@ export function startItems(run: WorkflowRun, node: string): StartedItems {
   const marked: WorkflowRun =
     cut < list.length ? { ...next, stopped: "cap" } : next;
   if (cut === 0 && list.length > 0) {
-    const error = `the cap of ${maxExecutionsOf(run.graph)} executions in a run left out every item of its for_each, so nothing was done`;
+    const error = `the cap of ${capOf(run)} executions in a run left out every item of its for_each, so nothing was done`;
     return { run: failNode(marked, node, error), started };
   }
   return { run: endIfDone(marked, found), started };

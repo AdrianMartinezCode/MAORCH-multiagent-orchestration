@@ -19,6 +19,19 @@
       "  models                                  providers, models, chains, routers and what each agent uses",
       "  teams [--json]                          teams (lead, members), broken team files, agents in no team",
       "  workflows [--json]                      workflow folders (owner, files), who attaches them, errors",
+      "  shapes list [--all] [--json]            workflow shapes, active ones unless --all (being built: nothing runs them yet)",
+      "  shapes show <ref> [--version <n>] [--json]  one shape: its texts, versions and graph",
+      "  shapes export <ref> [--version <n>]     the JSON that import reads",
+      "  shapes import <file> [--scope <s>]      a new persistent shape of yours (scope global)",
+      "      import <file> --change <ref> [--version <n>]  its next version, based on <n> (default: the latest)",
+      "  shapes archive|restore <ref>            take a shape out of use, or back in",
+      "  shapes defaults [--json]                the MAORCH defaults and their state",
+      "      defaults on|off [<name>]            switch all of them, or one",
+      "  shapes runs [--task <id>] [--all] [--json]  runs, the 20 newest unless --all; * marks the open ones",
+      "  shapes run <id> [--json]                a run's whole record: revisions, attempts, outputs",
+      "  shapes cancel-run <id> [--reason <text>]  cancel a run and its tasks",
+      "  shapes decide <run> <step> <decision> [<outcome>]  take, again, skip, end or fail a held step",
+      "      decide ... [--item <n>] [--outputs <json>]  one item of a list; outputs the step lacks",
       "  plan <task_id> [--json]                 an adaptive run's plan: steps, status, agents, revisions",
       "  memory [<agent>] [--json]               agents' notes: a count line per agent, or one agent's",
       "                                          role and project topics (--json: the API view)",
@@ -46,7 +59,7 @@
       "  feedback confirm <fb_id>                make a rating read from a reaction your own",
       "  questions                               list questions agents asked you",
       "  answer <id> \"<text>\"                    answer one (an exact option, or free text)",
-      "  approvals                               list actions waiting for your approval",
+      "  approvals [<id>]                        list actions waiting for your approval, or show one whole",
       "  approve <id>                            approve one; the agent is told to retry",
       "  reject <id> [--reason <text>]           reject one; the agent is told why",
       "  plugins [--json]                        projects whose agents this server loads (trust, agents, errors)",
@@ -103,6 +116,10 @@
       "  --stall-minutes <n>",
       "                    for run and serve: a task whose message waits unclaimed or runs without",
       "                    progress this long is resumed once, then failed (default 20, 0 = off)",
+      "  --run-approval-usd <n>",
+      "                    for run and serve: a workflow run above this needs an approval (default 10)",
+      "  --workflow-tool <ids or *>",
+      "                    for run and serve: these agents may try the workflow tool (default none)",
       "  --trace-max-mb <n>, --trace-max-days <n>",
       "                    how much of the gate's decision traces to keep, by size or age,",
       "                    whichever is reached first (default 200 MB, 30 days; audit rows stay)",
@@ -124,7 +141,7 @@
   "approvals --help": {
     "code": 0,
     "out": [
-      "usage: pnpm cli approvals                               list actions waiting for your approval"
+      "usage: pnpm cli approvals [<id>]                        list actions waiting for your approval, or show one whole"
     ]
   },
   "approve --help": {
@@ -254,6 +271,24 @@
   "serve --help": {
     "code": 0,
     "out": "<as --help>"
+  },
+  "shapes --help": {
+    "code": 0,
+    "out": [
+      "usage: pnpm cli shapes list [--all] [--json]            workflow shapes, active ones unless --all (being built: nothing runs them yet)",
+      "  shapes show <ref> [--version <n>] [--json]  one shape: its texts, versions and graph",
+      "  shapes export <ref> [--version <n>]     the JSON that import reads",
+      "  shapes import <file> [--scope <s>]      a new persistent shape of yours (scope global)",
+      "      import <file> --change <ref> [--version <n>]  its next version, based on <n> (default: the latest)",
+      "  shapes archive|restore <ref>            take a shape out of use, or back in",
+      "  shapes defaults [--json]                the MAORCH defaults and their state",
+      "      defaults on|off [<name>]            switch all of them, or one",
+      "  shapes runs [--task <id>] [--all] [--json]  runs, the 20 newest unless --all; * marks the open ones",
+      "  shapes run <id> [--json]                a run's whole record: revisions, attempts, outputs",
+      "  shapes cancel-run <id> [--reason <text>]  cancel a run and its tasks",
+      "  shapes decide <run> <step> <decision> [<outcome>]  take, again, skip, end or fail a held step",
+      "      decide ... [--item <n>] [--outputs <json>]  one item of a list; outputs the step lacks"
+    ]
   },
   "teams --help": {
     "code": 0,

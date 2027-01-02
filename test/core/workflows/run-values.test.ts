@@ -86,6 +86,26 @@ describe("startValues", () => {
     ]);
   });
 
+  const files = parameter("files", {
+    type: "list",
+    description: "The files to compare",
+    minItems: 2,
+  });
+
+  it("refuses a list shorter than min_items and says what to give", () => {
+    const found = startValues(graph(files), { files: ["a"] }, {});
+    expect(found.problems.map((p) => p.at)).toEqual(["parameter files"]);
+    const text = `${found.problems[0]?.at} ${found.problems[0]?.problem}`;
+    expect(text).toContain("at least 2");
+    expect(text).toContain("files");
+    expect(text).toContain("The files to compare");
+  });
+
+  it("takes enough items, or no value of an optional list, for min_items", () => {
+    expect(refused(graph(files), { files: ["a", "b"] })).toEqual([]);
+    expect(refused(graph(files), {})).toEqual([]);
+  });
+
   it("gives the given values and fills in the defaults", () => {
     const g = graph(
       required,

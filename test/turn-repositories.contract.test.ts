@@ -334,6 +334,19 @@ describe.each(implementations)("turn persistence contract: %s", (_n, open) => {
       expect(ids(2)).toEqual(["new", "tie-a"]);
     });
 
+    it("gives the answer of the agent's last turn in a thread", () => {
+      expect(opened.reader.lastAnswer("t1", "worker")).toBeUndefined();
+      at(T0);
+      turn("old", { outputText: "first" });
+      at(T1);
+      turn("new", { outputText: "last" });
+      turn("other", { agent: "boss" });
+      const thread = opened.reader.activity("worker").turns[0]?.thread ?? "";
+
+      expect(opened.reader.lastAnswer(thread, "worker")).toBe("last");
+      expect(opened.reader.lastAnswer("elsewhere", "worker")).toBeUndefined();
+    });
+
     it("lists 20 turns when no limit is given", () => {
       for (let i = 1; i <= 21; i++) turn(`m${i}`);
 

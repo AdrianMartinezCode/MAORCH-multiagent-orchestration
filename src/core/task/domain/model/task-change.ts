@@ -31,15 +31,24 @@ export type TaskChange =
       effort?: Effort;
       /** False when the creator follows the task itself: no notices. */
       notifiesCaller?: boolean;
+      /** The task's thread is tainted from the start. */
+      tainted?: boolean;
       /** Absent for the human and outside callers: they read tasks instead. */
       replyThread?: string;
       cause?: string;
     }
+  /** Marks an existing task's thread as tainted, for good. */
+  | { op: "taint"; taskId: string }
   | {
       op: "update";
       taskId: string;
       state: "input-required" | "completed" | "failed";
       message: string;
+      /**
+       * On `input-required` only: the reply is stored and queues no message for
+       * the task's agent. Applying it to a task that is not working throws.
+       */
+      quiet?: true;
     }
   | {
       op: "reply";

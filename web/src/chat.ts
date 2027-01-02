@@ -1,8 +1,9 @@
 import { type Row, rowThread, type UiState } from "./model.ts";
 
-/** The human, an outside source (`source:<name>`), a schedule (`schedule:<name>`, ADR 0189) or an outside caller (`external:<name>`, ADR 0066): not an agent. */
+/** The human, the server itself (`server`), an outside source (`source:<name>`), a schedule (`schedule:<name>`, ADR 0189) or an outside caller (`external:<name>`, ADR 0066): not an agent. */
 export const isOutside = (id: string) =>
   id === "human" ||
+  id === "server" ||
   id.startsWith("source:") ||
   id.startsWith("schedule:") ||
   id.startsWith("external:");

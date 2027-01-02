@@ -125,6 +125,8 @@ Counts are for the whole run and are never reset, also for a loop inside a loop:
 
 A `workflow` node gives the parameters of its shape in `with`: a fixed value, a parameter of its own graph, an output of an earlier node, or the item of its `for_each` (or one field of it).
 
+A parameter of type `list` may have `min_items`, a whole number from 1: the fewest items a value of it may have. A `default` or a fixed `with` with fewer is a problem of the shape, and a run that is given a shorter list, or whose nested node fills one with a shorter result, does not start.
+
 A parameter that was filled from an output or an item is data that an agent wrote. In the instructions of the nested workflow it is not put into the text: its place says "see the input `name`", and it arrives as an input, marked as data. The same holds when it is passed on to a further nested workflow.
 
 Such a parameter may choose the agent of a node only when its declaration lists the `allowed` values, so that a result cannot send work to just any agent. The same holds for a node's `effort`.
@@ -164,7 +166,7 @@ These turns count toward the 30 that a thread may have. The server keeps 3 of th
 
 ## Human nodes
 
-They ask the caller of the owner's task when there is one, and the human otherwise, as today. The answer has an outcome (the option), `choices` when several may be picked, and `text`. A reply that matches no option goes to the owner, which says what it means. A run asks one question at a time.
+With `asks: caller`, the default, they ask the caller of the owner's task when there is one, and the human otherwise, as today. With `asks: human` they always ask the human, never the caller: for a decision that an agent or an outside session may not take for them. A nested run keeps it. The answer has an outcome (the option), `choices` when several may be picked, and `text`. A reply that matches no option goes to the owner, which says what it means. A run asks one question at a time.
 
 ## Permissions and limits
 
@@ -193,7 +195,7 @@ They ask the caller of the owner's task when there is one, and the human otherwi
 - Marks stay when their two nodes exist and the first still leads to the second by forward edges, but go when an edge that the first took now leads there and its work is still on the way: with a node that runs, or with an arrival that waits. The edge whose work was lost, into the node or join that the mark goes with, does not count as one. The edges that a node took stay taken. A branch that turned away before a join existed is not counted against the new join: its owner saw that when it drew it.
 - A revision cannot take a branch away from a `join: all` in silence. Take every node that runs, has an arrival, or ran since the join last started. If it led to the join by the old graph, it must lead there by the new one, unless the revision makes the join `some`. Otherwise it is refused, for the human too, and the problem names the nodes and the join and says both ways out. To go on without a branch that is stuck, make the join `some`. Removing the join itself is allowed: nothing then starts as if the work had come, and whoever removes it says so. The rule asks for more than it strictly needs, on purpose: working out which redrawn branch still carries whose work kept leaving cases out.
 - Because of that, and because a node may run that the first graph did not have, a required input can turn out to have no value when its node is due. Then the node does not start, and the owner decides.
-- A revision that raises the budget above the approval limit needs approval again; meanwhile running nodes finish and nothing new starts.
+- A revision that raises the budget above the approval limit needs approval again. Until it is given, the run goes on as it is, within the budget it already had.
 
 ## Left to settle against the new code
 

@@ -117,6 +117,7 @@ export function taskModule({
     tasks,
     listPendingApprovals,
     listPendingQuestions,
+    lifecycle.taskHolds,
   );
   const findDelegationFacts = new FindDelegationFactsUseCase(tasks);
   const resolveTaskWorkspace = new ResolveTaskWorkspaceUseCase(

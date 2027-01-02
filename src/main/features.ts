@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import { RegistryTaskHoldReader } from "../adapters/out/registry/registry-task-hold.reader.ts";
 import { SqliteUnitOfWork } from "../adapters/out/sqlite/sqlite-unit-of-work.ts";
 import { commonFields } from "../core/agent/domain/model/agent-fields.ts";
 import { coreOnlyKeys } from "../core/agent/domain/model/plugin-agent.ts";
@@ -53,9 +54,11 @@ import type {
   FeatureRepositories,
   FeatureUseCases,
 } from "../features/types.ts";
+import { runModule } from "../features/workflows/run.module.ts";
 import { shapeModule } from "../features/workflows/shape.module.ts";
 import { FEATURES, MEMORY_READS } from "./feature-list.ts";
 import { diskPluginSource, pluginRootModule } from "./plugin-root.module.ts";
+import type { RunEnginePorts } from "./run-engine.module.ts";
 
 /**
  * Installs the features. Each entry calls it once: `main/cli.ts` and
@@ -109,6 +112,10 @@ export type FeatureUseCasesDeps = EntityDeps & {
   worktreesDir?: string | undefined;
   /** Turns the server runs at once, when this process is the server. */
   parallel?: number | undefined;
+  /** What the engine of workflow runs takes from the core. */
+  runEngine: RunEnginePorts;
+  /** Above this a workflow run needs an approval; $10 when unset. */
+  runApprovalLimitUsd?: number | undefined;
 };
 
 function pluginUseCases(deps: FeatureUseCasesDeps) {
@@ -177,6 +184,25 @@ export function featureUseCases(deps: FeatureUseCasesDeps): FeatureUseCases {
       unitOfWork,
       ids: deps.ids,
       clock: deps.clock,
+    }),
+    runs: runModule({
+      ...deps.runEngine,
+      runs: store.workflowRuns,
+      shapes: store.shapes,
+      findAgent: agents.find,
+      listAgents: agents.list,
+      listTeams: agents.listTeams,
+      findTaskChain: deps.findTaskChain,
+      listTaskEventsOfType: deps.listTaskEventsOfType,
+      applyTaskChanges: deps.applyTaskChanges,
+      announceEndedThreads: deps.announceEndedThreads,
+      sendMessage: deps.sendMessage,
+      events: deps.events,
+      unitOfWork,
+      ids: deps.ids,
+      clock: deps.clock,
+      otherHolds: new RegistryTaskHoldReader(store, "workflows"),
+      approvalLimitUsd: deps.runApprovalLimitUsd,
     }),
     feedback: feedbackModule({
       ...deps,

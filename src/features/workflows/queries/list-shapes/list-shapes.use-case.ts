@@ -2,7 +2,7 @@
 import { UnreadableShapeError } from "../../domain/errors/unreadable-shape.error.ts";
 import type { ShapeSummary } from "../../domain/model/shape.ts";
 import { seeProblem } from "../../domain/model/shape-access.ts";
-import { shapeRef } from "../../domain/model/shape-name.ts";
+import { refFor } from "../../domain/model/shape-name.ts";
 import type { ShapeListing } from "../../domain/model/shape-request.ts";
 import type { ListShapesPort } from "../../ports/in/list-shapes.port.ts";
 import type { ShapeRepository } from "../../ports/out/shape.repository.ts";
@@ -13,10 +13,9 @@ export class ListShapesUseCase implements ListShapesPort {
 
   execute({ actor, statuses }: ListShapesQuery): readonly ShapeListing[] {
     const visible = this.shapes.list().filter((s) => !seeProblem(s, actor));
-    const project = actor.kind === "agent" ? actor.project : null;
     return visible
       .filter((s) => statuses.includes(s.status))
-      .map((s) => this.listing(s, shapeRef(s, visible, project)));
+      .map((s) => this.listing(s, refFor(s, visible, actor)));
   }
 
   private listing(shape: ShapeSummary, ref: string): ShapeListing {

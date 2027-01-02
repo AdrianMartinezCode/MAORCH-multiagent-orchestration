@@ -1,0 +1,537 @@
+{
+  "shape": {
+    "name": "bug-hunt",
+    "title": "Hunt the bugs of a repo, and fix the picked ones",
+    "description": "Maps the repo, crawls its areas twice at most, proves and judges what was found, ranks it, and when asked fixes the picked bugs in packages on one local branch, checks it and reports. Nothing is pushed or merged into the target's branches. Start it as the bughunt lead: the crawler takes tasks from no other agent.",
+    "when_to_use": "The bugs of a git repo, or of a part of it, are wanted as a validated and ranked list, with the picked ones fixed if asked.",
+    "not_for": "One bug already known (use quick-change). The review of a diff or a branch (use step-review). A folder that is not a git repo with a commit, features, style or test coverage work.",
+    "start": "scope",
+    "limits": { "budget_usd": 45 },
+    "parameters": [
+      {
+        "name": "request",
+        "type": "text",
+        "description": "The task in your caller's words: what to hunt, and when given the size and budget, find only or fix, the bugs to fix, whether the repo is public, a running URL and log files. Or a line `Continue <run folder> from <step>, budget $<n>`.",
+        "required": true
+      }
+    ],
+    "documents": [
+      { "name": "safety", "text": { "$file": "bug-hunt/safety.md" } },
+      { "name": "severity", "text": { "$file": "bug-hunt/severity.md" } },
+      { "name": "finding", "text": { "$file": "bug-hunt/finding.md" } },
+      { "name": "verdict", "text": { "$file": "bug-hunt/verdict.md" } },
+      { "name": "map-file", "text": { "$file": "bug-hunt/map-file.md" } },
+      { "name": "bugs-file", "text": { "$file": "bug-hunt/bugs-file.md" } },
+      { "name": "sizes", "text": { "$file": "bug-hunt/sizes.md" } },
+      { "name": "limits", "text": { "$file": "bug-hunt/limits.md" } }
+    ],
+    "nodes": [
+      {
+        "id": "scope",
+        "kind": "agent",
+        "agent": "$owner",
+        "instructions": { "$file": "bug-hunt/scope.md" },
+        "outcomes": ["hunt", "crawl", "sort", "rank", "packages"],
+        "outputs": [
+          { "name": "folder", "type": "text" },
+          { "name": "base", "type": "text" },
+          { "name": "branch", "type": "text" },
+          { "name": "settings", "type": "text" }
+        ],
+        "documents": ["safety", "sizes"]
+      },
+      {
+        "id": "map",
+        "kind": "agent",
+        "agent": "scout",
+        "instructions": { "$file": "bug-hunt/map.md" },
+        "inputs": [
+          { "node": "scope", "output": "base" },
+          { "node": "scope", "output": "settings" }
+        ],
+        "outcomes": ["mapped"],
+        "outputs": [
+          { "name": "areas", "type": "list" },
+          { "name": "rig", "type": "text" },
+          { "name": "decisions", "type": "text" }
+        ],
+        "documents": ["safety"],
+        "retry": 1
+      },
+      {
+        "id": "rig_check",
+        "kind": "agent",
+        "agent": "verifier",
+        "instructions": { "$file": "bug-hunt/rig-check.md" },
+        "inputs": [{ "node": "scope", "output": "base" }],
+        "outcomes": ["pass", "fail"],
+        "outputs": [{ "name": "report", "type": "text" }],
+        "documents": ["safety"],
+        "retry": 1,
+        "tags": ["checks"]
+      },
+      {
+        "id": "plan_crawl",
+        "kind": "agent",
+        "agent": "$owner",
+        "join": "all",
+        "instructions": { "$file": "bug-hunt/plan-crawl.md" },
+        "inputs": [
+          { "node": "scope", "output": "folder" },
+          { "node": "scope", "output": "settings" },
+          { "node": "map", "output": "areas", "optional": true },
+          { "node": "map", "output": "rig", "optional": true },
+          { "node": "map", "output": "decisions", "optional": true },
+          { "node": "rig_check", "output": "report", "optional": true }
+        ],
+        "outcomes": ["planned"],
+        "outputs": [
+          { "name": "map", "type": "text" },
+          { "name": "areas", "type": "list" },
+          { "name": "pages", "type": "list" }
+        ],
+        "documents": ["safety", "map-file", "limits"]
+      },
+      {
+        "id": "crawl",
+        "kind": "agent",
+        "agent": "bug-crawler",
+        "instructions": { "$file": "bug-hunt/crawl.md" },
+        "inputs": [
+          { "node": "scope", "output": "base" },
+          { "node": "plan_crawl", "output": "map" }
+        ],
+        "outcomes": ["crawled"],
+        "outputs": [
+          { "name": "findings", "type": "text" },
+          { "name": "summary", "type": "text" },
+          { "name": "not_reached", "type": "text" }
+        ],
+        "documents": ["safety", "finding", "severity"],
+        "for_each": {
+          "over": { "node": "plan_crawl", "output": "areas" },
+          "max": 8,
+          "at_once": 2,
+          "allow_failed_items": true
+        },
+        "retry": 1
+      },
+      {
+        "id": "crawl_pages",
+        "kind": "agent",
+        "agent": "ux-evaluator",
+        "instructions": { "$file": "bug-hunt/crawl-pages.md" },
+        "inputs": [
+          { "node": "scope", "output": "base" },
+          { "node": "plan_crawl", "output": "map" }
+        ],
+        "outcomes": ["crawled"],
+        "outputs": [
+          { "name": "findings", "type": "text" },
+          { "name": "summary", "type": "text" },
+          { "name": "not_reached", "type": "text" }
+        ],
+        "documents": ["safety", "finding", "severity"],
+        "for_each": {
+          "over": { "node": "plan_crawl", "output": "pages" },
+          "max": 3,
+          "at_once": 1,
+          "allow_failed_items": true
+        },
+        "retry": 1
+      },
+      {
+        "id": "second_round",
+        "kind": "agent",
+        "agent": "$owner",
+        "join": "all",
+        "instructions": { "$file": "bug-hunt/second-round.md" },
+        "inputs": [
+          { "node": "scope", "output": "folder" },
+          { "node": "crawl", "output": "results", "optional": true },
+          { "node": "crawl", "output": "left_out", "optional": true },
+          { "node": "crawl", "output": "failed_items", "optional": true },
+          { "node": "crawl_pages", "output": "results", "optional": true },
+          { "node": "crawl_pages", "output": "failed_items", "optional": true }
+        ],
+        "outcomes": ["again", "enough"],
+        "outputs": [
+          { "name": "areas", "type": "list" },
+          { "name": "pages", "type": "list" }
+        ],
+        "documents": ["safety", "limits"]
+      },
+      {
+        "id": "crawl_again",
+        "kind": "agent",
+        "agent": "bug-crawler",
+        "instructions": { "$file": "bug-hunt/crawl-again.md" },
+        "inputs": [
+          { "node": "scope", "output": "folder" },
+          { "node": "scope", "output": "base" },
+          { "node": "plan_crawl", "output": "map", "optional": true }
+        ],
+        "outcomes": ["crawled"],
+        "outputs": [
+          { "name": "findings", "type": "text" },
+          { "name": "summary", "type": "text" },
+          { "name": "not_reached", "type": "text" }
+        ],
+        "documents": ["safety", "finding", "severity"],
+        "for_each": {
+          "over": { "node": "second_round", "output": "areas" },
+          "max": 3,
+          "at_once": 2,
+          "allow_failed_items": true
+        },
+        "retry": 1
+      },
+      {
+        "id": "pages_again",
+        "kind": "agent",
+        "agent": "ux-evaluator",
+        "instructions": { "$file": "bug-hunt/pages-again.md" },
+        "inputs": [{ "node": "scope", "output": "base" }],
+        "outcomes": ["crawled"],
+        "outputs": [
+          { "name": "findings", "type": "text" },
+          { "name": "summary", "type": "text" },
+          { "name": "not_reached", "type": "text" }
+        ],
+        "documents": ["safety", "finding", "severity"],
+        "for_each": {
+          "over": { "node": "second_round", "output": "pages" },
+          "max": 1,
+          "at_once": 1,
+          "allow_failed_items": true
+        },
+        "retry": 1
+      },
+      {
+        "id": "sort",
+        "kind": "agent",
+        "agent": "$owner",
+        "join": "all",
+        "instructions": { "$file": "bug-hunt/sort.md" },
+        "inputs": [
+          { "node": "scope", "output": "folder" },
+          { "node": "crawl", "output": "results", "optional": true },
+          { "node": "crawl_pages", "output": "results", "optional": true },
+          { "node": "crawl_again", "output": "results", "optional": true },
+          { "node": "crawl_again", "output": "failed_items", "optional": true },
+          { "node": "pages_again", "output": "results", "optional": true },
+          { "node": "pages_again", "output": "failed_items", "optional": true }
+        ],
+        "outcomes": ["sorted"],
+        "outputs": [
+          { "name": "prove", "type": "list" },
+          { "name": "judge", "type": "list" },
+          { "name": "judge_pages", "type": "list" }
+        ],
+        "documents": ["safety", "severity", "limits"]
+      },
+      {
+        "id": "prove",
+        "kind": "agent",
+        "agent": "debugger",
+        "instructions": { "$file": "bug-hunt/prove.md" },
+        "inputs": [
+          { "node": "scope", "output": "folder" },
+          { "node": "scope", "output": "base" }
+        ],
+        "outcomes": ["proved"],
+        "outputs": [
+          { "name": "verdicts", "type": "list" },
+          { "name": "branch", "type": "text" },
+          { "name": "tests", "type": "text" }
+        ],
+        "documents": ["safety", "verdict", "severity"],
+        "for_each": {
+          "over": { "node": "sort", "output": "prove" },
+          "max": 4,
+          "at_once": 1,
+          "allow_failed_items": true
+        },
+        "retry": 1
+      },
+      {
+        "id": "judge",
+        "kind": "agent",
+        "agent": "verifier",
+        "instructions": { "$file": "bug-hunt/judge.md" },
+        "inputs": [
+          { "node": "scope", "output": "folder" },
+          { "node": "scope", "output": "base" }
+        ],
+        "outcomes": ["judged"],
+        "outputs": [{ "name": "verdicts", "type": "list" }],
+        "documents": ["safety", "verdict", "severity"],
+        "for_each": {
+          "over": { "node": "sort", "output": "judge" },
+          "max": 5,
+          "at_once": 1,
+          "allow_failed_items": true
+        },
+        "retry": 1,
+        "tags": ["checks"]
+      },
+      {
+        "id": "judge_pages",
+        "kind": "agent",
+        "agent": "ux-evaluator",
+        "instructions": { "$file": "bug-hunt/judge-pages.md" },
+        "inputs": [{ "node": "scope", "output": "base" }],
+        "outcomes": ["judged"],
+        "outputs": [{ "name": "verdicts", "type": "list" }],
+        "documents": ["safety", "verdict", "severity"],
+        "for_each": {
+          "over": { "node": "sort", "output": "judge_pages" },
+          "max": 1,
+          "at_once": 1,
+          "allow_failed_items": true
+        },
+        "retry": 1,
+        "tags": ["checks"]
+      },
+      {
+        "id": "rank",
+        "kind": "agent",
+        "agent": "$owner",
+        "join": "all",
+        "instructions": { "$file": "bug-hunt/rank.md" },
+        "inputs": [
+          { "node": "scope", "output": "folder" },
+          { "node": "scope", "output": "settings" },
+          { "node": "prove", "output": "results", "optional": true },
+          { "node": "prove", "output": "failed_items", "optional": true },
+          { "node": "judge", "output": "results", "optional": true },
+          { "node": "judge", "output": "failed_items", "optional": true },
+          { "node": "judge_pages", "output": "results", "optional": true }
+        ],
+        "outcomes": ["fix", "find_only", "nothing_found"],
+        "outputs": [
+          { "name": "bugs", "type": "text" },
+          { "name": "summary", "type": "text" }
+        ],
+        "documents": ["safety", "severity", "bugs-file", "limits"]
+      },
+      {
+        "id": "merge",
+        "kind": "agent",
+        "agent": "$owner",
+        "join": "some",
+        "instructions": { "$file": "bug-hunt/merge.md" },
+        "inputs": [
+          { "node": "scope", "output": "folder" },
+          { "node": "scope", "output": "base" },
+          { "node": "scope", "output": "branch" },
+          { "node": "packages", "output": "results", "optional": true },
+          { "node": "packages", "output": "failed_items", "optional": true },
+          { "node": "packages", "output": "left_out", "optional": true }
+        ],
+        "outcomes": ["next", "done", "nothing_merged"],
+        "outputs": [
+          { "name": "packages", "type": "list" },
+          { "name": "merged", "type": "list" },
+          { "name": "ui_checks", "type": "list" }
+        ],
+        "documents": ["safety", "bugs-file", "limits"]
+      },
+      {
+        "id": "packages",
+        "kind": "workflow",
+        "shape": "bug-hunt-package",
+        "with": {
+          "bugs": { "item": "bugs" },
+          "branch": { "item": "branch" },
+          "start": { "item": "start" },
+          "decision_number": { "item": "decision_number" },
+          "folder": { "node": "scope", "output": "folder" }
+        },
+        "outcomes": ["passed", "parked", "returned"],
+        "outputs": [
+          { "name": "branch", "type": "text" },
+          { "name": "repair_branch", "type": "text" },
+          { "name": "bugs", "type": "list" },
+          { "name": "review", "type": "list" },
+          { "name": "stricter", "type": "text" },
+          { "name": "repair_stricter", "type": "text" },
+          { "name": "check", "type": "list" },
+          { "name": "evidence", "type": "text" },
+          { "name": "repair_evidence", "type": "text" },
+          { "name": "unchecked", "type": "text" }
+        ],
+        "for_each": {
+          "over": { "node": "merge", "output": "packages" },
+          "max": 2,
+          "at_once": 2,
+          "allow_failed_items": true
+        }
+      },
+      {
+        "id": "final_check",
+        "kind": "agent",
+        "agent": "verifier",
+        "join": "some",
+        "instructions": { "$file": "bug-hunt/final-check.md" },
+        "inputs": [
+          { "node": "scope", "output": "folder" },
+          { "node": "scope", "output": "branch" }
+        ],
+        "outcomes": ["pass", "fail"],
+        "outputs": [{ "name": "report", "type": "text" }],
+        "documents": ["safety"],
+        "retry": 1,
+        "tags": ["checks"]
+      },
+      {
+        "id": "final_repair",
+        "kind": "agent",
+        "agent": "builder",
+        "instructions": { "$file": "bug-hunt/final-repair.md" },
+        "inputs": [
+          { "node": "scope", "output": "folder" },
+          { "node": "scope", "output": "branch" },
+          { "node": "final_check", "output": "report" }
+        ],
+        "outcomes": ["repaired"],
+        "outputs": [
+          { "name": "branch", "type": "text" },
+          { "name": "evidence", "type": "text" }
+        ],
+        "documents": ["safety"],
+        "retry": 1,
+        "tags": ["writes"]
+      },
+      {
+        "id": "merge_repair",
+        "kind": "agent",
+        "agent": "$owner",
+        "instructions": { "$file": "bug-hunt/merge-repair.md" },
+        "inputs": [
+          { "node": "scope", "output": "branch" },
+          { "node": "final_repair", "output": "branch" }
+        ],
+        "outcomes": ["done"],
+        "outputs": [{ "name": "note", "type": "text" }],
+        "documents": ["safety"]
+      },
+      {
+        "id": "look_at_fixes",
+        "kind": "agent",
+        "agent": "ux-evaluator",
+        "join": "some",
+        "instructions": { "$file": "bug-hunt/look-at-fixes.md" },
+        "inputs": [{ "node": "scope", "output": "branch" }],
+        "outcomes": ["looked"],
+        "outputs": [{ "name": "report", "type": "text" }],
+        "documents": ["safety"],
+        "for_each": {
+          "over": { "node": "merge", "output": "ui_checks" },
+          "max": 1,
+          "allow_failed_items": true
+        },
+        "retry": 1,
+        "tags": ["checks"]
+      },
+      {
+        "id": "report",
+        "kind": "agent",
+        "agent": "$owner",
+        "join": "some",
+        "instructions": { "$file": "bug-hunt/report.md" },
+        "inputs": [
+          { "node": "scope", "output": "folder" },
+          { "node": "scope", "output": "branch" },
+          { "node": "scope", "output": "base" },
+          { "node": "rig_check", "output": "report", "optional": true },
+          { "node": "rank", "output": "summary", "optional": true },
+          { "node": "merge", "output": "merged", "optional": true },
+          { "node": "packages", "output": "failed_items", "optional": true },
+          { "node": "final_check", "output": "report", "optional": true },
+          { "node": "merge_repair", "output": "note", "optional": true },
+          { "node": "look_at_fixes", "output": "results", "optional": true }
+        ],
+        "outcomes": ["reported"],
+        "outputs": [
+          { "name": "report", "type": "text" },
+          { "name": "summary", "type": "text" },
+          { "name": "follow_up", "type": "text" }
+        ],
+        "documents": ["safety", "sizes", "limits"]
+      },
+      {
+        "id": "reported",
+        "kind": "end",
+        "name": "reported",
+        "result": "success",
+        "outputs": [
+          { "name": "report", "node": "report", "output": "report" },
+          { "name": "summary", "node": "report", "output": "summary" },
+          { "name": "follow_up", "node": "report", "output": "follow_up" }
+        ]
+      }
+    ],
+    "edges": [
+      { "from": "scope", "to": "map", "on": "hunt" },
+      { "from": "scope", "to": "rig_check", "on": "hunt" },
+      { "from": "scope", "to": "plan_crawl", "on": "crawl" },
+      { "from": "scope", "to": "sort", "on": "sort" },
+      { "from": "scope", "to": "rank", "on": "rank" },
+      { "from": "scope", "to": "merge", "on": "packages" },
+      { "from": "map", "to": "plan_crawl", "on": "mapped" },
+      { "from": "map", "to": "plan_crawl", "on": "error" },
+      { "from": "rig_check", "to": "plan_crawl", "on": "pass" },
+      { "from": "rig_check", "to": "plan_crawl", "on": "fail" },
+      { "from": "rig_check", "to": "plan_crawl", "on": "error" },
+      { "from": "plan_crawl", "to": "crawl", "on": "planned" },
+      { "from": "plan_crawl", "to": "crawl_pages", "on": "planned" },
+      { "from": "plan_crawl", "to": "report", "on": "error" },
+      { "from": "crawl", "to": "second_round", "on": "crawled" },
+      { "from": "crawl", "to": "second_round", "on": "error" },
+      { "from": "crawl_pages", "to": "second_round", "on": "crawled" },
+      { "from": "crawl_pages", "to": "second_round", "on": "error" },
+      { "from": "second_round", "to": "crawl_again", "on": "again" },
+      { "from": "second_round", "to": "pages_again", "on": "again" },
+      { "from": "second_round", "to": "sort", "on": "enough" },
+      { "from": "second_round", "to": "sort", "on": "error" },
+      { "from": "crawl_again", "to": "sort", "on": "crawled" },
+      { "from": "crawl_again", "to": "sort", "on": "error" },
+      { "from": "pages_again", "to": "sort", "on": "crawled" },
+      { "from": "pages_again", "to": "sort", "on": "error" },
+      { "from": "sort", "to": "prove", "on": "sorted" },
+      { "from": "sort", "to": "judge", "on": "sorted" },
+      { "from": "sort", "to": "judge_pages", "on": "sorted" },
+      { "from": "sort", "to": "rank", "on": "error" },
+      { "from": "prove", "to": "rank", "on": "proved" },
+      { "from": "prove", "to": "rank", "on": "error" },
+      { "from": "judge", "to": "rank", "on": "judged" },
+      { "from": "judge", "to": "rank", "on": "error" },
+      { "from": "judge_pages", "to": "rank", "on": "judged" },
+      { "from": "judge_pages", "to": "rank", "on": "error" },
+      { "from": "rank", "to": "merge", "on": "fix" },
+      { "from": "rank", "to": "report", "on": "find_only" },
+      { "from": "rank", "to": "report", "on": "nothing_found" },
+      { "from": "rank", "to": "report", "on": "error" },
+      { "from": "merge", "to": "packages", "on": "next", "max_times": 4 },
+      { "from": "merge", "to": "final_check", "on": "done" },
+      { "from": "merge", "to": "report", "on": "nothing_merged" },
+      { "from": "merge", "to": "final_check", "on": "exhausted" },
+      { "from": "merge", "to": "report", "on": "error" },
+      { "from": "packages", "to": "merge", "on": "passed" },
+      { "from": "packages", "to": "merge", "on": "parked" },
+      { "from": "packages", "to": "merge", "on": "returned" },
+      { "from": "packages", "to": "merge", "on": "error" },
+      { "from": "final_check", "to": "look_at_fixes", "on": "pass" },
+      { "from": "final_check", "to": "final_repair", "on": "fail" },
+      { "from": "final_check", "to": "look_at_fixes", "on": "error" },
+      { "from": "final_repair", "to": "merge_repair", "on": "repaired" },
+      { "from": "final_repair", "to": "look_at_fixes", "on": "error" },
+      { "from": "merge_repair", "to": "look_at_fixes", "on": "done" },
+      { "from": "merge_repair", "to": "look_at_fixes", "on": "error" },
+      { "from": "look_at_fixes", "to": "report", "on": "looked" },
+      { "from": "look_at_fixes", "to": "report", "on": "error" },
+      { "from": "report", "to": "reported", "on": "reported" }
+    ]
+  }
+}

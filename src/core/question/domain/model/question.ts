@@ -11,8 +11,13 @@ export type Question = {
   readonly id: string;
   readonly agent: AgentId;
   readonly thread: string;
-  /** The message whose turn asked. */
-  readonly messageId: string;
+  /** The message whose turn asked; none on a quiet question. */
+  readonly messageId?: string;
+  /**
+   * Its answer is stored and announced, and no message takes it to the agent:
+   * whoever asked for it reads it. A quiet question is one with no message.
+   */
+  readonly quiet?: true;
   readonly question: string;
   /** Choices the agent offered; empty for a free-text question. */
   readonly options: readonly string[];
@@ -43,9 +48,17 @@ export type Question = {
   }>;
 };
 
+/** A turn's question gives its `messageId`, or else it is `quiet`: never both. */
 export type NewQuestion = Pick<
   Question,
-  "id" | "agent" | "thread" | "messageId" | "question" | "options" | "multiple"
+  | "id"
+  | "agent"
+  | "thread"
+  | "messageId"
+  | "quiet"
+  | "question"
+  | "options"
+  | "multiple"
 >;
 
 /** What the human picked and typed to answer a question. */
@@ -77,6 +90,12 @@ export const Question = {
     if (!Question.validOptions(fields.options)) {
       throw new InvalidQuestionError(
         `a question takes up to ${MAX_OPTIONS} different options`,
+      );
+    }
+    // Without a message there is nothing to reply to, so it is the quiet mark.
+    if (Boolean(fields.messageId) === (fields.quiet === true)) {
+      throw new InvalidQuestionError(
+        "a question has a message, or else it is quiet",
       );
     }
     return { ...fields, status: "pending", createdAt: at };

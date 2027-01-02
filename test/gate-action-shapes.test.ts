@@ -55,6 +55,7 @@ const SAMPLES: Record<string, string> = {
   "eval_check/2": "eval_check(builder,'ls')",
   "eval_read/1": "eval_read(runs)",
   "feedback/1": "feedback(list)",
+  "finish_node/1": "finish_node(pass)",
   "forget/1": "forget(role)",
   "get_eval_item/1": "get_eval_item(i_1)",
   "get_label_item/1": "get_label_item(t_1)",
@@ -79,6 +80,7 @@ const SAMPLES: Record<string, string> = {
   "tool/2": "tool('Bash',bash('git status','git status'))",
   "turn/0": "turn",
   "update_task/0": "update_task",
+  "workflow/2": "workflow(start,[wide,'{}'])",
 };
 
 // Denied to all, and no tool produces it, so nobody can ask to explain it.
@@ -117,6 +119,22 @@ describe("explain of an action shape", () => {
     expect(body).not.toHaveProperty("error");
     expect(status).toBe(200);
     expect(body).toHaveProperty("trace.steps");
+  });
+
+  it.each([
+    ["workflow(start,[approval,'{}'])", "ask"],
+    ['workflow(define,["wide","{}"])', "ask"],
+    ["workflow(define,[project,'{}'])", "allow"],
+    ["workflow(status,[read,''])", "allow"],
+    ["finish_node(pass)", "allow"],
+  ])("decides %s as the tool call would be", async (action, decision) => {
+    const { status, body } = await explain(action);
+    expect(status).toBe(200);
+    expect(body).toMatchObject({ decision });
+  });
+
+  it("refuses a workflow action with a reach that does not exist", async () => {
+    expect((await explain("workflow(start,[far,'{}'])")).status).toBe(400);
   });
 
   it("accepts every shape a feature rule decides", async () => {

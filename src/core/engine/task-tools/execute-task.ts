@@ -1,13 +1,12 @@
 import type { FeatureAction } from "../../../features/types.ts";
-import { FindAgentQuery } from "../../agent/queries/find-agent/find-agent.query.ts";
 import { Task } from "../../task/domain/model/task.ts";
-import { newTaskBudget } from "../../task/domain/model/task-budget.ts";
 import { replyVia } from "../../task/domain/model/task-relation.ts";
 import { FindTaskChainQuery } from "../../task/queries/find-task-chain/find-task-chain.query.ts";
 import { ListLatestTaskEventsQuery } from "../../task/queries/list-latest-task-events/list-latest-task-events.query.ts";
 import { ListSubtasksQuery } from "../../task/queries/list-subtasks/list-subtasks.query.ts";
 import { ListTasksQuery } from "../../task/queries/list-tasks/list-tasks.query.ts";
 import type { ChainContext, ChainState } from "../tool-call/interceptor.ts";
+import { createFields } from "./create-fields.ts";
 import { taskLineResponse, taskResponse } from "./task.response.ts";
 import { asTask } from "./task-action.ts";
 
@@ -27,21 +26,19 @@ export function executeTask(
   switch (task.kind) {
     case "create_task": {
       const id = ctx.ids.taskId();
-      const parent = Task.idOf(trigger.thread);
-      const to = ctx.agents.find.execute(new FindAgentQuery(task.agent));
-      const budgetUsd = newTaskBudget(to?.maxBudgetUsd, facts ?? {});
+      const from = {
+        agent: spec.id,
+        thread: trigger.thread,
+        cause: trigger.id,
+      };
       ctx.taskOps.push({
         op: "create",
         id,
-        agent: task.agent,
-        input: task.input,
-        requestedBy: spec.id,
-        ...(parent && { parentTaskId: parent }),
-        ...(budgetUsd !== undefined && { budgetUsd }),
-        ...(task.workspace && { workspace: task.workspace }),
-        ...(team && { team }),
-        replyThread: trigger.thread,
-        cause: trigger.id,
+        ...createFields(
+          task,
+          { ...from, team, facts: facts ?? {} },
+          ctx.agents.find,
+        ),
       });
       return `created task ${id} for ${task.agent}${via}; end your turn, the result arrives as a message`;
     }

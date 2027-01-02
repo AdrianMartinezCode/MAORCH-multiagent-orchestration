@@ -23,6 +23,7 @@ import {
   type MayNotHaveReturned,
   outputOf,
   parameterOf,
+  tooShort,
 } from "./graph-check-values.ts";
 
 /**
@@ -145,6 +146,9 @@ function valueProblem(
     );
   }
   if (!fits(given.fixed, type)) return `\`with.${name}\` needs ${type}.`;
+  if (tooShort(given.fixed, wanted.minItems)) {
+    return `\`with.${name}\` needs at least ${wanted.minItems} in its list; give it that many.`;
+  }
   if (shape.effortParameters.includes(name) && !isEffort(given.fixed)) {
     return `\`with.${name}\` chooses an effort; use one of ${EFFORT_LIST}.`;
   }

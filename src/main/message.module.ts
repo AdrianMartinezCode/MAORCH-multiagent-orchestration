@@ -16,6 +16,7 @@ import { DismissThreadWaitsUseCase } from "../core/message/commands/dismiss-thre
 import { EndThreadUseCase } from "../core/message/commands/end-thread/end-thread.use-case.ts";
 import { FailMessageUseCase } from "../core/message/commands/fail-message/fail-message.use-case.ts";
 import { PostHumanMessageUseCase } from "../core/message/commands/post-human-message/post-human-message.use-case.ts";
+import { PostServerMessageUseCase } from "../core/message/commands/post-server-message/post-server-message.use-case.ts";
 import { PostWebhookMessageUseCase } from "../core/message/commands/post-webhook-message/post-webhook-message.use-case.ts";
 import { SendMessageUseCase } from "../core/message/commands/send-message/send-message.use-case.ts";
 import type { AnnounceEndedThreadsPort } from "../core/message/ports/in/announce-ended-threads.port.ts";
@@ -31,6 +32,7 @@ import type { FindMessagePort } from "../core/message/ports/in/find-message.port
 import type { GetThreadContextPort } from "../core/message/ports/in/get-thread-context.port.ts";
 import type { ListThreadMessagesPort } from "../core/message/ports/in/list-thread-messages.port.ts";
 import type { PostHumanMessagePort } from "../core/message/ports/in/post-human-message.port.ts";
+import type { PostServerMessagePort } from "../core/message/ports/in/post-server-message.port.ts";
 import type { PostWebhookMessagePort } from "../core/message/ports/in/post-webhook-message.port.ts";
 import type { SendMessagePort } from "../core/message/ports/in/send-message.port.ts";
 import type { MessageQueue } from "../core/message/ports/out/message.queue.ts";
@@ -84,6 +86,7 @@ export function threadReadsModule(
 export type MessageEntries = ThreadModule & {
   postHumanMessage: PostHumanMessagePort;
   postWebhookMessage: PostWebhookMessagePort;
+  postServerMessage: PostServerMessagePort;
   countQueuedMessages: CountQueuedMessagesPort;
 };
 
@@ -96,9 +99,10 @@ export function messageEntries({
   events,
   ids,
 }: {
-  message: Pick<MessageModule, "sendMessage">;
+  message: Pick<MessageModule, "sendMessage" | "checkThreadEnded">;
   store: ConstructorParameters<typeof SqliteUnitOfWork>[0] &
     Pick<MessageQueue, "queuedCounts"> &
+    Pick<ThreadReader, "threadMessages"> &
     Parameters<typeof threadModule>[0];
   agents: Pick<AgentUseCases, "resolveAddress" | "exists">;
   agentsDir: string;
@@ -120,6 +124,15 @@ export function messageEntries({
     postWebhookMessage: new PostWebhookMessageUseCase(
       agents.exists,
       ids,
+      message.sendMessage,
+      unitOfWork,
+      events,
+    ),
+    postServerMessage: new PostServerMessageUseCase(
+      agents.exists,
+      // The store reads the threads too.
+      store,
+      message.checkThreadEnded,
       message.sendMessage,
       unitOfWork,
       events,

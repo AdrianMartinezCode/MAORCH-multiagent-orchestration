@@ -41,6 +41,13 @@ export function isOneOf(
   return allowed.some((other) => JSON.stringify(other) === text);
 }
 
+/** A list with fewer items than its parameter's `min_items`. */
+export function tooShort(value: GraphValue, minItems?: number): boolean {
+  return (
+    minItems !== undefined && Array.isArray(value) && value.length < minItems
+  );
+}
+
 export function parameterOf(graph: Graph, name: string) {
   return graph.parameters?.find((p) => p.name === name);
 }

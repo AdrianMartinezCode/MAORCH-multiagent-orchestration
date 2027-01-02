@@ -6,7 +6,12 @@ import { GitWorkspaceGateway } from "../adapters/out/git/git-workspace.gateway.t
 import { defaultWorktreesDir } from "../adapters/out/git/worktrees-dir.ts";
 import { RegistryToolOfferReader } from "../adapters/out/registry/registry-tool-offer.reader.ts";
 import { PrologEngine } from "../adapters/out/swipl/engine.ts";
+import { FindAgentQuery } from "../core/agent/queries/find-agent/find-agent.query.ts";
+import { ListAgentsQuery } from "../core/agent/queries/list-agents/list-agents.query.ts";
+import type { EntityDeps } from "../core/engine/entity-use-cases.ts";
 import { TraceSettings } from "../core/gate/domain/model/trace-settings.ts";
+import { workflowBlocks } from "../features/workflows/adapters/in/turn/prompt-block.ts";
+import { offersWorkflowTool } from "../features/workflows/domain/model/tool-audience.ts";
 import { approvalModule } from "./approval.module.ts";
 import { prologDeps } from "./deps.ts";
 import { cancellingModule } from "./engine.module.ts";
@@ -15,6 +20,7 @@ import { gateModule } from "./gate.module.ts";
 import { threadReadsModule } from "./message.module.ts";
 import { modelCatalogOf } from "./model.module.ts";
 import { questionModule } from "./question.module.ts";
+import { runEngineModule } from "./run-engine.module.ts";
 import type { StackOptions } from "./stack.ts";
 import type { StackCore } from "./stack-core.ts";
 import { subscriptionModule } from "./subscription.module.ts";
@@ -24,6 +30,21 @@ import { workflowModule } from "./workflow.module.ts";
 import { keptAfterTimeoutModule } from "./worktree.module.ts";
 
 export type StackServices = Awaited<ReturnType<typeof stackServices>>;
+
+/** Who may try the `workflow` tool: those the option names, if it is for them. */
+function workflowAudience(
+  named: readonly string[] | undefined,
+  agents: EntityDeps["agents"],
+): ((tool: string, agent: string) => boolean) | undefined {
+  if (!named) return undefined;
+  return (tool, agent) => {
+    if (tool !== "workflow") return false;
+    if (!named.includes("*") && !named.includes(agent)) return false;
+    const spec = agents.find.execute(new FindAgentQuery(agent));
+    const others = agents.list.execute(new ListAgentsQuery(agent));
+    return spec !== null && offersWorkflowTool(spec, others);
+  };
+}
 
 export async function stackServices(core: StackCore, opts: StackOptions) {
   const { store, agentsDir } = opts;
@@ -145,6 +166,24 @@ export async function stackServices(core: StackCore, opts: StackOptions) {
     gate,
     worktreesDir,
     parallel: opts.parallel,
+    runEngine: runEngineModule({
+      tasks,
+      agents: entities.agents,
+      checkApprovalGrant: approvals.checkGrant,
+      store,
+      gate,
+    }),
+    runApprovalLimitUsd: opts.runApprovalLimitUsd,
+  });
+  const toolOffers = new RegistryToolOfferReader(
+    store,
+    workflowAudience(opts.workflowTool, entities.agents),
+  );
+  const turnBlocks = workflowBlocks({
+    features,
+    tasks,
+    repositories: store,
+    offers: toolOffers,
   });
   // One for the runners' turns and the server's `/mcp`.
   const toolCalls = toolCallModule({
@@ -157,7 +196,7 @@ export async function stackServices(core: StackCore, opts: StackOptions) {
     ids,
     clock,
     events,
-    toolOffers: new RegistryToolOfferReader(store),
+    toolOffers,
   });
   const workflowViews = workflowModule({
     listSubtasks: tasks.listSubtasks,
@@ -185,5 +224,6 @@ export async function stackServices(core: StackCore, opts: StackOptions) {
     workflowViews,
     threadReads,
     kept,
+    turnBlocks,
   };
 }

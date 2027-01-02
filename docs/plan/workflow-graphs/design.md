@@ -176,7 +176,7 @@ flowchart LR
 | 24 | `server-health` has no order | A graph: `ops` picks the checks, runs them, reports, asks before acting. One conversation throughout |
 | 25 | Long briefs (`bug-hunt` has one of 241 lines) do not fit in a node | They become `documents` of the shape, word for word |
 | 26 | The code reads the text `Workflow: <name>` to recognise runs: the page's runs and step chip, and the worktree sweep's check for bug hunts | They read the run tables. The line stays in the brief, and a reader for old runs stays until the UI rework |
-| 27 | 26 stored plans and about a thousand old step tasks | Plans are copied as finished runs; old tasks stay as they are |
+| 27 | 26 stored plans and about a thousand old step tasks | Both stay as they are; plans can still be read ([w7-cutover.md](w7-cutover.md)) |
 | 28 | Plugins may bring workflows as markdown folders | The loader turns a plugin's folder into shapes in that plugin's scope. None of the three plugins registered today has one |
 | 29 | Native agents cannot load skills | They get the tool, whose `help` action returns the same guide |
 

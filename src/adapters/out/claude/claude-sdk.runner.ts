@@ -30,6 +30,7 @@ import type { TurnResult } from "../../../core/turn/domain/model/turn.ts";
 import type { TurnMetrics } from "../../../core/turn/domain/model/turn-metrics.ts";
 import type { SessionRepository } from "../../../core/turn/ports/out/session.repository.ts";
 import { isToolless } from "../../../features/context.ts";
+import type { TurnBlocks } from "../../../features/types.ts";
 import { DEFAULT_TIMEOUT_MS } from "../headless/default-timeout.ts";
 import { errorMessage } from "../headless/error-message.ts";
 import { type Prepared, prepareTurn } from "../headless/prepare-turn.ts";
@@ -55,6 +56,8 @@ export type ClaudeSdkSettings = {
   /** Port of the server that serves agentbus at `/mcp`. */
   port: number;
   worktreesDir: string;
+  /** What a turn's prompt takes from stored state. */
+  turnBlocks?: TurnBlocks;
   /** The `claude` executable the SDK starts; its bundled one by default. */
   bin?: string;
   timeoutMs?: number;
@@ -125,6 +128,7 @@ export class ClaudeSdkRunner implements AgentRunner {
         this.tasks,
         this.settings.worktreesDir,
         taskEffort,
+        this.settings.turnBlocks,
       );
       const { spec, workdir } = prepared;
       turn = this.turns.open({ agent, message, workdir });

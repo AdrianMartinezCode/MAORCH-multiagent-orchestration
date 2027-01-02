@@ -4,7 +4,7 @@ import { actingWorkspace } from "../../../task/domain/model/task-workspace.ts";
 import { FindThreadTaskQuery } from "../../../task/queries/find-thread-task/find-thread-task.query.ts";
 import type { ChainState, Interceptor } from "../interceptor.ts";
 import { required } from "../required.ts";
-import { refusalAsError, stop } from "./stop.ts";
+import { laterRefusalAsError, stop } from "./stop.ts";
 
 /** A feature tool's checks, then the facts the gate sees (ADR 0128). */
 export const checkGuards: Interceptor = {
@@ -39,12 +39,17 @@ async function featureGuards(
   let ready = action;
   const prepare = tool?.prepare?.bind(tool);
   if (prepare) {
-    const prepared = refusalAsError(() => prepare(action, state.ctx));
+    const made = laterRefusalAsError(() => prepare(action, state.ctx));
+    const prepared = made instanceof Promise ? await made : made;
     if ("error" in prepared) return stop(state, prepared.error);
     ready = prepared.action;
     if (prepared.team) state.team = prepared.team;
   }
   state.action = ready;
+  const label = tool?.label?.(ready);
+  if (label) state.label = { action: ready.kind, args: label };
+  const whole = tool?.whole?.(ready);
+  if (whole) state.whole = whole;
   const facts = tool?.facts?.(ready, state.ctx);
   if (facts) state.facts = facts;
   await next();

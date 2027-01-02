@@ -22,6 +22,16 @@ export class SqliteTurnReader implements TurnReader {
     return agentActivity(this.db, agent, turnLimit);
   }
 
+  lastAnswer(thread: string, agent: AgentId): string | undefined {
+    const turn = this.db
+      .prepare(
+        `SELECT t.output_text FROM turns t JOIN messages m ON m.id = t.message_id
+         WHERE m.thread = ? AND t.agent = ? ORDER BY t.created_at DESC, m.seq DESC LIMIT 1`,
+      )
+      .get(thread, agent) as { output_text: string } | undefined;
+    return turn?.output_text;
+  }
+
   turnSteps(agent: AgentId, messageId: string): TurnStep[] | undefined {
     const turn = this.db
       .prepare("SELECT 1 FROM turns WHERE message_id = ? AND agent = ?")

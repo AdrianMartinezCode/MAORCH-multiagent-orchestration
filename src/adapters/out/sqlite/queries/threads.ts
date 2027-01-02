@@ -5,17 +5,24 @@ import {
   type ThreadTurnMetrics,
   threadTitle,
 } from "../../../../core/message/domain/model/thread.ts";
+import { Task } from "../../../../core/task/domain/model/task.ts";
 import type { TurnMetrics } from "../../../../core/turn/domain/model/turn-metrics.ts";
 import { threadStats } from "./thread-stats.ts";
 
-/** True when the thread holds a message from an outside source (ADR 0039). */
+/**
+ * True when the thread holds a message from an outside source (ADR 0039), or is
+ * that of a task marked as tainted.
+ */
 export function threadTainted(db: Database.Database, thread: string): boolean {
   return (
     db
       .prepare(
-        "SELECT 1 FROM messages WHERE thread = ? AND from_agent LIKE 'source:%' LIMIT 1",
+        `SELECT 1 FROM messages WHERE thread = @thread AND from_agent LIKE 'source:%'
+         UNION ALL
+         SELECT 1 FROM tasks WHERE id = @task AND tainted = 1
+         LIMIT 1`,
       )
-      .get(thread) !== undefined
+      .get({ thread, task: Task.idOf(thread) }) !== undefined
   );
 }
 

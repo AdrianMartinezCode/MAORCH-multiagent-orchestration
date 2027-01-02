@@ -26,6 +26,7 @@ import {
   claudeMemoryFacts,
 } from "./domain/model/claude-memory.ts";
 import type { ConfirmNoteChangePort } from "./ports/in/confirm-note-change.port.ts";
+import type { FindMemoryProjectPort } from "./ports/in/find-memory-project.port.ts";
 import type { FindNotePort } from "./ports/in/find-note.port.ts";
 import type { ForgetNotePort } from "./ports/in/forget-note.port.ts";
 import type { GetAgentMemoryPort } from "./ports/in/get-agent-memory.port.ts";
@@ -48,6 +49,7 @@ import type { NoteChangeRepository } from "./ports/out/note-change.repository.ts
 import type { PersonalNotesReader } from "./ports/out/personal-notes.reader.ts";
 import type { ProjectRepoReader } from "./ports/out/project-repo.reader.ts";
 import type { TopicRepository } from "./ports/out/topic.repository.ts";
+import { FindMemoryProjectUseCase } from "./queries/find-memory-project/find-memory-project.use-case.ts";
 import { FindNoteUseCase } from "./queries/find-note/find-note.use-case.ts";
 import { GetAgentMemoryQuery } from "./queries/get-agent-memory/get-agent-memory.query.ts";
 import { GetAgentMemoryUseCase } from "./queries/get-agent-memory/get-agent-memory.use-case.ts";
@@ -79,6 +81,7 @@ export type MemoryUseCases = {
   getAgentMemory: GetAgentMemoryPort;
   getPersonalNotes: GetPersonalNotesPort;
   listScopeTopics: ListScopeTopicsPort;
+  findProject: FindMemoryProjectPort;
 };
 
 declare module "../types.ts" {
@@ -193,6 +196,7 @@ export function memoryModule({
     getAgentMemory,
     getPersonalNotes: new GetPersonalNotesUseCase(personalNotes),
     listScopeTopics: new ListScopeTopicsUseCase(topics),
+    findProject: new FindMemoryProjectUseCase(topics, projectRepos),
   };
 }
 

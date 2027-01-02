@@ -1,0 +1,157 @@
+{
+  "shape": {
+    "name": "quick-change",
+    "title": "A small change, built and reviewed",
+    "description": "The builder writes tests first and then the change on its own branch, the reviewer checks it, and findings get one fix round. Nothing is merged or pushed.",
+    "when_to_use": "A small, clear change or bug fix with a known cause, that needs no spec and no approval.",
+    "not_for": "A design choice, a schema, API or data change, or more than a few files (use dev-change). A bug whose cause is not known (use step-debug).",
+    "start": "build",
+    "parameters": [
+      {
+        "name": "request",
+        "type": "text",
+        "description": "The change to make, in full, with anything the caller added.",
+        "required": true
+      },
+      {
+        "name": "base",
+        "type": "text",
+        "description": "The branch the change will be merged into.",
+        "required": false,
+        "default": "main"
+      },
+      {
+        "name": "reviews",
+        "type": "list",
+        "description": "One focus per review, at most 2. Give 2 for a risky change: secrets or permissions, deleting or publishing data, the gate's rules, database schema changes, concurrency in the queue or the dispatcher.",
+        "required": false,
+        "default": ["correctness against what was asked"],
+        "min_items": 1
+      }
+    ],
+    "nodes": [
+      {
+        "id": "build",
+        "kind": "agent",
+        "agent": "builder",
+        "instructions": { "$file": "quick-change/build.md" },
+        "outcomes": ["built"],
+        "outputs": [
+          { "name": "branch", "type": "text" },
+          { "name": "done", "type": "text" },
+          { "name": "evidence", "type": "text" }
+        ],
+        "retry": 1,
+        "tags": ["writes"]
+      },
+      {
+        "id": "review",
+        "kind": "agent",
+        "agent": "reviewer",
+        "join": "some",
+        "instructions": { "$file": "quick-change/review.md" },
+        "inputs": [
+          { "node": "build", "output": "branch" },
+          { "node": "fix", "output": "branch", "optional": true },
+          { "node": "review", "output": "results", "optional": true }
+        ],
+        "outcomes": ["pass", "findings"],
+        "outputs": [{ "name": "findings", "type": "list" }],
+        "for_each": {
+          "over": { "parameter": "reviews" },
+          "max": 2,
+          "at_once": 2
+        },
+        "retry": 1,
+        "tags": ["checks"]
+      },
+      {
+        "id": "fix",
+        "kind": "agent",
+        "agent": "builder",
+        "instructions": { "$file": "quick-change/fix.md" },
+        "inputs": [
+          { "node": "build", "output": "branch" },
+          { "node": "review", "output": "results" }
+        ],
+        "outcomes": ["fixed"],
+        "outputs": [
+          { "name": "branch", "type": "text" },
+          { "name": "done", "type": "text" },
+          { "name": "evidence", "type": "text" }
+        ],
+        "retry": 1,
+        "tags": ["writes"]
+      },
+      {
+        "id": "reviewed",
+        "kind": "end",
+        "name": "reviewed",
+        "result": "success",
+        "outputs": [
+          { "name": "branch", "node": "build", "output": "branch" },
+          {
+            "name": "fixed_branch",
+            "node": "fix",
+            "output": "branch",
+            "optional": true
+          },
+          { "name": "done", "node": "build", "output": "done" },
+          { "name": "evidence", "node": "build", "output": "evidence" },
+          {
+            "name": "fix_done",
+            "node": "fix",
+            "output": "done",
+            "optional": true
+          },
+          {
+            "name": "fix_evidence",
+            "node": "fix",
+            "output": "evidence",
+            "optional": true
+          },
+          { "name": "review", "node": "review", "output": "results" },
+          { "name": "left_out", "node": "review", "output": "left_out" }
+        ]
+      },
+      {
+        "id": "findings_left",
+        "kind": "end",
+        "name": "findings_left",
+        "result": "stopped",
+        "outputs": [
+          { "name": "branch", "node": "build", "output": "branch" },
+          {
+            "name": "fixed_branch",
+            "node": "fix",
+            "output": "branch",
+            "optional": true
+          },
+          { "name": "done", "node": "build", "output": "done" },
+          { "name": "evidence", "node": "build", "output": "evidence" },
+          {
+            "name": "fix_done",
+            "node": "fix",
+            "output": "done",
+            "optional": true
+          },
+          {
+            "name": "fix_evidence",
+            "node": "fix",
+            "output": "evidence",
+            "optional": true
+          },
+          { "name": "review", "node": "review", "output": "results" },
+          { "name": "left_out", "node": "review", "output": "left_out" }
+        ]
+      }
+    ],
+    "edges": [
+      { "from": "build", "to": "review", "on": "built" },
+      { "from": "review", "to": "reviewed", "on": "pass" },
+      { "from": "review", "to": "fix", "on": "findings", "max_times": 1 },
+      { "from": "review", "to": "findings_left", "on": "exhausted" },
+      { "from": "fix", "to": "review", "on": "fixed" }
+    ]
+  }
+}

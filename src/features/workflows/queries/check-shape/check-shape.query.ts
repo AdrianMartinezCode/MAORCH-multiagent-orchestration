@@ -7,5 +7,12 @@ export class CheckShapeQuery {
     /** The shape as the write would store it. */
     readonly candidate: Shape,
     readonly workspace?: string,
+    /**
+     * Check against these shapes only, not the stored ones: for the defaults,
+     * which are written together and nest only one another.
+     */
+    readonly among?: readonly Shape[],
+    /** Check its graph only, not what a write would break: for a start. */
+    readonly alone?: boolean,
   ) {}
 }

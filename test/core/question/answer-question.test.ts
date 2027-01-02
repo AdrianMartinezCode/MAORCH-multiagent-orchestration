@@ -135,8 +135,8 @@ it("uses 0 hops without a trigger message and quotes only a short first line", (
     question: `${"x".repeat(130)}\nmore`,
   });
   const { message } = s.answer();
-  expect(message.hops).toBe(0);
-  expect(message.body).toBe(
+  expect(message?.hops).toBe(0);
+  expect(message?.body).toBe(
     `Answer to your question q1 ("${"x".repeat(117)}..."): a`,
   );
 });
@@ -154,7 +154,7 @@ it.each([
 ] as const)("names the relay when %s", (how, answeredBy, note) => {
   const out = setup().answer("a", { by: "external:term", how });
   expect(out.question.answeredBy).toBe(answeredBy);
-  expect(out.message.body).toBe(
+  expect(out.message?.body).toBe(
     `Answer to your question q1 ("which?"): a (relayed by external:term, ${note})`,
   );
 });

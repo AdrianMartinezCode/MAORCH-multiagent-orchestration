@@ -5,10 +5,10 @@ import { adapterRegistry } from "../../../features/adapter-registry.ts";
 
 /**
  * The version the core schema below reaches (ADR 0153). Feature migrations hold
- * 16-18, 20-28 and 30, and the core took 29, so the next one of either must use
- * 31.
+ * 16-18, 20-28, 30 and 32, and the core took 29 and 31, so the next one of
+ * either must use 33.
  */
-export const CORE_SCHEMA_VERSION = 29;
+export const CORE_SCHEMA_VERSION = 31;
 
 /** The highest of the core version and every feature migration's (ADR 0128); read lazily, the registry imports the store. */
 export const schemaVersion = (): number =>
@@ -196,6 +196,8 @@ CREATE TABLE IF NOT EXISTS tasks (
   notifies_caller INTEGER NOT NULL DEFAULT 1,
   -- The budget its creator asked for; budget_usd is the one it got (version 29).
   requested_budget_usd REAL,
+  -- The task's thread is tainted, and stays so (version 31).
+  tainted        INTEGER NOT NULL DEFAULT 0,
   cost_usd     REAL NOT NULL DEFAULT 0,
   created_at     TEXT NOT NULL,
   updated_at     TEXT NOT NULL
@@ -314,6 +316,8 @@ export function openDatabase(path: string): Database.Database {
     ["tasks", "notifies_caller", "INTEGER NOT NULL DEFAULT 1"],
     // v29 too: the budget a task's creator asked for.
     ["tasks", "requested_budget_usd", "REAL"],
+    // v31: a task whose thread is tainted.
+    ["tasks", "tainted", "INTEGER NOT NULL DEFAULT 0"],
   ]) {
     const have = db.pragma(`table_info(${table})`) as { name: string }[];
     if (have.length > 0 && !have.some((c) => c.name === column)) {

@@ -12,10 +12,9 @@ import { handleAgentbus } from "../../src/adapters/in/mcp/turn/server.ts";
 import type { CapabilitySession } from "../../src/adapters/out/capabilities/session.ts";
 import { FsAgentFolderReader as Agent } from "../../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import { EventBus } from "../../src/adapters/out/memory/event-bus.ts";
-import { RegistryToolOfferReader } from "../../src/adapters/out/registry/registry-tool-offer.reader.ts";
 import { systemIds } from "../../src/adapters/out/system/ids.ts";
 import { OpenTurnRegistry } from "../../src/core/engine/open-turn.registry.ts";
-import { agentToolSpecs } from "../../src/core/engine/tool-call/bus-tools.ts";
+import { possibleToolSpecs } from "../../src/core/engine/tool-call/bus-tools.ts";
 import { runTool } from "../../src/core/engine/tool-call/run-tool.ts";
 import { newEffectSink } from "../../src/core/engine/tool-call/tool-call-chain.ts";
 import type { GateInput } from "../../src/core/gate/domain/model/gate-input.ts";
@@ -52,6 +51,8 @@ const CALLS: Record<string, [Record<string, unknown>, string]> = {
   get_task: [{ task_id: T.child }, lead],
   list_tasks: [{}, lead],
   read_workflow: [{ workflow: "x" }, lead],
+  workflow: [{ action: "list" }, lead],
+  finish_node: [{ outcome: "done" }, lead],
   get_plan: [{ workflow: "x" }, lead],
   set_plan: [{ workflow: "x", steps: [{ step: "build" }] }, lead],
   update_plan: [{ workflow: "x", step: "build", status: "done" }, lead],
@@ -89,7 +90,9 @@ const stored = () => ({
 });
 const lead_spec = world.context(ALLOW).ctx.spec;
 const curator: FeedbackSpec = { ...lead_spec, handlesFeedback: true };
-const names = agentToolSpecs(curator).map((t) => t.name);
+const names = possibleToolSpecs(curator).map((t) => t.name);
+// What the gate stops is asked here, not which turn a tool is offered in.
+const toolOffers = { isOffered: () => true };
 
 it.each(names)("native %s: a denying gate leaves no effect", async (name) => {
   const [args, thread] = CALLS[name] ?? [{}, "t1"];
@@ -98,7 +101,7 @@ it.each(names)("native %s: a denying gate leaves no effect", async (name) => {
   const before = stored();
   const out = await runTool(
     { id: "c1", name, args },
-    { ...ctx, path: "native", effects },
+    { ...ctx, toolOffers, path: "native", effects },
   );
   expect(out.content).toMatch(/^denied/);
   expect(out.decision?.decision).toBe("deny");
@@ -151,7 +154,7 @@ async function viaAgentbus(
       ...projectDeps(project),
       ids: hostPorts.ids,
       clock: systemClock,
-      toolOffers: new RegistryToolOfferReader(world.store),
+      toolOffers,
     }),
   };
   const transport = new StreamableHTTPClientTransport(
@@ -312,6 +315,12 @@ const EFFECT_WRITERS: Record<string, string> = {
     "the server's labelling dispatcher and the operator's command create eval-labeller's tasks; no agent asks for one, and the labeller accepts no caller's create_task (L2)",
   "src/features/evals/commands/dispatch-labelling/dispatch-labelling.use-case.ts":
     "the server's labelling dispatcher cancels a labelling task that asked a question, which nobody can answer (L2)",
+  "src/features/workflows/adapters/out/core/core-node-task.gateway.ts":
+    "the engine of workflow runs creates a node's task only after the gate allowed it as the owner's create_task, or the human approved that one; it cancels and taints only tasks of its own runs and their owner (ADR 0221)",
+  "src/features/workflows/adapters/out/core/core-step-question.gateway.ts":
+    "the engine of workflow runs writes one task change, the quiet `input-required` on the task of a run's owner, so that its caller answers a `human` step of that run (ADR 0221, 0222)",
+  "src/features/workflows/domain/model/engine-plan.ts":
+    "pure: it lists what the engine is to send, and writes nothing (ADR 0221)",
 };
 const EFFECT_WRITE =
   /outgoing\.push\(|taskOps\.push\(|effects\.push\(|(?:applyTaskChanges|changeTasks)\s*\.execute\(|session\.call\(|tool\.run\(/;

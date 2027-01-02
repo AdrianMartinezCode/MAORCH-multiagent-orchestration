@@ -91,6 +91,30 @@
       {
         "name": "eval_proposals",
         "rows": 0
+      },
+      {
+        "name": "workflow_shapes",
+        "rows": 0
+      },
+      {
+        "name": "workflow_shape_versions",
+        "rows": 0
+      },
+      {
+        "name": "workflow_default_switches",
+        "rows": 0
+      },
+      {
+        "name": "workflow_runs",
+        "rows": 0
+      },
+      {
+        "name": "workflow_run_graphs",
+        "rows": 0
+      },
+      {
+        "name": "workflow_run_attempts",
+        "rows": 0
       }
     ],
     "status": 200
@@ -3041,5 +3065,113 @@
       "error": "no thread 'none'"
     },
     "status": 404
+  },
+  "GET /api/workflow-runs :: no runs": {
+    "body": {
+      "more": 0,
+      "runs": []
+    },
+    "status": 200
+  },
+  "GET /api/workflow-runs/:id :: unknown id": {
+    "body": {
+      "error": "No run of yours is `none`."
+    },
+    "status": 404
+  },
+  "GET /api/workflow-shapes :: active shapes": {
+    "body": {
+      "shapes": []
+    },
+    "status": 200
+  },
+  "GET /api/workflow-shapes/:ref :: unknown id": {
+    "body": {
+      "error": "No shape is named `none`; use a listed name, or an id."
+    },
+    "status": 404
+  },
+  "GET /api/workflow-shapes/defaults :: no defaults": {
+    "body": {
+      "defaults": [
+        {
+          "name": "bug-hunt",
+          "neededBy": [],
+          "offFor": "bug-hunt-package",
+          "status": "missing",
+          "switchedOn": true,
+          "system": false,
+          "version": null
+        },
+        {
+          "name": "bug-hunt-package",
+          "neededBy": [],
+          "offFor": null,
+          "status": "missing",
+          "switchedOn": true,
+          "system": false,
+          "version": null
+        },
+        {
+          "name": "dev-change",
+          "neededBy": [],
+          "offFor": null,
+          "status": "missing",
+          "switchedOn": true,
+          "system": false,
+          "version": null
+        },
+        {
+          "name": "eval-investigate",
+          "neededBy": [],
+          "offFor": null,
+          "status": "missing",
+          "switchedOn": true,
+          "system": true,
+          "version": null
+        },
+        {
+          "name": "eval-review",
+          "neededBy": [],
+          "offFor": null,
+          "status": "missing",
+          "switchedOn": true,
+          "system": false,
+          "version": null
+        },
+        {
+          "name": "onboard-repo",
+          "neededBy": [],
+          "offFor": null,
+          "status": "missing",
+          "switchedOn": true,
+          "system": false,
+          "version": null
+        },
+        {
+          "name": "quick-change",
+          "neededBy": [],
+          "offFor": null,
+          "status": "missing",
+          "switchedOn": true,
+          "system": false,
+          "version": null
+        },
+        {
+          "name": "server-health",
+          "neededBy": [],
+          "offFor": null,
+          "status": "missing",
+          "switchedOn": true,
+          "system": false,
+          "version": null
+        },
+        {
+          "<more>": 8,
+          "<digest>": "f749ae06120402fb"
+        }
+      ]
+    },
+    "status": 200
   }
 }

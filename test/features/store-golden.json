@@ -13079,6 +13079,30 @@
         {
           "name": "eval_proposals",
           "rows": 0
+        },
+        {
+          "name": "workflow_shapes",
+          "rows": 0
+        },
+        {
+          "name": "workflow_shape_versions",
+          "rows": 0
+        },
+        {
+          "name": "workflow_default_switches",
+          "rows": 0
+        },
+        {
+          "name": "workflow_runs",
+          "rows": 0
+        },
+        {
+          "name": "workflow_run_graphs",
+          "rows": 0
+        },
+        {
+          "name": "workflow_run_attempts",
+          "rows": 0
         }
       ]
     }
@@ -13873,7 +13897,7 @@
             "base_decision": "allow",
             "base_rule": "bash_allowed/2",
             "layer": "taint",
-            "rules_version": "a81d76377ca89946d6043a3266853b8446098ac4195833be34c907edce5bffcd",
+            "rules_version": "2860e03f83cbe30cadad2a4c54010dee18d73daceab32f7080e42d76536515a3",
             "action_term": "tool('Bash',bash('git diff','git diff'))",
             "trace_id": null
           },
@@ -13901,7 +13925,7 @@
             "base_decision": "deny",
             "base_rule": "bash_simple/1",
             "layer": "decide_rule",
-            "rules_version": "a81d76377ca89946d6043a3266853b8446098ac4195833be34c907edce5bffcd",
+            "rules_version": "2860e03f83cbe30cadad2a4c54010dee18d73daceab32f7080e42d76536515a3",
             "action_term": "tool('Bash',bash('pnpm test && rm -rf build','pnpm test && rm -rf build'))",
             "trace_id": 4
           },
@@ -13929,7 +13953,7 @@
             "base_decision": "allow",
             "base_rule": "bash_allowed/2",
             "layer": "agent",
-            "rules_version": "a81d76377ca89946d6043a3266853b8446098ac4195833be34c907edce5bffcd",
+            "rules_version": "2860e03f83cbe30cadad2a4c54010dee18d73daceab32f7080e42d76536515a3",
             "action_term": "tool('Bash',bash('git push -u origin fix/greet-typo','git push -u origin fix/greet-typo'))",
             "trace_id": 3
           },
@@ -13958,7 +13982,7 @@
             "base_decision": "allow",
             "base_rule": "bash_allowed/2",
             "layer": "taint",
-            "rules_version": "a81d76377ca89946d6043a3266853b8446098ac4195833be34c907edce5bffcd",
+            "rules_version": "2860e03f83cbe30cadad2a4c54010dee18d73daceab32f7080e42d76536515a3",
             "action_term": "tool('Bash',bash('git status','git status'))",
             "trace_id": 2
           },
@@ -13986,7 +14010,7 @@
             "base_decision": "allow",
             "base_rule": "bash_allowed/2",
             "layer": "decide_rule",
-            "rules_version": "a81d76377ca89946d6043a3266853b8446098ac4195833be34c907edce5bffcd",
+            "rules_version": "2860e03f83cbe30cadad2a4c54010dee18d73daceab32f7080e42d76536515a3",
             "action_term": "tool('Bash',bash('git status','git status'))",
             "trace_id": 1
           },
@@ -14337,6 +14361,7 @@
             "effort": null,
             "notifies_caller": 1,
             "requested_budget_usd": null,
+            "tainted": 0,
             "cost_usd": 0.4,
             "created_at": "<time>",
             "updated_at": "<time>"
@@ -14360,6 +14385,7 @@
             "effort": null,
             "notifies_caller": 1,
             "requested_budget_usd": null,
+            "tainted": 0,
             "cost_usd": 0.4,
             "created_at": "<time>",
             "updated_at": "<time>"
@@ -14383,6 +14409,7 @@
             "effort": null,
             "notifies_caller": 1,
             "requested_budget_usd": null,
+            "tainted": 0,
             "cost_usd": 0.4,
             "created_at": "<time>",
             "updated_at": "<time>"
@@ -14406,6 +14433,7 @@
             "effort": null,
             "notifies_caller": 1,
             "requested_budget_usd": null,
+            "tainted": 0,
             "cost_usd": 2.1,
             "created_at": "<time>",
             "updated_at": "<time>"
@@ -14429,6 +14457,7 @@
             "effort": null,
             "notifies_caller": 1,
             "requested_budget_usd": null,
+            "tainted": 0,
             "cost_usd": 0.4,
             "created_at": "<time>",
             "updated_at": "<time>"
@@ -14452,6 +14481,7 @@
             "effort": null,
             "notifies_caller": 1,
             "requested_budget_usd": null,
+            "tainted": 0,
             "cost_usd": 0,
             "created_at": "<time>",
             "updated_at": "<time>"
@@ -14475,6 +14505,7 @@
             "effort": null,
             "notifies_caller": 1,
             "requested_budget_usd": null,
+            "tainted": 0,
             "cost_usd": 0,
             "created_at": "<time>",
             "updated_at": "<time>"
@@ -14498,6 +14529,7 @@
             "effort": null,
             "notifies_caller": 1,
             "requested_budget_usd": null,
+            "tainted": 0,
             "cost_usd": 0.5,
             "created_at": "<time>",
             "updated_at": "<time>"
@@ -14521,6 +14553,7 @@
             "effort": null,
             "notifies_caller": 1,
             "requested_budget_usd": null,
+            "tainted": 0,
             "cost_usd": 0.3,
             "created_at": "<time>",
             "updated_at": "<time>"
@@ -14544,6 +14577,7 @@
             "effort": null,
             "notifies_caller": 1,
             "requested_budget_usd": null,
+            "tainted": 0,
             "cost_usd": 0.6,
             "created_at": "<time>",
             "updated_at": "<time>"
@@ -14567,6 +14601,7 @@
             "effort": null,
             "notifies_caller": 1,
             "requested_budget_usd": null,
+            "tainted": 0,
             "cost_usd": 0.5,
             "created_at": "<time>",
             "updated_at": "<time>"
@@ -14590,6 +14625,7 @@
             "effort": null,
             "notifies_caller": 1,
             "requested_budget_usd": null,
+            "tainted": 0,
             "cost_usd": 0.3,
             "created_at": "<time>",
             "updated_at": "<time>"
@@ -14613,6 +14649,7 @@
             "effort": null,
             "notifies_caller": 1,
             "requested_budget_usd": null,
+            "tainted": 0,
             "cost_usd": 0.5,
             "created_at": "<time>",
             "updated_at": "<time>"
@@ -14636,6 +14673,7 @@
             "effort": null,
             "notifies_caller": 1,
             "requested_budget_usd": null,
+            "tainted": 0,
             "cost_usd": 0.6,
             "created_at": "<time>",
             "updated_at": "<time>"
@@ -14659,6 +14697,7 @@
             "effort": null,
             "notifies_caller": 1,
             "requested_budget_usd": null,
+            "tainted": 0,
             "cost_usd": 0.3,
             "created_at": "<time>",
             "updated_at": "<time>"
@@ -14682,6 +14721,7 @@
             "effort": null,
             "notifies_caller": 1,
             "requested_budget_usd": null,
+            "tainted": 0,
             "cost_usd": 1.2,
             "created_at": "<time>",
             "updated_at": "<time>"
@@ -14705,6 +14745,7 @@
             "effort": null,
             "notifies_caller": 1,
             "requested_budget_usd": null,
+            "tainted": 0,
             "cost_usd": 0.6,
             "created_at": "<time>",
             "updated_at": "<time>"
@@ -14728,6 +14769,7 @@
             "effort": null,
             "notifies_caller": 1,
             "requested_budget_usd": null,
+            "tainted": 0,
             "cost_usd": 0.3,
             "created_at": "<time>",
             "updated_at": "<time>"
@@ -14751,6 +14793,7 @@
             "effort": null,
             "notifies_caller": 1,
             "requested_budget_usd": null,
+            "tainted": 0,
             "cost_usd": 0.3,
             "created_at": "<time>",
             "updated_at": "<time>"
@@ -14774,6 +14817,7 @@
             "effort": null,
             "notifies_caller": 1,
             "requested_budget_usd": null,
+            "tainted": 0,
             "cost_usd": 0.4,
             "created_at": "<time>",
             "updated_at": "<time>"
@@ -14797,6 +14841,7 @@
             "effort": null,
             "notifies_caller": 1,
             "requested_budget_usd": null,
+            "tainted": 0,
             "cost_usd": 0.5,
             "created_at": "<time>",
             "updated_at": "<time>"
@@ -14820,6 +14865,7 @@
             "effort": null,
             "notifies_caller": 1,
             "requested_budget_usd": null,
+            "tainted": 0,
             "cost_usd": 0.3,
             "created_at": "<time>",
             "updated_at": "<time>"
@@ -14843,6 +14889,7 @@
             "effort": null,
             "notifies_caller": 1,
             "requested_budget_usd": null,
+            "tainted": 0,
             "cost_usd": 1.1,
             "created_at": "<time>",
             "updated_at": "<time>"
@@ -14866,6 +14913,7 @@
             "effort": null,
             "notifies_caller": 1,
             "requested_budget_usd": null,
+            "tainted": 0,
             "cost_usd": 0.3,
             "created_at": "<time>",
             "updated_at": "<time>"
@@ -14889,6 +14937,7 @@
             "effort": null,
             "notifies_caller": 1,
             "requested_budget_usd": null,
+            "tainted": 0,
             "cost_usd": 0.5,
             "created_at": "<time>",
             "updated_at": "<time>"
@@ -14912,6 +14961,7 @@
             "effort": null,
             "notifies_caller": 1,
             "requested_budget_usd": null,
+            "tainted": 0,
             "cost_usd": 0.3,
             "created_at": "<time>",
             "updated_at": "<time>"
@@ -14935,6 +14985,7 @@
             "effort": null,
             "notifies_caller": 1,
             "requested_budget_usd": null,
+            "tainted": 0,
             "cost_usd": 0.5,
             "created_at": "<time>",
             "updated_at": "<time>"
@@ -14958,6 +15009,7 @@
             "effort": null,
             "notifies_caller": 1,
             "requested_budget_usd": null,
+            "tainted": 0,
             "cost_usd": 0.6,
             "created_at": "<time>",
             "updated_at": "<time>"
@@ -14981,6 +15033,7 @@
             "effort": null,
             "notifies_caller": 1,
             "requested_budget_usd": null,
+            "tainted": 0,
             "cost_usd": 0.3,
             "created_at": "<time>",
             "updated_at": "<time>"
@@ -15004,6 +15057,7 @@
             "effort": null,
             "notifies_caller": 1,
             "requested_budget_usd": null,
+            "tainted": 0,
             "cost_usd": 0.9,
             "created_at": "<time>",
             "updated_at": "<time>"
@@ -15027,6 +15081,7 @@
             "effort": null,
             "notifies_caller": 1,
             "requested_budget_usd": null,
+            "tainted": 0,
             "cost_usd": 0.4,
             "created_at": "<time>",
             "updated_at": "<time>"
@@ -15050,6 +15105,7 @@
             "effort": null,
             "notifies_caller": 1,
             "requested_budget_usd": null,
+            "tainted": 0,
             "cost_usd": 0,
             "created_at": "<time>",
             "updated_at": "<time>"
@@ -15073,6 +15129,7 @@
             "effort": null,
             "notifies_caller": 1,
             "requested_budget_usd": null,
+            "tainted": 0,
             "cost_usd": 0.12,
             "created_at": "<time>",
             "updated_at": "<time>"
@@ -15096,6 +15153,7 @@
             "effort": null,
             "notifies_caller": 1,
             "requested_budget_usd": null,
+            "tainted": 0,
             "cost_usd": 0,
             "created_at": "<time>",
             "updated_at": "<time>"
@@ -15119,6 +15177,7 @@
             "effort": null,
             "notifies_caller": 1,
             "requested_budget_usd": null,
+            "tainted": 0,
             "cost_usd": 0.07,
             "created_at": "<time>",
             "updated_at": "<time>"
@@ -15142,6 +15201,7 @@
             "effort": null,
             "notifies_caller": 1,
             "requested_budget_usd": null,
+            "tainted": 0,
             "cost_usd": 0.07,
             "created_at": "<time>",
             "updated_at": "<time>"
@@ -15165,6 +15225,7 @@
             "effort": null,
             "notifies_caller": 1,
             "requested_budget_usd": null,
+            "tainted": 0,
             "cost_usd": 0.07,
             "created_at": "<time>",
             "updated_at": "<time>"
@@ -15188,6 +15249,7 @@
             "effort": null,
             "notifies_caller": 1,
             "requested_budget_usd": null,
+            "tainted": 0,
             "cost_usd": 0.01,
             "created_at": "<time>",
             "updated_at": "<time>"
@@ -15211,6 +15273,7 @@
             "effort": null,
             "notifies_caller": 1,
             "requested_budget_usd": null,
+            "tainted": 0,
             "cost_usd": 0.03,
             "created_at": "<time>",
             "updated_at": "<time>"
@@ -15234,6 +15297,7 @@
             "effort": null,
             "notifies_caller": 1,
             "requested_budget_usd": null,
+            "tainted": 0,
             "cost_usd": 0.03,
             "created_at": "<time>",
             "updated_at": "<time>"
@@ -15257,6 +15321,7 @@
             "effort": null,
             "notifies_caller": 1,
             "requested_budget_usd": null,
+            "tainted": 0,
             "cost_usd": 0.07,
             "created_at": "<time>",
             "updated_at": "<time>"
@@ -15280,6 +15345,7 @@
             "effort": null,
             "notifies_caller": 1,
             "requested_budget_usd": null,
+            "tainted": 0,
             "cost_usd": 0.15,
             "created_at": "<time>",
             "updated_at": "<time>"
@@ -15303,6 +15369,7 @@
             "effort": null,
             "notifies_caller": 1,
             "requested_budget_usd": null,
+            "tainted": 0,
             "cost_usd": 0.15,
             "created_at": "<time>",
             "updated_at": "<time>"
@@ -15326,6 +15393,7 @@
             "effort": null,
             "notifies_caller": 1,
             "requested_budget_usd": null,
+            "tainted": 0,
             "cost_usd": 0.15,
             "created_at": "<time>",
             "updated_at": "<time>"
@@ -15349,6 +15417,7 @@
             "effort": null,
             "notifies_caller": 1,
             "requested_budget_usd": null,
+            "tainted": 0,
             "cost_usd": 0.15,
             "created_at": "<time>",
             "updated_at": "<time>"
@@ -15372,6 +15441,7 @@
             "effort": null,
             "notifies_caller": 1,
             "requested_budget_usd": null,
+            "tainted": 0,
             "cost_usd": 0.15,
             "created_at": "<time>",
             "updated_at": "<time>"
@@ -15395,6 +15465,7 @@
             "effort": null,
             "notifies_caller": 1,
             "requested_budget_usd": null,
+            "tainted": 0,
             "cost_usd": 0.15,
             "created_at": "<time>",
             "updated_at": "<time>"
@@ -15418,6 +15489,7 @@
             "effort": null,
             "notifies_caller": 1,
             "requested_budget_usd": null,
+            "tainted": 0,
             "cost_usd": 0.15,
             "created_at": "<time>",
             "updated_at": "<time>"
@@ -15441,6 +15513,7 @@
             "effort": null,
             "notifies_caller": 1,
             "requested_budget_usd": null,
+            "tainted": 0,
             "cost_usd": 0.15,
             "created_at": "<time>",
             "updated_at": "<time>"
@@ -15464,6 +15537,7 @@
             "effort": null,
             "notifies_caller": 1,
             "requested_budget_usd": null,
+            "tainted": 0,
             "cost_usd": 0.15,
             "created_at": "<time>",
             "updated_at": "<time>"
@@ -18425,6 +18499,66 @@
       "type": "application/json",
       "body": {
         "table": "eval_proposals",
+        "rows": [],
+        "next": null
+      }
+    },
+    {
+      "url": "/api/db/workflow_shapes",
+      "status": 200,
+      "type": "application/json",
+      "body": {
+        "table": "workflow_shapes",
+        "rows": [],
+        "next": null
+      }
+    },
+    {
+      "url": "/api/db/workflow_shape_versions",
+      "status": 200,
+      "type": "application/json",
+      "body": {
+        "table": "workflow_shape_versions",
+        "rows": [],
+        "next": null
+      }
+    },
+    {
+      "url": "/api/db/workflow_default_switches",
+      "status": 200,
+      "type": "application/json",
+      "body": {
+        "table": "workflow_default_switches",
+        "rows": [],
+        "next": null
+      }
+    },
+    {
+      "url": "/api/db/workflow_runs",
+      "status": 200,
+      "type": "application/json",
+      "body": {
+        "table": "workflow_runs",
+        "rows": [],
+        "next": null
+      }
+    },
+    {
+      "url": "/api/db/workflow_run_graphs",
+      "status": 200,
+      "type": "application/json",
+      "body": {
+        "table": "workflow_run_graphs",
+        "rows": [],
+        "next": null
+      }
+    },
+    {
+      "url": "/api/db/workflow_run_attempts",
+      "status": 200,
+      "type": "application/json",
+      "body": {
+        "table": "workflow_run_attempts",
         "rows": [],
         "next": null
       }
@@ -30724,7 +30858,7 @@
               "capability_risky(browser,browser_type)",
               "capability_risky(devserver,devserver_start)"
             ],
-            "rulesVersion": "a81d76377ca89946d6043a3266853b8446098ac4195833be34c907edce5bffcd",
+            "rulesVersion": "2860e03f83cbe30cadad2a4c54010dee18d73daceab32f7080e42d76536515a3",
             "traced": false
           },
           {
@@ -30751,7 +30885,7 @@
               "capability_risky(browser,browser_type)",
               "capability_risky(devserver,devserver_start)"
             ],
-            "rulesVersion": "a81d76377ca89946d6043a3266853b8446098ac4195833be34c907edce5bffcd",
+            "rulesVersion": "2860e03f83cbe30cadad2a4c54010dee18d73daceab32f7080e42d76536515a3",
             "traced": true
           },
           {
@@ -30778,7 +30912,7 @@
               "capability_risky(browser,browser_type)",
               "capability_risky(devserver,devserver_start)"
             ],
-            "rulesVersion": "a81d76377ca89946d6043a3266853b8446098ac4195833be34c907edce5bffcd",
+            "rulesVersion": "2860e03f83cbe30cadad2a4c54010dee18d73daceab32f7080e42d76536515a3",
             "traced": true
           }
         ],
@@ -33539,6 +33673,236 @@
       "type": "application/json",
       "body": {
         "error": "state must be one of queued, working, labelled, needs_human, failed"
+      }
+    }
+  ],
+  "GET /api/workflow-shapes": [
+    {
+      "url": "/api/workflow-shapes",
+      "status": 200,
+      "type": "application/json",
+      "body": {
+        "shapes": []
+      }
+    },
+    {
+      "url": "/api/workflow-shapes?status=all",
+      "status": 200,
+      "type": "application/json",
+      "body": {
+        "shapes": []
+      }
+    },
+    {
+      "url": "/api/workflow-shapes?status=nope",
+      "status": 400,
+      "type": "application/json",
+      "body": {
+        "error": "status is `all` or among: active, draft, archived, expired"
+      }
+    }
+  ],
+  "GET /api/workflow-shapes/defaults": [
+    {
+      "url": "/api/workflow-shapes/defaults",
+      "status": 200,
+      "type": "application/json",
+      "body": {
+        "defaults": [
+          {
+            "name": "bug-hunt",
+            "status": "missing",
+            "version": null,
+            "system": false,
+            "switchedOn": true,
+            "neededBy": [],
+            "offFor": "bug-hunt-package"
+          },
+          {
+            "name": "bug-hunt-package",
+            "status": "missing",
+            "version": null,
+            "system": false,
+            "switchedOn": true,
+            "neededBy": [],
+            "offFor": null
+          },
+          {
+            "name": "dev-change",
+            "status": "missing",
+            "version": null,
+            "system": false,
+            "switchedOn": true,
+            "neededBy": [],
+            "offFor": null
+          },
+          {
+            "name": "eval-investigate",
+            "status": "missing",
+            "version": null,
+            "system": true,
+            "switchedOn": true,
+            "neededBy": [],
+            "offFor": null
+          },
+          {
+            "name": "eval-review",
+            "status": "missing",
+            "version": null,
+            "system": false,
+            "switchedOn": true,
+            "neededBy": [],
+            "offFor": null
+          },
+          {
+            "name": "onboard-repo",
+            "status": "missing",
+            "version": null,
+            "system": false,
+            "switchedOn": true,
+            "neededBy": [],
+            "offFor": null
+          },
+          {
+            "name": "quick-change",
+            "status": "missing",
+            "version": null,
+            "system": false,
+            "switchedOn": true,
+            "neededBy": [],
+            "offFor": null
+          },
+          {
+            "name": "server-health",
+            "status": "missing",
+            "version": null,
+            "system": false,
+            "switchedOn": true,
+            "neededBy": [],
+            "offFor": null
+          },
+          {
+            "name": "step-build",
+            "status": "missing",
+            "version": null,
+            "system": false,
+            "switchedOn": true,
+            "neededBy": [],
+            "offFor": null
+          },
+          {
+            "name": "step-debug",
+            "status": "missing",
+            "version": null,
+            "system": false,
+            "switchedOn": true,
+            "neededBy": [],
+            "offFor": null
+          },
+          {
+            "name": "step-research",
+            "status": "missing",
+            "version": null,
+            "system": false,
+            "switchedOn": true,
+            "neededBy": [],
+            "offFor": null
+          },
+          {
+            "name": "step-review",
+            "status": "missing",
+            "version": null,
+            "system": false,
+            "switchedOn": true,
+            "neededBy": [],
+            "offFor": null
+          },
+          {
+            "name": "step-scout",
+            "status": "missing",
+            "version": null,
+            "system": false,
+            "switchedOn": true,
+            "neededBy": [],
+            "offFor": null
+          },
+          {
+            "name": "step-spec",
+            "status": "missing",
+            "version": null,
+            "system": false,
+            "switchedOn": true,
+            "neededBy": [],
+            "offFor": null
+          },
+          {
+            "name": "step-ui-check",
+            "status": "missing",
+            "version": null,
+            "system": false,
+            "switchedOn": true,
+            "neededBy": [],
+            "offFor": null
+          },
+          {
+            "name": "verify-change",
+            "status": "missing",
+            "version": null,
+            "system": false,
+            "switchedOn": true,
+            "neededBy": [],
+            "offFor": null
+          }
+        ]
+      }
+    }
+  ],
+  "GET /api/workflow-shapes/:ref": [
+    {
+      "url": "/api/workflow-shapes/nope",
+      "status": 404,
+      "type": "application/json",
+      "body": {
+        "error": "No shape is named `nope`; use a listed name, or an id."
+      }
+    }
+  ],
+  "GET /api/workflow-runs": [
+    {
+      "url": "/api/workflow-runs",
+      "status": 200,
+      "type": "application/json",
+      "body": {
+        "runs": [],
+        "more": 0
+      }
+    },
+    {
+      "url": "/api/workflow-runs?task=nope&limit=1",
+      "status": 200,
+      "type": "application/json",
+      "body": {
+        "runs": [],
+        "more": 0
+      }
+    },
+    {
+      "url": "/api/workflow-runs?limit=0",
+      "status": 400,
+      "type": "application/json",
+      "body": {
+        "error": "limit must be a positive integer",
+        "field": "limit"
+      }
+    }
+  ],
+  "GET /api/workflow-runs/:id": [
+    {
+      "url": "/api/workflow-runs/nope",
+      "status": 404,
+      "type": "application/json",
+      "body": {
+        "error": "No run of yours is `nope`."
       }
     }
   ]

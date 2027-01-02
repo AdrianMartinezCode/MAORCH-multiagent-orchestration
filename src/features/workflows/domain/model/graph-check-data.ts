@@ -22,8 +22,13 @@ import {
   type MayNotHaveReturned,
   outputOf,
   parameterOf,
+  tooShort,
 } from "./graph-check-values.ts";
-import { templateProblems, templateReferences } from "./template.ts";
+import {
+  templateProblems,
+  templateReferences,
+  withoutItemReferences,
+} from "./template.ts";
 
 function parameterProblems(
   graph: Graph,
@@ -41,9 +46,21 @@ function parameterProblems(
         `Every allowed value chooses an effort; use only ${EFFORT_LIST}.`,
       );
     }
+    const least = p.minItems;
+    if (least !== undefined) {
+      if (p.type !== "list") {
+        problems.push("`min_items` is only for a list parameter; remove it.");
+      } else if (!Number.isInteger(least) || least < 1) {
+        problems.push("`min_items` is a whole number from 1; change it.");
+      }
+    }
     if (p.default !== undefined) {
       if (!fits(p.default, p.type)) {
         problems.push(`The default is not of type ${p.type}; change it.`);
+      } else if (tooShort(p.default, least)) {
+        problems.push(
+          `The default has fewer items than \`min_items\` (${least}); add items or lower it.`,
+        );
       } else if (effort && !isEffort(p.default)) {
         problems.push(
           `The default chooses an effort; use one of ${EFFORT_LIST}.`,
@@ -122,18 +139,20 @@ function textProblems(
 function instructionProblems(graph: Graph, node: GraphNode): readonly string[] {
   if (node.kind !== "agent" && node.kind !== "human") return [];
   const acceptance = node.kind === "agent" ? (node.acceptance ?? "") : "";
+  const ofItems = node.kind === "agent" && node.forEach !== undefined;
+  const read = (text: string) => (ofItems ? withoutItemReferences(text) : text);
   return [
     ...textProblems(
       graph,
       "instructions",
       "instructions name",
-      node.instructions,
+      read(node.instructions),
     ),
     ...textProblems(
       graph,
       "acceptance criteria",
       "acceptance criteria name",
-      acceptance,
+      read(acceptance),
     ),
   ];
 }

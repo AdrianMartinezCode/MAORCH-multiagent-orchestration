@@ -56,6 +56,10 @@ options:
   --stall-minutes <n>
                     for run and serve: a task whose message waits unclaimed or runs without
                     progress this long is resumed once, then failed (default 20, 0 = off)
+  --run-approval-usd <n>
+                    for run and serve: a workflow run above this needs an approval (default 10)
+  --workflow-tool <ids or *>
+                    for run and serve: these agents may try the workflow tool (default none)
   --trace-max-mb <n>, --trace-max-days <n>
                     how much of the gate's decision traces to keep, by size or age,
                     whichever is reached first (default 200 MB, 30 days; audit rows stay)

@@ -19,10 +19,15 @@ export function parse(argv: string[]) {
       port: { type: "string" },
       parallel: { type: "string" },
       "stall-minutes": { type: "string" },
+      "run-approval-usd": { type: "string" },
+      "workflow-tool": { type: "string" },
       "trace-max-mb": { type: "string" },
       "trace-max-days": { type: "string" },
       "url-file": { type: "string" },
       "claude-bin": { type: "string" },
+      scope: { type: "string" },
+      change: { type: "string" },
+      version: { type: "string" },
       worktrees: { type: "string" },
       "sweep-worktrees": { type: "boolean", default: false },
       report: { type: "boolean", default: false },
@@ -55,6 +60,8 @@ export function parse(argv: string[]) {
       models: { type: "string" },
       model: { type: "string" },
       reason: { type: "string" },
+      item: { type: "string" },
+      outputs: { type: "string" },
       id: { type: "string" },
       json: { type: "boolean", default: false },
       fact: { type: "string", multiple: true },
@@ -96,6 +103,18 @@ function toStallMinutes(raw: string): number {
     throw new UsageError(`--stall-minutes must be 0-1440, got '${raw}'`);
   }
   return n;
+}
+
+/** `--run-approval-usd`, when given. */
+function runApproval(raw: string | undefined): {
+  runApprovalLimitUsd?: number;
+} {
+  if (raw === undefined) return {};
+  const n = Number(raw);
+  if (raw.trim() === "" || !Number.isFinite(n) || n < 0) {
+    throw new UsageError(`--run-approval-usd must be 0 or more, got '${raw}'`);
+  }
+  return { runApprovalLimitUsd: n };
 }
 
 /** How much of the gate's traces to keep: `--trace-max-mb` (default 200) and `--trace-max-days` (default 30). */
@@ -174,9 +193,18 @@ export function runOptions(values: CliValues) {
     ...(values["stall-minutes"] !== undefined && {
       stallMinutes: toStallMinutes(values["stall-minutes"]),
     }),
+    ...runApproval(values["run-approval-usd"]),
+    ...workflowTool(values["workflow-tool"]),
     ...(values.models !== undefined && { modelsConfig: values.models }),
     ...(values.memory !== undefined && { memoryDir: values.memory }),
   };
+}
+
+/** `--workflow-tool a,b` or `*`. */
+function workflowTool(raw: string | undefined): { workflowTool?: string[] } {
+  if (raw === undefined) return {};
+  const named = raw.split(",").map((id) => id.trim());
+  return { workflowTool: named.filter((id) => id !== "") };
 }
 
 /** What `serve` takes. */
@@ -187,6 +215,8 @@ export function serveOptions(values: CliValues) {
     ...(values["stall-minutes"] !== undefined && {
       stallMinutes: toStallMinutes(values["stall-minutes"]),
     }),
+    ...runApproval(values["run-approval-usd"]),
+    ...workflowTool(values["workflow-tool"]),
     ...(values["url-file"] !== undefined && {
       urlFile: values["url-file"],
     }),

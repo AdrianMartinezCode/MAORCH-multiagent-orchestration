@@ -1,0 +1,1 @@
+Merge the repair of the final check into your own branch (input `scope.branch`): `git merge --no-edit <the input final_repair.branch>`. On a conflict or a hook that refuses, run `git merge --abort`, leave it unmerged and note its branch for the report. Never push, and never touch the target's branches. Your output `note` says what you did.

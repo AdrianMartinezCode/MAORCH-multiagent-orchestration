@@ -124,6 +124,22 @@ Find plus fix in one task is at most $45: a medium hunt fixes what fits below th
 
 The server gives the page the same listing: `GET /api/workflows` (rows with `errors` of their own) and `GET /api/workflows/:name`, which adds the folder, the `WORKFLOW.md` body and `steps`: the files at the root of the workflow (not groups, not sub-workflows) in router order, each with `id` (file name), `title` (its description) and, when set, `order`, `agent`, `gate` and `next`. A workflow that fails to load answers with its errors and no steps; an unknown name is a 404 ([ADR 0115](../decisions/0115-thread-summary-and-workflows-api.md)).
 
+## Workflow shapes (being built)
+
+A shape is a workflow as a graph, stored in the database. This is being built: only the agents that `--workflow-tool <ids or *>` names get the tool `workflow`, which runs shapes, and a block about it in their prompt. The workflows on the rest of this page are the ones that the others run ([plan](../plan/workflow-graphs/README.md)).
+
+- CLI: `pnpm cli shapes list [--all]`, `show <ref>`, `export <ref>`, `import <file> [--scope <s>]` or `--change <ref> [--version <n>]`, `archive <ref>`, `restore <ref>`, `defaults [on|off [<name>]]`. It opens the database itself, and may be used while the server runs.
+- `<ref>` is an id, or a name that fits one shape; `global:<name>` means the global one.
+- Routes: `GET /api/workflow-shapes?status=` (`active` by default, `all`), `GET /api/workflow-shapes/:ref?version=`, `POST /api/workflow-shapes` (`shape`, `scope?`), `PUT /api/workflow-shapes/:ref` (`version`, `shape`), `POST /api/workflow-shapes/:ref/archive` and `/restore`, `GET` and `POST /api/workflow-shapes/defaults` (`on`, `name?`). A refusal is a 400 with `problems: [{at, problem}]`, a stale version a 409.
+
+### Runs
+
+The record of what was executed, also for a shape that has expired.
+
+- CLI: `pnpm cli shapes runs [--task <id>] [--all] [--json]` lists the 20 newest runs, `*` on the open ones. `shapes run <id> [--json]` prints one whole: every revision with its graph, every attempt, every output and error, nothing cut. Control characters in it are written out.
+- `shapes cancel-run <id> [--reason <text>]` cancels a run and its tasks. `shapes decide <run> <step> take|again|skip|end|fail [<outcome>] [--item <n>] [--outputs <json>]` decides on a held step; `<outcome>` goes with `take`. Your decision is also the approval that the step may need.
+- Routes: `GET /api/workflow-runs?task=&limit=` (20 by default), `GET /api/workflow-runs/:id`, `POST /api/workflow-runs/:id/cancel` (`reason?`), `POST /api/workflow-runs/:id/decide` (`node`, `item?`, `decision`, `on` and `outputs?` with `take`). The types are in `src/contract/runs.ts`. An unknown run is a 404, a refused decision a 400. The page does not use them yet.
+
 ## Verification loops
 
 `kind: verification-loop`: a maker, one or more verifiers, repeated until every verifier passes or a limit is hit ([ADR 0119](../decisions/0119-verification-loop-workflows.md), [research](../research/verification-loops/README.md)).
