@@ -35,6 +35,23 @@ const noEnd = {
 };
 
 describe("a workflow node starts a run of its own", () => {
+  it("keeps `asks` of a human step in the nested run", async () => {
+    const human = {
+      id: "a",
+      kind: "human",
+      instructions: "Decide",
+      outcomes: ["approve"],
+      asks: "human",
+    };
+    const { w } = await nestedWorld({
+      nodes: [human, endStep("done")],
+      edges: [edge("a", "done", "approve")],
+    });
+    w.ownerTasks.put({ requesters: ["external:x"] as never });
+    await tick(w, 2);
+    expect(w.questions.asked.map((q) => q.to)).toEqual(["human"]);
+  });
+
   it("stores the nested run in the write that runs its attempt", async () => {
     const { w, top, shape } = await nestedWorld();
     await tick(w);

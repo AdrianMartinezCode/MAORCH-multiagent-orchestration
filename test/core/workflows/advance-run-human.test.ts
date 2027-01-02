@@ -442,6 +442,30 @@ describe("advance-run: human steps", () => {
     },
   );
 
+  it.each([
+    ["caller", { asks: "caller" }, "caller"],
+    ["human", { asks: "human" }, "human"],
+    ["absent", {}, "caller"],
+  ])(
+    "asks for a task of an outside session as `asks` says: %s",
+    async (_, extra, to) => {
+      const w = runWorld();
+      w.ownerTasks.put({ requesters: ["external:x"] as never });
+      await startIn(w, one(extra));
+      await advance(w);
+      expect(w.questions.asked.map((q) => q.to)).toEqual([to]);
+    },
+  );
+
+  it("waits with `asks: human` too while the task's own question is open", async () => {
+    const w = runWorld();
+    w.ownerTasks.put({ requesters: ["external:x"] as never });
+    await startIn(w, one({ asks: "human" }));
+    change(w, { state: "input-required" });
+    await advance(w);
+    expect(w.questions.asked).toEqual([]);
+  });
+
   it("asks the caller when the task is a step of another run", async () => {
     const w = runWorld();
     w.ownerTasks.put({

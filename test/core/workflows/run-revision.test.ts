@@ -407,6 +407,14 @@ describe("reviseRun", () => {
     refused(run, next, "parameter title", /allow|one of/i);
   });
 
+  it("refuses a new min_items that the value of the run does not meet", () => {
+    const items: GraphParameter = { ...title, name: "items", type: "list" };
+    const run = begin(taking(items), { items: ["x"] });
+    const next = taking({ ...items, minItems: 2 });
+
+    refused(run, next, "parameter items", /min_items/);
+  });
+
   it("refuses a new required parameter without default or value", () => {
     const next = taking(title, count);
 

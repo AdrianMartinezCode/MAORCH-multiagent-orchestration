@@ -191,6 +191,7 @@ export const parameter = object("a parameter", {
   required: boolean,
   default: json.optional(),
   allowed: z.array(json).optional(),
+  min_items: number.optional(),
 } satisfies Fields<GraphParameter>);
 
 export const output = object("an output", {
@@ -285,6 +286,7 @@ export const nodes = {
     inputs: z.array(input).optional(),
     outcomes: texts,
     multiple: boolean.optional(),
+    asks: z.enum(["caller", "human"]).optional(),
     documents: texts.optional(),
   } satisfies Fields<HumanNode>),
   workflow: object("a workflow node", {

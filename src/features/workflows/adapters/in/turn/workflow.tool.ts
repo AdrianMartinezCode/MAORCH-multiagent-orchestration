@@ -17,6 +17,7 @@ type WorkflowAction = {
   call: WorkflowCall;
   content?: Record<string, unknown>;
   shown?: Record<string, unknown>;
+  whole?: Record<string, unknown>;
 };
 
 const asFeature = (action: WorkflowAction) =>
@@ -96,6 +97,7 @@ export const WORKFLOW_TOOL: FeatureTool = {
     const { op, shown } = asWorkflow(action);
     return shown && { action: op, ...shown };
   },
+  whole: (action) => asWorkflow(action).whole,
   execute(action, ctx) {
     const { op, call } = asWorkflow(action);
     const verb = verbOf(op);

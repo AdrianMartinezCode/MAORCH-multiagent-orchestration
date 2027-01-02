@@ -125,6 +125,8 @@ Counts are for the whole run and are never reset, also for a loop inside a loop:
 
 A `workflow` node gives the parameters of its shape in `with`: a fixed value, a parameter of its own graph, an output of an earlier node, or the item of its `for_each` (or one field of it).
 
+A parameter of type `list` may have `min_items`, a whole number from 1: the fewest items a value of it may have. A `default` or a fixed `with` with fewer is a problem of the shape, and a run that is given a shorter list, or whose nested node fills one with a shorter result, does not start.
+
 A parameter that was filled from an output or an item is data that an agent wrote. In the instructions of the nested workflow it is not put into the text: its place says "see the input `name`", and it arrives as an input, marked as data. The same holds when it is passed on to a further nested workflow.
 
 Such a parameter may choose the agent of a node only when its declaration lists the `allowed` values, so that a result cannot send work to just any agent. The same holds for a node's `effort`.
@@ -164,7 +166,7 @@ These turns count toward the 30 that a thread may have. The server keeps 3 of th
 
 ## Human nodes
 
-They ask the caller of the owner's task when there is one, and the human otherwise, as today. The answer has an outcome (the option), `choices` when several may be picked, and `text`. A reply that matches no option goes to the owner, which says what it means. A run asks one question at a time.
+With `asks: caller`, the default, they ask the caller of the owner's task when there is one, and the human otherwise, as today. With `asks: human` they always ask the human, never the caller: for a decision that an agent or an outside session may not take for them. A nested run keeps it. The answer has an outcome (the option), `choices` when several may be picked, and `text`. A reply that matches no option goes to the owner, which says what it means. A run asks one question at a time.
 
 ## Permissions and limits
 

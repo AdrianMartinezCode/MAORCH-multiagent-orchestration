@@ -35,11 +35,12 @@
         "agent": "debugger",
         "instructions": { "$file": "step-debug/debug.md" },
         "acceptance": "{{acceptance}}",
-        "outcomes": ["fixed"],
+        "outcomes": ["fixed", "not_fixed"],
         "outputs": [
           { "name": "cause", "type": "text" },
           { "name": "branch", "type": "text" },
-          { "name": "test", "type": "text" }
+          { "name": "test", "type": "text" },
+          { "name": "tried", "type": "text" }
         ],
         "retry": 1,
         "tags": ["writes"]
@@ -54,8 +55,23 @@
           { "name": "branch", "node": "debug", "output": "branch" },
           { "name": "test", "node": "debug", "output": "test" }
         ]
+      },
+      {
+        "id": "not_fixed",
+        "kind": "end",
+        "name": "not_fixed",
+        "result": "stopped",
+        "outputs": [
+          { "name": "tried", "node": "debug", "output": "tried" },
+          { "name": "cause", "node": "debug", "output": "cause" },
+          { "name": "branch", "node": "debug", "output": "branch" },
+          { "name": "test", "node": "debug", "output": "test" }
+        ]
       }
     ],
-    "edges": [{ "from": "debug", "to": "done", "on": "fixed" }]
+    "edges": [
+      { "from": "debug", "to": "done", "on": "fixed" },
+      { "from": "debug", "to": "not_fixed", "on": "not_fixed" }
+    ]
   }
 }

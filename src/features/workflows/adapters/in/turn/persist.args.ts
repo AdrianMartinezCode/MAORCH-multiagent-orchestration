@@ -2,7 +2,14 @@
 
 import type { ChainContext } from "../../../../../core/engine/tool-call/interceptor.ts";
 import { PersistShapeCommand } from "../../../commands/persist-shape/persist-shape.command.ts";
-import { contentOf, drawn, scopeFor, told, writerOf } from "./actor.args.ts";
+import {
+  contentOf,
+  drawn,
+  scopeFor,
+  textsInFull,
+  told,
+  writerOf,
+} from "./actor.args.ts";
 import { GET } from "./get.args.ts";
 import { scopeProblems, type Values, type Verb } from "./verb.args.ts";
 
@@ -52,6 +59,7 @@ export const PERSIST: Verb = {
         name: made.name,
         graph: drawn(held.content),
       },
+      whole: { texts: textsInFull(held.content) },
     };
   },
   run(values, ctx) {

@@ -129,6 +129,15 @@ describe("checkGraph of the with of a workflow node", () => {
   });
 });
 
+describe("checkGraph of a with for a list with min_items", () => {
+  it("reports a fixed value with too few items", () => {
+    const list = { ...parameter, name: "title", type: "list" as const };
+    const shapes = parts({ parameters: [{ ...list, minItems: 2 }] });
+    const g = nesting({ with: { title: ["x"] } });
+    expectOne(g, "node b", /at least/, shapes);
+  });
+});
+
 describe("checkGraph of a with that looks like a reference", () => {
   const json: Partial<KnownShape> = {
     parameters: [{ ...parameter, name: "title", type: "json" }],

@@ -54,7 +54,7 @@
       "  feedback confirm <fb_id>                make a rating read from a reaction your own",
       "  questions                               list questions agents asked you",
       "  answer <id> \"<text>\"                    answer one (an exact option, or free text)",
-      "  approvals                               list actions waiting for your approval",
+      "  approvals [<id>]                        list actions waiting for your approval, or show one whole",
       "  approve <id>                            approve one; the agent is told to retry",
       "  reject <id> [--reason <text>]           reject one; the agent is told why",
       "  plugins [--json]                        projects whose agents this server loads (trust, agents, errors)",
@@ -136,7 +136,7 @@
   "approvals --help": {
     "code": 0,
     "out": [
-      "usage: pnpm cli approvals                               list actions waiting for your approval"
+      "usage: pnpm cli approvals [<id>]                        list actions waiting for your approval, or show one whole"
     ]
   },
   "approve --help": {

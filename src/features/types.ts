@@ -94,6 +94,8 @@ export type FeatureTool<
   optIn?: true;
   /** What an approval and the audit show of the action, in place of its fields. */
   label?: (action: FeatureAction) => Record<string, unknown> | undefined;
+  /** What only the approval adds to the label: long texts the audit does not keep. */
+  whole?: (action: FeatureAction) => Record<string, unknown> | undefined;
   /** Reads or writes memory notes: never offered to a memoryless agent. */
   memory?: true;
   toAction: (call: ToolCall) => { action: FeatureAction } | { error: string };

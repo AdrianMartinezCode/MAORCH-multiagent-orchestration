@@ -44,7 +44,7 @@ describe("the default eval-investigate", () => {
     ]);
   });
 
-  it("acts only on confirmed and not_an_agent_problem", () => {
+  it("acts only on confirmed", () => {
     const edges = graphOf("eval-investigate")?.edges ?? [];
 
     expect(
@@ -52,7 +52,7 @@ describe("the default eval-investigate", () => {
         .filter((e) => e.from === "measure" && e.to === "act")
         .map((e) => e.on)
         .sort(),
-    ).toEqual(["confirmed", "not_an_agent_problem"]);
+    ).toEqual(["confirmed"]);
   });
 });
 

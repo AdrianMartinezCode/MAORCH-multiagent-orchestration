@@ -4,7 +4,7 @@ import type { ChainContext } from "../../../../../core/engine/tool-call/intercep
 import { ChangeShapeCommand } from "../../../commands/change-shape/change-shape.command.ts";
 import { DefineShapeCommand } from "../../../commands/define-shape/define-shape.command.ts";
 import type { Shape } from "../../../domain/model/shape.ts";
-import { drawn, scopeFor, told, writerOf } from "./actor.args.ts";
+import { drawn, scopeFor, textsInFull, told, writerOf } from "./actor.args.ts";
 import { CHECK } from "./check.args.ts";
 import { GET } from "./get.args.ts";
 import { scopeProblems, type Values, type Verb } from "./verb.args.ts";
@@ -93,6 +93,7 @@ export const DEFINE: Verb = {
         name: made.name,
         graph: drawn(values.graph),
       },
+      whole: { texts: textsInFull(values.graph) },
     };
   },
   run(values, ctx) {

@@ -13,6 +13,6 @@ Outcome `hunt` for a new hunt.
 - `crawl`: keep the old base commit, since the findings are about it. Outcome `crawl`.
 - `validate`: keep the old base commit. Outcome `sort`.
 - `rank`: keep the old base commit. Outcome `rank`.
-- `fix`: take your own `git rev-parse HEAD` as base, keep the old one in `run.md`, and say in `settings` if they differ, so the tests are checked again. With `fix: <ids>` mark those bugs `picked` in `bugs.md`. Outcome `packages` when bugs are marked `picked`, else `rank`, which asks for the pick.
+- `fix`: take your own `git rev-parse HEAD` as base and keep the old one in `run.md`. When they differ, the repo has moved since the rig check: before you finish this step, give `verifier` a task to repeat it at the new base (`git checkout --detach <base>`, install the dependencies, run the tests once as `map.md` has the commands, change no code, report each command, its result and the tests that fail there). Wait for its answer and update `map.md` with it: the new base, the commands and the tests that already fail. With `fix: <ids>` mark those bugs `picked` in `bugs.md`. Outcome `packages` when bugs are marked `picked`, else `rank`, which asks for the pick.
 
 Your outputs: `folder` is the hunt's folder as an absolute path (`git rev-parse --show-toplevel` gives your worktree's path): every agent of the run can read it, and only you edit it. `base` is the base commit, `branch` your own branch, and `settings` the scope, size, budget, find only or fix, the bugs to fix if named, public or private, URL and logs.

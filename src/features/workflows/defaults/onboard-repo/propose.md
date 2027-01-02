@@ -16,4 +16,6 @@ When a plugin agent needs the product's tools, item 2 says how it gets each one,
 
 When your inputs hold an earlier proposal and the human's note on it, change that proposal as the note says and write it whole again.
 
+The human's changes come back to you at most 3 times. After that the run holds the step `approval` for you, and you decide: `again` asks the human the same proposal once more, `end` stops the run. You cannot approve in the human's place.
+
 Return `proposal`, whole: it is all the human sees. It must stay under 16 KB.

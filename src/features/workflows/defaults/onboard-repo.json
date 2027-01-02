@@ -118,7 +118,8 @@
         "instructions": { "$file": "onboard-repo/approval.md" },
         "inputs": [{ "node": "propose", "output": "proposal" }],
         "outcomes": ["evaluate_now", "evaluate_later", "modify", "deny"],
-        "multiple": true
+        "multiple": true,
+        "asks": "human"
       },
       {
         "id": "build",
@@ -151,7 +152,8 @@
           { "node": "build", "output": "files" },
           { "node": "build", "output": "warnings" }
         ],
-        "outcomes": ["approve", "change", "stop"]
+        "outcomes": ["approve", "change", "stop"],
+        "asks": "human"
       },
       {
         "id": "land",
@@ -213,7 +215,7 @@
       { "from": "approval", "to": "build", "on": "evaluate_now" },
       { "from": "approval", "to": "build", "on": "evaluate_later" },
       { "from": "approval", "to": "propose", "on": "modify", "max_times": 3 },
-      { "from": "approval", "to": "denied", "on": "exhausted" },
+      { "from": "approval", "to": "$owner", "on": "exhausted" },
       { "from": "approval", "to": "denied", "on": "deny" },
       { "from": "build", "to": "check_files", "on": "built" },
       { "from": "build", "to": "not_landed", "on": "stopped" },

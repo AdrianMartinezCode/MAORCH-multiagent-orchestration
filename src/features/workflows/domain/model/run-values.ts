@@ -14,6 +14,7 @@ import {
   isEffort,
   isOneOf,
   parameterOf,
+  tooShort,
 } from "./graph-check-values.ts";
 import type { RunValues } from "./run.ts";
 
@@ -25,7 +26,7 @@ export type StartValues = {
 };
 
 function valueProblem(
-  { name, type, required, allowed }: GraphParameter,
+  { name, type, required, allowed, minItems, description }: GraphParameter,
   value: GraphValue | undefined,
   effort: boolean,
 ): string | undefined {
@@ -33,6 +34,9 @@ function valueProblem(
     return required ? `\`${name}\` is required; give it a value.` : undefined;
   }
   if (!fits(value, type)) return `\`${name}\` needs ${type}.`;
+  if (tooShort(value, minItems)) {
+    return `\`${name}\` needs at least ${minItems} in its list; give ${minItems} or more. It is: ${description}`;
+  }
   if (effort && !isEffort(value)) {
     return `\`${name}\` chooses an effort; use one of ${EFFORT_LIST}.`;
   }

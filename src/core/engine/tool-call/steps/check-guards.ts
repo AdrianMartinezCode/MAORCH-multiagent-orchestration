@@ -48,6 +48,8 @@ async function featureGuards(
   state.action = ready;
   const label = tool?.label?.(ready);
   if (label) state.label = { action: ready.kind, args: label };
+  const whole = tool?.whole?.(ready);
+  if (whole) state.whole = whole;
   const facts = tool?.facts?.(ready, state.ctx);
   if (facts) state.facts = facts;
   await next();

@@ -27,7 +27,10 @@
         "agent": "researcher",
         "instructions": { "$file": "step-research/research.md" },
         "outcomes": ["answered"],
-        "outputs": [{ "name": "report", "type": "text" }],
+        "outputs": [
+          { "name": "report", "type": "text" },
+          { "name": "summary", "type": "text" }
+        ],
         "retry": 1
       },
       {
@@ -36,7 +39,8 @@
         "name": "done",
         "result": "success",
         "outputs": [
-          { "name": "report", "node": "research", "output": "report" }
+          { "name": "report", "node": "research", "output": "report" },
+          { "name": "summary", "node": "research", "output": "summary" }
         ]
       }
     ],

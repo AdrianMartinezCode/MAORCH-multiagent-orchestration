@@ -22,6 +22,7 @@ import {
   type MayNotHaveReturned,
   outputOf,
   parameterOf,
+  tooShort,
 } from "./graph-check-values.ts";
 import {
   templateProblems,
@@ -45,9 +46,21 @@ function parameterProblems(
         `Every allowed value chooses an effort; use only ${EFFORT_LIST}.`,
       );
     }
+    const least = p.minItems;
+    if (least !== undefined) {
+      if (p.type !== "list") {
+        problems.push("`min_items` is only for a list parameter; remove it.");
+      } else if (!Number.isInteger(least) || least < 1) {
+        problems.push("`min_items` is a whole number from 1; change it.");
+      }
+    }
     if (p.default !== undefined) {
       if (!fits(p.default, p.type)) {
         problems.push(`The default is not of type ${p.type}; change it.`);
+      } else if (tooShort(p.default, least)) {
+        problems.push(
+          `The default has fewer items than \`min_items\` (${least}); add items or lower it.`,
+        );
       } else if (effort && !isEffort(p.default)) {
         problems.push(
           `The default chooses an effort; use one of ${EFFORT_LIST}.`,

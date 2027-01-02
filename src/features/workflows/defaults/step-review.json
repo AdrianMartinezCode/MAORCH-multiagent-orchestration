@@ -31,7 +31,8 @@
         "type": "list",
         "description": "One focus per review, at most 2. Give 2 for a risky change: secrets or permissions, deleting or publishing data, the gate's rules, database schema changes, concurrency in the queue or the dispatcher.",
         "required": false,
-        "default": ["correctness against what was asked"]
+        "default": ["correctness against what was asked"],
+        "min_items": 1
       }
     ],
     "nodes": [

@@ -39,6 +39,8 @@ export type Checked = {
   readonly content?: Record<string, unknown>;
   /** What an approval shows the human. */
   readonly shown?: Record<string, unknown>;
+  /** What the approval shows too, and the audit leaves out. */
+  readonly whole?: Record<string, unknown>;
 };
 
 export type Verb = {

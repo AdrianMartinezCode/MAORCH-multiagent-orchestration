@@ -49,7 +49,7 @@
         "kind": "agent",
         "agent": "$owner",
         "instructions": { "$file": "server-health/check.md" },
-        "outcomes": ["healthy", "act", "hand_off"],
+        "outcomes": ["healthy", "reported", "act", "hand_off"],
         "outputs": [
           { "name": "report", "type": "text" },
           { "name": "actions", "type": "text" },
@@ -98,6 +98,16 @@
         "outputs": [{ "name": "report", "node": "check", "output": "report" }]
       },
       {
+        "id": "reported",
+        "kind": "end",
+        "name": "reported",
+        "result": "stopped",
+        "outputs": [
+          { "name": "report", "node": "check", "output": "report" },
+          { "name": "actions", "node": "check", "output": "actions" }
+        ]
+      },
+      {
         "id": "acted",
         "kind": "end",
         "name": "acted",
@@ -120,6 +130,7 @@
     ],
     "edges": [
       { "from": "check", "to": "healthy", "on": "healthy" },
+      { "from": "check", "to": "reported", "on": "reported" },
       {
         "from": "check",
         "to": "act",

@@ -12,6 +12,11 @@ The documents below are your checks. They have no order: pick those that fit the
 
 Write the report as the document `report` says.
 
-Take `healthy` when there is nothing to do. Take `act` when you propose an action of your own. Take `hand_off` when all that is left is for someone else to fix, as the document `hand-off` says.
+Take exactly one outcome, the first that fits:
+
+- `act`: you propose an action of your own, whatever is left for others.
+- `hand_off`: you have none of your own, and something goes to another agent, as the document `hand-off` says.
+- `reported`: only the human has something to do. Nothing is asked and nothing is confirmed: the report, with the exact commands, is the end.
+- `healthy`: there is nothing to do.
 
 Give `report`, `actions` (each proposed action with who does it; empty when none) and `autonomous` (true only when the request gave you autonomy for these actions, as the document `confirm-before-acting` says).

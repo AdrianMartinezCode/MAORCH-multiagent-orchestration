@@ -98,6 +98,40 @@ export const drawn = (graph: unknown): string =>
     .join("\n")
     .replaceAll("[asks you]", "[asks the human]");
 
+type Texts = {
+  nodes?: readonly {
+    id: string;
+    instructions?: string;
+    acceptance?: string;
+    documents?: readonly string[];
+  }[];
+  documents?: readonly { name: string; text: string }[];
+};
+
+const block = (head: string, text: string): string[] => [
+  `${head}:`,
+  ...text.split("\n").map((line) => `  ${line}`),
+];
+
+/** Every text of a graph in full, one entry a line: `drawn` cuts them. */
+export function textsInFull(graph: unknown): string[] {
+  const { nodes = [], documents = [] } = graph as Texts;
+  return [
+    ...nodes.flatMap((node) => [
+      ...(node.instructions
+        ? block(`step ${node.id}, instructions`, node.instructions)
+        : []),
+      ...(node.acceptance
+        ? block(`step ${node.id}, acceptance`, node.acceptance)
+        : []),
+      ...(node.documents?.length
+        ? [`step ${node.id} attaches: ${node.documents.join(", ")}`]
+        : []),
+    ]),
+    ...documents.flatMap((d) => block(`document ${d.name}`, d.text)),
+  ];
+}
+
 /** One version of a shape as `define` takes it. */
 export function contentOf(
   ctx: ChainContext,

@@ -86,11 +86,12 @@ export function handOutHumanSteps(
   draft: EngineDraft,
   out: UsedUpLimit | undefined,
 ): void {
-  const to = draft.view.wait.askCaller ? "caller" : "human";
+  const usual = draft.view.wait.askCaller ? "caller" : "human";
   for (const attempt of draft.all()) {
     const node = draft.node(attempt.node);
     if (attempt.state !== "waiting" || !isHumanStep(node)) continue;
     if (!mayBeAsked(draft, node, out)) continue;
+    const to = node.asks === "human" ? "human" : usual;
     const why = blocked(draft, to);
     if (why) {
       if (attempt.reason !== why) draft.put({ ...attempt, reason: why });
