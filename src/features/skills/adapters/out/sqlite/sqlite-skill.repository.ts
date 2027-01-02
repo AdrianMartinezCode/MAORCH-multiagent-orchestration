@@ -249,10 +249,7 @@ export class SqliteSkillRepository implements SkillRepository {
       .all() as (AuthorRow & { skill_id: string; made_at: string })[];
     // The later row of a skill wins.
     return new Map(
-      rows.map((row) => [
-        row.skill_id,
-        { by: toAuthor(row), at: row.made_at },
-      ]),
+      rows.map((row) => [row.skill_id, { by: toAuthor(row), at: row.made_at }]),
     );
   }
 

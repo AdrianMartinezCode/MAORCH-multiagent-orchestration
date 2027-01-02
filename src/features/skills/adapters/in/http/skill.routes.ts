@@ -99,10 +99,7 @@ export function skillRoutes(
 
   app.get("/api/skills/:id/versions/:version", (c) => {
     const found = deps.features.skills.get.execute(
-      new GetSkillQuery(
-        c.req.param("id"),
-        versionOf(c.req.param("version")),
-      ),
+      new GetSkillQuery(c.req.param("id"), versionOf(c.req.param("version"))),
     );
     const { skillId: _, ...version } = found.version;
     return c.json({

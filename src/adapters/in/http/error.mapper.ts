@@ -10,7 +10,7 @@ import {
 } from "../../../core/shared/domain.error.ts";
 import { SkillInUseError } from "../../../features/skills/domain/errors/skill-in-use.error.ts";
 import { SkillRefusedError } from "../../../features/skills/domain/errors/skill-refused.error.ts";
-import { ShapeRefusedError }from "../../../features/workflows/domain/errors/shape-refused.error.ts";
+import { ShapeRefusedError } from "../../../features/workflows/domain/errors/shape-refused.error.ts";
 import { gateErrorResponse } from "./gate/gate-error.response.ts";
 
 const STATUS = {
