@@ -1064,6 +1064,52 @@ describe("reviseRun and work on its way to a join: all", () => {
 
     expect(revised.revision).toBe(1);
   });
+
+  it("does not count work of a round that is being done again", () => {
+    // A loop from l to a; p's way to j by c is cut, while m, which the same
+    // round runs, was reached through l from c of the round before.
+    const looping: Graph = {
+      start: "s",
+      nodes: [
+        passing("s"),
+        passing("q"),
+        passing("a"),
+        passing("m"),
+        agent("p", { outcomes: ["pass", "fail"] }),
+        passing("c"),
+        agent("l", { outcomes: ["again"] }),
+        passing("j", { join: "all" }),
+        end("ok"),
+      ],
+      edges: [
+        edge("s", "q", "pass"),
+        edge("s", "a", "pass"),
+        edge("q", "j", "pass"),
+        edge("a", "p", "pass"),
+        edge("a", "m", "pass"),
+        edge("m", "j", "pass"),
+        edge("p", "c", "pass"),
+        edge("p", "j", "fail"),
+        edge("c", "j", "pass"),
+        edge("c", "l", "pass"),
+        edge("l", "a", "again", { maxTimes: 1 }),
+        edge("l", "ok", "exhausted"),
+        edge("j", "ok", "pass"),
+      ],
+    };
+    expectValid(looping);
+    let run = done(begin(looping), "s", "pass");
+    for (const node of ["a", "m", "p", "c"]) run = done(run, node, "pass");
+    run = done(run, "l", "again");
+    run = done(done(run, "a", "pass"), "p", "pass");
+    expect(running(run)).toEqual(["c", "m", "q"]);
+    const next: Graph = {
+      ...looping,
+      edges: looping.edges.filter((e) => e.from !== "c" || e.to !== "j"),
+    };
+
+    refused(run, next, "node p", /`j`/);
+  });
 });
 
 describe("reviseRun and the default of a parameter the run had", () => {

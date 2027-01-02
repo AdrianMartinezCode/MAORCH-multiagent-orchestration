@@ -13,6 +13,18 @@ import {
 /** A node that has not ended and holds work, and the nodes it came from. */
 type Carrier = { readonly node: string; readonly from: readonly string[] };
 
+/**
+ * The nodes whose arrivals began an execution of `node`, less those that it
+ * leads to: they came by a loop edge, and that round does their work again.
+ */
+function behind(
+  run: WorkflowRun,
+  node: string,
+  arrivedFrom: readonly string[],
+): readonly string[] {
+  return arrivedFrom.filter((from) => !leadsTo(run.graph, node, from));
+}
+
 /** Every waiting arrival and active execution; `join` itself only waiting. */
 function carriers(run: WorkflowRun, join: string): readonly Carrier[] {
   return [
@@ -22,7 +34,10 @@ function carriers(run: WorkflowRun, join: string): readonly Carrier[] {
     })),
     ...activeExecutions(run)
       .filter((e) => e.node !== join)
-      .map((e) => ({ node: e.node, from: e.arrivedFrom })),
+      .map((e) => ({
+        node: e.node,
+        from: behind(run, e.node, e.arrivedFrom),
+      })),
   ];
 }
 
@@ -40,7 +55,8 @@ function originsOf(
   // A set is walked in insertion order, additions included.
   for (const node of found) {
     for (const e of later) {
-      if (e.node === node) for (const f of e.arrivedFrom) found.add(f);
+      if (e.node !== node) continue;
+      for (const f of behind(run, node, e.arrivedFrom)) found.add(f);
     }
   }
   return [...found].filter((node) => later.some((e) => e.node === node));
