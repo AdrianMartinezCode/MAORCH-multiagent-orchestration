@@ -406,12 +406,33 @@ export class SqliteRunRepository implements RunRepository {
       ["shape_id", filter.shapeId],
       ["status", filter.status],
     ].filter(([, v]) => v !== undefined) as [string, string][];
-    const where = named.map(([column]) => `${column} = ?`).join(" AND ") || "1";
+    const conditions = named.map(([column]) => `${column} = ?`);
+    const values = named.map(([, v]) => v);
+    if (filter.ofShape !== undefined) {
+      conditions.push("(shape_id = ? OR from_shape = ?)");
+      values.push(filter.ofShape, filter.ofShape);
+    }
+    if (filter.before !== undefined) {
+      // The same two columns as the order, so that a new run moves nothing.
+      conditions.push(
+        `(started_at, rowid) <
+           (SELECT started_at, rowid FROM workflow_runs WHERE id = ?)`,
+      );
+      values.push(filter.before);
+    }
+    const where = conditions.join(" AND ") || "1";
     return this.summaries(
       `WHERE ${where} ORDER BY started_at DESC, rowid DESC LIMIT ?`,
-      ...named.map(([, v]) => v),
+      ...values,
       // SQLite reads a negative limit as none.
       filter.limit ?? -1,
+    );
+  }
+
+  has(id: string): boolean {
+    return (
+      this.db.prepare("SELECT 1 FROM workflow_runs WHERE id = ?").get(id) !==
+      undefined
     );
   }
 

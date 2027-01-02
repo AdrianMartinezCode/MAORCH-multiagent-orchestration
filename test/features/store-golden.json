@@ -33894,6 +33894,23 @@
         "error": "limit must be a positive integer",
         "field": "limit"
       }
+    },
+    {
+      "url": "/api/workflow-runs?shape=nope&task=nope",
+      "status": 200,
+      "type": "application/json",
+      "body": {
+        "runs": [],
+        "more": 0
+      }
+    },
+    {
+      "url": "/api/workflow-runs?before=nope",
+      "status": 400,
+      "type": "application/json",
+      "body": {
+        "error": "`before` is not the id of a run: `nope`."
+      }
     }
   ],
   "GET /api/workflow-runs/:id": [

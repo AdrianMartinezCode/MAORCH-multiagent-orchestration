@@ -136,17 +136,30 @@ export class InMemoryRunRepository implements RunRepository {
   }
 
   list(filter: RunFilter): RunSummary[] {
-    const { ownerAgent, ownerTask, shapeId, status, limit } = filter;
-    return this.summaries(
-      (r) =>
-        (ownerAgent === undefined || r.ownerAgent === ownerAgent) &&
-        (ownerTask === undefined || r.ownerTask === ownerTask) &&
-        (shapeId === undefined || r.shape.id === shapeId) &&
-        (status === undefined || r.status === status),
-    )
+    const { ownerAgent, ownerTask, shapeId, ofShape, status, limit } = filter;
+    const all = this.summaries(() => true)
       .reverse()
-      .sort((a, b) => byStart(b, a))
+      .sort((a, b) => byStart(b, a));
+    const { before } = filter;
+    const from =
+      before === undefined ? 0 : all.findIndex((r) => r.id === before) + 1;
+    return all
+      .slice(from)
+      .filter(
+        (r) =>
+          (ownerAgent === undefined || r.ownerAgent === ownerAgent) &&
+          (ownerTask === undefined || r.ownerTask === ownerTask) &&
+          (shapeId === undefined || r.shape.id === shapeId) &&
+          (ofShape === undefined ||
+            r.shape.id === ofShape ||
+            r.madeFrom?.id === ofShape) &&
+          (status === undefined || r.status === status),
+      )
       .slice(0, limit);
+  }
+
+  has(id: string): boolean {
+    return this.runs.has(id);
   }
 
   attemptOfTask(taskId: string): Attempt | null {

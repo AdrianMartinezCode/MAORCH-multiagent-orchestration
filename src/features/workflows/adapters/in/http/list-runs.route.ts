@@ -20,12 +20,14 @@ export function listRunsRoute(
   deps: Pick<FeatureDeps, "features">,
 ): void {
   app.get("/api/workflow-runs", (c) => {
-    const task = c.req.query("task");
+    const { task, shape, before } = c.req.query();
     const list: RunListResponse = deps.features.runs.list.execute(
       new ListRunsQuery(
         "human",
         task ? { task } : "all",
         limitOf(c.req.query("limit")),
+        undefined,
+        { ...(shape && { shape }), ...(before && { before }) },
       ),
     );
     return c.json(list);

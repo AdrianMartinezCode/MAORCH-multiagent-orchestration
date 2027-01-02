@@ -41,11 +41,14 @@ const taskFlag = ({ flags }: Ctx): string | undefined => {
 export function listRunsCommand(ctx: Ctx, args: string[]): void {
   if (args.length > 0) throw new UsageError("shapes runs takes no argument");
   const task = taskFlag(ctx);
+  const shape = textFlag(ctx, "shape");
   const list = ctx.features.runs.list.execute(
     new ListRunsQuery(
       "human",
       task === undefined ? "all" : { task },
       ctx.flags.all === true ? Number.MAX_SAFE_INTEGER : NEWEST,
+      undefined,
+      shape === undefined ? {} : { shape },
     ),
   );
   if (ctx.json) {

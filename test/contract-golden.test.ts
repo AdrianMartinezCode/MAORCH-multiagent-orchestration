@@ -506,6 +506,8 @@ const reads: Case[] = [
   ),
   get("/api/workflow-shapes/:ref", "unknown id", "/api/workflow-shapes/none"),
   get("/api/workflow-runs", "no runs", "/api/workflow-runs"),
+  get("/api/workflow-runs", "of a shape", "/api/workflow-runs?shape=none"),
+  get("/api/workflow-runs", "unknown before", "/api/workflow-runs?before=none"),
   get("/api/workflow-runs/:id", "unknown id", "/api/workflow-runs/none"),
   get("/api/workflows", "every workflow", "/api/workflows", { keep: 20 }),
   get("/api/workflows/:name", "adaptive", "/api/workflows/adaptive-change", {

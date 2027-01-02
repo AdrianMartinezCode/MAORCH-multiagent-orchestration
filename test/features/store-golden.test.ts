@@ -192,6 +192,8 @@ const ROUTES: Record<string, (s: Seen) => string[]> = {
     "/api/workflow-runs",
     "/api/workflow-runs?task=nope&limit=1",
     "/api/workflow-runs?limit=0",
+    "/api/workflow-runs?shape=nope&task=nope",
+    "/api/workflow-runs?before=nope",
   ],
   "/api/workflow-runs/:id": () => ["/api/workflow-runs/nope"],
   "/api/workflow-shapes": () => [

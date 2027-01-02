@@ -10,6 +10,10 @@ export type RunFilter = {
   readonly ownerAgent?: string;
   readonly ownerTask?: string;
   readonly shapeId?: string;
+  /** Runs of any version of the shape, and those adapted from it. */
+  readonly ofShape?: string;
+  /** Only what comes after this run in the order of the list. */
+  readonly before?: string;
   readonly status?: RunStatus;
   /** Left out, every run that matches. */
   readonly limit?: number;
@@ -57,6 +61,8 @@ export interface RunRepository {
   ofOwnerTask(ownerTask: string): readonly RunSummary[];
   /** The newest first, of those that match everything the filter names. */
   list(filter: RunFilter): readonly RunSummary[];
+  /** Whether such a run is stored, readable or not. */
+  has(id: string): boolean;
   attemptOfTask(taskId: string): Attempt | null;
   attemptOfQuestion(questionId: string): Attempt | null;
   /** The attempt that the nested run carries out. */

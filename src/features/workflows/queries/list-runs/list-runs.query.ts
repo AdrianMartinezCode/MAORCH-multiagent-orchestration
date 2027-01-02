@@ -13,5 +13,11 @@ export class ListRunsQuery {
     readonly limit: number = 20,
     /** The task an agent looks from. */
     readonly task?: string,
+    readonly page: {
+      /** Runs of this shape and those adapted from it. */
+      readonly shape?: string;
+      /** Only what comes after this run in the order of the list. */
+      readonly before?: string;
+    } = {},
   ) {}
 }
