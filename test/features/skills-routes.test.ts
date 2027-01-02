@@ -60,11 +60,7 @@ function app() {
 
 async function send(
   path: string,
-  {
-    method = "GET",
-    token = "page-token" as string | null,
-    on = app(),
-  } = {},
+  { method = "GET", token = "page-token" as string | null, on = app() } = {},
 ) {
   const res = await on.request(`http://127.0.0.1:7777/api/skills${path}`, {
     method,
@@ -89,9 +85,7 @@ const body = (name: string) => filesOf(name, `Does ${name}.`, MARKER);
 const publish = (name: string, version: number) =>
   new DecideSkillVersionUseCase(h.store.skills, {
     now: () => Date.parse(LATER),
-  }).execute(
-    new DecideSkillVersionCommand(human, name, version, "published"),
-  );
+  }).execute(new DecideSkillVersionCommand(human, name, version, "published"));
 
 /** `demo`, published at version 1, with version 2 waiting as a draft. */
 function demoWithDraft() {
