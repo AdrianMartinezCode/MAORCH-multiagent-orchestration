@@ -286,8 +286,8 @@ describe("heldMessage", () => {
       > the build broke
 
       Decide with \`workflow\` (\`action: "decide"\`, \`run: "r_owner1"\`, \`node: "review-step"\`, \`item: 2\`) and one of:
-      - \`decision: "take"\`, you choose the outcome: \`on\` is one of \`approved\`. The run goes on from there. Give these in \`outputs\`: \`summary\` (text).
-      - \`decision: "again"\`: run the step once more.
+      - \`decision: "take"\`, you choose the outcome: \`on\` is one of \`approved\`. The item ends with it. Give these in \`outputs\`: \`summary\` (text).
+      - \`decision: "again"\`: run this item once more.
       - \`decision: "fail"\`: count this item as failed."
     `);
     names(text);

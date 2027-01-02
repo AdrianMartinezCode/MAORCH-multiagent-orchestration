@@ -133,8 +133,9 @@ function happened(held: Held): readonly string[] {
   }
 }
 
-function takeLine({ takeable, needs, reason }: Held): readonly string[] {
+function takeLine({ takeable, needs, reason, item }: Held): readonly string[] {
   if (takeable.length === 0) return [];
+  const then = item ? "The item ends with it." : "The run goes on from there.";
   const which =
     reason.kind === "unclear-answer"
       ? "the outcome that the answer means"
@@ -144,23 +145,24 @@ function takeLine({ takeable, needs, reason }: Held): readonly string[] {
       ? ""
       : ` Give these in \`outputs\`: ${needs.map((o) => `${name(o.name)} (${o.type})`).join(", ")}.`;
   return [
-    `- \`decision: "take"\`, ${which}: \`on\` is one of ${names(takeable)}. The run goes on from there.${outputs}`,
+    `- \`decision: "take"\`, ${which}: \`on\` is one of ${names(takeable)}. ${then}${outputs}`,
   ];
 }
 
-function againLine({ reason }: Held): string {
+function againLine({ reason, item }: Held): string {
   const line = '- `decision: "again"`';
+  const it = item ? "this item" : "the step";
   switch (reason.kind) {
     case "approval":
-      return `${line}: try the step again. The human is then asked to approve it.`;
+      return `${line}: try ${it} again. The human is then asked to approve it.`;
     case "refused":
-      return `${line}: try the step again. Do this only after what the rule names has changed.`;
+      return `${line}: try ${it} again. Do this only after what the rule names has changed.`;
     case "missing-input":
-      return `${line}: try the step again, after a change of the graph.`;
+      return `${line}: try ${it} again, after a change of the graph.`;
     case "unclear-answer":
       return `${line}: ask the question again.`;
     default:
-      return `${line}: run the step once more.`;
+      return `${line}: run ${it} once more.`;
   }
 }
 
