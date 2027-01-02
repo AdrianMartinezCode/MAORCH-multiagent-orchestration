@@ -3,6 +3,7 @@
 
 import { workspaceOf } from "../../../../core/task/domain/model/task-workspace.ts";
 import { claudeMemory } from "../../domain/model/claude-memory.ts";
+import { memoryProject } from "../../domain/model/memory-project.ts";
 import {
   renderClaudeNotes,
   renderMemory,
@@ -28,21 +29,23 @@ export class GetMemorySectionUseCase implements GetMemorySectionPort {
   execute({ agent, turn, memoryRoot }: GetMemorySectionQuery): string {
     const workspace =
       turn === null ? null : (workspaceOf(turn.task, agent)?.repo ?? null);
-    const found = workspace === null ? null : this.repos.projectRepo(workspace);
-    // A repo with no project memory reads as a turn with no project.
-    const repo = found === null || keepsNoProject(found) ? null : found;
     const dir = memoryDir(memoryRoot, agent.id);
+    const project =
+      workspace === null
+        ? null
+        : memoryProject(this.repos, this.topics, dir, workspace);
+    const repo = project?.repo ?? null;
     const block = renderMemory({
       legacy: this.topics.readLegacy(agent.dir),
       role: this.topics.listTopics(this.topics.scopeDir(dir, null, "role")),
       project:
-        repo === null
+        project === null
           ? null
           : {
-              key: this.topics.projectKey(dir, repo),
-              repo,
+              key: project.key,
+              repo: project.repo,
               topics: this.topics.listTopics(
-                this.topics.scopeDir(dir, repo, "project"),
+                this.topics.scopeDir(dir, project.repo, "project"),
               ),
               // A trial replaying a real repo: asked of the workspace itself.
               readOnly: workspace !== null && keepsNoProject(workspace),
