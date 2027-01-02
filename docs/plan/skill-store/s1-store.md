@@ -87,7 +87,7 @@ interface SkillRepository {
 | `create-skill` | Checks and stores version 1, published, or a draft when asked |
 | `change-skill` | Checks and stores the next version. Needs `why` and the version it is based on; an old base is a conflict |
 | `decide-skill-version` | Publishes any version that was not rejected, or rejects a draft |
-| `archive-skill` | Archives or restores; refused while an agent lists it, and the answer names the agents |
+| `archive-skill` | Archives or restores; refused while an agent lists it, and the answer names the agents. Also refused while an agent's definition does not load, since that agent may list it |
 | `tag-skill` | Replaces the tags |
 | `sync-seed-skills` | The seed rule |
 | `get-skill` | One skill by reference: a version with its texts, all versions, decisions, users |
