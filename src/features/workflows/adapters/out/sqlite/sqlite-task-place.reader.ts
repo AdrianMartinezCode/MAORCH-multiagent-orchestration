@@ -2,9 +2,10 @@
 import type Database from "better-sqlite3";
 import type {
   TaskPlace,
-  TaskPlaceReader,
   TaskRunRef,
-} from "../../../../../core/task/ports/out/task-place.reader.ts";
+  ThreadOwnerTask,
+} from "../../../../../core/task/domain/model/task-place.ts";
+import type { TaskPlaceReader } from "../../../../../core/task/ports/out/task-place.reader.ts";
 
 type StepRow = {
   task_id: string;
@@ -51,6 +52,14 @@ SELECT r.owner_task AS task, r.id AS run, s.name AS shape
  WHERE r.owner_task IN ${ASKED}
  ORDER BY r.parent_run IS NOT NULL, r.started_at DESC, r.rowid DESC`;
 
+// Oldest first, so the newest of a thread is the one a map keeps.
+const OWNERS = `
+SELECT t.thread, t.id AS task, t.created_at AS createdAt
+  FROM tasks t
+ WHERE t.thread IN ${ASKED}
+   AND EXISTS (SELECT 1 FROM workflow_runs r WHERE r.owner_task = t.id)
+ ORDER BY t.created_at, t.rowid`;
+
 export class SqliteTaskPlaceReader implements TaskPlaceReader {
   constructor(private readonly db: Database.Database) {}
 
@@ -96,6 +105,16 @@ export class SqliteTaskPlaceReader implements TaskPlaceReader {
       });
     }
     return places;
+  }
+
+  ownersIn(threads: readonly string[]): ReadonlyMap<string, ThreadOwnerTask> {
+    if (threads.length === 0) return new Map();
+    return new Map(
+      this.rows<{ thread: string; task: string; createdAt: string }>(
+        OWNERS,
+        JSON.stringify(threads),
+      ).map(({ thread, task, createdAt }) => [thread, { task, createdAt }]),
+    );
   }
 
   private rows<Row>(sql: string, asked: string): Row[] {

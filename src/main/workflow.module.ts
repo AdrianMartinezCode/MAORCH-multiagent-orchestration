@@ -32,11 +32,17 @@ export function workflowModule({
       ?.create({ tasks: store.tasks, repositories: store, agentsDir });
   const listWorkflowTasks = new ListWorkflowTasksUseCase(store.tasks);
   const findRunSteps = new FindRunStepsUseCase(listSubtasks, workflows, kinds);
+  // Without the feature there are no runs, and every task is told by its text.
+  const places = store.taskPlaces ?? {
+    placesOf: () => new Map(),
+    ownersIn: () => new Map(),
+  };
   return {
-    annotateTasks: new AnnotateTasksUseCase(findRunSteps),
+    annotateTasks: new AnnotateTasksUseCase(findRunSteps, places),
     listThreadWorkflows: new ListThreadWorkflowsUseCase(
       listWorkflowTasks,
       findRunSteps,
+      places,
     ),
     listWorkflows: new ListWorkflowsUseCase(listWorkflowTasks, workflows),
     findWorkflow: new FindWorkflowUseCase(

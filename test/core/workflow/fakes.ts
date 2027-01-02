@@ -3,6 +3,10 @@
 import { vi } from "vitest";
 import { AgentConfigError } from "../../../src/core/shared/agent-config.error.ts";
 import type { Task } from "../../../src/core/task/domain/model/task.ts";
+import type {
+  TaskPlace,
+  ThreadOwnerTask,
+} from "../../../src/core/task/domain/model/task-place.ts";
 import type { ListSubtasksPort } from "../../../src/core/task/ports/in/list-subtasks.port.ts";
 import type { ListWorkflowTasksPort } from "../../../src/core/task/ports/in/list-workflow-tasks.port.ts";
 import type {
@@ -14,6 +18,47 @@ import {
   type WorkflowEntry,
   type WorkflowListing,
 } from "../../../src/core/workflow/domain/model/workflow-listing.ts";
+
+/** The runs: the places of tasks, and the owner task of a thread. */
+export const placesFake = (
+  places: Record<string, TaskPlace> = {},
+  owners: Record<string, ThreadOwnerTask> = {},
+) => ({
+  placesOf: (tasks: readonly string[]) =>
+    new Map(
+      tasks.flatMap((id): [string, TaskPlace][] => {
+        const place = places[id];
+        return place ? [[id, place]] : [];
+      }),
+    ),
+  ownersIn: (threads: readonly string[]) =>
+    new Map(
+      threads.flatMap((thread): [string, ThreadOwnerTask][] => {
+        const owner = owners[thread];
+        return owner ? [[thread, owner]] : [];
+      }),
+    ),
+});
+
+export const stepPlace = (shape: string, node: string): TaskPlace => ({
+  kind: "step",
+  run: `run-${shape}`,
+  shape,
+  within: [],
+  node,
+  execution: 1,
+});
+
+export const ownerPlace = (
+  shape: string,
+  ...older: string[]
+): TaskPlace => ({
+  kind: "owner",
+  runs: [
+    { run: `run-${shape}`, shape },
+    ...older.map((s) => ({ run: `run-${s}`, shape: s })),
+  ],
+});
 
 export const task = (id: string, over: Partial<Task> = {}): Task => ({
   id,
