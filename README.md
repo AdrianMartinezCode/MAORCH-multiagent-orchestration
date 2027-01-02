@@ -197,7 +197,7 @@ MAORCH is a local tool. Read this before running it:
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). Read [docs/architecture.md](docs/architecture.md) and the relevant ADRs before changing anything; every design choice gets a new ADR.
+See [CONTRIBUTING.md](.github/CONTRIBUTING.md). Read [docs/architecture.md](docs/architecture.md) and the relevant ADRs before changing anything; every design choice gets a new ADR.
 
 ## License
 
