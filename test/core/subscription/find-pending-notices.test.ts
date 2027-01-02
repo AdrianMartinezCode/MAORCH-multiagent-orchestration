@@ -47,6 +47,20 @@ describe("FindPendingNotices", () => {
     });
   });
 
+  it("says where the whole text of a cut question is", () => {
+    const w = world();
+    w.task("t_1");
+    w.follow("task:t_1");
+    w.questions.add(
+      aQuestion({ thread: "task:t_1", question: "x".repeat(201) }),
+    );
+    expect(lines(w)).toEqual([
+      expect.stringContaining(
+        'x…" (cut: the whole question is in get_task t_1, pending_questions)',
+      ),
+    ]);
+  });
+
   it("tells a trusted session to ask the human here", () => {
     const w = world({ trusted: true });
     w.task("t_1");
