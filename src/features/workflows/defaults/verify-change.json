@@ -60,7 +60,6 @@
         ],
         "documents": ["standing-criteria"],
         "max_runs": 3,
-        "retry": 1,
         "tags": ["writes"]
       },
       {
@@ -72,7 +71,6 @@
         "outcomes": ["pass", "fail"],
         "outputs": [{ "name": "findings", "type": "list" }],
         "documents": ["standing-criteria"],
-        "retry": 1,
         "tags": ["checks"]
       },
       {
@@ -89,7 +87,6 @@
           "max": 2,
           "at_once": 2
         },
-        "retry": 1,
         "tags": ["checks"]
       },
       {
