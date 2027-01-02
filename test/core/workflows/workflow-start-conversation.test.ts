@@ -310,44 +310,69 @@ it("refuses another repo in a task, and takes its own", SLOW, async () => {
   expect(h.runs()).toHaveLength(1);
 });
 
-it(
-  "waits for an approval without a task, and starts when granted, tainted",
+// A drawn graph of 12 dollars: above the limit that a start needs approval
+// over, which no default shape with a limit of its own reaches.
+const dear = {
+  ...oneStep,
+  nodes: [step("a", { agent: "$owner" }), endStep("done")],
+  limits: { budget_usd: 12 },
+};
+
+it.each([false, true])(
+  "waits for an approval without a task, and starts when granted, tainted (repo: %s)",
   SLOW,
-  async () => {
-    const answers: string[] = [];
+  async (named) => {
     const told: string[] = [];
+    const answers: string[] = [];
+    const repos: string[] = [];
+    let granted = false;
     const h: ShapeStack = await shapeStack({
-      steps: health,
+      steps: { a: { outcome: "done" } },
       other: async ({ prompt, tool }) => {
         if (prompt.includes(ENDED)) {
           told.push(prompt);
           return "Done.";
         }
         if (prompt.includes("web hook")) return "Noted.";
-        const answer = await tool("workflow", startHealth(12));
-        answers.push(answer);
-        const id = /Opened the task `(t_\w+)`/.exec(answer)?.[1];
-        if (id) h.follow(id);
+        // Once granted, first the same call for another repo.
+        for (const workspace of granted ? repos : repos.slice(-1)) {
+          const answer = await tool("workflow", {
+            action: "start",
+            graph: dear,
+            ...(named && { workspace }),
+          });
+          answers.push(answer);
+          const id = /Opened the task `(t_\w+)`/.exec(answer)?.[1];
+          if (id) h.follow(id);
+        }
         return "Ok.";
       },
     });
+    const other = repoAt(join(h.root, "data", "other"));
+    repos.push(...(named ? [repoAt(join(h.root, "data", "second"))] : []));
+    repos.push(other);
     const pending = () =>
-      h.sql<{ id: string }>(
-        "SELECT id FROM approvals WHERE status = 'pending'",
+      h.sql<{ id: string; args_json: string }>(
+        "SELECT id, args_json FROM approvals WHERE status = 'pending'",
       );
 
     write(h, "source:github", "ops", "web hook");
-    write(h, "human", "ops", "Run server-health with 12 dollars.");
+    write(h, "human", "ops", "Change it with 12 dollars.");
     await h.drive({ done: () => pending().length > 0 });
     expect(h.tasks()).toEqual([]);
     expect(h.sql("SELECT id FROM workflow_runs")).toEqual([]);
+    expect(pending()[0]?.args_json.includes(other)).toBe(named);
 
+    granted = true;
     await h.post(`/api/approvals/${pending()[0]?.id}`, { approve: true });
     await h.drive({ done: () => told.length > 0 });
 
     const [task] = opened(h);
     expect(task?.tainted).toBe(true);
-    expect(task?.input).toContain("> Run server-health with 12 dollars.");
+    expect(task?.input).toContain("> Change it with 12 dollars.");
+    expect(task?.workspace).toBe(named ? other : undefined);
     expect(opened(h)).toHaveLength(1);
+    // The grant was for one repo: the call for the other one waits again.
+    expect(pending()).toHaveLength(named ? 1 : 0);
   },
 );
