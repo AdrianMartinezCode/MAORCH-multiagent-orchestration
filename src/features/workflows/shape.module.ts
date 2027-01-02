@@ -13,14 +13,12 @@ import { ZodShapeJsonGateway } from "./adapters/out/json/zod-shape-json.gateway.
 import { ArchiveShapeUseCase } from "./commands/archive-shape/archive-shape.use-case.ts";
 import { ChangeShapeUseCase } from "./commands/change-shape/change-shape.use-case.ts";
 import { DefineShapeUseCase } from "./commands/define-shape/define-shape.use-case.ts";
-import { ExpireShapesUseCase } from "./commands/expire-shapes/expire-shapes.use-case.ts";
 import { PersistShapeUseCase } from "./commands/persist-shape/persist-shape.use-case.ts";
 import { SwitchDefaultShapesUseCase } from "./commands/switch-default-shapes/switch-default-shapes.use-case.ts";
 import { SyncDefaultShapesUseCase } from "./commands/sync-default-shapes/sync-default-shapes.use-case.ts";
 import type { ArchiveShapePort } from "./ports/in/archive-shape.port.ts";
 import type { ChangeShapePort } from "./ports/in/change-shape.port.ts";
 import type { DefineShapePort } from "./ports/in/define-shape.port.ts";
-import type { ExpireShapesPort } from "./ports/in/expire-shapes.port.ts";
 import type { GetShapePort } from "./ports/in/get-shape.port.ts";
 import type { ListDefaultShapesPort } from "./ports/in/list-default-shapes.port.ts";
 import type { ListShapesPort } from "./ports/in/list-shapes.port.ts";
@@ -38,7 +36,6 @@ export type ShapeUseCases = {
   change: ChangeShapePort;
   persist: PersistShapePort;
   archive: ArchiveShapePort;
-  expire: ExpireShapesPort;
   list: ListShapesPort;
   get: GetShapePort;
   syncDefaults: SyncDefaultShapesPort;
@@ -94,7 +91,6 @@ export function shapeModule({
     change: new ChangeShapeUseCase(shapes, json, check, unitOfWork, clock),
     persist: new PersistShapeUseCase(shapes, check, unitOfWork, ids, clock),
     archive: new ArchiveShapeUseCase(shapes, check, unitOfWork),
-    expire: new ExpireShapesUseCase(shapes, unitOfWork),
     list: new ListShapesUseCase(shapes),
     get: new GetShapeUseCase(shapes, json),
   };

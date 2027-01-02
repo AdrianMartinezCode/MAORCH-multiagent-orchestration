@@ -27,10 +27,9 @@ import {
   waitsForOwner,
   workGoesOn,
 } from "../../../domain/model/engine-wait.ts";
-import type { Graph } from "../../../domain/model/graph.ts";
 import {
+  fixedShapes,
   knownShapes,
-  type NestedShape,
   nestedVersions,
 } from "../../../domain/model/run-nodes.ts";
 import {
@@ -41,7 +40,6 @@ import {
   treeCostUsd,
   treeCount,
 } from "../../../domain/model/run-tree.ts";
-import type { ShapeVersionRef } from "../../../domain/model/shape.ts";
 import { nestedRefs } from "../../../domain/model/shape-nesting.ts";
 import type { StoredRun } from "../../../domain/model/stored-run.ts";
 import type {
@@ -234,7 +232,12 @@ export class CoreRunStepGateway implements RunStepGateway {
   private above(run: StoredRun): Nesting["above"] {
     if (!run.parent) return;
     const chain = this.chain(run);
-    const deadline = firstLimit(chain.slice(1).map(timeLimitOf));
+    const deadline = firstLimit(
+      chain.slice(1).map((above) => {
+        const limit = timeLimitOf(above);
+        return limit && { ...limit, of: above.id };
+      }),
+    );
     const parent = chain[1];
     const top = chain.at(-1);
     const mine = this.runs.attemptOfRun(run.id);
@@ -257,7 +260,9 @@ export class CoreRunStepGateway implements RunStepGateway {
     if (nestedRefs(graph).length === 0) return new Map();
     const versions = this.runs.graphs(run.id).at(-1)?.shapes ?? {};
     return new Map(
-      this.fixed(graph, versions, "").map(({ key, shape, nested }) => [
+      fixedShapes(graph, versions, ({ id, version }) =>
+        this.shapes.get(id, version),
+      ).map(({ key, shape, nested }) => [
         key,
         {
           shape: { id: shape.id, version: shape.version },
@@ -272,21 +277,6 @@ export class CoreRunStepGateway implements RunStepGateway {
         },
       ]),
     );
-  }
-
-  private fixed(
-    graph: Graph,
-    versions: Readonly<Record<string, ShapeVersionRef>>,
-    prefix: string,
-  ): readonly NestedShape[] {
-    return nestedRefs(graph).flatMap((ref) => {
-      const key = `${prefix}${ref}`;
-      const found = versions[key];
-      const shape = found && this.shapes.get(found.id, found.version);
-      if (!shape) return [];
-      const nested = this.fixed(shape.graph, versions, `${key}/`);
-      return [{ key, ref, shape, nested }];
-    });
   }
 
   private nest(

@@ -11,7 +11,8 @@ export type RunFilter = {
   readonly ownerTask?: string;
   readonly shapeId?: string;
   readonly status?: RunStatus;
-  readonly limit: number;
+  /** Left out, every run that matches. */
+  readonly limit?: number;
 };
 
 /**

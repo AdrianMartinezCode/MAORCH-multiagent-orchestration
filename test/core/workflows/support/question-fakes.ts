@@ -33,6 +33,10 @@ export class FakeStepQuestions implements StepQuestionGateway {
     };
   }
 
+  askedOf(id: string): "human" | "caller" {
+    return this.get(id).to;
+  }
+
   read(_ownerTask: string, id: string): QuestionSeen {
     return this.get(id).seen;
   }

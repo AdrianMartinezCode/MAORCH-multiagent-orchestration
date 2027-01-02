@@ -22,6 +22,8 @@ export interface StepQuestionGateway {
     readonly announce: Announce;
   };
   read(ownerTask: string, id: string): QuestionSeen;
+  /** Whom the question with this id was put to. */
+  askedOf(id: string): "human" | "caller";
   /** Nothing happens to a question that is no longer open. */
   withdraw(ownerTask: string, id: string): Announce;
 }

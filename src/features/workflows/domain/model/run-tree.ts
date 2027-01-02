@@ -5,7 +5,12 @@ import { executionsUsed, maxExecutionsOf, type TreeCount } from "./run.ts";
 import type { RunSummary, StoredRun } from "./stored-run.ts";
 
 /** The hours of a run: when they are over, and how many they are. */
-export type TimeLimit = { readonly at: number; readonly hours: number };
+export type TimeLimit = {
+  readonly at: number;
+  readonly hours: number;
+  /** The run above whose hours these are; absent for the run's own. */
+  readonly of?: string;
+};
 
 /** The limit of these hours that is over first. */
 export function firstLimit(

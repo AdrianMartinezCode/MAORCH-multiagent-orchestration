@@ -50,6 +50,23 @@ export function nestedShapes(
   });
 }
 
+/** The nested shapes of `graph` in the versions that were fixed for a run. */
+export function fixedShapes(
+  graph: Graph,
+  versions: Readonly<Record<string, ShapeVersionRef>>,
+  read: (ref: ShapeVersionRef) => Shape | null,
+  prefix = "",
+): readonly NestedShape[] {
+  return nestedRefs(graph).flatMap((ref) => {
+    const key = `${prefix}${ref}`;
+    const found = versions[key];
+    const shape = found && read(found);
+    if (!shape) return [];
+    const nested = fixedShapes(shape.graph, versions, read, `${key}/`);
+    return [{ key, ref, shape, nested }];
+  });
+}
+
 export const everyNested = (
   nested: readonly NestedShape[],
 ): readonly NestedShape[] =>

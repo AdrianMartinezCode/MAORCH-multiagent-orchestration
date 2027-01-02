@@ -4,8 +4,10 @@
 import { UnreadableRunError } from "../../domain/errors/unreadable-run.error.ts";
 import type { AdvanceOpenRunsPort } from "../../ports/in/advance-open-runs.port.ts";
 import type { AdvanceRunPort } from "../../ports/in/advance-run.port.ts";
+import type { ExpireShapesPort } from "../../ports/in/expire-shapes.port.ts";
 import type { RunRepository } from "../../ports/out/run.repository.ts";
 import { AdvanceRunCommand } from "../advance-run/advance-run.command.ts";
+import { ExpireShapesCommand } from "../expire-shapes/expire-shapes.command.ts";
 import { AdvanceOpenRunsCommand } from "./advance-open-runs.command.ts";
 
 const MOST_ERRORS = 5;
@@ -18,12 +20,20 @@ export class AdvanceOpenRunsUseCase implements AdvanceOpenRunsPort {
     private readonly runs: Pick<RunRepository, "openRuns">,
     private readonly advance: AdvanceRunPort,
     private readonly log: (line: string) => void,
+    /** What the same tick expires once the runs are advanced. */
+    private readonly expire?: ExpireShapesPort,
   ) {}
 
   async execute({ stopped } = new AdvanceOpenRunsCommand()): Promise<void> {
     for (const { id } of this.runs.openRuns()) {
       if (stopped()) return;
       await this.one(id);
+    }
+    if (stopped()) return;
+    try {
+      this.expire?.execute(new ExpireShapesCommand());
+    } catch (e) {
+      this.log(`workflow shapes: ${e instanceof Error ? e.message : e}`);
     }
   }
 

@@ -73,7 +73,7 @@ describe("the life of a shape", () => {
     const passing = app.define.execute(
       new DefineShapeCommand(by(), content({ name: "passing" })),
     );
-    expect(app.expire.execute(new ExpireShapesCommand("t1"))).toBe(2);
+    expect(app.expire.execute(new ExpireShapesCommand())).toBe(2);
 
     expect([
       titleOf(drawn.id, 1),

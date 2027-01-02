@@ -1,6 +1,7 @@
 // What `start-run` is given and answers (docs/plan/workflow-graphs/w4-engine.md,
 // "Use cases").
 
+import type { GraphValue } from "./graph.ts";
 import type { GraphProblem } from "./graph-check-problem.ts";
 import type { StoredRun } from "./stored-run.ts";
 
@@ -29,6 +30,29 @@ export type RunSource =
     }
   /** A new shape as JSON: its texts and its graph. */
   | { readonly kind: "drawn"; readonly content: unknown };
+
+/** What `revise-run` changes: what is left out stays as it is. */
+export type RunRevision = {
+  /** The whole new graph, as JSON. */
+  readonly graph?: Readonly<Record<string, unknown>>;
+  /** Values for parameters that have none; a value the run has stays. */
+  readonly parameters?: Readonly<Record<string, GraphValue>>;
+  readonly budgetUsd?: number;
+  readonly reason: string;
+};
+
+export type ReviseAnswer =
+  | { readonly kind: "revised"; readonly run: StoredRun }
+  /** Every problem at once. The run goes on as it is. */
+  | { readonly kind: "refused"; readonly problems: readonly GraphProblem[] }
+  /** The run goes on as it is: revise again with the approval. */
+  | {
+      readonly kind: "approval";
+      /** In words for a human. */
+      readonly reason: string;
+      /** What the run may spend. */
+      readonly usd: number;
+    };
 
 export type StartAnswer =
   | { readonly kind: "started"; readonly run: StoredRun }
