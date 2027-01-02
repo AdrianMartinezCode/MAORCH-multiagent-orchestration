@@ -12,7 +12,7 @@ import {
   type WorkflowRun,
 } from "./run.ts";
 import { turnAway, withMarks } from "./run-edges.ts";
-import { marksLeftByRound } from "./run-round.ts";
+import { givenBack, marksLeftByRound } from "./run-round.ts";
 
 /** A new run: one arrival at the start, nothing running yet. */
 export function startRun(
@@ -56,9 +56,9 @@ function takeArrivals(
   node: GraphNode,
 ): WorkflowRun | undefined {
   const { graph } = run;
-  const mine = run.arrivals.filter((a) => a.to === node.id);
-  if (mine.length === 0) return undefined;
-  const loop = mine.some((a) => a.loop);
+  const waiting = run.arrivals.filter((a) => a.to === node.id);
+  if (waiting.length === 0) return undefined;
+  const loop = waiting.some((a) => a.loop);
   const active = activeExecutions(run);
   // Once nothing runs, what the cap holds back keeps no end from being reached.
   const pastWaiting = node.kind === "end" && active.length === 0 && atCap(run);
@@ -74,7 +74,10 @@ function takeArrivals(
       ));
   if (blocked) return undefined;
 
-  // A new round: what earlier ones left from this node and after it goes.
+  // A new round: what drops took from outside it waits at the joins again, and
+  // what earlier rounds left from this node and after it goes.
+  const round = loop ? givenBack(run, node.id) : run;
+  const mine = round.arrivals.filter((a) => a.to === node.id);
   const stale = (from: string | undefined) =>
     loop && from !== undefined && leadsTo(graph, node.id, from);
   const join = node.kind === "end" ? "some" : node.join;
@@ -83,7 +86,7 @@ function takeArrivals(
     !loop && join === "all"
       ? run.marks.filter((m) => m.at === node.id && m.via !== node.id)
       : [];
-  const arrivals = run.arrivals.filter(
+  const arrivals = round.arrivals.filter(
     (a) => a.to !== node.id && (a.loop || !stale(a.from)),
   );
   const arrivedFrom = [...new Set(mine.flatMap((a) => a.from ?? []))];
@@ -104,14 +107,14 @@ function takeArrivals(
   // A node that the cap holds back leaves its arrivals where they are.
   if (node.kind !== "end" && atCap(run)) return undefined;
   const cleared: WorkflowRun = {
-    ...run,
+    ...round,
     arrivals,
-    marks: run.marks.filter(
+    marks: round.marks.filter(
       (m) => m.at !== node.id && m.via !== node.id && !stale(m.from),
     ),
   };
   const taken = loop
-    ? withMarks(cleared, marksLeftByRound(run, node.id))
+    ? withMarks(cleared, marksLeftByRound(round, node.id))
     : cleared;
   if (node.kind === "end") {
     if (taken.ends.includes(node.id)) return taken;
@@ -149,6 +152,7 @@ export function startDue(run: WorkflowRun): Started {
     started: next.executions
       .slice(run.executions.length)
       .map(({ node, number }) => ({ node, number })),
-    dropped: next.dropped.slice(run.dropped.length),
+    // Not a slice: a round removes the drops that it gives back.
+    dropped: next.dropped.filter((d) => !run.dropped.includes(d)),
   };
 }

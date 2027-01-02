@@ -135,7 +135,8 @@ export function withMarks(
 
 /**
  * Judges again each of `senders`, whose arrival `join` dropped, as if it had not
- * taken that edge.
+ * taken that edge. Each is marked at `join` itself, also one with another way
+ * there: that mark records the lost arrival.
  */
 export function turnAway(
   run: WorkflowRun,
@@ -143,11 +144,9 @@ export function turnAway(
   senders: readonly string[],
 ): WorkflowRun {
   const added = senders.flatMap((from) =>
-    notLedTo(run.graph, from, edgesKept(run, from, join)).map((at) => ({
-      at,
-      from,
-      via: join,
-    })),
+    [join, ...notLedTo(run.graph, from, edgesKept(run, from, join))].map(
+      (at) => ({ at, from, via: join }),
+    ),
   );
   return withMarks(run, added);
 }

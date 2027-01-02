@@ -1,9 +1,44 @@
 // What outlives a new round (docs/plan/workflow-graphs/semantics.md, "When a new
-// round starts"): the work that went into a node whose mark the round removes.
+// round starts"): what a drop took from outside it, and the work that went into
+// a node whose mark the round removes.
 
 import type { Mark, WorkflowRun } from "./run.ts";
 import { leadsTo } from "./run.ts";
 import { edgesKept } from "./run-edges.ts";
+
+/**
+ * The run in which the joins ahead of `target` have back the arrivals they
+ * dropped from outside the round: nobody will do that work again. A drop's mark
+ * at its own join says the work is still unused: it goes when the join runs, and
+ * when a round runs the sender again. A drop given back is no longer reported.
+ */
+export function givenBack(run: WorkflowRun, target: string): WorkflowRun {
+  const { graph, executions } = run;
+  const back = run.marks.filter(
+    ({ at, from, via }) =>
+      via === at &&
+      leadsTo(graph, target, at) &&
+      !leadsTo(graph, target, from) &&
+      // Not a sender that runs, or ran again and went elsewhere.
+      executions
+        .findLast((e) => e.node === from)
+        ?.took?.some((e) => e.to === at),
+  );
+  if (back.length === 0) return run;
+  const returned = (join: string, from: string) =>
+    back.some((m) => m.at === join && m.from === from);
+  return {
+    ...run,
+    arrivals: [
+      ...run.arrivals,
+      ...back.map(({ at, from }) => ({ to: at, from, loop: false })),
+    ],
+    marks: run.marks.filter((m) => !m.via || !returned(m.via, m.from)),
+    dropped: run.dropped.filter(
+      (d) => !d.arrivedFrom.some((from) => returned(d.at, from)),
+    ),
+  };
+}
 
 /**
  * The marks that the round starting at `target` leaves, read from the run before

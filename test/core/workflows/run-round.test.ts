@@ -17,6 +17,7 @@ import {
   startDue,
   startRun,
 } from "../../../src/features/workflows/domain/model/run-start.ts";
+import { expectValid } from "./support/check.ts";
 import { known } from "./support/graphs.ts";
 
 function edge(from: string, to: string, on = "done"): GraphEdge {
@@ -375,6 +376,165 @@ describe("work lost further back than the rejected node", () => {
     expect(run.marks.filter((m) => m.from === "p")).toEqual([]);
     run = done(run, "a", "pass");
     expect(running(run)).toEqual(["t"]);
+  });
+});
+
+describe("a round gives back what a drop took", () => {
+  /** `g` with the outcomes its edges name, as a revision would accept it. */
+  function checked(g: Graph): Graph {
+    const nodes = g.nodes.map((n) => {
+      if (n.kind === "end") return n;
+      const on = g.edges.filter((e) => e.from === n.id).map((e) => e.on);
+      const outcomes = [...new Set(on)].filter((o) => o !== "exhausted");
+      return { ...n, outcomes };
+    });
+    const result = { ...g, nodes };
+    expectValid(result);
+    return result;
+  }
+
+  /** `a` and `b` meet at `j`; `r` sends what `a` fails at back to it, once. */
+  const repair = (
+    ids = "",
+    extra: GraphEdge[] = [],
+    nodes: Nodes = {},
+  ): Graph =>
+    checked(
+      graph(
+        `s a b j r ${ids}ok`,
+        [
+          edge("s", "a"),
+          edge("s", "b"),
+          edge("a", "j", "pass"),
+          edge("a", "r", "fail"),
+          edge("b", "j"),
+          bounded("r", "a", 1),
+          edge("r", "ok", "exhausted"),
+          edge("j", "ok"),
+          ...extra,
+        ],
+        { j: { join: "all" }, ...nodes },
+      ),
+    );
+
+  /** `a` fails and `b` is done, so `j` drops what `b` brought. */
+  const droppedByJ = (g: Graph): WorkflowRun =>
+    done(done(done(begin(g), "s"), "a", "fail"), "b");
+
+  it("starts the join with the work it dropped and the repaired work", () => {
+    let run = done(droppedByJ(repair()), "r", "fail");
+    run = done(run, "a", "pass");
+
+    expect(senders(run, "j")).toEqual(["a", "b"]);
+    expect(run.dropped).toEqual([]);
+  });
+
+  it("reports the drop once when the join drops what it got back", () => {
+    let run = done(droppedByJ(repair()), "r", "fail");
+    expect(run.arrivals).toEqual([
+      expect.objectContaining({ to: "j", from: "b" }),
+    ]);
+    expect(run.dropped).toEqual([]);
+
+    run = done(done(run, "a", "fail"), "r", "fail");
+
+    expect(running(run)).toEqual([]);
+    expect(run.arrivals).toEqual([]);
+    expect(run.dropped).toEqual([
+      expect.objectContaining({ at: "j", arrivedFrom: ["b"] }),
+    ]);
+  });
+
+  it("gives back what each of two joins in a row dropped", () => {
+    const g = repair(
+      "c k ",
+      [edge("s", "c"), edge("c", "k"), edge("j", "k"), edge("k", "ok")],
+      { k: { join: "all" } },
+    );
+    let run = done(droppedByJ(g), "c");
+    expect(run.dropped.map((d) => d.at)).toEqual(["j", "k"]);
+
+    run = done(done(run, "r", "fail"), "a", "pass");
+    expect(senders(run, "j")).toEqual(["a", "b"]);
+    run = done(run, "j");
+
+    expect(senders(run, "k")).toEqual(["c", "j"]);
+    expect(run.dropped).toEqual([]);
+  });
+
+  it("keeps the drop of a join that the loop does not lead back to", () => {
+    const g = checked(
+      graph(
+        "s x y a j r ok",
+        [
+          edge("s", "x"),
+          edge("s", "y"),
+          edge("s", "a"),
+          edge("x", "j", "pass"),
+          edge("x", "ok", "fail"),
+          edge("y", "j"),
+          edge("j", "ok"),
+          edge("a", "ok", "pass"),
+          edge("a", "r", "fail"),
+          bounded("r", "a", 1),
+          edge("r", "ok", "exhausted"),
+        ],
+        { j: { join: "all" } },
+      ),
+    );
+    let run = done(done(begin(g), "s"), "a", "fail");
+    run = done(done(run, "x", "fail"), "y");
+
+    run = done(run, "r", "fail");
+
+    expect(running(run)).toEqual(["a"]);
+    expect(run.arrivals.filter((a) => a.to === "j")).toEqual([]);
+    expect(run.dropped).toEqual([
+      expect.objectContaining({ at: "j", arrivedFrom: ["y"] }),
+    ]);
+  });
+
+  it("gives back once the work of a sender that ran again in the meantime", () => {
+    const g = repair("t ", [
+      edge("b", "t"),
+      bounded("t", "b", 1),
+      edge("t", "ok", "pass"),
+      edge("t", "ok", "exhausted"),
+    ]);
+    let run = done(done(droppedByJ(g), "t", "fail"), "b");
+    expect(ran(run, "b")).toBe(2);
+
+    run = done(run, "r", "fail");
+    expect(run.arrivals.filter((a) => a.to === "j")).toEqual([
+      expect.objectContaining({ to: "j", from: "b" }),
+    ]);
+    run = done(run, "a", "pass");
+
+    expect(senders(run, "j")).toEqual(["a", "b"]);
+  });
+
+  it("does not give back what was dropped before the join last ran", () => {
+    const g = repair("", [bounded("j", "a", 1), edge("j", "ok", "exhausted")]);
+    let run = done(droppedByJ(g), "r", "fail");
+    run = done(run, "a", "pass");
+    expect(senders(run, "j")).toEqual(["a", "b"]);
+
+    run = done(done(run, "j", "fail"), "a", "pass");
+
+    expect(ran(run, "j")).toBe(2);
+    expect(senders(run, "j")).toEqual(["a"]);
+  });
+
+  it("gives back both ways of a sender that has a second way to the join", () => {
+    const g = repair("x ", [edge("b", "x"), edge("x", "j")]);
+    let run = done(droppedByJ(g), "x");
+    expect(run.dropped.map((d) => [...d.arrivedFrom].sort())).toEqual([
+      ["b", "x"],
+    ]);
+
+    run = done(done(run, "r", "fail"), "a", "pass");
+
+    expect(senders(run, "j")).toEqual(["a", "b", "x"]);
   });
 });
 
