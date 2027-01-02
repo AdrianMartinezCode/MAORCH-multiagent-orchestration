@@ -69,8 +69,14 @@ export class PostMessageUseCase implements PostMessagePort {
     return { message, repeated, reach: this.reach(command, joined) };
   }
 
-  /** The channel to post to, which its owner has not ended. */
-  private openChannel(taskId: string, named?: string): JoinedChannel {
+  /**
+   * The channel to post to, which its owner has not ended. `usual` says it is
+   * the one the task posts to when it names none.
+   */
+  private openChannel(
+    taskId: string,
+    named?: string,
+  ): JoinedChannel & { usual: boolean } {
     const { channels } = this.findChannels.execute(
       new FindChannelsQuery(taskId),
     );
@@ -89,7 +95,7 @@ export class PostMessageUseCase implements PostMessagePort {
         `Channel ${joined.channel.id} takes no more posts: its task has ended.`,
       );
     }
-    return joined;
+    return { ...joined, usual: joined === channels[0] };
   }
 
   /** The id of the post that a reply to message `seq` belongs to. */
@@ -110,7 +116,7 @@ export class PostMessageUseCase implements PostMessagePort {
 
   private reach(
     { by, text, created }: PostMessageCommand,
-    { owner, members, ownsChannel }: JoinedChannel,
+    { owner, members, usual }: JoinedChannel & { usual: boolean },
   ): MentionReach[] {
     const words = mentionsIn(text, by.taskId);
     const scope = {
@@ -123,8 +129,9 @@ export class PostMessageUseCase implements PostMessagePort {
           state,
           running: this.turns.runsTurn(id),
         })),
-        // New subtasks are only in the channel that their author owns.
-        ...(ownsChannel ? created : []),
+        // New subtasks are in the author's usual channel: its own, otherwise
+        // the nearest above.
+        ...(usual ? created : []),
       ],
       takesPart: (agent: string) => this.settings.takesPart(agent),
       agents: new Set(
