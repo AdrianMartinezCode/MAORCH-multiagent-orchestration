@@ -1,6 +1,6 @@
 # E11: Channels on both stacks
 
-Part of [one core, two stacks](README.md) ([ADR 0223](../../decisions/0223-one-core-two-stacks.md)). Needs [E6](e6-open-stack.md), [E9](e9-aws-stack.md) and the channels work.
+Part of [one core, two stacks](README.md) ([ADR 0225](../../decisions/0225-one-core-two-stacks.md)). Needs [E6](e6-open-stack.md), [E9](e9-aws-stack.md) and the channels work.
 
 Team and workflow channels are [separate work](README.md#channels), with its own design. This epic only carries what that work has built by then to both stacks.
 

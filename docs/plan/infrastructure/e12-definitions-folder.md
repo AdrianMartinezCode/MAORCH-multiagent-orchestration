@@ -1,6 +1,6 @@
 # E12: Definitions folder
 
-Part of [one core, two stacks](README.md) ([ADR 0223](../../decisions/0223-one-core-two-stacks.md), decision 6). Needs [E1](e1-clean-root.md) and W7, the cutover of the [workflow graphs](../workflow-graphs/w7-cutover.md). Runs alone. No other epic depends on it.
+Part of [one core, two stacks](README.md) ([ADR 0225](../../decisions/0225-one-core-two-stacks.md), decision 6). Needs [E1](e1-clean-root.md) and W7, the cutover of the [workflow graphs](../workflow-graphs/w7-cutover.md). Runs alone. No other epic depends on it.
 
 ## Goal
 

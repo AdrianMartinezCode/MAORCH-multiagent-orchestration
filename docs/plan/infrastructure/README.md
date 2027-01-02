@@ -1,6 +1,6 @@
 # Plan: one core, two stacks
 
-Decision: [ADR 0223](../../decisions/0223-one-core-two-stacks.md) (proposed). What the human decided first: [brief.md](brief.md). The picture: [alternatives.html](../../research/infrastructure/alternatives.html). Where the brief differs from the ADR or an epic plan, they win; the ADR lists [where the brief does not hold](../../decisions/0223-one-core-two-stacks.md#where-the-brief-does-not-hold).
+Decision: [ADR 0225](../../decisions/0225-one-core-two-stacks.md) (proposed). What the human decided first: [brief.md](brief.md). The picture: [alternatives.html](../../research/infrastructure/alternatives.html). Where the brief differs from the ADR or an epic plan, they win; the ADR lists [where the brief does not hold](../../decisions/0225-one-core-two-stacks.md#where-the-brief-does-not-hold).
 
 Nothing is built. Accepting the ADR decides its decisions 1 to 5. Each epic has its own file in this folder, named below.
 
@@ -14,7 +14,7 @@ Nothing is built. Accepting the ADR decides its decisions 1 to 5. Each epic has 
 6. **Migration numbers are taken at merge.** None after 32 is reserved.
 7. **No personal data and no private names.** The repo is public.
 8. **Work on the engine and the store starts after W7**, the cutover of the [workflow graphs](../workflow-graphs/README.md).
-9. **Never real AWS** (decided by the human on 2027-01-02, see the [ADR](../../decisions/0223-one-core-two-stacks.md#never-real-aws)). No epic, slice, test or script contacts an AWS endpoint, needs an AWS account or uses real credentials. The AWS stack runs only against ExtendDB, ElasticMQ and Garage.
+9. **Never real AWS** (decided by the human on 2027-01-02, see the [ADR](../../decisions/0225-one-core-two-stacks.md#never-real-aws)). No epic, slice, test or script contacts an AWS endpoint, needs an AWS account or uses real credentials. The AWS stack runs only against ExtendDB, ElasticMQ and Garage.
 10. **Every AWS SDK client is built through the guard** of [E4](e4-thin-slice.md#the-endpoint-guard): an explicit endpoint and dummy credentials from our own config, never from `~/.aws`, `AWS_*` variables or a metadata service. With no endpoint, or an `amazonaws.com` host, the adapter refuses to start. This includes the S3 client used with Garage.
 
 ## How an epic runs

@@ -1,4 +1,4 @@
-# 0223. One core, two stacks
+# 0225. One core, two stacks
 
 - Status: proposed
 - Date: 2027-01-02

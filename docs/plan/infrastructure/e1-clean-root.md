@@ -1,6 +1,6 @@
 # E1: Clean root
 
-Part of [one core, two stacks](README.md) ([ADR 0223](../../decisions/0223-one-core-two-stacks.md)). Can start now, before W7.
+Part of [one core, two stacks](README.md) ([ADR 0225](../../decisions/0225-one-core-two-stacks.md)). Can start now, before W7.
 
 From the brief: "the repo's root folder stays clean" (decided 4) and the first step of the proposed order.
 

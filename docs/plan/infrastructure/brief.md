@@ -1,6 +1,6 @@
 # Brief: one core, two stacks
 
-Where this brief differs from [ADR 0223](../../decisions/0223-one-core-two-stacks.md) or the epic plans, they replace it. In particular, decided by the human on 2027-01-02: the AWS stack uses DynamoDB, and nothing here ever runs on real AWS.
+Where this brief differs from [ADR 0225](../../decisions/0225-one-core-two-stacks.md) or the epic plans, they replace it. In particular, decided by the human on 2027-01-02: the AWS stack uses DynamoDB, and nothing here ever runs on real AWS.
 
 What the human decided about running MAORCH in containers and scaling it, and what is still open. This is the input of the ADR and the epic plans. The picture is [alternatives.html](../../research/infrastructure/alternatives.html). Where they differ, this file wins.
 

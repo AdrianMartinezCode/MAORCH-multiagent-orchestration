@@ -1,6 +1,6 @@
 # E5: The other ports
 
-Part of [one core, two stacks](README.md) ([ADR 0223](../../decisions/0223-one-core-two-stacks.md)). Needs [E3](e3-turn-steps.md) done, and the ports that [E4](e4-thin-slice.md) found not to fit already changed. Decision 3 of the ADR accepted.
+Part of [one core, two stacks](README.md) ([ADR 0225](../../decisions/0225-one-core-two-stacks.md)). Needs [E3](e3-turn-steps.md) done, and the ports that [E4](e4-thin-slice.md) found not to fit already changed. Decision 3 of the ADR accepted.
 
 From the brief: whole steps as ports (proposed 4), and the synchronous `UnitOfWork` (obstacle).
 

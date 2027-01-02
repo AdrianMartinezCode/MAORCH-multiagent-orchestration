@@ -1,6 +1,6 @@
 # E4: Thin slice
 
-Part of [one core, two stacks](README.md) ([ADR 0223](../../decisions/0223-one-core-two-stacks.md)). Needs [E2](e2-containers-baseline.md) and slice 3a of [E3](e3-turn-steps.md). Runs beside the rest of E3.
+Part of [one core, two stacks](README.md) ([ADR 0225](../../decisions/0225-one-core-two-stacks.md)). Needs [E2](e2-containers-baseline.md) and slice 3a of [E3](e3-turn-steps.md). Runs beside the rest of E3.
 
 From the brief: task data and the queue, and wake-ups, on both stacks (the table); both stacks swappable (decided 1, 2); claims (proposed 2); wake-ups are hints (proposed 5); transaction limits and conflicts (obstacles); steps 3 and 4 of the proposed order; the contract and failure tests.
 
@@ -14,7 +14,7 @@ The contract cases of `WorkQueue` pass on Postgres and on ExtendDB, and a wake-u
 - Loading a draft from these stores: the cases build `TurnChanges` themselves.
 - `max_concurrent_tasks` on DynamoDB, which needs a counter. It goes in the report as work for E9.
 - Files (Garage), live events, containers.
-- Real AWS ([ADR](../../decisions/0223-one-core-two-stacks.md#never-real-aws)). The DynamoDB and SQS adapters talk only to ExtendDB and ElasticMQ.
+- Real AWS ([ADR](../../decisions/0225-one-core-two-stacks.md#never-real-aws)). The DynamoDB and SQS adapters talk only to ExtendDB and ElasticMQ.
 
 ## Ports and files
 

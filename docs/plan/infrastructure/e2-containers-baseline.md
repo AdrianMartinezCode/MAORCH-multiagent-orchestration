@@ -1,6 +1,6 @@
 # E2: Containers and baseline
 
-Part of [one core, two stacks](README.md) ([ADR 0223](../../decisions/0223-one-core-two-stacks.md)). Starts after [E1](e1-clean-root.md). Can start before W7.
+Part of [one core, two stacks](README.md) ([ADR 0225](../../decisions/0225-one-core-two-stacks.md)). Starts after [E1](e1-clean-root.md). Can start before W7.
 
 From the brief: both stacks run locally in Docker (decided 1, 2), new files in a folder of their own (decided 4), Claude's login in a container (obstacle), and the first step of the proposed order.
 
@@ -34,7 +34,7 @@ Changed: `package.json`, `CLAUDE.md`. No port changes.
 ## Fixed points
 
 - Every port is published on `127.0.0.1` only. ExtendDB has no login.
-- [Never real AWS](../../decisions/0223-one-core-two-stacks.md#never-real-aws): no file here reads `~/.aws` or a real credential, mounts it into a container or names an AWS endpoint. An emulator that wants a key gets a dummy one from `infra/`.
+- [Never real AWS](../../decisions/0225-one-core-two-stacks.md#never-real-aws): no file here reads `~/.aws` or a real credential, mounts it into a container or names an AWS endpoint. An emulator that wants a key gets a dummy one from `infra/`.
 - Every image is pinned to a version. Read the product's docs for names and settings; they were not tried.
 - The server listens on `127.0.0.1` in code (`src/adapters/in/http/start.ts:18`), so a published port would not reach it. The server's container uses host networking until E7.
 - `data/` is a volume.

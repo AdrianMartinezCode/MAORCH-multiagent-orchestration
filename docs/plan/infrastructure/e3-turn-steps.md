@@ -1,6 +1,6 @@
 # E3: Turn steps as ports
 
-Part of [one core, two stacks](README.md) ([ADR 0223](../../decisions/0223-one-core-two-stacks.md)). Starts after W7, the cutover of the [workflow graphs](../workflow-graphs/README.md); slice 3d also needs the numbers of [E2](e2-containers-baseline.md). Needs decisions 1 to 5 of the ADR accepted.
+Part of [one core, two stacks](README.md) ([ADR 0225](../../decisions/0225-one-core-two-stacks.md)). Starts after W7, the cutover of the [workflow graphs](../workflow-graphs/README.md); slice 3d also needs the numbers of [E2](e2-containers-baseline.md). Needs decisions 1 to 5 of the ADR accepted.
 
 From the brief: task data and the queue, claims with a `claim_no` (proposed 2), whole steps as ports (proposed 4), the synchronous `UnitOfWork` and the transaction limits (obstacles), the second step of the proposed order, and the contract tests.
 

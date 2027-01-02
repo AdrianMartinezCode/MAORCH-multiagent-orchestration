@@ -1,6 +1,6 @@
 # E9: AWS stack
 
-Part of [one core, two stacks](README.md) ([ADR 0223](../../decisions/0223-one-core-two-stacks.md)). Needs [E5](e5-other-ports.md) and [E6](e6-open-stack.md). Firm: the human decided that the AWS stack uses DynamoDB.
+Part of [one core, two stacks](README.md) ([ADR 0225](../../decisions/0225-one-core-two-stacks.md)). Needs [E5](e5-other-ports.md) and [E6](e6-open-stack.md). Firm: the human decided that the AWS stack uses DynamoDB.
 
 ## Goal
 
@@ -8,7 +8,7 @@ The server runs with all its data in DynamoDB, its wake-ups on ElasticMQ and its
 
 ## What is out
 
-- [Real AWS](../../decisions/0223-one-core-two-stacks.md#never-real-aws): no account, endpoint or real credential. Only ExtendDB, ElasticMQ and Garage.
+- [Real AWS](../../decisions/0225-one-core-two-stacks.md#never-real-aws): no account, endpoint or real credential. Only ExtendDB, ElasticMQ and Garage.
 - ECS, and adapters for AWS login and secrets. Task containers are Docker on both stacks.
 - An import of data from another stack.
 

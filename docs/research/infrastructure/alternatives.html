@@ -43,7 +43,7 @@ code{font-size:.9em;overflow-wrap:anywhere}
 <p>The API talks to people. Workers take jobs and supervise them. Each task gets its own container, kept until the task ends.</p>
 <p>One database holds the work queue, the tasks and the shared channels, so a message and the state it changes are saved together. Each machine runs one worker, so you grow by adding machines.</p>
 <p>An open stack and an AWS stack plug into the same ports. Both run on your machine in Docker, and both must pass the same tests.</p>
-<p><b>Decided on 2 January 2027, after this page:</b> the AWS stack uses DynamoDB, and nothing ever runs on real AWS. What this page says about ECS, AWS secrets, AWS login or a test account is not planned. Task containers are Docker on both stacks. <a href="../../decisions/0223-one-core-two-stacks.md">ADR 0223</a> wins.</p></div>
+<p>Decided: the AWS stack uses DynamoDB, and it only ever runs on local emulators, never on real AWS. The exact design is in <a href="https://github.com/AdrianMartinezCode/MAORCH-multiagent-orchestration/blob/main/docs/decisions/0225-one-core-two-stacks.md">ADR 0225</a>.</p></div>
 <figure><div class="scroll" data-d="E"></div><figcaption><b>Proposed target.</b> Agents never touch the database. They ask their worker, and the worker asks the gate.</figcaption></figure>
 </div><nav class="scroll" aria-label="Sections"><a href="#ports">Ports</a><a href="#both">Both locally</a><a href="#stages">Stages</a><a href="#parts">Who does what</a><a href="#claim">Claiming</a><a href="#files">Files</a><a href="#talk">How tasks talk</a><a href="#load">Worst case</a><a href="#kafka">Kafka</a><a href="#code">Code changes</a><a href="#order">Order</a></nav></div></header>
 
@@ -61,10 +61,9 @@ code{font-size:.9em;overflow-wrap:anywhere}
 <tr><td>Task data: queue, repositories, timers</td><td>Postgres</td><td>DynamoDB</td><td>One valid owner per task. A turn's result, messages and state save together</td></tr>
 <tr><td>Events: publisher, subscriber</td><td><code>NOTIFY</code>, then NATS</td><td>NATS in a container, or Redis pub/sub</td><td>Fast, but may lose or repeat. Readers catch up by event number</td></tr>
 <tr><td>Wake-ups for workers</td><td><code>NOTIFY</code>, then NATS</td><td>SQS</td><td>Only a hint. A lost or repeated one does no harm</td></tr>
-<tr><td>Task containers</td><td>Docker</td><td>ECS</td><td>Start, stop, limits, find by task id, connect input and output</td></tr>
+<tr><td>Task containers</td><td>Docker</td><td>Docker, same adapter</td><td>Start, stop, limits, find by task id, connect input and output</td></tr>
 <tr><td>Files: snapshots, long results, archive</td><td>Garage, which speaks S3</td><td>S3, same adapter</td><td>A file is complete once saved, and never changes</td></tr>
-<tr><td>Secrets</td><td>A private env file</td><td>Secrets Manager</td><td>Read at start, never logged</td></tr>
-<tr><td>Identity</td><td>Local token</td><td>Cognito or another login</td><td>Who is calling, and which projects they may see</td></tr>
+<tr><td>Secrets and login</td><td>A private env file, a local token</td><td>The same</td><td>Read at start, never logged</td></tr>
 </tbody></table>
 <div class="two" style="margin-top:30px"><div><h3>One file picks the adapters</h3>
 <pre><code>// src/main/infra/open.ts
@@ -81,7 +80,7 @@ export const aws = {
   taskData: dynamoTaskData(env.TABLE),
   events: natsEvents(env.NATS_URL),
   wakeUps: sqsWakeUps(env.QUEUE_URL),
-  containers: ecsContainers(env.CLUSTER),
+  containers: dockerContainers(),
   files: s3Files(env.BUCKET),
 };</code></pre><p style="margin-top:12px">A sketch. <code>src/main</code> already builds everything by hand, so this fits the current layout.</p></div>
 <div><h3>Four rules that make it true</h3><ol>
@@ -90,20 +89,20 @@ export const aws = {
 <li><b>Design for the weakest product.</b> Signals get lost, messages repeat, leases expire.</li>
 <li><b>One set of contract tests per port.</b> An adapter that fails them may not be used: two workers at once, lost connection, expired lease, late save.</li></ol></div></div>
 <h3 style="margin-top:28px">What no adapter can hide</h3>
-<ul><li><b>Access.</b> On AWS the API needs HTTPS, a login and users. It can run shell commands through agents.</li>
+<ul><li><b>Access.</b> Before other people use the API, it needs HTTPS, a login and users. It can run shell commands through agents.</li>
 <li><b>Claude.</b> Your plan's token is for your own use. Serving others needs an API key or Bedrock.</li>
-<li><b>Network.</b> With ECS, the agent's input, output and tool calls cross a network, so that link needs its own design and test.</li>
+<li><b>Real AWS.</b> Passing on the emulators does not prove that the stack works there.</li>
 <li><b>Reports on DynamoDB.</b> Task trees, scorecards and totals use joins today. There they need their own read copies, kept up to date as tasks change. This is the largest extra cost of the AWS stack.</li></ul>
 </div></section>
 <section class="band" id="both"><div class="in">
 <h2>Run both stacks on your machine</h2>
-<table class="stack"><thead><tr><th>Part</th><th>Open stack</th><th>AWS stack, emulated</th><th>On real AWS</th></tr></thead><tbody>
-<tr><td>Task data</td><td>Postgres</td><td>ExtendDB</td><td>DynamoDB, same adapter</td></tr>
-<tr><td>Wake-ups</td><td>NATS</td><td>ElasticMQ</td><td>SQS, same adapter</td></tr>
-<tr><td>Files</td><td>Garage</td><td>Garage</td><td>S3, same adapter</td></tr>
-<tr><td>Events</td><td>NATS</td><td>NATS</td><td>NATS in a container</td></tr>
-<tr><td>Task containers</td><td>Docker</td><td>Docker</td><td class="no">ECS adapter, tested only there</td></tr>
-<tr><td>Login, secrets</td><td>Local</td><td>Local</td><td class="no">AWS adapters, tested only there</td></tr>
+<table class="stack"><thead><tr><th>Part</th><th>Open stack</th><th>AWS stack, emulated</th><th>Stands in for</th></tr></thead><tbody>
+<tr><td>Task data</td><td>Postgres</td><td>ExtendDB</td><td>DynamoDB</td></tr>
+<tr><td>Wake-ups</td><td>NATS</td><td>ElasticMQ</td><td>SQS</td></tr>
+<tr><td>Files</td><td>Garage</td><td>Garage</td><td>S3</td></tr>
+<tr><td>Events</td><td>NATS</td><td>NATS</td><td>Nothing, used as it is</td></tr>
+<tr><td>Task containers</td><td>Docker</td><td>Docker</td><td>Nothing, used as it is</td></tr>
+<tr><td>Login, secrets</td><td>Local</td><td>Local</td><td>Nothing, used as it is</td></tr>
 </tbody></table>
 <div class="two" style="margin-top:30px"><div><h3>One compose file, two profiles</h3><pre><code># docker compose --profile open up
 # docker compose --profile aws up
@@ -126,7 +125,7 @@ services:
 <li><b>ElasticMQ</b> is a small server with the SQS interface.</li>
 <li><b>Garage</b> replaces MinIO, which an earlier version of this page named. MinIO's community edition is <a href="https://pinggy.io/blog/minio_archived_self_hosted_s3_alternatives/">archived</a> and gets no fixes.</li>
 <li><b>Not LocalStack:</b> it now <a href="https://github.com/localstack-dotnet/localstack-dotnet-client/issues/51">needs an account token</a>, and its free plan is reported as non-commercial only.</li></ul></div></div>
-<h3 style="margin-top:30px">Four levels of tests</h3>
+<h3 style="margin-top:30px">Three levels of tests</h3>
 <table class="stack"><thead><tr><th>Level</th><th>What runs</th><th>Where</th><th>When</th></tr></thead><tbody>
 <tr><td>Contract</td><td>The same cases against every adapter of a port</td><td>Both stacks</td><td>A change to a port or adapter</td></tr>
 <tr><td>Whole system</td><td>One batch of tasks with scripted agents, so no model cost. Both stacks must end with the same tasks, results and events</td><td>Both stacks</td><td>Before a merge to the engine</td></tr>
@@ -171,7 +170,7 @@ services:
 </div></section>
 <section class="band" id="claim"><div class="in">
 <h2>Fifty idle workers, one task, one owner</h2>
-<div class="opt" style="border:0;padding-top:10px"><div><p>A wake-up tells workers there may be work. Any of them can try, but only the database decides.</p><p>Workers claim the <b>task</b>, not a message. Two messages for one task can then never run it twice in parallel.</p><p>If a wake-up is lost, workers still look every few seconds.</p></div><figure><div class="scroll" data-d="C"></div></figure></div>
+<div class="opt" style="border:0;padding-top:10px"><div><p>A wake-up tells workers there may be work. Any of them can try, but only the database decides.</p><p>The lease is on an <b>agent and its conversation</b>, not on a message. A task is one such conversation, so two messages for it can never run it twice in parallel.</p><p>If a wake-up is lost, workers still look every few seconds.</p></div><figure><div class="scroll" data-d="C"></div></figure></div>
 <div class="two"><div><h3>Open stack: Postgres</h3><pre><code>UPDATE tasks
 SET run = 'claimed', worker = $1,
     claim_no = claim_no + 1,
@@ -302,7 +301,7 @@ A:{t:'One container holds the server; it uses SQLite and mounted repos',n:[[0,1,
 E:{t:'API and workers share one database, Postgres or DynamoDB; each worker starts one container per task',n:[you,[1,0,'API','and page','n'],[1,1,'Worker','one per machine','n'],[1,2,'Task','no database access','nh'],[2,0,'Database','queue and channels','st2'],[0,2,'One repo','one worktree','s']],e:[[160,49,255,49,'requests'],[413,49,500,49,'writes'],[500,150,413,150,'claims'],[413,176,500,176,'saves',16],[330,192,330,236,'starts',0,1,1],[255,269,160,269,'edits code']]},
 E2:{t:'Inside Docker on one machine: API, workers and turns, with Postgres',n:[you,[1,0,'API','and page','n'],[1,1,'Worker','one per machine','n'],[1,2,'Task','no database access','nh'],[2,0,'Postgres','queue and channels','st2'],[0,2,'One repo','one worktree','s']],e:[[160,49,255,49,'requests'],[413,36,500,36,'writes'],[500,66,413,66,'notifies',16],[500,150,413,150,'claims'],[413,176,500,176,'saves',16],[330,192,330,236,'starts',0,1,1],[255,269,160,269,'edits code']],box:null},
 S:{t:'With several machines, NATS carries live signals from workers to API copies',n:[you,[1,0,'API','and page','n'],[1,1,'Worker','one per machine','n'],[1,2,'Task','no database access','nh'],[2,0,'Postgres','queue and channels','st2'],[0,1,'NATS','live signals','h'],[0,2,'Fresh clone','pushes its branch','s']],e:[[160,49,255,49,'requests'],[413,49,500,49,'writes'],[500,150,413,150,'claims'],[413,176,500,176,'saves',16],[330,192,330,236,'starts',0,1,1],[255,269,160,269,'edits code'],[255,159,160,159,'signals',0,1],[160,136,255,74,'events',-16,1]]},
-P:{t:'The core calls ports; the open stack and the AWS stack implement the same ones',n:[[0,0,'Postgres','open stack','s'],[0,1,'Docker','open stack','s'],[0,2,'Garage','open stack','s'],[1,0,'Core','tasks, gate, agents','ct'],[2,0,'DynamoDB','AWS stack','h'],[2,1,'ECS','AWS stack','h'],[2,2,'S3','AWS stack','h']],e:[[255,49,160,49,'task data'],[255,159,160,159,'containers'],[255,269,160,269,'files'],[405,49,500,49,'task data',0,1],[405,159,500,159,'containers',0,1],[405,269,500,269,'files',0,1]]},
+P:{t:'The core calls ports; the open stack and the AWS stack implement the same ones',n:[[0,0,'Postgres','open stack','s'],[0,1,'Docker','open stack','s'],[0,2,'Garage','open stack','s'],[1,0,'Core','tasks, gate, agents','ct'],[2,0,'DynamoDB','AWS stack','h'],[2,1,'Docker','AWS stack','h'],[2,2,'S3','AWS stack','h']],e:[[255,49,160,49,'task data'],[255,159,160,159,'containers'],[255,269,160,269,'files'],[405,49,500,49,'task data',0,1],[405,159,500,159,'containers',0,1],[405,269,500,269,'files',0,1]]},
 C:{t:'Many workers try to claim one task; the database accepts one and refuses the rest',n:[[0,1,'Wake-up','only a hint'],[1,0,'Worker 1',''],[1,1,'Worker 2',''],[1,2,'Worker 50',''],[2,0,'Task','ready, then claimed','st']],e:[[130,126,255,49,''],[160,159,255,159,''],[130,192,255,269,''],[405,49,500,49,'refused'],[405,159,500,159,'claimed',0,1],[405,269,500,269,'refused']]},
 W:{t:'At worst-case size, workers save task snapshots outside the machine, and an aggregator feeds overview totals to the API',n:[[0,0,'Browsers','one stream each','n'],[1,0,'API','checks access','n'],[2,0,'Aggregator','overview totals'],[1,1,'NATS','topics, no users','h'],[2,1,'Postgres','queue, tasks, events','s'],[0,2,'Tasks','one container each','n'],[1,2,'Worker','one per machine','n'],[2,2,'Object storage','sessions, results','s']],e:[[255,49,168,49,'batches'],[500,49,413,49,'totals'],[330,126,330,82,'by topic',0,1,1],[405,140,500,76,'state',-14,1],[330,229,330,192,'signals',0,1,1],[413,240,500,186,'saves',-14],[255,269,168,269,'runs'],[413,275,500,275,'snapshots']]},
 M:{t:'A direct message wakes one task; a channel post is read by all members on their next turn',n:[[0,1,'Task A','writes'],[1,0,'Channel','posts stay','s'],[1,2,'Queue','one receiver','h'],[2,0,'Tasks B, C, D','not woken'],[2,2,'Task B','woken']],e:[[120,126,255,60,'posts',-16],[405,49,500,49,'next turn'],[120,192,255,258,'message',34,1],[330,82,330,236,'mention',0,1,1],[405,269,500,269,'wakes',0,1]]}};

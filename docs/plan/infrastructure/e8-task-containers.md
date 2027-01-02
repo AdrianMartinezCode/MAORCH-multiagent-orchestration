@@ -1,6 +1,6 @@
 # E8: Container per task
 
-Part of [one core, two stacks](README.md) ([ADR 0223](../../decisions/0223-one-core-two-stacks.md)). Needs [E7](e7-api-and-workers.md).
+Part of [one core, two stacks](README.md) ([ADR 0225](../../decisions/0225-one-core-two-stacks.md)). Needs [E7](e7-api-and-workers.md).
 
 ## Goal
 

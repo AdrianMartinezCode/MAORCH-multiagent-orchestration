@@ -1,6 +1,6 @@
 # E7: API and workers
 
-Part of [one core, two stacks](README.md) ([ADR 0223](../../decisions/0223-one-core-two-stacks.md)). Needs [E6](e6-open-stack.md).
+Part of [one core, two stacks](README.md) ([ADR 0225](../../decisions/0225-one-core-two-stacks.md)). Needs [E6](e6-open-stack.md).
 
 ## Goal
 
