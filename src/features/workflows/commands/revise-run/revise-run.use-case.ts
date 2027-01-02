@@ -69,6 +69,11 @@ import type { ReviseRunCommand } from "./revise-run.command.ts";
 
 type Refusal = Extract<ReviseAnswer, { kind: "refused" }>;
 
+/** How often a revision is prepared before it gives up on a run that changes. */
+const TRIES = 3;
+/** The run has another revision than the one that was prepared for. */
+const CHANGED = Symbol("changed");
+
 /** What is read and checked before the gate is asked. */
 type Prepared = {
   readonly run: StoredRun;
@@ -120,16 +125,26 @@ export class ReviseRunUseCase implements ReviseRunPort {
     private readonly approvalLimitUsd: number,
   ) {}
 
+  /**
+   * Somebody else may revise the run while the gate is asked. Then what was
+   * prepared is of a run that is no more, and all of it is done again.
+   */
   async execute(command: ReviseRunCommand): Promise<ReviseAnswer> {
-    const prepared = this.steps.transact(() => this.prepare(command));
-    if ("kind" in prepared) return prepared;
-    const gate = await this.gateProblems(prepared);
-    return this.steps.transact((announcements) =>
-      this.apply(
-        command,
-        { ...prepared, problems: [...prepared.problems, ...gate] },
-        announcements,
-      ),
+    for (let tried = 0; tried < TRIES; tried++) {
+      const prepared = this.steps.transact(() => this.prepare(command));
+      if ("kind" in prepared) return prepared;
+      const gate = await this.gateProblems(prepared);
+      const answer = this.steps.transact((announcements) =>
+        this.apply(
+          command,
+          { ...prepared, problems: [...prepared.problems, ...gate] },
+          announcements,
+        ),
+      );
+      if (answer !== CHANGED) return answer;
+    }
+    return no(
+      `The run \`${command.runId}\` changed meanwhile, each time it was being revised; look at it again with \`get_run\` and try once more.`,
     );
   }
 
@@ -297,10 +312,11 @@ export class ReviseRunUseCase implements ReviseRunPort {
     command: ReviseRunCommand,
     prepared: Prepared,
     announcements: Announce[],
-  ): ReviseAnswer {
+  ): ReviseAnswer | typeof CHANGED {
     const found = this.open(command);
     if ("kind" in found) return found;
     const { run, owner } = found;
+    if (run.state.revision !== prepared.run.state.revision) return CHANGED;
     const { by, change, runId } = command;
     const view = this.steps.read(runId);
     if (!view) return over(runId);
