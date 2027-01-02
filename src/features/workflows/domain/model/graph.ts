@@ -14,6 +14,12 @@ export const RESERVED_OUTCOMES = ["error", "exhausted", "unchanged"] as const;
 export const GRAPH_CAPS = {
   /** Nodes in a graph. */
   nodes: 40,
+  /** Edges in a graph: with `outcomes`, what keeps a check quick. */
+  edges: 200,
+  /** Outcomes of a node. */
+  outcomes: 10,
+  /** `retry` of a node. */
+  retries: 3,
   /** `max_times` of a loop edge. */
   maxTimes: 10,
   /** `max_runs` of a node. */

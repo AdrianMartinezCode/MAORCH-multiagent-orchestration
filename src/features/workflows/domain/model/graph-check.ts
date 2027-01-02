@@ -23,6 +23,14 @@ export function checkGraph(
   graph: Graph,
   known: KnownParts,
 ): readonly GraphProblem[] {
+  // With more edges or outcomes than the caps, most checks could hold the
+  // server's thread for long, so only the limits are told until it has shrunk.
+  const wide =
+    graph.edges.length > GRAPH_CAPS.edges ||
+    graph.nodes.some(
+      (n) => n.kind !== "end" && n.outcomes.length > GRAPH_CAPS.outcomes,
+    );
+  if (wide) return limitProblems(graph);
   // What has returned and what runs side by side cost too much to work out for a
   // graph over the cap, which has to shrink anyway.
   const small = graph.nodes.length <= GRAPH_CAPS.nodes;
