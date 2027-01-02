@@ -119,11 +119,11 @@ describe("the texts of workflow", () => {
               "type": "string",
             },
             "shape": {
-              "description": "get, persist, define of a new version: the shape's name or id",
+              "description": "get, persist, start, define of a new version: the shape's name, \`scope:name\` or id",
               "type": "string",
             },
             "version": {
-              "description": "get: an older version; define with \`shape\`: the version you changed",
+              "description": "get, start: an older version; define with \`shape\`: the version you changed",
               "minimum": 1,
               "type": "integer",
             },

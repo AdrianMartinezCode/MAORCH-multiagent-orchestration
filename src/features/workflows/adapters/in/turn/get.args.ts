@@ -9,13 +9,13 @@ export const GET: Verb = {
     shape: {
       type: "text",
       description:
-        "get, persist, define of a new version: the shape's name or id",
+        "get, persist, start, define of a new version: the shape's name, `scope:name` or id",
       required: true,
     },
     version: {
       type: "count",
       description:
-        "get: an older version; define with `shape`: the version you changed",
+        "get, start: an older version; define with `shape`: the version you changed",
     },
   },
   run({ shape: asked, version }, ctx) {
