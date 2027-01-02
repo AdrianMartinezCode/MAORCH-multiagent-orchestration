@@ -119,7 +119,9 @@ function outputsOf(prompt: string): Record<string, unknown> {
   );
 }
 
-const STEP = /(?:step of this workflow|has a step for you): `([^`]+)`/;
+// A node's brief, an owner's step, and the reminder to end a step.
+const STEP =
+  /(?:step of this workflow:|has a step for you:|Your turn ended, but step) `([^`]+)`/;
 
 export type StartArgs = {
   shape: string;
@@ -328,6 +330,8 @@ export async function shapeStack(scenario: Scenario) {
       replies?: Reply[];
       /** What `external:term` replies when the owner's task asks it. */
       caller?: string[];
+      /** No new turn starts while this is true. */
+      hold?: () => boolean;
       waitMs?: number;
     } = {},
   ): Promise<string[]> {
@@ -340,7 +344,11 @@ export async function shapeStack(scenario: Scenario) {
     const deadline = Date.now() + (opts.waitMs ?? 45_000);
     while (Date.now() < deadline) {
       // Turns side by side, as the server runs them.
-      await stack.dispatcher.runUntilIdle({ parallel: 4, pollMs: 20 });
+      await stack.dispatcher.runUntilIdle({
+        parallel: 4,
+        pollMs: 20,
+        ...(opts.hold && { hold: opts.hold }),
+      });
       if (unexpected.length > 0) break;
       if (done()) return questions;
       const asked = sql<{ id: string; text: string }>(
