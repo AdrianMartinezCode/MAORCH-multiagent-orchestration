@@ -76,6 +76,21 @@ Every JSON in both is read from the file by a test and passes `check`.
 
 **Tried on a model, before it is called done.** An agent that has only the tool's texts and the skill gets eight requests: two that fit a default, two that fit one nearly, three that need a drawing (one with a list, one with a loop, one with two branches), and one that needs no workflow. Measured: the choice, how many calls until `check` is clean, and whether a reader finds the graph right. The skill is changed until the choice is right in at least seven of eight, and a drawing needs at most two corrections.
 
+**Result, 2027-01-02.** Sonnet at medium effort, as an agent on the real server code with both skills and no other text about workflows; only its first turn ran, and nobody else's. $1.15 for the eight.
+
+| Request | What it did | Right? |
+|---|---|---|
+| A small fix with a review | `quick-change` | Yes |
+| A bug hunt for at most $9 | Its own smaller graph, because `bug-hunt` is budgeted from $15; it told the caller so | Yes, though not the default |
+| A small change, and a look at the page | `quick-change` with the steps of `step-ui-check`; a fix of the page goes back to the review | Yes |
+| A change with a spec, and research before it | `dev-change` with a research step in front, wired to the spec | Yes |
+| The same question on six folders | A list, three at a time, and its own summary | Yes |
+| Writer and critic, at most three times, then ask | A loop with `exhausted` to a question to the human | Yes |
+| Two at once, then a choice | Two branches, `join: all`, a question to the human | Yes, with a small step in front, as a graph has one start |
+| One question to one agent | A plain task, no workflow | Yes |
+
+No `check` or `start` was refused. Not tried: an agent without the skills that has only `help`, other models, and the turns after the first.
+
 ## For people
 
 - `pnpm cli shapes runs [--task <id>] [--all]` and `pnpm cli shapes run <id>`: the whole record of a run, every revision, attempt and output, nothing cut. This is how the human checks what was executed, also for an expired shape.
