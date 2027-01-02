@@ -29,3 +29,31 @@ All seven are built.
 ## `same_as` for other agents: dropped
 
 It would continue the conversation and the worktree of a finished task in a new one. No default needs it, and none of the runs with real models did: a step says which branch to go on with, and the next builder did so. It stays in the format with the meaning it has now: the brief names the earlier task and its outputs, and the step starts a new conversation. Steps of the owner do share one conversation.
+
+## Real runs
+
+On 2027-01-02, on a server of their own with a repo made for it, on real models (the agents' usual ones). Nine runs, 30 tasks, $6.35 in all.
+
+| Request | What the agent did | Result |
+|---|---|---|
+| A small fix, to `lead` | Started `quick-change`; its step worked in the wrong repo and said so; `lead` canceled the run, did the work with plain tasks and filed a report | Found fault 1 |
+| That report | The server started `eval-investigate` as a run of `eval-lead`, which named the faulty line | Success, $0.38 |
+| "Is this server healthy?", to `ops` in a conversation | `start` opened a task, ran `server-health`, and its answer came back to the conversation. Before fault 2 was fixed it asked for an approval first | Success, $0.20 |
+| A small feature | `quick-change`: build, review | Success, $0.60 |
+| Three features of unknown size | `planner` sized it as small and named `quick-change` with its parameters, and drew nothing | Success, $0.90 |
+| A change with a spec to approve | `dev-change`: the spec was sent back once with a remark, changed, approved, built and reviewed | Success |
+| Three documents with a comparison and at most two rounds of correction, "keep the workflow" | No shape fitted: `lead` drew one of six steps with a bounded loop, kept it for the project, and ran it | Success |
+| "As last time", in a new task | `lead` found the kept shape and started it with other parameters | Success |
+
+The server was stopped in the middle of two of these runs, while `architect` and `scout` worked. After the start both steps went on and both runs ended in success.
+
+Faults it found, both fixed:
+
+1. A step did not work in the repo of the task that runs the workflow, but in its agent's own default one.
+2. A shape without a budget lets a run spend all its task has, which asks for an approval even for a health check. `quick-change`, `dev-change` and `server-health` now have budgets of $5, $10 and $3.
+
+Not seen in a real run: a loop that goes round after findings (no reviewer found any), `for_each`, a nested run, a revision, and a budget that runs out. Tests on the real stack with scripted agents cover them.
+
+## Eval cases
+
+`agents/lead/evals/capability/draws-its-own-workflow.md` (a request that no stored shape fits), `uses-a-stored-workflow.md` (one that `quick-change` fits) and `agents/planner/evals/capability/small-stays-stored.md`. They have not been run yet: a run costs about $4.
