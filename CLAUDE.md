@@ -135,6 +135,11 @@ Follow [docs/guides/adding-an-agent.md](docs/guides/adding-an-agent.md) ([ADR 00
 - `pnpm sandbox:ui [port] [minutes]`: the live demo page on another port (default 7798), URL in `data/sandbox-ui-<port>/url`, stopping itself after 30 minutes; started by the caller for the `ui` agents' browsers.
 - `pnpm cli mcp-stdio <name>`: the agentbus task tools over stdio as `external:<name>`, for Claude Desktop on Windows (`pnpm cli external add <name> --save` stores the token and prints the `claude_desktop_config.json` entry; `pnpm skill:zip` packages the `orchestrate` skill) ([ADR 0072](docs/decisions/0072-desktop-stdio-bridge.md)).
 - `pnpm browser:install`: download the headless Chromium the `browser` MCP server uses (once per machine).
+- `pnpm infra:open`: start the open stack (Postgres, NATS, Garage) in Docker and wait for it ([infra/README.md](infra/README.md)).
+- `pnpm infra:aws`: the same for the AWS stack's local stand-ins (ExtendDB, ElasticMQ, NATS, Garage); never real AWS.
+- `pnpm infra:down`: stop both product stacks, keeping their data.
+- `pnpm infra:server`: build and start today's server in a container, on port 7877.
+- `pnpm infra:baseline <command>`: measure today's server (`scripts/infra-baseline.ts`).
 
 ## Claude Code plugins
 
