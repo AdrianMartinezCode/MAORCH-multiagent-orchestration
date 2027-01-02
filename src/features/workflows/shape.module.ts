@@ -78,10 +78,8 @@ export function shapeModule({
   clock: Clock;
 }): ShapeUseCases {
   const json = new ZodShapeJsonGateway();
-  const check = new CheckShapeUseCase(
-    shapes,
-    new CoreShapePartsReader(listAgents, listTeams),
-  );
+  const parts = new CoreShapePartsReader(listAgents, listTeams);
+  const check = new CheckShapeUseCase(shapes, parts);
   const defaults = new FsDefaultShapeReader();
   const syncDefaults = new SyncDefaultShapesUseCase(
     shapes,
@@ -94,7 +92,18 @@ export function shapeModule({
   const readPlugins = new ReadPluginShapesUseCase(
     shapes,
     new FsPluginShapeReader(pluginRoots, agentsDir),
-    check,
+    (also) =>
+      also
+        ? new CheckShapeUseCase(shapes, {
+            usableBy: (actor, workspace) => {
+              const listed = parts.usableBy(actor, workspace);
+              return {
+                agents: [...listed.agents, ...also.agents],
+                teams: [...listed.teams, ...also.teams],
+              };
+            },
+          })
+        : check,
     ids,
     clock,
   );

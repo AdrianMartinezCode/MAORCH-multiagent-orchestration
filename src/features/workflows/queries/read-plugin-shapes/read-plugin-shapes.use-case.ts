@@ -20,7 +20,11 @@ export class ReadPluginShapesUseCase implements ReadPluginShapesPort {
   constructor(
     private readonly shapes: Pick<ShapeRepository, "list">,
     private readonly plugins: PluginShapeReader,
-    private readonly check: CheckShapePort,
+    /**
+     * The check, with `also` there besides the listed agents and teams: those of
+     * a plugin that is validated and not loaded yet.
+     */
+    private readonly checkWith: (also?: PluginShapes["own"]) => CheckShapePort,
     private readonly ids: Pick<IdGenerator, "uuid">,
     private readonly clock: Pick<Clock, "now">,
   ) {}
@@ -41,6 +45,7 @@ export class ReadPluginShapesUseCase implements ReadPluginShapesPort {
    */
   private judge(read: PluginShapes, also?: PluginShapes["own"]): PluginShapes {
     const { plugin, files } = read;
+    const check = this.checkWith(also);
     // A plugin names no shape of another plugin, and its own as they are now.
     const others = this.shapes.list().filter((s) => s.origin.kind !== "plugin");
     const candidates = new Map(
@@ -56,8 +61,8 @@ export class ReadPluginShapesUseCase implements ReadPluginShapesPort {
       failed = false;
       const among = [...others, ...candidates.values()] as Shape[];
       for (const [ref, shape] of [...candidates]) {
-        const { problems } = this.check.execute(
-          new CheckShapeQuery(HUMAN, shape, undefined, among, false, also),
+        const { problems } = check.execute(
+          new CheckShapeQuery(HUMAN, shape, undefined, among),
         );
         if (problems.length === 0) continue;
         const { name, path } = judged.get(ref) as PluginShapeFile;

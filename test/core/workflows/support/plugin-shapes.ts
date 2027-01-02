@@ -32,7 +32,13 @@ export function pluginWorld(
   let made = 0;
   const ids = { uuid: () => `plugin-${++made}` };
   const clock = { now: () => Date.parse("2027-01-01T00:00:00.000Z") };
-  const read = new ReadPluginShapesUseCase(shapes, reader, check, ids, clock);
+  const read = new ReadPluginShapesUseCase(
+    shapes,
+    reader,
+    () => check,
+    ids,
+    clock,
+  );
   const sync = new SyncPluginShapesUseCase(
     shapes,
     read,

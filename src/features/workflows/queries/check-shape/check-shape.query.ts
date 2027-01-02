@@ -14,13 +14,5 @@ export class CheckShapeQuery {
     readonly among?: readonly Shape[],
     /** Check its graph only, not what a write would break: for a start. */
     readonly alone?: boolean,
-    /**
-     * Agents and teams that are there besides those listed: a plugin's own,
-     * while it is validated and not loaded yet.
-     */
-    readonly also?: {
-      readonly agents: readonly string[];
-      readonly teams: readonly string[];
-    },
   ) {}
 }
