@@ -7,6 +7,7 @@ import {
   OWNER,
   type ValueType,
 } from "./graph.ts";
+import { effortParameters } from "./graph-check-nested.ts";
 import {
   atNode,
   atParameter,
@@ -14,7 +15,9 @@ import {
   type KnownParts,
 } from "./graph-check-problem.ts";
 import {
+  EFFORT_LIST,
   fits,
+  isEffort,
   isOneOf,
   type MayNotHaveReturned,
   outputOf,
@@ -22,16 +25,29 @@ import {
 } from "./graph-check-values.ts";
 import { templateProblems, templateReferences } from "./template.ts";
 
-function parameterProblems(graph: Graph): readonly GraphProblem[] {
+function parameterProblems(
+  graph: Graph,
+  known: KnownParts,
+): readonly GraphProblem[] {
+  const efforts = effortParameters(graph, known.shapes);
   return (graph.parameters ?? []).flatMap((p) => {
     const problems: string[] = [];
     const allowed = p.allowed;
+    const effort = efforts.includes(p.name);
     if (allowed?.some((value) => !fits(value, p.type))) {
       problems.push(`Every allowed value must be of type ${p.type}.`);
+    } else if (effort && allowed?.some((value) => !isEffort(value))) {
+      problems.push(
+        `Every allowed value chooses an effort; use only ${EFFORT_LIST}.`,
+      );
     }
     if (p.default !== undefined) {
       if (!fits(p.default, p.type)) {
         problems.push(`The default is not of type ${p.type}; change it.`);
+      } else if (effort && !isEffort(p.default)) {
+        problems.push(
+          `The default chooses an effort; use one of ${EFFORT_LIST}.`,
+        );
       } else if (allowed && !isOneOf(p.default, allowed)) {
         problems.push("The default is not among `allowed`; use one of them.");
       }
@@ -186,5 +202,5 @@ export function dataProblems(
       ...documentProblems(graph, node),
     ].flatMap((problem) => (problem ? [{ at: atNode(node.id), problem }] : [])),
   );
-  return [...parameterProblems(graph), ...ofNodes];
+  return [...parameterProblems(graph, known), ...ofNodes];
 }

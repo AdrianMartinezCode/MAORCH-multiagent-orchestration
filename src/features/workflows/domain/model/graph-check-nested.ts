@@ -1,6 +1,7 @@
 // Check 8, and the `workflow` node against the shape it runs.
 
 import {
+  type AgentNode,
   GRAPH_CAPS,
   type Graph,
   type GraphParameter,
@@ -15,7 +16,9 @@ import {
   type KnownShape,
 } from "./graph-check-problem.ts";
 import {
+  EFFORT_LIST,
   fits,
+  isEffort,
   isOneOf,
   type MayNotHaveReturned,
   outputOf,
@@ -23,24 +26,27 @@ import {
 } from "./graph-check-values.ts";
 
 /**
- * The parameters of `graph` that choose the agent of a node, there or in a shape
- * it passes them on to: the `agentParameters` of the shape made from it.
+ * The parameters of `graph` that choose something of a node: `own` in an agent
+ * node, `ofShape` in a shape the graph passes them on to.
  */
-export function agentParameters(
+function choosingParameters(
   graph: Graph,
   shapes: KnownParts["shapes"],
+  own: (node: AgentNode) => AgentNode["agent"] | AgentNode["effort"],
+  ofShape: (shape: KnownShape) => readonly string[] | undefined,
 ): readonly string[] {
   const names = graph.nodes.flatMap((node) => {
     if (node.kind === "agent") {
-      const { agent } = node;
-      return typeof agent === "object" && "parameter" in agent
-        ? [agent.parameter]
+      const value = own(node);
+      return typeof value === "object" && "parameter" in value
+        ? [value.parameter]
         : [];
     }
     if (node.kind !== "workflow") return [];
-    const chosen = Object.hasOwn(shapes, node.shape)
-      ? shapes[node.shape]?.agentParameters
+    const shape = Object.hasOwn(shapes, node.shape)
+      ? shapes[node.shape]
       : undefined;
+    const chosen = shape && ofShape(shape);
     return Object.entries(node.with ?? {}).flatMap(([name, value]) => {
       const given = WithValue.filling(value);
       return chosen?.includes(name) && "parameter" in given
@@ -49,6 +55,32 @@ export function agentParameters(
     });
   });
   return [...new Set(names)];
+}
+
+/** The `agentParameters` of the shape made from `graph`. */
+export function agentParameters(
+  graph: Graph,
+  shapes: KnownParts["shapes"],
+): readonly string[] {
+  return choosingParameters(
+    graph,
+    shapes,
+    (node) => node.agent,
+    (shape) => shape.agentParameters,
+  );
+}
+
+/** The `effortParameters` of the shape made from `graph`. */
+export function effortParameters(
+  graph: Graph,
+  shapes: KnownParts["shapes"],
+): readonly string[] {
+  return choosingParameters(
+    graph,
+    shapes,
+    (node) => node.effort,
+    (shape) => shape.effortParameters,
+  );
 }
 
 function wrongType(
@@ -61,13 +93,19 @@ function wrongType(
     : `\`with.${name}\` needs ${to} and is given ${from}.`;
 }
 
-/** A result may not choose any agent it likes: only one the shape lists. */
-function anyAgentProblem(
+/**
+ * A result may not choose any agent or effort it likes: only one the shape
+ * lists.
+ */
+function anyChoiceProblem(
   shape: KnownShape,
   { name, allowed }: GraphParameter,
 ): string | undefined {
-  return shape.agentParameters.includes(name) && !allowed
-    ? `\`with.${name}\` chooses an agent and is filled with a result; the shape must list its \`allowed\` values.`
+  const chosen = shape.agentParameters.includes(name)
+    ? "an agent"
+    : shape.effortParameters?.includes(name) && "an effort";
+  return chosen && !allowed
+    ? `\`with.${name}\` chooses ${chosen} and is filled with a result; the shape must list its \`allowed\` values.`
     : undefined;
 }
 
@@ -86,7 +124,7 @@ function valueProblem(
   const given = WithValue.filling(value);
   if ("item" in given) {
     return node.forEach
-      ? anyAgentProblem(shape, wanted)
+      ? anyChoiceProblem(shape, wanted)
       : `\`with.${name}\` takes an item, and this node has no \`for_each\`.`;
   }
   if ("parameter" in given) {
@@ -102,9 +140,14 @@ function valueProblem(
     if (needed && notReturned(node.id, given.output.node)) {
       return `\`with.${name}\` is required, and \`${given.output.node}\` may not have returned by then.`;
     }
-    return wrongType(name, output.type, type) ?? anyAgentProblem(shape, wanted);
+    return (
+      wrongType(name, output.type, type) ?? anyChoiceProblem(shape, wanted)
+    );
   }
   if (!fits(given.fixed, type)) return `\`with.${name}\` needs ${type}.`;
+  if (shape.effortParameters?.includes(name) && !isEffort(given.fixed)) {
+    return `\`with.${name}\` chooses an effort; use one of ${EFFORT_LIST}.`;
+  }
   return allowed && !isOneOf(given.fixed, allowed)
     ? `\`with.${name}\` is not an allowed value; use one of the shape's.`
     : undefined;
