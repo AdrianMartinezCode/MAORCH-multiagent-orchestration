@@ -59,12 +59,15 @@ export function exportSkillCommand(ctx: Ctx, rest: string[]): void {
       refused.push(...e.problems);
     }
   }
-  if (refused.length > 0) throw new SkillRefusedError(refused);
+  const written = exported.map(
+    (e) => `exported ${e.name} version ${e.version} to ${e.dir}`,
+  );
+  if (refused.length > 0) {
+    // What was written is still said; with --json a refusal leaves stdout empty.
+    if (!ctx.json) for (const line of written) ctx.out(line);
+    throw new SkillRefusedError(refused);
+  }
   answer(ctx, { exported }, () =>
-    exported.length === 0
-      ? ["no published global skill to export"]
-      : exported.map(
-          (e) => `exported ${e.name} version ${e.version} to ${e.dir}`,
-        ),
+    written.length === 0 ? ["no published global skill to export"] : written,
   );
 }

@@ -136,6 +136,17 @@ describe("cli skills", () => {
     expect(await names()).toEqual([]);
   });
 
+  it("names what an export wrote when another folder is refused", async () => {
+    await add("alpha");
+    await add("beta");
+    folder("out/alpha", { "SKILL.md": "Mine.\n" });
+
+    const ran = await refused("export", "--to", join(h.root, "out"));
+
+    expect(ran.text).toContain("exported beta version 1");
+    expect(ran.text).not.toContain("exported alpha");
+  });
+
   it("refuses a folder without a SKILL.md, and one that is not there", async () => {
     const dir = folder("plain", { "notes.md": "Notes.\n" });
 
