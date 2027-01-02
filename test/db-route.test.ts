@@ -78,6 +78,9 @@ describe("database API", () => {
       "eval_labels",
       "eval_findings",
       "eval_proposals",
+      "workflow_shapes",
+      "workflow_shape_versions",
+      "workflow_default_switches",
     ]);
     expect(tables.find((t) => t.name === "messages")?.rows).toBe(5);
   });

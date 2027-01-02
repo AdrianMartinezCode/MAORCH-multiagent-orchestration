@@ -14,7 +14,9 @@
           "args": {
             "size": "small",
             "rationale": "One endpoint and its test.",
-            "risks": ["the route clashes"],
+            "risks": [
+              "the route clashes"
+            ],
             "steps": [
               {
                 "id": "build",
@@ -25,8 +27,12 @@
                 "id": "review",
                 "template": "review",
                 "title": "Review it",
-                "depends_on": ["build"],
-                "acceptance": ["no findings"]
+                "depends_on": [
+                  "build"
+                ],
+                "acceptance": [
+                  "no findings"
+                ]
               }
             ]
           }
@@ -42,7 +48,9 @@
             "args": {
               "size": "small",
               "rationale": "One endpoint and its test.",
-              "risks": ["the route clashes"],
+              "risks": [
+                "the route clashes"
+              ],
               "steps": [
                 {
                   "id": "build",
@@ -53,8 +61,12 @@
                   "id": "review",
                   "template": "review",
                   "title": "Review it",
-                  "depends_on": ["build"],
-                  "acceptance": ["no findings"]
+                  "depends_on": [
+                    "build"
+                  ],
+                  "acceptance": [
+                    "no findings"
+                  ]
                 }
               ]
             }
@@ -166,7 +178,9 @@
     }
   ],
   "tools.lead": {
-    "workflows": ["x:adaptive"],
+    "workflows": [
+      "x:adaptive"
+    ],
     "tools": [
       "send_message",
       "create_task",
@@ -192,7 +206,9 @@
     ]
   },
   "tools.planner": {
-    "workflows": ["x:adaptive"],
+    "workflows": [
+      "x:adaptive"
+    ],
     "tools": [
       "send_message",
       "create_task",
@@ -214,7 +230,9 @@
     ]
   },
   "tools.builder": {
-    "workflows": ["x:adaptive"],
+    "workflows": [
+      "x:adaptive"
+    ],
     "tools": [
       "send_message",
       "create_task",
@@ -323,7 +341,9 @@
           "workflow": "x",
           "size": "huge",
           "rationale": "One endpoint and its test.",
-          "risks": ["the route clashes"],
+          "risks": [
+            "the route clashes"
+          ],
           "steps": [
             {
               "id": "build",
@@ -334,8 +354,12 @@
               "id": "review",
               "template": "review",
               "title": "Review it",
-              "depends_on": ["build"],
-              "acceptance": ["no findings"]
+              "depends_on": [
+                "build"
+              ],
+              "acceptance": [
+                "no findings"
+              ]
             }
           ]
         }
@@ -355,7 +379,9 @@
           "args": {
             "size": "huge",
             "rationale": "One endpoint and its test.",
-            "risks": ["the route clashes"],
+            "risks": [
+              "the route clashes"
+            ],
             "steps": [
               {
                 "id": "build",
@@ -366,8 +392,12 @@
                 "id": "review",
                 "template": "review",
                 "title": "Review it",
-                "depends_on": ["build"],
-                "acceptance": ["no findings"]
+                "depends_on": [
+                  "build"
+                ],
+                "acceptance": [
+                  "no findings"
+                ]
               }
             ]
           }
@@ -383,7 +413,9 @@
             "args": {
               "size": "huge",
               "rationale": "One endpoint and its test.",
-              "risks": ["the route clashes"],
+              "risks": [
+                "the route clashes"
+              ],
               "steps": [
                 {
                   "id": "build",
@@ -394,8 +426,12 @@
                   "id": "review",
                   "template": "review",
                   "title": "Review it",
-                  "depends_on": ["build"],
-                  "acceptance": ["no findings"]
+                  "depends_on": [
+                    "build"
+                  ],
+                  "acceptance": [
+                    "no findings"
+                  ]
                 }
               ]
             }
@@ -414,7 +450,9 @@
           "workflow": "x",
           "size": "small",
           "rationale": "One endpoint and its test.",
-          "risks": ["the route clashes"],
+          "risks": [
+            "the route clashes"
+          ],
           "steps": [
             {
               "id": "build",
@@ -425,8 +463,12 @@
               "id": "review",
               "template": "review",
               "title": "Review it",
-              "depends_on": ["build"],
-              "acceptance": ["no findings"]
+              "depends_on": [
+                "build"
+              ],
+              "acceptance": [
+                "no findings"
+              ]
             }
           ]
         }
@@ -446,7 +488,9 @@
           "args": {
             "size": "small",
             "rationale": "One endpoint and its test.",
-            "risks": ["the route clashes"],
+            "risks": [
+              "the route clashes"
+            ],
             "steps": [
               {
                 "id": "build",
@@ -457,8 +501,12 @@
                 "id": "review",
                 "template": "review",
                 "title": "Review it",
-                "depends_on": ["build"],
-                "acceptance": ["no findings"]
+                "depends_on": [
+                  "build"
+                ],
+                "acceptance": [
+                  "no findings"
+                ]
               }
             ]
           }
@@ -474,7 +522,9 @@
             "args": {
               "size": "small",
               "rationale": "One endpoint and its test.",
-              "risks": ["the route clashes"],
+              "risks": [
+                "the route clashes"
+              ],
               "steps": [
                 {
                   "id": "build",
@@ -485,8 +535,12 @@
                   "id": "review",
                   "template": "review",
                   "title": "Review it",
-                  "depends_on": ["build"],
-                  "acceptance": ["no findings"]
+                  "depends_on": [
+                    "build"
+                  ],
+                  "acceptance": [
+                    "no findings"
+                  ]
                 }
               ]
             }
@@ -594,7 +648,9 @@
           "workflow": "x",
           "size": "small",
           "rationale": "More.",
-          "risks": ["the route clashes"],
+          "risks": [
+            "the route clashes"
+          ],
           "steps": [
             {
               "id": "build",
@@ -605,8 +661,12 @@
               "id": "review",
               "template": "review",
               "title": "Review it",
-              "depends_on": ["build"],
-              "acceptance": ["no findings"]
+              "depends_on": [
+                "build"
+              ],
+              "acceptance": [
+                "no findings"
+              ]
             }
           ],
           "reason": "Grew"
@@ -627,7 +687,9 @@
           "args": {
             "size": "small",
             "rationale": "More.",
-            "risks": ["the route clashes"],
+            "risks": [
+              "the route clashes"
+            ],
             "steps": [
               {
                 "id": "build",
@@ -638,8 +700,12 @@
                 "id": "review",
                 "template": "review",
                 "title": "Review it",
-                "depends_on": ["build"],
-                "acceptance": ["no findings"]
+                "depends_on": [
+                  "build"
+                ],
+                "acceptance": [
+                  "no findings"
+                ]
               }
             ],
             "reason": "Grew"
@@ -656,7 +722,9 @@
             "args": {
               "size": "small",
               "rationale": "More.",
-              "risks": ["the route clashes"],
+              "risks": [
+                "the route clashes"
+              ],
               "steps": [
                 {
                   "id": "build",
@@ -667,8 +735,12 @@
                   "id": "review",
                   "template": "review",
                   "title": "Review it",
-                  "depends_on": ["build"],
-                  "acceptance": ["no findings"]
+                  "depends_on": [
+                    "build"
+                  ],
+                  "acceptance": [
+                    "no findings"
+                  ]
                 }
               ],
               "reason": "Grew"
@@ -788,7 +860,9 @@
           "workflow": "seq",
           "size": "small",
           "rationale": "One endpoint and its test.",
-          "risks": ["the route clashes"],
+          "risks": [
+            "the route clashes"
+          ],
           "steps": [
             {
               "id": "build",
@@ -799,8 +873,12 @@
               "id": "review",
               "template": "review",
               "title": "Review it",
-              "depends_on": ["build"],
-              "acceptance": ["no findings"]
+              "depends_on": [
+                "build"
+              ],
+              "acceptance": [
+                "no findings"
+              ]
             }
           ]
         }
@@ -820,7 +898,9 @@
           "args": {
             "size": "small",
             "rationale": "One endpoint and its test.",
-            "risks": ["the route clashes"],
+            "risks": [
+              "the route clashes"
+            ],
             "steps": [
               {
                 "id": "build",
@@ -831,8 +911,12 @@
                 "id": "review",
                 "template": "review",
                 "title": "Review it",
-                "depends_on": ["build"],
-                "acceptance": ["no findings"]
+                "depends_on": [
+                  "build"
+                ],
+                "acceptance": [
+                  "no findings"
+                ]
               }
             ]
           }
@@ -848,7 +932,9 @@
             "args": {
               "size": "small",
               "rationale": "One endpoint and its test.",
-              "risks": ["the route clashes"],
+              "risks": [
+                "the route clashes"
+              ],
               "steps": [
                 {
                   "id": "build",
@@ -859,8 +945,12 @@
                   "id": "review",
                   "template": "review",
                   "title": "Review it",
-                  "depends_on": ["build"],
-                  "acceptance": ["no findings"]
+                  "depends_on": [
+                    "build"
+                  ],
+                  "acceptance": [
+                    "no findings"
+                  ]
                 }
               ]
             }
@@ -879,7 +969,9 @@
           "workflow": "x",
           "size": "small",
           "rationale": "One endpoint and its test.",
-          "risks": ["the route clashes"],
+          "risks": [
+            "the route clashes"
+          ],
           "steps": [
             {
               "id": "build",
@@ -890,8 +982,12 @@
               "id": "review",
               "template": "review",
               "title": "Review it",
-              "depends_on": ["build"],
-              "acceptance": ["no findings"]
+              "depends_on": [
+                "build"
+              ],
+              "acceptance": [
+                "no findings"
+              ]
             }
           ]
         }
@@ -911,7 +1007,9 @@
           "args": {
             "size": "small",
             "rationale": "One endpoint and its test.",
-            "risks": ["the route clashes"],
+            "risks": [
+              "the route clashes"
+            ],
             "steps": [
               {
                 "id": "build",
@@ -922,8 +1020,12 @@
                 "id": "review",
                 "template": "review",
                 "title": "Review it",
-                "depends_on": ["build"],
-                "acceptance": ["no findings"]
+                "depends_on": [
+                  "build"
+                ],
+                "acceptance": [
+                  "no findings"
+                ]
               }
             ]
           }
@@ -939,7 +1041,9 @@
             "args": {
               "size": "small",
               "rationale": "One endpoint and its test.",
-              "risks": ["the route clashes"],
+              "risks": [
+                "the route clashes"
+              ],
               "steps": [
                 {
                   "id": "build",
@@ -950,8 +1054,12 @@
                   "id": "review",
                   "template": "review",
                   "title": "Review it",
-                  "depends_on": ["build"],
-                  "acceptance": ["no findings"]
+                  "depends_on": [
+                    "build"
+                  ],
+                  "acceptance": [
+                    "no findings"
+                  ]
                 }
               ]
             }
@@ -977,7 +1085,9 @@
           "version": 1,
           "size": "small",
           "rationale": "One endpoint and its test.",
-          "risks": ["the route clashes"],
+          "risks": [
+            "the route clashes"
+          ],
           "steps": [
             {
               "id": "build",
@@ -990,8 +1100,12 @@
               "id": "review",
               "template": "review",
               "title": "Review it",
-              "dependsOn": ["build"],
-              "acceptance": ["no findings"]
+              "dependsOn": [
+                "build"
+              ],
+              "acceptance": [
+                "no findings"
+              ]
             }
           ],
           "by": "lead",
@@ -1001,7 +1115,9 @@
           "version": 2,
           "size": "small",
           "rationale": "More.",
-          "risks": ["the route clashes"],
+          "risks": [
+            "the route clashes"
+          ],
           "steps": [
             {
               "id": "build",
@@ -1014,8 +1130,12 @@
               "id": "review",
               "template": "review",
               "title": "Review it",
-              "dependsOn": ["build"],
-              "acceptance": ["no findings"]
+              "dependsOn": [
+                "build"
+              ],
+              "acceptance": [
+                "no findings"
+              ]
             }
           ],
           "reason": "Grew",
@@ -1091,7 +1211,7 @@
       }
     ]
   },
-  "cli.usage": "usage: pnpm cli <command> [options]\n\ncommands:\n  send <agent|team:id> \"<body>\" [--thread <id>]\n                                          enqueue a message from the human (team: its lead gets it)\n  run [--once] [--parallel <n>]           run agent turns (--once: until idle)\n  log [--thread <id>] [--limit <n>]       show messages and gate decisions\n  serve [--port <n>] [--parallel <n>]     agent loop + local web server (default port 7777)\n        [--url-file <path>]               also write the page URL (with its token) to a file\n        [--no-auth]                       no token for the page and API from this machine\n        [--claude-bin <path>]             run Claude agents with another binary (page demos)\n        [--worktrees <dir>]               where Claude agents' worktrees go (default data/worktrees)\n        [--sweep-worktrees]               sweep worktrees at start and hourly: removes worktrees and\n                                          branches, pushes and opens draft pull requests\n  models                                  providers, models, chains, routers and what each agent uses\n  teams [--json]                          teams (lead, members), broken team files, agents in no team\n  workflows [--json]                      workflow folders (owner, files), who attaches them, errors\n  plan <task_id> [--json]                 an adaptive run's plan: steps, status, agents, revisions\n  memory [<agent>] [--json]               agents' notes: a count line per agent, or one agent's\n                                          role and project topics (--json: the API view)\n  memory --projects [--json]              every agent's notes by project, with the human's Claude\n                                          notes next to them (--json: GET /api/memory)\n  memory --claude [<path>] [--json]       the human's Claude Code notes for a repo (default: the\n                                          current directory), read-only (--json: GET /api/memory/claude)\n  memory import [--agent <id>] [--dry-run]\n                                          move the old agents/<id>/memory/MEMORY.md into scoped\n                                          imported topics, then delete it (--dry-run: only print)\n  memory move-worktrees [--dry-run] [--agent <id>] [--only <x>]... [--skip <x>]...\n                                          move project notes kept under a git worktree's path into\n                                          its repo's folder, after a backup; <x> is an agent, a\n                                          folder name, agent/folder or the worktree path. Stop the\n                                          server first; run --dry-run before\n  memory changes [--all] [--json]         edits and deletes outside sessions proposed, waiting for you\n                                          (--all: decided ones too)\n  memory confirm <id>                     apply one proposed change to the note, once\n  memory reject <id> [--reason <text>]    drop one proposed change\n  feedback [<task_id>] [--json]           feedback on task results: rating, status, outcome\n  feedback reactions status|on|off        rate tasks from your reactions in a Claude session (off by default)\n      reactions cap <n>                   most reads a day (default 40)\n      reactions model haiku|sonnet        which model reads them (default haiku)\n      reactions dry-run <file>...         read past transcripts with the real reader and print what it would rate (--model, --db; writes nothing)\n  feedback confirm <fb_id>                make a rating read from a reaction your own\n  questions                               list questions agents asked you\n  answer <id> \"<text>\"                    answer one (an exact option, or free text)\n  approvals                               list actions waiting for your approval\n  approve <id>                            approve one; the agent is told to retry\n  reject <id> [--reason <text>]           reject one; the agent is told why\n  plugins [--json]                        projects whose agents this server loads (trust, agents, errors)\n  plugins add <repo> [--workspace <dir>]  register a git repo under ~ with .agentbus/plugin.md (untrusted)\n  plugins remove <id> [--force]           forget it; with open tasks it refuses, --force cancels them\n  plugins enable|disable <id>             load or stop loading its agents\n  plugins trust|untrust <id>              pin the hash of its agent.ts code, or forget it (CLI only)\n  plugins validate <repo|id> [--json]     what loading it says, without registering\n  plugins format [--json]                 how to write a plugin: layout, manifest, load errors, limits, rule catalogue\n  plugins scaffold <repo> --id <id> [<agent>...]  write the starting files into <repo>/.agentbus (never overwrites)\n  evals scorecard [<target>]              scorecards of agents and teams: success, rating, policy, weeks, versions\n      [--since <ISO or Nd>] [--json]    (target: an agent id or team:<id>; none = all)\n  evals run <target> [--suite <s>]      run a target's cases as real tasks; prints the run id at once,\n      [--trials <k>] [--budget <usd>]   then waits for the grades (needs `serve` on this database)\n  evals runs [<target>] [--json]        runs, newest first\n  evals show <run_id> [--json]          one run: cases by trials, verdicts, reasons, pass@1, pass^k, policy and denials\n  evals label <task_id> <rubric> pass|fail   your label of a judged task; prints its split (train, dev or test)\n  evals calibration [--rubric <r>] [--json]  each judge against the labels: n, TPR, TNR, kappa and the calibrated flag\n  evals judge [--target <t>] [--since <YYYY-MM-DD> | --stale] [--max-items <n>]  judge the week's sample of real tasks (rated ones, up to 5 per target), then those whose rubric changed since (--stale: only these); costs money, capped at $5 and 40 new items (or --max-items) a call\n  evals self [--since <ISO or Nd>] [--json]  how the evals team does: proposals confirmed, judge agreement, findings made cases, spend per week\n  evals report <target> --kind <k> [--task <id>]... [--expected <text>] <what>  report something that looked wrong (kind: bug, bad-decision, suspicious, regression, other);\n      a bug, bad-decision or regression (or a second report on the target in a week) starts an investigation, about $3 (needs `serve` on this database)\n  evals reports [--target <t>] [--status open|investigating|closed] [--json]  the reports, newest first, with verdicts\n  evals labelling [--state <s>] [--json]  judged items and their automatic labelling: queued, working, labelled, needs_human or failed\n  evals labelling on|off [--max-running <n>] [--daily-usd <x>] [--task-usd <y>]  the labelling switch and its limits\n  evals labelling run <task_id>:<rubric> [--trial] [--agent <id>]  label one item now and print the task id (needs `serve` on this database); --trial records nothing\n  gate explain <agent> '<term>'           evaluate an action against the current rules, read-only\n       [--fact <f>]… [--json]             (--fact: a decision fact such as tainted or thread_hops(3))\n  gate trace <decision-id> [--json]       the stored proof of a gate decision, as layers and a tree\n  cancel <thread>                         stop a thread: its queued and running messages never commit\n  external add|list|remove [<name>]       outside Claude sessions that hand agents tasks\n           [--port <n>] [--save]          (add prints the token and the claude mcp add command;\n                                          --save writes it to data/externals/<name>.token instead)\n  external grant|revoke <name>            let it approve and reject actions in its own tasks\n           [add ... --can-approve]        (or grant it while adding)\n  external trust-answers|untrust-answers <name>\n                                          let its relayed answers to questions reach the agent at\n                                          once, with no Confirm on the page (ADR 0146)\n  external hook <name> [--port <n>]       print the Stop hook that wakes a Claude session on\n                                          notices of what it follows (for ~/.claude/settings.json)\n  wait-notices <name> [--port <n>]        that hook's command: wait for this session's notices,\n                                          print them to stderr and exit 2 (reads the hook's stdin)\n  mcp-stdio <name> [--port <n>]           the task tools over stdio as external:<name>, for\n                                          Claude Desktop (reads data/externals/<name>.token)\n  worktrees [--json]                      what the worktree and branch sweep would do now\n  worktrees --prune                       run one sweep now (refuses while the server runs)\n  worktrees --report                      print what the last sweep did\n  worktrees --restore <name>              put back a branch a sweep removed (kept 30 days)\n\noptions:\n  --db <path>       SQLite file (default data/agents.db)\n  --agents <dir>    agent folders (default agents/)\n  --parallel <n>    turns running at once, never two of one instance (default 4)\n  --stall-minutes <n>\n                    for run and serve: a task whose message waits unclaimed or runs without\n                    progress this long is resumed once, then failed (default 20, 0 = off)\n  --trace-max-mb <n>, --trace-max-days <n>\n                    how much of the gate's decision traces to keep, by size or age,\n                    whichever is reached first (default 200 MB, 30 days; audit rows stay)\n  --models <path>   models, chains and routers (default config/models.json)\n  --memory <dir>    for run, serve and memory: where agents' notes live (default data/memory)\n  --since <time>    for evals scorecard: only tasks created since an ISO date or Nd (7d = a week)\n  --suite <s>, --trials <k>, --budget <usd>\n                    for evals run: regression (default), capability or holdout; trials per case\n                    instead of each case's own; the most the run may spend (default 5)\n  --rubric <r>      for evals calibration: only that rubric's judges",
+  "cli.usage": "usage: pnpm cli <command> [options]\n\ncommands:\n  send <agent|team:id> \"<body>\" [--thread <id>]\n                                          enqueue a message from the human (team: its lead gets it)\n  run [--once] [--parallel <n>]           run agent turns (--once: until idle)\n  log [--thread <id>] [--limit <n>]       show messages and gate decisions\n  serve [--port <n>] [--parallel <n>]     agent loop + local web server (default port 7777)\n        [--url-file <path>]               also write the page URL (with its token) to a file\n        [--no-auth]                       no token for the page and API from this machine\n        [--claude-bin <path>]             run Claude agents with another binary (page demos)\n        [--worktrees <dir>]               where Claude agents' worktrees go (default data/worktrees)\n        [--sweep-worktrees]               sweep worktrees at start and hourly: removes worktrees and\n                                          branches, pushes and opens draft pull requests\n  models                                  providers, models, chains, routers and what each agent uses\n  teams [--json]                          teams (lead, members), broken team files, agents in no team\n  workflows [--json]                      workflow folders (owner, files), who attaches them, errors\n  shapes list [--all] [--json]            workflow shapes, active ones unless --all (being built: nothing runs them yet)\n  shapes show <ref> [--version <n>] [--json]  one shape: its texts, versions and graph\n  shapes export <ref> [--version <n>]     the JSON that import reads\n  shapes import <file> [--scope <s>]      a new persistent shape of yours (scope global)\n      import <file> --change <ref> [--version <n>]  its next version, based on <n> (default: the latest)\n  shapes archive|restore <ref>            take a shape out of use, or back in\n  shapes defaults [--json]                the MAORCH defaults and their state\n      defaults on|off [<name>]            switch all of them, or one\n  plan <task_id> [--json]                 an adaptive run's plan: steps, status, agents, revisions\n  memory [<agent>] [--json]               agents' notes: a count line per agent, or one agent's\n                                          role and project topics (--json: the API view)\n  memory --projects [--json]              every agent's notes by project, with the human's Claude\n                                          notes next to them (--json: GET /api/memory)\n  memory --claude [<path>] [--json]       the human's Claude Code notes for a repo (default: the\n                                          current directory), read-only (--json: GET /api/memory/claude)\n  memory import [--agent <id>] [--dry-run]\n                                          move the old agents/<id>/memory/MEMORY.md into scoped\n                                          imported topics, then delete it (--dry-run: only print)\n  memory move-worktrees [--dry-run] [--agent <id>] [--only <x>]... [--skip <x>]...\n                                          move project notes kept under a git worktree's path into\n                                          its repo's folder, after a backup; <x> is an agent, a\n                                          folder name, agent/folder or the worktree path. Stop the\n                                          server first; run --dry-run before\n  memory changes [--all] [--json]         edits and deletes outside sessions proposed, waiting for you\n                                          (--all: decided ones too)\n  memory confirm <id>                     apply one proposed change to the note, once\n  memory reject <id> [--reason <text>]    drop one proposed change\n  feedback [<task_id>] [--json]           feedback on task results: rating, status, outcome\n  feedback reactions status|on|off        rate tasks from your reactions in a Claude session (off by default)\n      reactions cap <n>                   most reads a day (default 40)\n      reactions model haiku|sonnet        which model reads them (default haiku)\n      reactions dry-run <file>...         read past transcripts with the real reader and print what it would rate (--model, --db; writes nothing)\n  feedback confirm <fb_id>                make a rating read from a reaction your own\n  questions                               list questions agents asked you\n  answer <id> \"<text>\"                    answer one (an exact option, or free text)\n  approvals                               list actions waiting for your approval\n  approve <id>                            approve one; the agent is told to retry\n  reject <id> [--reason <text>]           reject one; the agent is told why\n  plugins [--json]                        projects whose agents this server loads (trust, agents, errors)\n  plugins add <repo> [--workspace <dir>]  register a git repo under ~ with .agentbus/plugin.md (untrusted)\n  plugins remove <id> [--force]           forget it; with open tasks it refuses, --force cancels them\n  plugins enable|disable <id>             load or stop loading its agents\n  plugins trust|untrust <id>              pin the hash of its agent.ts code, or forget it (CLI only)\n  plugins validate <repo|id> [--json]     what loading it says, without registering\n  plugins format [--json]                 how to write a plugin: layout, manifest, load errors, limits, rule catalogue\n  plugins scaffold <repo> --id <id> [<agent>...]  write the starting files into <repo>/.agentbus (never overwrites)\n  evals scorecard [<target>]              scorecards of agents and teams: success, rating, policy, weeks, versions\n      [--since <ISO or Nd>] [--json]    (target: an agent id or team:<id>; none = all)\n  evals run <target> [--suite <s>]      run a target's cases as real tasks; prints the run id at once,\n      [--trials <k>] [--budget <usd>]   then waits for the grades (needs `serve` on this database)\n  evals runs [<target>] [--json]        runs, newest first\n  evals show <run_id> [--json]          one run: cases by trials, verdicts, reasons, pass@1, pass^k, policy and denials\n  evals label <task_id> <rubric> pass|fail   your label of a judged task; prints its split (train, dev or test)\n  evals calibration [--rubric <r>] [--json]  each judge against the labels: n, TPR, TNR, kappa and the calibrated flag\n  evals judge [--target <t>] [--since <YYYY-MM-DD> | --stale] [--max-items <n>]  judge the week's sample of real tasks (rated ones, up to 5 per target), then those whose rubric changed since (--stale: only these); costs money, capped at $5 and 40 new items (or --max-items) a call\n  evals self [--since <ISO or Nd>] [--json]  how the evals team does: proposals confirmed, judge agreement, findings made cases, spend per week\n  evals report <target> --kind <k> [--task <id>]... [--expected <text>] <what>  report something that looked wrong (kind: bug, bad-decision, suspicious, regression, other);\n      a bug, bad-decision or regression (or a second report on the target in a week) starts an investigation, about $3 (needs `serve` on this database)\n  evals reports [--target <t>] [--status open|investigating|closed] [--json]  the reports, newest first, with verdicts\n  evals labelling [--state <s>] [--json]  judged items and their automatic labelling: queued, working, labelled, needs_human or failed\n  evals labelling on|off [--max-running <n>] [--daily-usd <x>] [--task-usd <y>]  the labelling switch and its limits\n  evals labelling run <task_id>:<rubric> [--trial] [--agent <id>]  label one item now and print the task id (needs `serve` on this database); --trial records nothing\n  gate explain <agent> '<term>'           evaluate an action against the current rules, read-only\n       [--fact <f>]… [--json]             (--fact: a decision fact such as tainted or thread_hops(3))\n  gate trace <decision-id> [--json]       the stored proof of a gate decision, as layers and a tree\n  cancel <thread>                         stop a thread: its queued and running messages never commit\n  external add|list|remove [<name>]       outside Claude sessions that hand agents tasks\n           [--port <n>] [--save]          (add prints the token and the claude mcp add command;\n                                          --save writes it to data/externals/<name>.token instead)\n  external grant|revoke <name>            let it approve and reject actions in its own tasks\n           [add ... --can-approve]        (or grant it while adding)\n  external trust-answers|untrust-answers <name>\n                                          let its relayed answers to questions reach the agent at\n                                          once, with no Confirm on the page (ADR 0146)\n  external hook <name> [--port <n>]       print the Stop hook that wakes a Claude session on\n                                          notices of what it follows (for ~/.claude/settings.json)\n  wait-notices <name> [--port <n>]        that hook's command: wait for this session's notices,\n                                          print them to stderr and exit 2 (reads the hook's stdin)\n  mcp-stdio <name> [--port <n>]           the task tools over stdio as external:<name>, for\n                                          Claude Desktop (reads data/externals/<name>.token)\n  worktrees [--json]                      what the worktree and branch sweep would do now\n  worktrees --prune                       run one sweep now (refuses while the server runs)\n  worktrees --report                      print what the last sweep did\n  worktrees --restore <name>              put back a branch a sweep removed (kept 30 days)\n\noptions:\n  --db <path>       SQLite file (default data/agents.db)\n  --agents <dir>    agent folders (default agents/)\n  --parallel <n>    turns running at once, never two of one instance (default 4)\n  --stall-minutes <n>\n                    for run and serve: a task whose message waits unclaimed or runs without\n                    progress this long is resumed once, then failed (default 20, 0 = off)\n  --trace-max-mb <n>, --trace-max-days <n>\n                    how much of the gate's decision traces to keep, by size or age,\n                    whichever is reached first (default 200 MB, 30 days; audit rows stay)\n  --models <path>   models, chains and routers (default config/models.json)\n  --memory <dir>    for run, serve and memory: where agents' notes live (default data/memory)\n  --since <time>    for evals scorecard: only tasks created since an ISO date or Nd (7d = a week)\n  --suite <s>, --trials <k>, --budget <usd>\n                    for evals run: regression (default), capability or holdout; trials per case\n                    instead of each case's own; the most the run may spend (default 5)\n  --rubric <r>      for evals calibration: only that rubric's judges",
   "cli.good": {
     "text": {
       "code": 0,
@@ -1123,18 +1243,22 @@
     "unknown": {
       "code": 1,
       "out": [],
-      "err": ["no plan for t_nope0001"]
+      "err": [
+        "no plan for t_nope0001"
+      ]
     },
     "unknownJson": {
       "code": 1,
       "out": [],
-      "err": ["no plan for t_other001"]
+      "err": [
+        "no plan for t_other001"
+      ]
     },
     "missing": {
       "code": 2,
       "out": [],
       "err": [
-        "error: plan needs <task_id>\n\nusage: pnpm cli <command> [options]\n\ncommands:\n  send <agent|team:id> \"<body>\" [--thread <id>]\n                                          enqueue a message from the human (team: its lead gets it)\n  run [--once] [--parallel <n>]           run agent turns (--once: until idle)\n  log [--thread <id>] [--limit <n>]       show messages and gate decisions\n  serve [--port <n>] [--parallel <n>]     agent loop + local web server (default port 7777)\n        [--url-file <path>]               also write the page URL (with its token) to a file\n        [--no-auth]                       no token for the page and API from this machine\n        [--claude-bin <path>]             run Claude agents with another binary (page demos)\n        [--worktrees <dir>]               where Claude agents' worktrees go (default data/worktrees)\n        [--sweep-worktrees]               sweep worktrees at start and hourly: removes worktrees and\n                                          branches, pushes and opens draft pull requests\n  models                                  providers, models, chains, routers and what each agent uses\n  teams [--json]                          teams (lead, members), broken team files, agents in no team\n  workflows [--json]                      workflow folders (owner, files), who attaches them, errors\n  plan <task_id> [--json]                 an adaptive run's plan: steps, status, agents, revisions\n  memory [<agent>] [--json]               agents' notes: a count line per agent, or one agent's\n                                          role and project topics (--json: the API view)\n  memory --projects [--json]              every agent's notes by project, with the human's Claude\n                                          notes next to them (--json: GET /api/memory)\n  memory --claude [<path>] [--json]       the human's Claude Code notes for a repo (default: the\n                                          current directory), read-only (--json: GET /api/memory/claude)\n  memory import [--agent <id>] [--dry-run]\n                                          move the old agents/<id>/memory/MEMORY.md into scoped\n                                          imported topics, then delete it (--dry-run: only print)\n  memory move-worktrees [--dry-run] [--agent <id>] [--only <x>]... [--skip <x>]...\n                                          move project notes kept under a git worktree's path into\n                                          its repo's folder, after a backup; <x> is an agent, a\n                                          folder name, agent/folder or the worktree path. Stop the\n                                          server first; run --dry-run before\n  memory changes [--all] [--json]         edits and deletes outside sessions proposed, waiting for you\n                                          (--all: decided ones too)\n  memory confirm <id>                     apply one proposed change to the note, once\n  memory reject <id> [--reason <text>]    drop one proposed change\n  feedback [<task_id>] [--json]           feedback on task results: rating, status, outcome\n  feedback reactions status|on|off        rate tasks from your reactions in a Claude session (off by default)\n      reactions cap <n>                   most reads a day (default 40)\n      reactions model haiku|sonnet        which model reads them (default haiku)\n      reactions dry-run <file>...         read past transcripts with the real reader and print what it would rate (--model, --db; writes nothing)\n  feedback confirm <fb_id>                make a rating read from a reaction your own\n  questions                               list questions agents asked you\n  answer <id> \"<text>\"                    answer one (an exact option, or free text)\n  approvals                               list actions waiting for your approval\n  approve <id>                            approve one; the agent is told to retry\n  reject <id> [--reason <text>]           reject one; the agent is told why\n  plugins [--json]                        projects whose agents this server loads (trust, agents, errors)\n  plugins add <repo> [--workspace <dir>]  register a git repo under ~ with .agentbus/plugin.md (untrusted)\n  plugins remove <id> [--force]           forget it; with open tasks it refuses, --force cancels them\n  plugins enable|disable <id>             load or stop loading its agents\n  plugins trust|untrust <id>              pin the hash of its agent.ts code, or forget it (CLI only)\n  plugins validate <repo|id> [--json]     what loading it says, without registering\n  plugins format [--json]                 how to write a plugin: layout, manifest, load errors, limits, rule catalogue\n  plugins scaffold <repo> --id <id> [<agent>...]  write the starting files into <repo>/.agentbus (never overwrites)\n  evals scorecard [<target>]              scorecards of agents and teams: success, rating, policy, weeks, versions\n      [--since <ISO or Nd>] [--json]    (target: an agent id or team:<id>; none = all)\n  evals run <target> [--suite <s>]      run a target's cases as real tasks; prints the run id at once,\n      [--trials <k>] [--budget <usd>]   then waits for the grades (needs `serve` on this database)\n  evals runs [<target>] [--json]        runs, newest first\n  evals show <run_id> [--json]          one run: cases by trials, verdicts, reasons, pass@1, pass^k, policy and denials\n  evals label <task_id> <rubric> pass|fail   your label of a judged task; prints its split (train, dev or test)\n  evals calibration [--rubric <r>] [--json]  each judge against the labels: n, TPR, TNR, kappa and the calibrated flag\n  evals judge [--target <t>] [--since <YYYY-MM-DD> | --stale] [--max-items <n>]  judge the week's sample of real tasks (rated ones, up to 5 per target), then those whose rubric changed since (--stale: only these); costs money, capped at $5 and 40 new items (or --max-items) a call\n  evals self [--since <ISO or Nd>] [--json]  how the evals team does: proposals confirmed, judge agreement, findings made cases, spend per week\n  evals report <target> --kind <k> [--task <id>]... [--expected <text>] <what>  report something that looked wrong (kind: bug, bad-decision, suspicious, regression, other);\n      a bug, bad-decision or regression (or a second report on the target in a week) starts an investigation, about $3 (needs `serve` on this database)\n  evals reports [--target <t>] [--status open|investigating|closed] [--json]  the reports, newest first, with verdicts\n  evals labelling [--state <s>] [--json]  judged items and their automatic labelling: queued, working, labelled, needs_human or failed\n  evals labelling on|off [--max-running <n>] [--daily-usd <x>] [--task-usd <y>]  the labelling switch and its limits\n  evals labelling run <task_id>:<rubric> [--trial] [--agent <id>]  label one item now and print the task id (needs `serve` on this database); --trial records nothing\n  gate explain <agent> '<term>'           evaluate an action against the current rules, read-only\n       [--fact <f>]… [--json]             (--fact: a decision fact such as tainted or thread_hops(3))\n  gate trace <decision-id> [--json]       the stored proof of a gate decision, as layers and a tree\n  cancel <thread>                         stop a thread: its queued and running messages never commit\n  external add|list|remove [<name>]       outside Claude sessions that hand agents tasks\n           [--port <n>] [--save]          (add prints the token and the claude mcp add command;\n                                          --save writes it to data/externals/<name>.token instead)\n  external grant|revoke <name>            let it approve and reject actions in its own tasks\n           [add ... --can-approve]        (or grant it while adding)\n  external trust-answers|untrust-answers <name>\n                                          let its relayed answers to questions reach the agent at\n                                          once, with no Confirm on the page (ADR 0146)\n  external hook <name> [--port <n>]       print the Stop hook that wakes a Claude session on\n                                          notices of what it follows (for ~/.claude/settings.json)\n  wait-notices <name> [--port <n>]        that hook's command: wait for this session's notices,\n                                          print them to stderr and exit 2 (reads the hook's stdin)\n  mcp-stdio <name> [--port <n>]           the task tools over stdio as external:<name>, for\n                                          Claude Desktop (reads data/externals/<name>.token)\n  worktrees [--json]                      what the worktree and branch sweep would do now\n  worktrees --prune                       run one sweep now (refuses while the server runs)\n  worktrees --report                      print what the last sweep did\n  worktrees --restore <name>              put back a branch a sweep removed (kept 30 days)\n\noptions:\n  --db <path>       SQLite file (default data/agents.db)\n  --agents <dir>    agent folders (default agents/)\n  --parallel <n>    turns running at once, never two of one instance (default 4)\n  --stall-minutes <n>\n                    for run and serve: a task whose message waits unclaimed or runs without\n                    progress this long is resumed once, then failed (default 20, 0 = off)\n  --trace-max-mb <n>, --trace-max-days <n>\n                    how much of the gate's decision traces to keep, by size or age,\n                    whichever is reached first (default 200 MB, 30 days; audit rows stay)\n  --models <path>   models, chains and routers (default config/models.json)\n  --memory <dir>    for run, serve and memory: where agents' notes live (default data/memory)\n  --since <time>    for evals scorecard: only tasks created since an ISO date or Nd (7d = a week)\n  --suite <s>, --trials <k>, --budget <usd>\n                    for evals run: regression (default), capability or holdout; trials per case\n                    instead of each case's own; the most the run may spend (default 5)\n  --rubric <r>      for evals calibration: only that rubric's judges"
+        "error: plan needs <task_id>\n\nusage: pnpm cli <command> [options]\n\ncommands:\n  send <agent|team:id> \"<body>\" [--thread <id>]\n                                          enqueue a message from the human (team: its lead gets it)\n  run [--once] [--parallel <n>]           run agent turns (--once: until idle)\n  log [--thread <id>] [--limit <n>]       show messages and gate decisions\n  serve [--port <n>] [--parallel <n>]     agent loop + local web server (default port 7777)\n        [--url-file <path>]               also write the page URL (with its token) to a file\n        [--no-auth]                       no token for the page and API from this machine\n        [--claude-bin <path>]             run Claude agents with another binary (page demos)\n        [--worktrees <dir>]               where Claude agents' worktrees go (default data/worktrees)\n        [--sweep-worktrees]               sweep worktrees at start and hourly: removes worktrees and\n                                          branches, pushes and opens draft pull requests\n  models                                  providers, models, chains, routers and what each agent uses\n  teams [--json]                          teams (lead, members), broken team files, agents in no team\n  workflows [--json]                      workflow folders (owner, files), who attaches them, errors\n  shapes list [--all] [--json]            workflow shapes, active ones unless --all (being built: nothing runs them yet)\n  shapes show <ref> [--version <n>] [--json]  one shape: its texts, versions and graph\n  shapes export <ref> [--version <n>]     the JSON that import reads\n  shapes import <file> [--scope <s>]      a new persistent shape of yours (scope global)\n      import <file> --change <ref> [--version <n>]  its next version, based on <n> (default: the latest)\n  shapes archive|restore <ref>            take a shape out of use, or back in\n  shapes defaults [--json]                the MAORCH defaults and their state\n      defaults on|off [<name>]            switch all of them, or one\n  plan <task_id> [--json]                 an adaptive run's plan: steps, status, agents, revisions\n  memory [<agent>] [--json]               agents' notes: a count line per agent, or one agent's\n                                          role and project topics (--json: the API view)\n  memory --projects [--json]              every agent's notes by project, with the human's Claude\n                                          notes next to them (--json: GET /api/memory)\n  memory --claude [<path>] [--json]       the human's Claude Code notes for a repo (default: the\n                                          current directory), read-only (--json: GET /api/memory/claude)\n  memory import [--agent <id>] [--dry-run]\n                                          move the old agents/<id>/memory/MEMORY.md into scoped\n                                          imported topics, then delete it (--dry-run: only print)\n  memory move-worktrees [--dry-run] [--agent <id>] [--only <x>]... [--skip <x>]...\n                                          move project notes kept under a git worktree's path into\n                                          its repo's folder, after a backup; <x> is an agent, a\n                                          folder name, agent/folder or the worktree path. Stop the\n                                          server first; run --dry-run before\n  memory changes [--all] [--json]         edits and deletes outside sessions proposed, waiting for you\n                                          (--all: decided ones too)\n  memory confirm <id>                     apply one proposed change to the note, once\n  memory reject <id> [--reason <text>]    drop one proposed change\n  feedback [<task_id>] [--json]           feedback on task results: rating, status, outcome\n  feedback reactions status|on|off        rate tasks from your reactions in a Claude session (off by default)\n      reactions cap <n>                   most reads a day (default 40)\n      reactions model haiku|sonnet        which model reads them (default haiku)\n      reactions dry-run <file>...         read past transcripts with the real reader and print what it would rate (--model, --db; writes nothing)\n  feedback confirm <fb_id>                make a rating read from a reaction your own\n  questions                               list questions agents asked you\n  answer <id> \"<text>\"                    answer one (an exact option, or free text)\n  approvals                               list actions waiting for your approval\n  approve <id>                            approve one; the agent is told to retry\n  reject <id> [--reason <text>]           reject one; the agent is told why\n  plugins [--json]                        projects whose agents this server loads (trust, agents, errors)\n  plugins add <repo> [--workspace <dir>]  register a git repo under ~ with .agentbus/plugin.md (untrusted)\n  plugins remove <id> [--force]           forget it; with open tasks it refuses, --force cancels them\n  plugins enable|disable <id>             load or stop loading its agents\n  plugins trust|untrust <id>              pin the hash of its agent.ts code, or forget it (CLI only)\n  plugins validate <repo|id> [--json]     what loading it says, without registering\n  plugins format [--json]                 how to write a plugin: layout, manifest, load errors, limits, rule catalogue\n  plugins scaffold <repo> --id <id> [<agent>...]  write the starting files into <repo>/.agentbus (never overwrites)\n  evals scorecard [<target>]              scorecards of agents and teams: success, rating, policy, weeks, versions\n      [--since <ISO or Nd>] [--json]    (target: an agent id or team:<id>; none = all)\n  evals run <target> [--suite <s>]      run a target's cases as real tasks; prints the run id at once,\n      [--trials <k>] [--budget <usd>]   then waits for the grades (needs `serve` on this database)\n  evals runs [<target>] [--json]        runs, newest first\n  evals show <run_id> [--json]          one run: cases by trials, verdicts, reasons, pass@1, pass^k, policy and denials\n  evals label <task_id> <rubric> pass|fail   your label of a judged task; prints its split (train, dev or test)\n  evals calibration [--rubric <r>] [--json]  each judge against the labels: n, TPR, TNR, kappa and the calibrated flag\n  evals judge [--target <t>] [--since <YYYY-MM-DD> | --stale] [--max-items <n>]  judge the week's sample of real tasks (rated ones, up to 5 per target), then those whose rubric changed since (--stale: only these); costs money, capped at $5 and 40 new items (or --max-items) a call\n  evals self [--since <ISO or Nd>] [--json]  how the evals team does: proposals confirmed, judge agreement, findings made cases, spend per week\n  evals report <target> --kind <k> [--task <id>]... [--expected <text>] <what>  report something that looked wrong (kind: bug, bad-decision, suspicious, regression, other);\n      a bug, bad-decision or regression (or a second report on the target in a week) starts an investigation, about $3 (needs `serve` on this database)\n  evals reports [--target <t>] [--status open|investigating|closed] [--json]  the reports, newest first, with verdicts\n  evals labelling [--state <s>] [--json]  judged items and their automatic labelling: queued, working, labelled, needs_human or failed\n  evals labelling on|off [--max-running <n>] [--daily-usd <x>] [--task-usd <y>]  the labelling switch and its limits\n  evals labelling run <task_id>:<rubric> [--trial] [--agent <id>]  label one item now and print the task id (needs `serve` on this database); --trial records nothing\n  gate explain <agent> '<term>'           evaluate an action against the current rules, read-only\n       [--fact <f>]… [--json]             (--fact: a decision fact such as tainted or thread_hops(3))\n  gate trace <decision-id> [--json]       the stored proof of a gate decision, as layers and a tree\n  cancel <thread>                         stop a thread: its queued and running messages never commit\n  external add|list|remove [<name>]       outside Claude sessions that hand agents tasks\n           [--port <n>] [--save]          (add prints the token and the claude mcp add command;\n                                          --save writes it to data/externals/<name>.token instead)\n  external grant|revoke <name>            let it approve and reject actions in its own tasks\n           [add ... --can-approve]        (or grant it while adding)\n  external trust-answers|untrust-answers <name>\n                                          let its relayed answers to questions reach the agent at\n                                          once, with no Confirm on the page (ADR 0146)\n  external hook <name> [--port <n>]       print the Stop hook that wakes a Claude session on\n                                          notices of what it follows (for ~/.claude/settings.json)\n  wait-notices <name> [--port <n>]        that hook's command: wait for this session's notices,\n                                          print them to stderr and exit 2 (reads the hook's stdin)\n  mcp-stdio <name> [--port <n>]           the task tools over stdio as external:<name>, for\n                                          Claude Desktop (reads data/externals/<name>.token)\n  worktrees [--json]                      what the worktree and branch sweep would do now\n  worktrees --prune                       run one sweep now (refuses while the server runs)\n  worktrees --report                      print what the last sweep did\n  worktrees --restore <name>              put back a branch a sweep removed (kept 30 days)\n\noptions:\n  --db <path>       SQLite file (default data/agents.db)\n  --agents <dir>    agent folders (default agents/)\n  --parallel <n>    turns running at once, never two of one instance (default 4)\n  --stall-minutes <n>\n                    for run and serve: a task whose message waits unclaimed or runs without\n                    progress this long is resumed once, then failed (default 20, 0 = off)\n  --trace-max-mb <n>, --trace-max-days <n>\n                    how much of the gate's decision traces to keep, by size or age,\n                    whichever is reached first (default 200 MB, 30 days; audit rows stay)\n  --models <path>   models, chains and routers (default config/models.json)\n  --memory <dir>    for run, serve and memory: where agents' notes live (default data/memory)\n  --since <time>    for evals scorecard: only tasks created since an ISO date or Nd (7d = a week)\n  --suite <s>, --trials <k>, --budget <usd>\n                    for evals run: regression (default), capability or holdout; trials per case\n                    instead of each case's own; the most the run may spend (default 5)\n  --rubric <r>      for evals calibration: only that rubric's judges"
       ]
     }
   },
@@ -1167,7 +1291,9 @@
       "version": 2,
       "size": "small",
       "rationale": "Also docs.",
-      "risks": ["the route clashes"],
+      "risks": [
+        "the route clashes"
+      ],
       "approval": "approved",
       "approvedVersion": 2,
       "approvalBy": "lead",
@@ -1187,14 +1313,20 @@
           "id": "review",
           "template": "review",
           "title": "Review it",
-          "dependsOn": ["build"],
-          "acceptance": ["no findings"],
+          "dependsOn": [
+            "build"
+          ],
+          "acceptance": [
+            "no findings"
+          ],
           "agent": "reviewer",
           "status": "pending",
           "level": 1
         }
       ],
-      "current": ["review"],
+      "current": [
+        "review"
+      ],
       "done": 1,
       "total": 2,
       "revisions": [
@@ -1244,7 +1376,9 @@
       "version": 2,
       "size": "small",
       "rationale": "Also docs.",
-      "risks": ["the route clashes"],
+      "risks": [
+        "the route clashes"
+      ],
       "approval": "approved",
       "approvedVersion": 2,
       "approvalBy": "lead",
@@ -1263,13 +1397,19 @@
           "id": "review",
           "template": "review",
           "title": "Review it",
-          "dependsOn": ["build"],
-          "acceptance": ["no findings"],
+          "dependsOn": [
+            "build"
+          ],
+          "acceptance": [
+            "no findings"
+          ],
           "status": "pending",
           "level": 1
         }
       ],
-      "current": ["review"],
+      "current": [
+        "review"
+      ],
       "done": 1,
       "total": 2,
       "revisions": [
@@ -1440,7 +1580,9 @@
           "workflow": "x",
           "size": "small",
           "rationale": "One endpoint and its test.",
-          "risks": ["the route clashes"],
+          "risks": [
+            "the route clashes"
+          ],
           "steps": [
             {
               "id": "a",
@@ -1463,7 +1605,9 @@
           "args": {
             "size": "small",
             "rationale": "One endpoint and its test.",
-            "risks": ["the route clashes"],
+            "risks": [
+              "the route clashes"
+            ],
             "steps": [
               {
                 "id": "a",
@@ -1484,7 +1628,9 @@
             "args": {
               "size": "small",
               "rationale": "One endpoint and its test.",
-              "risks": ["the route clashes"],
+              "risks": [
+                "the route clashes"
+              ],
               "steps": [
                 {
                   "id": "a",
@@ -1510,7 +1656,9 @@
           "workflow": "x",
           "size": "small",
           "rationale": "One endpoint and its test.",
-          "risks": ["the route clashes"],
+          "risks": [
+            "the route clashes"
+          ],
           "steps": [
             {
               "id": "a",
@@ -1534,7 +1682,9 @@
           "args": {
             "size": "small",
             "rationale": "One endpoint and its test.",
-            "risks": ["the route clashes"],
+            "risks": [
+              "the route clashes"
+            ],
             "steps": [
               {
                 "id": "a",
@@ -1556,7 +1706,9 @@
             "args": {
               "size": "small",
               "rationale": "One endpoint and its test.",
-              "risks": ["the route clashes"],
+              "risks": [
+                "the route clashes"
+              ],
               "steps": [
                 {
                   "id": "a",
@@ -1583,13 +1735,17 @@
           "workflow": "x",
           "size": "small",
           "rationale": "One endpoint and its test.",
-          "risks": ["the route clashes"],
+          "risks": [
+            "the route clashes"
+          ],
           "steps": [
             {
               "id": "a",
               "template": "build",
               "title": "Step a",
-              "depends_on": ["nope"]
+              "depends_on": [
+                "nope"
+              ]
             }
           ]
         }
@@ -1607,13 +1763,17 @@
           "args": {
             "size": "small",
             "rationale": "One endpoint and its test.",
-            "risks": ["the route clashes"],
+            "risks": [
+              "the route clashes"
+            ],
             "steps": [
               {
                 "id": "a",
                 "template": "build",
                 "title": "Step a",
-                "depends_on": ["nope"]
+                "depends_on": [
+                  "nope"
+                ]
               }
             ]
           }
@@ -1629,13 +1789,17 @@
             "args": {
               "size": "small",
               "rationale": "One endpoint and its test.",
-              "risks": ["the route clashes"],
+              "risks": [
+                "the route clashes"
+              ],
               "steps": [
                 {
                   "id": "a",
                   "template": "build",
                   "title": "Step a",
-                  "depends_on": ["nope"]
+                  "depends_on": [
+                    "nope"
+                  ]
                 }
               ]
             }
@@ -1656,19 +1820,25 @@
           "workflow": "x",
           "size": "small",
           "rationale": "One endpoint and its test.",
-          "risks": ["the route clashes"],
+          "risks": [
+            "the route clashes"
+          ],
           "steps": [
             {
               "id": "a",
               "template": "build",
               "title": "Step a",
-              "depends_on": ["b"]
+              "depends_on": [
+                "b"
+              ]
             },
             {
               "id": "b",
               "template": "build",
               "title": "Step b",
-              "depends_on": ["a"]
+              "depends_on": [
+                "a"
+              ]
             }
           ]
         }
@@ -1686,19 +1856,25 @@
           "args": {
             "size": "small",
             "rationale": "One endpoint and its test.",
-            "risks": ["the route clashes"],
+            "risks": [
+              "the route clashes"
+            ],
             "steps": [
               {
                 "id": "a",
                 "template": "build",
                 "title": "Step a",
-                "depends_on": ["b"]
+                "depends_on": [
+                  "b"
+                ]
               },
               {
                 "id": "b",
                 "template": "build",
                 "title": "Step b",
-                "depends_on": ["a"]
+                "depends_on": [
+                  "a"
+                ]
               }
             ]
           }
@@ -1714,19 +1890,25 @@
             "args": {
               "size": "small",
               "rationale": "One endpoint and its test.",
-              "risks": ["the route clashes"],
+              "risks": [
+                "the route clashes"
+              ],
               "steps": [
                 {
                   "id": "a",
                   "template": "build",
                   "title": "Step a",
-                  "depends_on": ["b"]
+                  "depends_on": [
+                    "b"
+                  ]
                 },
                 {
                   "id": "b",
                   "template": "build",
                   "title": "Step b",
-                  "depends_on": ["a"]
+                  "depends_on": [
+                    "a"
+                  ]
                 }
               ]
             }
@@ -1747,7 +1929,9 @@
           "workflow": "x",
           "size": "small",
           "rationale": "One endpoint and its test.",
-          "risks": ["the route clashes"],
+          "risks": [
+            "the route clashes"
+          ],
           "steps": [
             {
               "id": "a",
@@ -1785,7 +1969,9 @@
           "args": {
             "size": "small",
             "rationale": "One endpoint and its test.",
-            "risks": ["the route clashes"],
+            "risks": [
+              "the route clashes"
+            ],
             "steps": [
               {
                 "id": "a",
@@ -1821,7 +2007,9 @@
             "args": {
               "size": "small",
               "rationale": "One endpoint and its test.",
-              "risks": ["the route clashes"],
+              "risks": [
+                "the route clashes"
+              ],
               "steps": [
                 {
                   "id": "a",
@@ -1862,7 +2050,9 @@
           "workflow": "x",
           "size": "huge",
           "rationale": "One endpoint and its test.",
-          "risks": ["the route clashes"],
+          "risks": [
+            "the route clashes"
+          ],
           "steps": [
             {
               "id": "build",
@@ -1873,8 +2063,12 @@
               "id": "review",
               "template": "review",
               "title": "Review it",
-              "depends_on": ["build"],
-              "acceptance": ["no findings"]
+              "depends_on": [
+                "build"
+              ],
+              "acceptance": [
+                "no findings"
+              ]
             }
           ]
         }
@@ -1892,7 +2086,9 @@
           "args": {
             "size": "huge",
             "rationale": "One endpoint and its test.",
-            "risks": ["the route clashes"],
+            "risks": [
+              "the route clashes"
+            ],
             "steps": [
               {
                 "id": "build",
@@ -1903,8 +2099,12 @@
                 "id": "review",
                 "template": "review",
                 "title": "Review it",
-                "depends_on": ["build"],
-                "acceptance": ["no findings"]
+                "depends_on": [
+                  "build"
+                ],
+                "acceptance": [
+                  "no findings"
+                ]
               }
             ]
           }
@@ -1920,7 +2120,9 @@
             "args": {
               "size": "huge",
               "rationale": "One endpoint and its test.",
-              "risks": ["the route clashes"],
+              "risks": [
+                "the route clashes"
+              ],
               "steps": [
                 {
                   "id": "build",
@@ -1931,8 +2133,12 @@
                   "id": "review",
                   "template": "review",
                   "title": "Review it",
-                  "depends_on": ["build"],
-                  "acceptance": ["no findings"]
+                  "depends_on": [
+                    "build"
+                  ],
+                  "acceptance": [
+                    "no findings"
+                  ]
                 }
               ]
             }
@@ -1953,20 +2159,27 @@
           "workflow": "x",
           "size": "huge",
           "rationale": "One endpoint and its test.",
-          "risks": ["the route clashes"],
+          "risks": [
+            "the route clashes"
+          ],
           "steps": [
             {
               "id": "a",
               "template": "deploy",
               "title": "Step a",
               "agent": "ghost",
-              "depends_on": ["b"]
+              "depends_on": [
+                "b"
+              ]
             },
             {
               "id": "b",
               "template": "build",
               "title": "Step b",
-              "depends_on": ["a", "nope"]
+              "depends_on": [
+                "a",
+                "nope"
+              ]
             },
             {
               "id": "c",
@@ -1994,20 +2207,27 @@
           "args": {
             "size": "huge",
             "rationale": "One endpoint and its test.",
-            "risks": ["the route clashes"],
+            "risks": [
+              "the route clashes"
+            ],
             "steps": [
               {
                 "id": "a",
                 "template": "deploy",
                 "title": "Step a",
                 "agent": "ghost",
-                "depends_on": ["b"]
+                "depends_on": [
+                  "b"
+                ]
               },
               {
                 "id": "b",
                 "template": "build",
                 "title": "Step b",
-                "depends_on": ["a", "nope"]
+                "depends_on": [
+                  "a",
+                  "nope"
+                ]
               },
               {
                 "id": "c",
@@ -2033,20 +2253,27 @@
             "args": {
               "size": "huge",
               "rationale": "One endpoint and its test.",
-              "risks": ["the route clashes"],
+              "risks": [
+                "the route clashes"
+              ],
               "steps": [
                 {
                   "id": "a",
                   "template": "deploy",
                   "title": "Step a",
                   "agent": "ghost",
-                  "depends_on": ["b"]
+                  "depends_on": [
+                    "b"
+                  ]
                 },
                 {
                   "id": "b",
                   "template": "build",
                   "title": "Step b",
-                  "depends_on": ["a", "nope"]
+                  "depends_on": [
+                    "a",
+                    "nope"
+                  ]
                 },
                 {
                   "id": "c",
@@ -2077,7 +2304,9 @@
           "workflow": "x",
           "size": 3,
           "rationale": "One endpoint and its test.",
-          "risks": ["the route clashes"],
+          "risks": [
+            "the route clashes"
+          ],
           "steps": "none"
         }
       },
@@ -2094,7 +2323,9 @@
           "args": {
             "size": 3,
             "rationale": "One endpoint and its test.",
-            "risks": ["the route clashes"],
+            "risks": [
+              "the route clashes"
+            ],
             "steps": "none"
           }
         }
@@ -2109,7 +2340,9 @@
             "args": {
               "size": 3,
               "rationale": "One endpoint and its test.",
-              "risks": ["the route clashes"],
+              "risks": [
+                "the route clashes"
+              ],
               "steps": "none"
             }
           },
@@ -2129,7 +2362,9 @@
           "workflow": "x",
           "size": "small",
           "rationale": "One endpoint and its test.",
-          "risks": ["the route clashes"],
+          "risks": [
+            "the route clashes"
+          ],
           "steps": [
             {
               "id": "build",
@@ -2140,8 +2375,12 @@
               "id": "review",
               "template": "review",
               "title": "Review it",
-              "depends_on": ["build"],
-              "acceptance": ["no findings"]
+              "depends_on": [
+                "build"
+              ],
+              "acceptance": [
+                "no findings"
+              ]
             }
           ]
         }
@@ -2159,7 +2398,9 @@
           "args": {
             "size": "small",
             "rationale": "One endpoint and its test.",
-            "risks": ["the route clashes"],
+            "risks": [
+              "the route clashes"
+            ],
             "steps": [
               {
                 "id": "build",
@@ -2170,8 +2411,12 @@
                 "id": "review",
                 "template": "review",
                 "title": "Review it",
-                "depends_on": ["build"],
-                "acceptance": ["no findings"]
+                "depends_on": [
+                  "build"
+                ],
+                "acceptance": [
+                  "no findings"
+                ]
               }
             ]
           }
@@ -2187,7 +2432,9 @@
             "args": {
               "size": "small",
               "rationale": "One endpoint and its test.",
-              "risks": ["the route clashes"],
+              "risks": [
+                "the route clashes"
+              ],
               "steps": [
                 {
                   "id": "build",
@@ -2198,8 +2445,12 @@
                   "id": "review",
                   "template": "review",
                   "title": "Review it",
-                  "depends_on": ["build"],
-                  "acceptance": ["no findings"]
+                  "depends_on": [
+                    "build"
+                  ],
+                  "acceptance": [
+                    "no findings"
+                  ]
                 }
               ]
             }
@@ -2220,7 +2471,9 @@
           "workflow": "x",
           "size": "small",
           "rationale": "One endpoint and its test.",
-          "risks": ["the route clashes"],
+          "risks": [
+            "the route clashes"
+          ],
           "steps": [
             {
               "id": "build",
@@ -2231,8 +2484,12 @@
               "id": "review",
               "template": "review",
               "title": "Review it",
-              "depends_on": ["build"],
-              "acceptance": ["no findings"]
+              "depends_on": [
+                "build"
+              ],
+              "acceptance": [
+                "no findings"
+              ]
             }
           ]
         }
@@ -2250,7 +2507,9 @@
           "args": {
             "size": "small",
             "rationale": "One endpoint and its test.",
-            "risks": ["the route clashes"],
+            "risks": [
+              "the route clashes"
+            ],
             "steps": [
               {
                 "id": "build",
@@ -2261,8 +2520,12 @@
                 "id": "review",
                 "template": "review",
                 "title": "Review it",
-                "depends_on": ["build"],
-                "acceptance": ["no findings"]
+                "depends_on": [
+                  "build"
+                ],
+                "acceptance": [
+                  "no findings"
+                ]
               }
             ]
           }
@@ -2278,7 +2541,9 @@
             "args": {
               "size": "small",
               "rationale": "One endpoint and its test.",
-              "risks": ["the route clashes"],
+              "risks": [
+                "the route clashes"
+              ],
               "steps": [
                 {
                   "id": "build",
@@ -2289,8 +2554,12 @@
                   "id": "review",
                   "template": "review",
                   "title": "Review it",
-                  "depends_on": ["build"],
-                  "acceptance": ["no findings"]
+                  "depends_on": [
+                    "build"
+                  ],
+                  "acceptance": [
+                    "no findings"
+                  ]
                 }
               ]
             }
@@ -2633,7 +2902,9 @@
           "workflow": "x",
           "size": "small",
           "rationale": "Also docs.",
-          "risks": ["the route clashes"],
+          "risks": [
+            "the route clashes"
+          ],
           "steps": [
             {
               "id": "build",
@@ -2644,8 +2915,12 @@
               "id": "review",
               "template": "review",
               "title": "Review it",
-              "depends_on": ["build"],
-              "acceptance": ["no findings"]
+              "depends_on": [
+                "build"
+              ],
+              "acceptance": [
+                "no findings"
+              ]
             }
           ]
         }
@@ -2663,7 +2938,9 @@
           "args": {
             "size": "small",
             "rationale": "Also docs.",
-            "risks": ["the route clashes"],
+            "risks": [
+              "the route clashes"
+            ],
             "steps": [
               {
                 "id": "build",
@@ -2674,8 +2951,12 @@
                 "id": "review",
                 "template": "review",
                 "title": "Review it",
-                "depends_on": ["build"],
-                "acceptance": ["no findings"]
+                "depends_on": [
+                  "build"
+                ],
+                "acceptance": [
+                  "no findings"
+                ]
               }
             ]
           }
@@ -2691,7 +2972,9 @@
             "args": {
               "size": "small",
               "rationale": "Also docs.",
-              "risks": ["the route clashes"],
+              "risks": [
+                "the route clashes"
+              ],
               "steps": [
                 {
                   "id": "build",
@@ -2702,8 +2985,12 @@
                   "id": "review",
                   "template": "review",
                   "title": "Review it",
-                  "depends_on": ["build"],
-                  "acceptance": ["no findings"]
+                  "depends_on": [
+                    "build"
+                  ],
+                  "acceptance": [
+                    "no findings"
+                  ]
                 }
               ]
             }
@@ -2724,7 +3011,9 @@
           "workflow": "x",
           "size": "small",
           "rationale": "Also docs.",
-          "risks": ["the route clashes"],
+          "risks": [
+            "the route clashes"
+          ],
           "steps": [
             {
               "id": "build",
@@ -2735,8 +3024,12 @@
               "id": "review",
               "template": "review",
               "title": "Review it",
-              "depends_on": ["build"],
-              "acceptance": ["no findings"]
+              "depends_on": [
+                "build"
+              ],
+              "acceptance": [
+                "no findings"
+              ]
             }
           ],
           "reason": "Docs too"
@@ -2755,7 +3048,9 @@
           "args": {
             "size": "small",
             "rationale": "Also docs.",
-            "risks": ["the route clashes"],
+            "risks": [
+              "the route clashes"
+            ],
             "steps": [
               {
                 "id": "build",
@@ -2766,8 +3061,12 @@
                 "id": "review",
                 "template": "review",
                 "title": "Review it",
-                "depends_on": ["build"],
-                "acceptance": ["no findings"]
+                "depends_on": [
+                  "build"
+                ],
+                "acceptance": [
+                  "no findings"
+                ]
               }
             ],
             "reason": "Docs too"
@@ -2784,7 +3083,9 @@
             "args": {
               "size": "small",
               "rationale": "Also docs.",
-              "risks": ["the route clashes"],
+              "risks": [
+                "the route clashes"
+              ],
               "steps": [
                 {
                   "id": "build",
@@ -2795,8 +3096,12 @@
                   "id": "review",
                   "template": "review",
                   "title": "Review it",
-                  "depends_on": ["build"],
-                  "acceptance": ["no findings"]
+                  "depends_on": [
+                    "build"
+                  ],
+                  "acceptance": [
+                    "no findings"
+                  ]
                 }
               ],
               "reason": "Docs too"
@@ -3019,7 +3324,9 @@
           "workflow": "seq",
           "size": "small",
           "rationale": "One endpoint and its test.",
-          "risks": ["the route clashes"],
+          "risks": [
+            "the route clashes"
+          ],
           "steps": [
             {
               "id": "build",
@@ -3030,8 +3337,12 @@
               "id": "review",
               "template": "review",
               "title": "Review it",
-              "depends_on": ["build"],
-              "acceptance": ["no findings"]
+              "depends_on": [
+                "build"
+              ],
+              "acceptance": [
+                "no findings"
+              ]
             }
           ]
         }
@@ -3049,7 +3360,9 @@
           "args": {
             "size": "small",
             "rationale": "One endpoint and its test.",
-            "risks": ["the route clashes"],
+            "risks": [
+              "the route clashes"
+            ],
             "steps": [
               {
                 "id": "build",
@@ -3060,8 +3373,12 @@
                 "id": "review",
                 "template": "review",
                 "title": "Review it",
-                "depends_on": ["build"],
-                "acceptance": ["no findings"]
+                "depends_on": [
+                  "build"
+                ],
+                "acceptance": [
+                  "no findings"
+                ]
               }
             ]
           }
@@ -3077,7 +3394,9 @@
             "args": {
               "size": "small",
               "rationale": "One endpoint and its test.",
-              "risks": ["the route clashes"],
+              "risks": [
+                "the route clashes"
+              ],
               "steps": [
                 {
                   "id": "build",
@@ -3088,8 +3407,12 @@
                   "id": "review",
                   "template": "review",
                   "title": "Review it",
-                  "depends_on": ["build"],
-                  "acceptance": ["no findings"]
+                  "depends_on": [
+                    "build"
+                  ],
+                  "acceptance": [
+                    "no findings"
+                  ]
                 }
               ]
             }
@@ -3110,7 +3433,9 @@
           "workflow": "seq",
           "size": "small",
           "rationale": "One endpoint and its test.",
-          "risks": ["the route clashes"],
+          "risks": [
+            "the route clashes"
+          ],
           "steps": [
             {
               "id": "build",
@@ -3121,8 +3446,12 @@
               "id": "review",
               "template": "review",
               "title": "Review it",
-              "depends_on": ["build"],
-              "acceptance": ["no findings"]
+              "depends_on": [
+                "build"
+              ],
+              "acceptance": [
+                "no findings"
+              ]
             }
           ]
         }
@@ -3140,7 +3469,9 @@
           "args": {
             "size": "small",
             "rationale": "One endpoint and its test.",
-            "risks": ["the route clashes"],
+            "risks": [
+              "the route clashes"
+            ],
             "steps": [
               {
                 "id": "build",
@@ -3151,8 +3482,12 @@
                 "id": "review",
                 "template": "review",
                 "title": "Review it",
-                "depends_on": ["build"],
-                "acceptance": ["no findings"]
+                "depends_on": [
+                  "build"
+                ],
+                "acceptance": [
+                  "no findings"
+                ]
               }
             ]
           }
@@ -3168,7 +3503,9 @@
             "args": {
               "size": "small",
               "rationale": "One endpoint and its test.",
-              "risks": ["the route clashes"],
+              "risks": [
+                "the route clashes"
+              ],
               "steps": [
                 {
                   "id": "build",
@@ -3179,8 +3516,12 @@
                   "id": "review",
                   "template": "review",
                   "title": "Review it",
-                  "depends_on": ["build"],
-                  "acceptance": ["no findings"]
+                  "depends_on": [
+                    "build"
+                  ],
+                  "acceptance": [
+                    "no findings"
+                  ]
                 }
               ]
             }
@@ -3201,7 +3542,9 @@
           "workflow": "x",
           "size": "small",
           "rationale": "One endpoint and its test.",
-          "risks": ["the route clashes"],
+          "risks": [
+            "the route clashes"
+          ],
           "steps": [
             {
               "id": "build",
@@ -3212,8 +3555,12 @@
               "id": "review",
               "template": "review",
               "title": "Review it",
-              "depends_on": ["build"],
-              "acceptance": ["no findings"]
+              "depends_on": [
+                "build"
+              ],
+              "acceptance": [
+                "no findings"
+              ]
             }
           ]
         }
@@ -3231,7 +3578,9 @@
           "args": {
             "size": "small",
             "rationale": "One endpoint and its test.",
-            "risks": ["the route clashes"],
+            "risks": [
+              "the route clashes"
+            ],
             "steps": [
               {
                 "id": "build",
@@ -3242,8 +3591,12 @@
                 "id": "review",
                 "template": "review",
                 "title": "Review it",
-                "depends_on": ["build"],
-                "acceptance": ["no findings"]
+                "depends_on": [
+                  "build"
+                ],
+                "acceptance": [
+                  "no findings"
+                ]
               }
             ]
           }
@@ -3259,7 +3612,9 @@
             "args": {
               "size": "small",
               "rationale": "One endpoint and its test.",
-              "risks": ["the route clashes"],
+              "risks": [
+                "the route clashes"
+              ],
               "steps": [
                 {
                   "id": "build",
@@ -3270,8 +3625,12 @@
                   "id": "review",
                   "template": "review",
                   "title": "Review it",
-                  "depends_on": ["build"],
-                  "acceptance": ["no findings"]
+                  "depends_on": [
+                    "build"
+                  ],
+                  "acceptance": [
+                    "no findings"
+                  ]
                 }
               ]
             }
@@ -3299,7 +3658,9 @@
           "version": 1,
           "size": "small",
           "rationale": "One endpoint and its test.",
-          "risks": ["the route clashes"],
+          "risks": [
+            "the route clashes"
+          ],
           "steps": [
             {
               "id": "build",
@@ -3312,8 +3673,12 @@
               "id": "review",
               "template": "review",
               "title": "Review it",
-              "dependsOn": ["build"],
-              "acceptance": ["no findings"]
+              "dependsOn": [
+                "build"
+              ],
+              "acceptance": [
+                "no findings"
+              ]
             }
           ],
           "by": "lead",
@@ -3323,7 +3688,9 @@
           "version": 2,
           "size": "small",
           "rationale": "Also docs.",
-          "risks": ["the route clashes"],
+          "risks": [
+            "the route clashes"
+          ],
           "steps": [
             {
               "id": "build",
@@ -3336,8 +3703,12 @@
               "id": "review",
               "template": "review",
               "title": "Review it",
-              "dependsOn": ["build"],
-              "acceptance": ["no findings"]
+              "dependsOn": [
+                "build"
+              ],
+              "acceptance": [
+                "no findings"
+              ]
             }
           ],
           "reason": "Docs too",
@@ -3428,7 +3799,9 @@
     ]
   },
   "tools.owner": {
-    "workflows": ["seq:undefined"],
+    "workflows": [
+      "seq:undefined"
+    ],
     "tools": [
       "send_message",
       "create_task",
@@ -3481,7 +3854,9 @@
             "description": "The run's task: your own task by default, or your caller's when you are the workflow's planner"
           }
         },
-        "required": ["workflow"]
+        "required": [
+          "workflow"
+        ]
       }
     },
     {
@@ -3540,7 +3915,9 @@
                 },
                 "gate": {
                   "type": "string",
-                  "enum": ["human"]
+                  "enum": [
+                    "human"
+                  ]
                 },
                 "acceptance": {
                   "type": "array",
@@ -3550,7 +3927,11 @@
                   "description": "How to tell the step is done"
                 }
               },
-              "required": ["id", "template", "title"]
+              "required": [
+                "id",
+                "template",
+                "title"
+              ]
             }
           },
           "reason": {
@@ -3558,7 +3939,12 @@
             "description": "Only for a revision: why the plan changes"
           }
         },
-        "required": ["workflow", "size", "rationale", "steps"]
+        "required": [
+          "workflow",
+          "size",
+          "rationale",
+          "steps"
+        ]
       }
     },
     {
@@ -3581,18 +3967,29 @@
           },
           "status": {
             "type": "string",
-            "enum": ["pending", "running", "done", "failed", "skipped"]
+            "enum": [
+              "pending",
+              "running",
+              "done",
+              "failed",
+              "skipped"
+            ]
           },
           "approval": {
             "type": "string",
-            "enum": ["approved", "rejected"],
+            "enum": [
+              "approved",
+              "rejected"
+            ],
             "description": "Your caller's answer on the plan, as given"
           },
           "note": {
             "type": "string"
           }
         },
-        "required": ["workflow"]
+        "required": [
+          "workflow"
+        ]
       }
     }
   ]
