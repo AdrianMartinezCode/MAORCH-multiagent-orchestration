@@ -67,10 +67,7 @@ const drawn = (to = "reviewer") =>
   ({
     kind: "drawn",
     content: content({
-      nodes: [
-        { ...content().nodes[0], agent: to },
-        content().nodes[1],
-      ],
+      nodes: [{ ...content().nodes[0], agent: to }, content().nodes[1]],
     }),
   }) as const;
 
