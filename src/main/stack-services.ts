@@ -72,7 +72,7 @@ export async function stackServices(core: StackCore, opts: StackOptions) {
     models = catalog;
   }
   const rulesDir =
-    opts.rulesDir ?? join(entities.projectRoot.serverRoot, "rules");
+    opts.rulesDir ?? join(entities.projectRoot.definitionsDir, "rules");
   const { gate, reachReader, explainedPolicy, ruleReader } = prologDeps({
     engine: await PrologEngine.start(),
     rulesDir,

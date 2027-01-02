@@ -64,7 +64,7 @@ export function parseCapabilities(
   });
 }
 
-/** `data/capabilities/<name>/<agent>` in the project that holds `agents/`. */
+/** `data/capabilities/<name>/<agent>` in the server's repo root. */
 export function capabilityOutputDir(
   spec: Pick<AgentSpec, "id" | "dir" | "serverRoot">,
   name: string,

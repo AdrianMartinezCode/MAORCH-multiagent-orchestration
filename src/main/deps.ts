@@ -89,7 +89,7 @@ function catalogueIn(rulesDir: string): Catalogue {
 /** An engine over the rules next to `agentsDir`, for the `gate` command; read-only. */
 export async function startExplainer(
   agentsDir: string,
-  rulesDir = join(corePluginRoot(agentsDir).serverRoot, "rules"),
+  rulesDir = join(corePluginRoot(agentsDir).definitionsDir, "rules"),
   plugins: PluginRoots = [],
 ): Promise<ExplainActionPort> {
   const { explainedPolicy } = prologDeps({

@@ -17,9 +17,15 @@ import { ListLoadableRootsUseCase } from "../features/plugins/queries/list-loada
 export const registryFileFor = (db: string | undefined): string =>
   join(dirname(db ?? join("data", "agents.db")), "plugins.json");
 
-/** The repos on disk and the human's home folder. */
-export const diskPluginSource = (): FsPluginSourceReader =>
+/**
+ * The repos on disk and the human's home folder. `coreAgentsDir` is core's
+ * `agents/`, which a plugin's agents are inspected against.
+ */
+export const diskPluginSource = (
+  coreAgentsDir?: string,
+): FsPluginSourceReader =>
   new FsPluginSourceReader({
+    ...(coreAgentsDir !== undefined && { coreAgentsDir }),
     // `os.homedir()` reads $HOME on each call, so a test points it at a temp folder.
     get home() {
       return homedir();
