@@ -1,8 +1,8 @@
 // `change-skill`: checks and stores the next version of a skill.
 import type { Clock } from "../../../../core/shared/clock.ts";
-import { SkillNotFoundError } from "../../domain/errors/skill-not-found.error.ts";
 import { SkillRefusedError } from "../../domain/errors/skill-refused.error.ts";
 import { Skill } from "../../domain/model/skill.ts";
+import { skillNamed } from "../../domain/model/skill-named.ts";
 import {
   checkedWrite,
   versionContent,
@@ -25,7 +25,11 @@ export class ChangeSkillUseCase implements ChangeSkillPort {
 
   execute(command: ChangeSkillCommand): WrittenSkill {
     const { by, basedOn, files, why, tainted, publish } = command;
-    const current = this.find(command.name, command.scope);
+    const current = skillNamed(
+      this.skills.findByName(command.name),
+      command.name,
+      command.scope,
+    );
     const { id, name, scope, latestVersion } = current;
     const latest = this.skills
       .versions(id)
@@ -53,23 +57,5 @@ export class ChangeSkillUseCase implements ChangeSkillPort {
     );
     this.skills.addVersion(current, skill, version, decision);
     return { skill, version, warnings };
-  }
-
-  /** The skill of the name, in `scope` when one is given. */
-  private find(name: string, scope: string | undefined): Skill {
-    const named = this.skills
-      .findByName(name)
-      .filter((s) => scope === undefined || s.scope === scope);
-    const [found, ...others] = named;
-    if (!found) {
-      const where = scope === undefined ? "" : ` in the scope \`${scope}\``;
-      throw new SkillNotFoundError(`There is no skill \`${name}\`${where}.`);
-    }
-    if (others.length) {
-      const scopes = named.map((s) => s.scope).join(", ");
-      const problem = `\`${name}\` is in the scopes ${scopes}; say which one to change.`;
-      throw new SkillRefusedError([{ at: "scope", problem }]);
-    }
-    return found;
   }
 }

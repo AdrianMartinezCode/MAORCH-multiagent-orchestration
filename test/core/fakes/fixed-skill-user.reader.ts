@@ -8,7 +8,14 @@ export class FixedSkillUserReader implements SkillUserReader {
   /** How many times it was asked. */
   calls = 0;
 
-  constructor(private readonly users: Record<string, string[]> = {}) {}
+  constructor(
+    private readonly users: Record<string, string[]> = {},
+    private readonly broken: string[] = [],
+  ) {}
+
+  unloadable(): readonly string[] {
+    return this.broken;
+  }
 
   usersOf(skill: SkillKey): readonly string[] {
     this.calls++;
