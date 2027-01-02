@@ -1213,6 +1213,15 @@
             "<digest>": "68bf595a9b02a981"
           }
         ],
+        "judging": {
+          "week": null,
+          "items": 0,
+          "done": 0,
+          "failed": 0,
+          "finished": false,
+          "capped": false,
+          "nextAt": "2026-12-28T00:00:00.000Z"
+        },
         "settings": {
           "dailyUsd": 5,
           "enabled": false,

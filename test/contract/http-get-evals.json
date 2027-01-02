@@ -199,6 +199,15 @@
           "taskId": "<task4>"
         }
       ],
+      "judging": {
+        "capped": false,
+        "done": 0,
+        "failed": 0,
+        "finished": false,
+        "items": 0,
+        "nextAt": "2026-12-28T00:00:00.000Z",
+        "week": null
+      },
       "settings": {
         "dailyUsd": 5,
         "enabled": false,
