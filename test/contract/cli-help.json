@@ -19,6 +19,14 @@
       "  models                                  providers, models, chains, routers and what each agent uses",
       "  teams [--json]                          teams (lead, members), broken team files, agents in no team",
       "  workflows [--json]                      workflow folders (owner, files), who attaches them, errors",
+      "  shapes list [--all] [--json]            workflow shapes, active ones unless --all (being built: nothing runs them yet)",
+      "  shapes show <ref> [--version <n>] [--json]  one shape: its texts, versions and graph",
+      "  shapes export <ref> [--version <n>]     the JSON that import reads",
+      "  shapes import <file> [--scope <s>]      a new persistent shape of yours (scope global)",
+      "      import <file> --change <ref> [--version <n>]  its next version, based on <n> (default: the latest)",
+      "  shapes archive|restore <ref>            take a shape out of use, or back in",
+      "  shapes defaults [--json]                the MAORCH defaults and their state",
+      "      defaults on|off [<name>]            switch all of them, or one",
       "  plan <task_id> [--json]                 an adaptive run's plan: steps, status, agents, revisions",
       "  memory [<agent>] [--json]               agents' notes: a count line per agent, or one agent's",
       "                                          role and project topics (--json: the API view)",
@@ -254,6 +262,19 @@
   "serve --help": {
     "code": 0,
     "out": "<as --help>"
+  },
+  "shapes --help": {
+    "code": 0,
+    "out": [
+      "usage: pnpm cli shapes list [--all] [--json]            workflow shapes, active ones unless --all (being built: nothing runs them yet)",
+      "  shapes show <ref> [--version <n>] [--json]  one shape: its texts, versions and graph",
+      "  shapes export <ref> [--version <n>]     the JSON that import reads",
+      "  shapes import <file> [--scope <s>]      a new persistent shape of yours (scope global)",
+      "      import <file> --change <ref> [--version <n>]  its next version, based on <n> (default: the latest)",
+      "  shapes archive|restore <ref>            take a shape out of use, or back in",
+      "  shapes defaults [--json]                the MAORCH defaults and their state",
+      "      defaults on|off [<name>]            switch all of them, or one"
+    ]
   },
   "teams --help": {
     "code": 0,

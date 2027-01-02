@@ -20,22 +20,22 @@
       "  models                                  providers, models, chains, routers and what each agent uses",
       "  teams [--json]                          teams (lead, members), broken team files, agents in no team",
       "  workflows [--json]                      workflow folders (owner, files), who attaches them, errors",
+      "  shapes list [--all] [--json]            workflow shapes, active ones unless --all (being built: nothing runs them yet)",
+      "  shapes show <ref> [--version <n>] [--json]  one shape: its texts, versions and graph",
+      "  shapes export <ref> [--version <n>]     the JSON that import reads",
+      "  shapes import <file> [--scope <s>]      a new persistent shape of yours (scope global)",
+      "      import <file> --change <ref> [--version <n>]  its next version, based on <n> (default: the latest)",
+      "  shapes archive|restore <ref>            take a shape out of use, or back in",
+      "  shapes defaults [--json]                the MAORCH defaults and their state",
+      "      defaults on|off [<name>]            switch all of them, or one",
       "  plan <task_id> [--json]                 an adaptive run's plan: steps, status, agents, revisions",
       "  memory [<agent>] [--json]               agents' notes: a count line per agent, or one agent's",
       "                                          role and project topics (--json: the API view)",
       "  memory --projects [--json]              every agent's notes by project, with the human's Claude",
       "                                          notes next to them (--json: GET /api/memory)",
-      "  memory --claude [<path>] [--json]       the human's Claude Code notes for a repo (default: the",
-      "                                          current directory), read-only (--json: GET /api/memory/claude)",
-      "  memory import [--agent <id>] [--dry-run]",
-      "                                          move the old agents/<id>/memory/MEMORY.md into scoped",
-      "                                          imported topics, then delete it (--dry-run: only print)",
-      "  memory move-worktrees [--dry-run] [--agent <id>] [--only <x>]... [--skip <x>]...",
-      "                                          move project notes kept under a git worktree's path into",
-      "                                          its repo's folder, after a backup; <x> is an agent, a",
       {
-        "<more>": 81,
-        "<digest>": "ba9191a0d8c73ac3"
+        "<more>": 89,
+        "<digest>": "98e629f36bb66339"
       }
     ]
   },
@@ -71,7 +71,7 @@
     "err": ["error: cancel needs <thread>"],
     "out": [""]
   },
-  "case 39 plan": {
+  "case 44 plan": {
     "args": ["plan", "<task0>"],
     "code": 0,
     "err": [],
@@ -93,7 +93,7 @@
       "  v2  The scout found the header is shared by every view: add a UI check beside the review."
     ]
   },
-  "case 40 plan": {
+  "case 45 plan": {
     "args": ["plan", "<task0>", "--json"],
     "code": 0,
     "err": [],
@@ -195,13 +195,13 @@
       }
     }
   },
-  "case 41 plan": {
+  "case 46 plan": {
     "args": ["plan", "<task0>"],
     "code": 1,
     "err": ["no plan for <task0>"],
     "out": [""]
   },
-  "case 55 feedback": {
+  "case 60 feedback": {
     "args": ["feedback", "<task0>"],
     "code": 0,
     "err": [],
@@ -2756,6 +2756,37 @@
   "serve --port 0": {
     "code": 2,
     "err": ["error: --port must be 1-65535, got '0'"],
+    "out": [""]
+  },
+  "shapes": {
+    "code": 2,
+    "err": [
+      "error: shapes needs: list | show | export | import | archive | restore | defaults"
+    ],
+    "out": [""]
+  },
+  "shapes defaults": {
+    "code": 0,
+    "err": [],
+    "out": ["no defaults"]
+  },
+  "shapes list": {
+    "code": 0,
+    "err": [],
+    "out": ["no active shapes; --all shows the others"]
+  },
+  "shapes list --all --json": {
+    "code": 0,
+    "err": [],
+    "out": {
+      "json": {
+        "shapes": []
+      }
+    }
+  },
+  "shapes show none": {
+    "code": 1,
+    "err": ["error: No shape is named `none`; use a listed name, or an id."],
     "out": [""]
   },
   "teams": {

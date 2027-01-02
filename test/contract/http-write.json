@@ -1236,6 +1236,77 @@
     },
     "status": 404
   },
+  "POST /api/workflow-shapes :: [wrong-shape]": {
+    "body": {
+      "error": "expected JSON { \"shape\": {…}, \"scope\"?: string }"
+    },
+    "status": 400
+  },
+  "POST /api/workflow-shapes :: refused shape": {
+    "body": {
+      "error": "graph: `name` is missing; add it (a text).\ngraph: `title` is missing; add it (a text).\ngraph: `description` is missing; add it (a text).\ngraph: `when_to_use` is missing; add it (a text).\ngraph: `not_for` is missing; add it (a text).\ngraph: `start` is missing; add it (a text).\ngraph: `nodes` is missing; add it (a list).\ngraph: `edges` is missing; add it (a list).",
+      "problems": [
+        {
+          "at": "graph",
+          "problem": "`name` is missing; add it (a text)."
+        },
+        {
+          "at": "graph",
+          "problem": "`title` is missing; add it (a text)."
+        },
+        {
+          "at": "graph",
+          "problem": "`description` is missing; add it (a text)."
+        },
+        {
+          "at": "graph",
+          "problem": "`when_to_use` is missing; add it (a text)."
+        },
+        {
+          "at": "graph",
+          "problem": "`not_for` is missing; add it (a text)."
+        },
+        {
+          "at": "graph",
+          "problem": "`start` is missing; add it (a text)."
+        },
+        {
+          "at": "graph",
+          "problem": "`nodes` is missing; add it (a list)."
+        },
+        {
+          "at": "graph",
+          "problem": "`edges` is missing; add it (a list)."
+        }
+      ]
+    },
+    "status": 400
+  },
+  "POST /api/workflow-shapes/:ref/archive :: unknown id": {
+    "body": {
+      "error": "No shape is named `none`; use a listed name, or an id."
+    },
+    "status": 404
+  },
+  "POST /api/workflow-shapes/:ref/restore :: unknown id": {
+    "body": {
+      "error": "No shape is named `none`; use a listed name, or an id."
+    },
+    "status": 404
+  },
+  "POST /api/workflow-shapes/defaults :: all off": {
+    "body": {
+      "kept": [],
+      "name": null,
+      "on": false,
+      "sync": {
+        "defaults": [],
+        "problems": []
+      },
+      "system": []
+    },
+    "status": 200
+  },
   "PUT /api/evals/labelling/settings :: [wrong-shape]": {
     "body": {
       "error": "maxRunning must be a whole number above 0",
@@ -1296,5 +1367,11 @@
       "message": "unknown agent 'nobody'"
     },
     "status": 400
+  },
+  "PUT /api/workflow-shapes/:ref :: unknown id": {
+    "body": {
+      "error": "No shape is named `none`; use a listed name, or an id."
+    },
+    "status": 404
   }
 }
