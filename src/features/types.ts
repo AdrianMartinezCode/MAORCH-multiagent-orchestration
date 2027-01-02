@@ -53,8 +53,23 @@ export type Fact = PrologFact;
 /** Defined in `core/gate/domain/model/action.ts`, so the gate's input type needs no feature file. */
 export type { FeatureAction };
 
-/** A tool a feature offers agents; `execute` runs only after the chain allows it. */
-export type FeatureTool = {
+/**
+ * A tool whose `prepare` and `execute` may take time: what a feature declares
+ * and the registry holds. The chain awaits a promise either of them returns.
+ */
+export type AnyFeatureTool = FeatureTool<
+  string | Promise<string>,
+  Prepared | Promise<Prepared>
+>;
+
+/**
+ * A tool a feature offers agents; `execute` runs only after the chain allows it.
+ * Without type arguments it answers at once, so a caller reads a string.
+ */
+export type FeatureTool<
+  Answer extends string | Promise<string> = string,
+  Checked extends Prepared | Promise<Prepared> = Prepared,
+> = {
   /** The call name the model uses. */
   name: string;
   /** The action kind `toAction` makes; unique across features. */
@@ -72,6 +87,13 @@ export type FeatureTool = {
     repositories: FeatureRepositories,
     turn: { agent: string; thread: string },
   ) => boolean;
+  /**
+   * Offered only to agents that a server option lets have it; a server without
+   * the option keeps it out of every turn. It narrows `offered`.
+   */
+  optIn?: true;
+  /** What an approval and the audit show of the action, in place of its fields. */
+  label?: (action: FeatureAction) => Record<string, unknown> | undefined;
   /** Reads or writes memory notes: never offered to a memoryless agent. */
   memory?: true;
   toAction: (call: ToolCall) => { action: FeatureAction } | { error: string };
@@ -85,7 +107,7 @@ export type FeatureTool = {
   prepare?: (
     action: FeatureAction,
     ctx: ChainContext,
-  ) => { action: FeatureAction; team?: TeamId } | { error: string };
+  ) => Checked;
   facts?: (
     action: FeatureAction,
     ctx: ChainContext,
@@ -96,8 +118,13 @@ export type FeatureTool = {
     decision: GateResult,
     /** The resolved team and the gate's task facts. */
     state: Readonly<Pick<ChainState, "team" | "facts">>,
-  ) => string;
+  ) => Answer;
 };
+
+/** What `prepare` answers: the action the gate sees, or why there is none. */
+export type Prepared =
+  | { action: FeatureAction; team?: TeamId }
+  | { error: string };
 
 /** A tool on `/mcp/external`; it runs outside the chain and returns an object. */
 export type ExternalTool = {
@@ -164,7 +191,7 @@ export type Feature = {
   context?: (spec: AgentSpec, turn: TurnContext) => string;
   /** Keys `GET /api/agents/:id` shows for an agent, like `ExternalPart.taskView`. */
   agentView?: (agent: AgentFolder) => Record<string, unknown>;
-  tools?: FeatureTool[];
+  tools?: AnyFeatureTool[];
   /**
    * Agents this feature says get no tools and no feature context at all: a
    * native turn offers the model nothing, so it can only answer in text.

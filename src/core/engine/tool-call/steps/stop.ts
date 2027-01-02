@@ -15,6 +15,23 @@ export function refusalAsError<T>(run: () => T): T | { error: string } {
   }
 }
 
+/**
+ * `refusalAsError` for a step that may take time: a rejection is a throw. A
+ * synchronous answer comes back as it is, so the caller awaits only a promise
+ * and a tool that takes no time lets no other call in between its steps.
+ */
+export function laterRefusalAsError<T>(
+  run: () => T | Promise<T>,
+): T | { error: string } | Promise<T | { error: string }> {
+  const made = refusalAsError(run);
+  if (!(made instanceof Promise)) return made;
+  return made.catch((e: unknown) =>
+    refusalAsError((): never => {
+      throw e;
+    }),
+  );
+}
+
 /** Ends a call with an error outcome. */
 export const stop = <C extends BaseContext>(
   state: ChainState<C>,
