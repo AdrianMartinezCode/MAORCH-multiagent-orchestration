@@ -1,8 +1,7 @@
-// Which folder and plugin an agent id or a workflow folder belongs to (ADR 0154).
+// Which folder and plugin an agent id belongs to (ADR 0154).
 import { existsSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { AGENT_ID } from "../../../core/agent/domain/model/agent-id.ts";
-import { within } from "../../../core/plugin/domain/model/plugin-code.ts";
 import {
   type PluginScope,
   pluginOf,
@@ -28,20 +27,6 @@ export function definitionFolders(agentsDir: string, pluginRoots: PluginRoots) {
       scope: scopeOf(plugin, agentsDir),
     })),
   ];
-  /** The agents folder and plugin a workflow folder belongs to: its plugin's, else `fallback` (core's). */
-  const ownerOf = (
-    workflowDir: string,
-    fallback = agentsDir,
-  ): { agentsDir: string; scope?: PluginScope } => {
-    const at = resolve(workflowDir);
-    const owner = plugins().find((p) => {
-      const definitions = resolve(p.root.definitionsDir);
-      return at !== definitions && within(definitions, at);
-    });
-    return owner
-      ? { agentsDir: owner.agentsDir, scope: scopeOf(owner, agentsDir) }
-      : { agentsDir: fallback };
-  };
   /** Where agent `id` lives: bare ids are core's, `<plugin>.<name>` the plugin's. */
   const locate = (
     id: string,
@@ -61,5 +46,5 @@ export function definitionFolders(agentsDir: string, pluginRoots: PluginRoots) {
       ? { dir, plugin: owner.plugin, scope: owner.scope }
       : undefined;
   };
-  return { folders, ownerOf, locate };
+  return { folders, locate };
 }

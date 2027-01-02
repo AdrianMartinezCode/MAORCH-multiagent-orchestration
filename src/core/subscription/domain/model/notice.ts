@@ -58,12 +58,16 @@ export const Notice = {
     wakes: true,
   }),
 
-  question(q: Question, taskId: string): Notice {
+  /** `trusted`: the human trusts the session's relays, so one applies at once (ADR 0223). */
+  question(q: Question, taskId: string, trusted: boolean): Notice {
     const options = q.options.length
       ? ` options: ${q.options.join(" | ")}`
       : "";
+    const how = trusted
+      ? `(the human trusts this session: ask them here and relay their answer with answer_question ${q.id}, which reaches the agent at once; they can also answer on the page at /tasks/${taskId} or with pnpm cli answer ${q.id})`
+      : `(only the human answers: on the page at /tasks/${taskId}, or with pnpm cli answer ${q.id}; relay their answer with answer_question for them to confirm)`;
     return {
-      line: `${NOTICE_PREFIX} [${q.agent} · ${taskId}] asks the human: "${clip(q.question, 200)}"${clip(options, 160)} (only the human answers: on the page at /tasks/${taskId}, or with pnpm cli answer ${q.id}; relay their answer with answer_question for them to confirm)`,
+      line: `${NOTICE_PREFIX} [${q.agent} · ${taskId}] asks the human: "${clip(q.question, 200)}"${clip(options, 160)} ${how}`,
       wakes: true,
     };
   },

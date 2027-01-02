@@ -13,14 +13,13 @@ import type { FindModelKindPort } from "../../../src/core/model/ports/in/find-mo
 import { FindModelKindQuery } from "../../../src/core/model/queries/find-model-kind/find-model-kind.query.ts";
 import type { Question } from "../../../src/core/question/domain/model/question.ts";
 import type { ListPendingQuestionsPort } from "../../../src/core/question/ports/in/list-pending-questions.port.ts";
-import { AgentConfigError } from "../../../src/core/shared/agent-config.error.ts";
 import type { AgentRun } from "../../../src/core/turn/domain/model/live-turn.ts";
-import type { Workflow } from "../../../src/core/workflow/domain/model/workflow.ts";
-import type { WorkflowEntry } from "../../../src/core/workflow/domain/model/workflow-listing.ts";
-import type { WorkflowRepository } from "../../../src/core/workflow/ports/out/workflow.repository.ts";
+import type { ShapeSummary } from "../../../src/core/workflow/domain/model/shape-runs.ts";
+import type { ShapeRunsReader } from "../../../src/core/workflow/ports/out/shape-runs.reader.ts";
 import { aQuestion } from "../fakes/a-question.ts";
 import { anAgentSpec } from "../fakes/an-agent-spec.ts";
 import { anApproval } from "../fakes/an-approval.ts";
+import { shape } from "../workflow/fakes.ts";
 
 const folder = (id: string) => ({
   id,
@@ -32,35 +31,6 @@ const loaded = (over: Partial<AgentSpec> = {}) => {
   return AgentListing.of(folder(spec.id), { spec });
 };
 
-const entry = (name: string, attachedBy: string[]): WorkflowEntry => ({
-  name,
-  owner: "shared",
-  attachedBy,
-  dir: `/r/workflows/${name}`,
-});
-
-/** A workflow whose one step, `build`, names `agent`. */
-const workflowNaming = (dir: string, agent: string): Workflow => ({
-  name: dir.slice(dir.lastIndexOf("/") + 1),
-  description: "d",
-  kind: "sequence",
-  settings: {},
-  body: "",
-  dir,
-  depth: 1,
-  files: [
-    {
-      name: "build",
-      path: "build.md",
-      group: "",
-      description: "Build it",
-      agent,
-      extra: {},
-    },
-  ],
-  subs: [],
-});
-
 function useCaseWith(
   given: {
     listings?: AgentListing[];
@@ -69,8 +39,7 @@ function useCaseWith(
     tasks?: Record<string, string[]>;
     approvals?: Approval[];
     questions?: Question[];
-    entries?: WorkflowEntry[];
-    workflow?: (dir: string) => Workflow;
+    shapes?: ShapeSummary[];
     runs?: Record<string, AgentRun>;
     kinds?: boolean;
   } = {},
@@ -107,14 +76,10 @@ function useCaseWith(
       return given.questions ?? [];
     },
   };
-  const workflows: Pick<WorkflowRepository, "workflows" | "workflow"> = {
-    workflows: () => {
+  const shapeRuns: Pick<ShapeRunsReader, "shapes"> = {
+    shapes: () => {
       reads.push("workflows");
-      return { workflows: given.entries ?? [], errors: [], unresolved: [] };
-    },
-    workflow: (dir) => {
-      reads.push(`workflow:${dir}`);
-      return (given.workflow ?? ((d) => workflowNaming(d, "worker")))(dir);
+      return given.shapes ?? [];
     },
   };
   const liveAgents: Pick<LiveAgentRegistry, "run"> = {
@@ -132,7 +97,7 @@ function useCaseWith(
     countQueuedMessages,
     listPendingApprovals,
     listPendingQuestions,
-    workflows,
+    shapeRuns,
     liveAgents,
     given.kinds === false ? undefined : findModelKind,
   );
@@ -245,7 +210,7 @@ describe("ListAgentOverviewsUseCase", () => {
       queued: { worker: 1 },
       messages: { worker: ["boss"] },
       tasks: { worker: ["boss"] },
-      entries: [entry("ship", ["agent:worker"])],
+      shapes: [shape("ship", ["build:worker"])],
       approvals: [anApproval()],
     });
 
@@ -264,74 +229,35 @@ describe("ListAgentOverviewsUseCase", () => {
     expect(kindQueries).toEqual([]);
   });
 
-  it("gives the steps that name the agent in its own and its team's workflows", () => {
+  it("gives the steps that name the agent in the shapes recommended to it", () => {
     const { overviews } = useCaseWith({
-      listings: [loaded({ team: "dev" })],
-      entries: [
-        entry("ship", ["agent:worker"]),
-        entry("review", ["team:dev"]),
-        entry("other", ["agent:boss"]),
+      listings: [
+        loaded({
+          workflows: [
+            { name: "ship", from: "agent" },
+            { name: "idle", from: "agent" },
+            { name: "review", from: "team" },
+          ],
+        }),
+      ],
+      shapes: [
+        shape("idle", ["build:boss"]),
+        shape("other", ["build:worker"]),
+        shape("review", ["read:boss", "check:worker", "fix:worker"]),
+        shape("ship", ["build:worker"]),
       ],
     });
 
     expect(overviews().map((o) => o.workflows)).toEqual([
       [
+        { name: "review", steps: ["check", "fix"] },
         { name: "ship", steps: ["build"] },
-        { name: "review", steps: ["build"] },
       ],
     ]);
-  });
-
-  it("reads each attached workflow folder once and no unattached one", () => {
-    const { overviews, reads } = useCaseWith({
-      listings: [loaded(), loaded({ id: "boss" })],
-      entries: [
-        entry("ship", ["agent:worker", "agent:boss"]),
-        entry("loose", []),
-      ],
-    });
-
-    overviews();
-
-    expect(reads.filter((r) => r.startsWith("workflow:"))).toEqual([
-      "workflow:/r/workflows/ship",
-    ]);
-  });
-
-  it("leaves a workflow folder that does not load out of the steps", () => {
-    const { overviews } = useCaseWith({
-      entries: [
-        entry("bad", ["agent:worker"]),
-        entry("ship", ["agent:worker"]),
-      ],
-      workflow: (dir) => {
-        if (dir.endsWith("bad")) {
-          throw new AgentConfigError(`${dir}/WORKFLOW.md`, "name", "bad");
-        }
-        return workflowNaming(dir, "worker");
-      },
-    });
-
-    expect(overviews().map((o) => o.workflows)).toEqual([
-      [{ name: "ship", steps: ["build"] }],
-    ]);
-  });
-
-  it("rethrows any other error of reading a workflow folder", () => {
-    const { overviews } = useCaseWith({
-      entries: [entry("ship", ["agent:worker"])],
-      workflow: () => {
-        throw new Error("disk gone");
-      },
-    });
-
-    expect(overviews).toThrow("disk gone");
   });
 
   it("reads queue, reach, approvals, questions, workflows and then listings", () => {
-    const { overviews, reads } = useCaseWith({
-      entries: [entry("ship", ["agent:worker"])],
-    });
+    const { overviews, reads } = useCaseWith();
 
     overviews();
 
@@ -341,7 +267,6 @@ describe("ListAgentOverviewsUseCase", () => {
       "approvals",
       "questions",
       "workflows",
-      "workflow:/r/workflows/ship",
       "listings",
     ]);
   });

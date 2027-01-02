@@ -6,6 +6,7 @@
     "when_to_use": "A question about the running system: stuck tasks, a page that is down or slow, restarts, denials, disk or worktree clutter, or a health check.",
     "not_for": "A change of code or of behaviour, or a bug to fix (use dev-change, quick-change or step-debug).",
     "start": "check",
+    "limits": { "budget_usd": 3 },
     "parameters": [
       {
         "name": "symptom",

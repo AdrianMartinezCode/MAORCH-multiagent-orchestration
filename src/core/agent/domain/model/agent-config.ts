@@ -43,7 +43,7 @@ export type AgentConfig = {
   subagentNames: string[];
   /** The agent's own skills in `skills/` (ADR 0078). */
   skillNames: string[];
-  /** Workflows it may read (ADR 0108). */
+  /** The shapes recommended to it, as written (ADR 0221). */
   workflowNames: string[];
   kind: AgentKind;
   effort?: Effort;

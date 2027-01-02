@@ -2,7 +2,7 @@
 // `agents/` folder (ADR 0074) and over the agents of the fixture plugin
 // (ADR 0154). The server leaves a broken agent out without failing, so a
 // mistake in a new agent would otherwise go unnoticed.
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
@@ -11,11 +11,8 @@ import {
 } from "../src/adapters/out/definitions/agents.ts";
 import type { FsAgentFolderReader } from "../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import { loadTeams } from "../src/adapters/out/definitions/teams.ts";
-import { loadWorkflow } from "../src/adapters/out/definitions/workflows.ts";
 import type { AgentSpec } from "../src/core/agent/domain/model/agent-spec.ts";
-import { systemMessage } from "../src/core/engine/turn-context.ts";
 import type { PluginRoot } from "../src/core/plugin/domain/model/plugin-root.ts";
-import { renderRouter } from "../src/core/workflow/domain/model/workflow-router.ts";
 import { prolog } from "./prolog.ts";
 
 const ROOT = join(import.meta.dirname, "..");
@@ -213,37 +210,11 @@ describe("agents/ reviewer", () => {
 });
 
 describe("agents/ workflows", () => {
-  const specs = loadable(agents);
-
-  it("every workflow folder loads, and the lead's prompt names dev-change (ADR 0108)", () => {
-    const shared = join(ROOT, "workflows");
-    const names = readdirSync(shared, { withFileTypes: true })
-      .filter((e) => e.isDirectory())
-      .map((e) => e.name);
-    expect(names).toContain("dev-change");
-    for (const name of names) {
-      expect(() => loadWorkflow(join(shared, name), 1, AGENTS)).not.toThrow();
-    }
-    const lead = specs.find((s) => s.id === "lead");
-    expect(lead && systemMessage(lead)).toContain("- `dev-change`: ");
-  });
-
-  it("ops's server-health runbook loads, routes by group, and ops's prompt names it", () => {
-    const wf = loadWorkflow(
-      join(ROOT, "agents/ops/workflows/server-health"),
-      1,
-      AGENTS,
-    );
-    const router = renderRouter(wf, "server-health");
-    expect(router).toContain("## checks");
-    expect(router).toContain("## protocols");
-    expect(router).not.toContain("## Files");
-    expect(router).not.toContain("## Sub-workflows");
-    expect(router.indexOf("- checks/server.md — ")).toBeGreaterThan(-1);
-    expect(router.indexOf("- checks/server.md — ")).toBeLessThan(
-      router.indexOf("- checks/worktrees.md — "),
-    );
-    const ops = specs.find((s) => s.id === "ops");
-    expect(ops && systemMessage(ops)).toContain("- `server-health`: ");
+  it.each([
+    ["lead", "dev-change"],
+    ["ops", "server-health"],
+  ])("recommends a default shape to %s", (id, name) => {
+    const spec = loadable(agents).find((s) => s.id === id);
+    expect(spec?.workflows?.map((w) => w.name)).toContain(name);
   });
 });

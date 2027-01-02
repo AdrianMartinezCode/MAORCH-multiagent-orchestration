@@ -666,7 +666,6 @@
     "cancel_task",
     "get_task",
     "list_tasks",
-    "read_workflow",
     "get_feedback",
     "list_feedback",
     "amend_memory",

@@ -79,11 +79,6 @@ describe("the project repositories with plugin roots", () => {
     expect(teams[0]?.members).toContain("audio.reviewer");
   });
 
-  it("includes the plugin's workflows", () => {
-    const { workflows } = defs.workflows.workflows();
-    expect(workflows.map((w) => w.name)).toContain("audio.change");
-  });
-
   it("lists the loaded plugins and their errors with plugins()", () => {
     const { plugins, errors } = defs.plugins.all();
     expect(errors).toEqual([]);

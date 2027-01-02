@@ -6,6 +6,7 @@ import { readdirSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { PluginRoot } from "../src/core/plugin/domain/model/plugin-root.ts";
+import { FsPluginShapeReader } from "../src/features/workflows/adapters/out/fs/fs-plugin-shape.reader.ts";
 import { fsProject } from "./support/agents.ts";
 
 const repo = join(import.meta.dirname, "..");
@@ -52,6 +53,7 @@ describe("the audio fixture plugin's layout", () => {
       "shared/skills/eq/SKILL.md",
       "teams/dev/team.md",
       "workflows/change/WORKFLOW.md",
+      "workflows/change/review.md",
     ]);
   });
 });
@@ -79,12 +81,13 @@ describe("the audio fixture plugin's ids", () => {
     expect(defs.agents.find("audio.mixer")?.team).toBe("audio.dev");
   });
 
-  it("loads its workflow folder change as audio.change, attached by team:audio.dev", () => {
-    const { workflows, errors } = defs.workflows.workflows();
-    expect(errors).toEqual([]);
-    const audio = workflows.filter((w) => w.name.startsWith("audio."));
-    expect(audio.map((w) => w.name)).toEqual(["audio.change"]);
-    expect(audio[0]?.attachedBy).toEqual(["team:audio.dev"]);
+  it("reads its workflow folder change as the shape audio.change, which its team names", () => {
+    const [read] = new FsPluginShapeReader([ROOT], join(repo, "agents")).all();
+    expect(read?.files).toMatchObject([
+      { ref: "audio.change", draft: { name: "audio.change" } },
+    ]);
+    const team = defs.teams.all().teams.find((t) => t.id === "audio.dev");
+    expect(team?.workflowNames).toEqual(["change"]);
   });
 
   it("loads its shared skill folder eq as audio.eq, listed as shared:audio.eq", () => {

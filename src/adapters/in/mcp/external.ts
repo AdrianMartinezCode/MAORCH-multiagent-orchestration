@@ -6,6 +6,7 @@ import {
   CallToolRequestSchema,
   ListToolsRequestSchema,
 } from "@modelcontextprotocol/sdk/types.js";
+import { CheckAnswerTrustQuery } from "../../../core/question/queries/check-answer-trust/check-answer-trust.query.ts";
 import type { Caller } from "../../../core/shared/caller.ts";
 import { DomainError } from "../../../core/shared/domain.error.ts";
 import { RefusedError } from "../../../core/shared/refused.error.ts";
@@ -102,7 +103,10 @@ function externalServer(
     { name: "agentbus", version: "0.1.0" },
     {
       capabilities: { tools: {} },
-      instructions: noticeInstructions(session || undefined),
+      instructions: noticeInstructions(
+        session || undefined,
+        deps.tasks.checkAnswerTrust.execute(new CheckAnswerTrustQuery(caller)),
+      ),
     },
   );
   server.setRequestHandler(ListToolsRequestSchema, async () => ({

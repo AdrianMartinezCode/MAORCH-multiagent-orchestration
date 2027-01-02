@@ -1,5 +1,5 @@
 // A small fixture world for calling `runTool` directly (the refactor onto the
-// interceptor chain, ADR 0128): agents, two teams, an adaptive workflow,
+// interceptor chain, ADR 0128): agents, two teams,
 // seeded tasks and a triaged feedback, with a scripted gate that records
 // every input it sees.
 
@@ -91,19 +91,6 @@ export class World {
       );
     team("dev", "lead", "planner, builder, reviewer", "workflows: [x]\n");
     team("docs", "writer", "scribe");
-    const wf = join(this.root, "workflows", "x");
-    write(
-      join(wf, "WORKFLOW.md"),
-      "---\nname: x\ndescription: Adaptive change\nkind: adaptive\nplanner: planner\nmax_steps: 3\napproval: above-size\napprove_above: trivial\n---\nBody.\n",
-    );
-    write(
-      join(wf, "build.md"),
-      "---\nname: build\ndescription: Step build\nwhen: always\nagent: builder\nwrites: true\n---\nDo build.\n",
-    );
-    write(
-      join(wf, "review.md"),
-      "---\nname: review\ndescription: Step review\nwhen: small and up\nagent: reviewer\nchecks: true\n---\nDo review.\n",
-    );
     this.seed();
   }
 

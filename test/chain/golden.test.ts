@@ -34,22 +34,6 @@ const approveLast = () => {
 const lead = `task:${T.lead}`;
 const triage = `task:${T.triage}`;
 const fb = world.feedback.id;
-const steps = [
-  { id: "build", template: "build", title: "Build it" },
-  {
-    id: "review",
-    template: "review",
-    title: "Review it",
-    depends_on: ["build"],
-  },
-];
-const plan = {
-  workflow: "x",
-  size: "small",
-  rationale: "Small change.",
-  steps,
-};
-const done = { workflow: "x", step: "build", status: "done" };
 const lesson = {
   feedback_id: fb,
   op: "remember",
@@ -126,25 +110,10 @@ const CASES: Case[] = [
   ["list_tasks", {}, ALLOW, lead],
   ["list_tasks", { all: true, open_only: true }, ALLOW],
   ["list_tasks", { all: "yes" }, ALLOW],
-  ["read_workflow", { workflow: "x" }, ALLOW, lead],
-  ["read_workflow", { workflow: "x", file: "build.md" }, DENY, lead],
-  ["get_plan", {}, ALLOW, lead],
-  ["set_plan", { steps: [{ step: "build" }], size: "small" }, ALLOW, lead],
-  ["update_plan", { step: "build", status: "done" }, ASK, lead],
   ["give_feedback", { task_id: T.rated, rating: "good" }, ALLOW, triage],
   ["amend_memory", { agent: "writer", note: "Add install." }, ALLOW, triage],
   ["amend_memory", { agent: "writer", note: "Add install." }, DENY, triage],
   ["resolve_feedback", { status: "resolved" }, ALLOW, triage],
-  // Valid plan calls on the adaptive workflow `x`.
-  ["get_plan", { workflow: "x" }, ALLOW, lead],
-  ["set_plan", plan, DENY, lead],
-  ["set_plan", plan, ALLOW, lead],
-  ["set_plan", plan, ALLOW, lead],
-  ["update_plan", { workflow: "x", approval: "approved" }, ALLOW, lead],
-  ["update_plan", done, ASK, lead],
-  ["update_plan", done, ALLOW, lead],
-  ["get_plan", { workflow: "x" }, ALLOW, lead],
-  ["get_plan", { workflow: "x" }, ALLOW],
   // Valid feedback calls on the feedback the triage task handles.
   ["get_feedback", { feedback_id: fb }, ALLOW, triage],
   ["get_feedback", { feedback_id: fb }, DENY, triage],

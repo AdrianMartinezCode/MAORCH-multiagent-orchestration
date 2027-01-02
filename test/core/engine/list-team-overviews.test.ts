@@ -4,28 +4,22 @@ import type { LoadTeamsPort } from "../../../src/core/agent/ports/in/load-teams.
 import { ListTeamOverviewsQuery } from "../../../src/core/engine/list-team-overviews/list-team-overviews.query.ts";
 import { ListTeamOverviewsUseCase } from "../../../src/core/engine/list-team-overviews/list-team-overviews.use-case.ts";
 import { AgentConfigError } from "../../../src/core/shared/agent-config.error.ts";
-import type { WorkflowEntry } from "../../../src/core/workflow/domain/model/workflow-listing.ts";
-import type { WorkflowRepository } from "../../../src/core/workflow/ports/out/workflow.repository.ts";
+import type { ShapeSummary } from "../../../src/core/workflow/domain/model/shape-runs.ts";
+import type { ShapeRunsReader } from "../../../src/core/workflow/ports/out/shape-runs.reader.ts";
+import { shape } from "../workflow/fakes.ts";
 
-const aTeam = (id: string): Team => ({
+const aTeam = (id: string, workflowNames: string[] = []): Team => ({
   id,
   name: id,
   description: "d",
   lead: "boss",
   members: ["boss"],
-  workflowNames: [],
+  workflowNames,
   charter: "",
   dir: `/r/teams/${id}`,
 });
 
-const entry = (name: string, attachedBy: string[]): WorkflowEntry => ({
-  name,
-  owner: "shared",
-  attachedBy,
-  dir: `/r/workflows/${name}`,
-});
-
-function useCaseWith(teams: Team[], entries: WorkflowEntry[] = []) {
+function useCaseWith(teams: Team[], shapes: ShapeSummary[] = []) {
   const reads: string[] = [];
   const loadTeams: LoadTeamsPort = {
     execute: () => {
@@ -36,13 +30,13 @@ function useCaseWith(teams: Team[], entries: WorkflowEntry[] = []) {
       };
     },
   };
-  const workflows: Pick<WorkflowRepository, "workflows"> = {
-    workflows: () => {
+  const shapeRuns: Pick<ShapeRunsReader, "shapes"> = {
+    shapes: () => {
       reads.push("workflows");
-      return { workflows: entries, errors: [], unresolved: [] };
+      return shapes;
     },
   };
-  const useCase = new ListTeamOverviewsUseCase(loadTeams, workflows);
+  const useCase = new ListTeamOverviewsUseCase(loadTeams, shapeRuns);
   return {
     overviews: () => useCase.execute(new ListTeamOverviewsQuery()),
     reads,
@@ -50,21 +44,19 @@ function useCaseWith(teams: Team[], entries: WorkflowEntry[] = []) {
 }
 
 describe("ListTeamOverviewsUseCase", () => {
-  it("returns each valid team with the workflows attached to it", () => {
-    const dev = aTeam("dev");
+  it("returns each valid team with the shapes its `workflows:` names", () => {
+    const dev = aTeam("dev", ["release", "review", "ghost"]);
     const ops = aTeam("ops");
+    const mix = aTeam("audio.mix", ["change"]);
     const { overviews } = useCaseWith(
-      [dev, ops],
-      [
-        entry("review", ["team:dev"]),
-        entry("ship", ["agent:boss"]),
-        entry("release", ["team:dev", "team:other"]),
-      ],
+      [dev, ops, mix],
+      [shape("audio.change"), shape("release"), shape("review"), shape("ship")],
     );
 
     expect(overviews()).toEqual([
-      { team: dev, workflows: ["review", "release"] },
+      { team: dev, workflows: ["release", "review"] },
       { team: ops, workflows: [] },
+      { team: mix, workflows: ["audio.change"] },
     ]);
   });
 

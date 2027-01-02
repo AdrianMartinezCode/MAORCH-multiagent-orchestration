@@ -1,19 +1,125 @@
-// Small typed fakes for the workflow use cases: tasks and workflow folders in memory.
+// Small typed fakes for the workflow use cases: tasks, runs, shapes, agents and teams in memory.
 
-import { vi } from "vitest";
-import { AgentConfigError } from "../../../src/core/shared/agent-config.error.ts";
+import type { AgentListing } from "../../../src/core/agent/domain/model/agent-listing.ts";
+import type { AgentSpec } from "../../../src/core/agent/domain/model/agent-spec.ts";
+import type { ListAgentListingsPort } from "../../../src/core/agent/ports/in/list-agent-listings.port.ts";
+import type { LoadTeamsPort } from "../../../src/core/agent/ports/in/load-teams.port.ts";
 import type { Task } from "../../../src/core/task/domain/model/task.ts";
-import type { ListSubtasksPort } from "../../../src/core/task/ports/in/list-subtasks.port.ts";
+import type {
+  TaskPlace,
+  ThreadOwnerTask,
+} from "../../../src/core/task/domain/model/task-place.ts";
 import type { ListWorkflowTasksPort } from "../../../src/core/task/ports/in/list-workflow-tasks.port.ts";
 import type {
-  Workflow,
-  WorkflowFile,
-} from "../../../src/core/workflow/domain/model/workflow.ts";
-import {
-  stepsOf,
-  type WorkflowEntry,
-  type WorkflowListing,
-} from "../../../src/core/workflow/domain/model/workflow-listing.ts";
+  ShapeSummary,
+  ShapeView,
+} from "../../../src/core/workflow/domain/model/shape-runs.ts";
+import type { WorkflowStep } from "../../../src/core/workflow/domain/model/workflow-listing.ts";
+import type { ShapeRunsReader } from "../../../src/core/workflow/ports/out/shape-runs.reader.ts";
+
+/** The runs: the places of tasks, and the owner task of a thread. */
+export const placesFake = (
+  places: Record<string, TaskPlace> = {},
+  owners: Record<string, ThreadOwnerTask> = {},
+) => ({
+  placesOf: (tasks: readonly string[]) =>
+    new Map(
+      tasks.flatMap((id): [string, TaskPlace][] => {
+        const place = places[id];
+        return place ? [[id, place]] : [];
+      }),
+    ),
+  ownersIn: (threads: readonly string[]) =>
+    new Map(
+      threads.flatMap((thread): [string, ThreadOwnerTask][] => {
+        const owner = owners[thread];
+        return owner ? [[thread, owner]] : [];
+      }),
+    ),
+});
+
+/** A step for each name; `build:builder` names its agent too. */
+const step = (text: string): WorkflowStep => {
+  const [id = "", agent] = text.split(":");
+  return { id, title: id, ...(agent && { agent }) };
+};
+
+export const shape = (
+  name: string,
+  steps: string[] = [],
+  over: Partial<ShapeSummary> = {},
+): ShapeSummary => ({
+  name,
+  owner: "shared",
+  description: `${name} shape`,
+  steps: steps.map(step),
+  runs: 0,
+  running: 0,
+  ...over,
+});
+
+/** `unlisted` are names of shapes that are not in use and never ran. */
+export const shapesFake = (
+  shapes: ShapeSummary[] = [],
+  runs: ShapeView["runs"] = [],
+  unlisted: string[] = [],
+): ShapeRunsReader => ({
+  shapes: () => shapes,
+  names: () => [...shapes.map((s) => s.name), ...unlisted],
+  shape: (name) => {
+    const summary = shapes.find((s) => s.name === name);
+    return summary ? { summary, steps: [...summary.steps], runs } : null;
+  },
+});
+
+/** Agents and teams by id, with the names their `workflows:` give. */
+export const recommending = (
+  agents: Record<string, string[]> = {},
+  teams: Record<string, string[]> = {},
+): { listings: ListAgentListingsPort; teams: LoadTeamsPort } => ({
+  listings: {
+    execute: () =>
+      Object.entries(agents).map(([id, names]) => ({
+        id,
+        spec: {
+          id,
+          workflows: names.map((name) => ({ name, from: "agent" })),
+        } as unknown as AgentSpec,
+      })) as AgentListing[],
+  },
+  teams: {
+    execute: () => ({
+      teams: Object.entries(teams).map(([id, workflowNames]) => ({
+        id,
+        name: id,
+        description: id,
+        lead: "lead",
+        members: [],
+        workflowNames,
+        charter: "",
+        dir: `/r/teams/${id}`,
+      })),
+      errors: [],
+    }),
+  },
+});
+
+export const stepPlace = (shape: string, node: string): TaskPlace => ({
+  kind: "step",
+  run: `run-${shape}`,
+  shape,
+  within: [],
+  node,
+  execution: 1,
+});
+
+export const ownerPlace = (shape: string, ...older: string[]): TaskPlace => ({
+  kind: "owner",
+  runs: [
+    { run: `run-${shape}`, shape },
+    ...older.map((s) => ({ run: `run-${s}`, shape: s })),
+  ],
+});
 
 export const task = (id: string, over: Partial<Task> = {}): Task => ({
   id,
@@ -28,11 +134,6 @@ export const task = (id: string, over: Partial<Task> = {}): Task => ({
   ...over,
 });
 
-/** Subtasks in the order of `all`: oldest first. */
-export const listSubtasksOf = (all: Task[]): ListSubtasksPort => ({
-  execute: ({ taskId }) => all.filter((t) => t.parentTaskId === taskId),
-});
-
 /** `naming` is listed as it is; parents are found in it or in `others`. */
 export const listWorkflowTasksOf = (
   naming: Task[],
@@ -45,92 +146,3 @@ export const listWorkflowTasksOf = (
         [...naming, ...others].find((t) => t.id === task.parentTaskId) ?? null,
     })),
 });
-
-const file = (
-  name: string,
-  agent: string,
-  order: number,
-  extra: Record<string, unknown> = {},
-): WorkflowFile => ({
-  name,
-  path: `${name}.md`,
-  group: "",
-  description: name,
-  agent,
-  order,
-  extra,
-});
-
-const workflow = (name: string, over: Partial<Workflow>): Workflow => ({
-  name,
-  description: `${name} workflow`,
-  kind: "sequence",
-  settings: {},
-  body: "Body.",
-  dir: `/w/${name}`,
-  depth: 1,
-  files: [],
-  subs: [],
-  ...over,
-});
-
-/** `builder` is named by two steps, so it has no single step. */
-export const devChange = workflow("dev-change", {
-  files: [
-    file("spec", "lead", 1),
-    file("build", "builder", 2),
-    file("review", "reviewer", 3),
-    file("fix", "builder", 4),
-  ],
-});
-
-export const loop = workflow("loop", {
-  kind: "verification-loop",
-  settings: { max_iterations: 3 },
-  files: [
-    file("make", "builder", 1, { role: "maker" }),
-    file("verify", "reviewer", 2, { role: "verifier" }),
-  ],
-});
-
-export const adaptive = workflow("adaptive", {
-  kind: "adaptive",
-  files: [file("plan", "lead", 1)],
-});
-
-export const entry = (
-  name: string,
-  over: Partial<WorkflowEntry> = {},
-): WorkflowEntry => ({
-  name,
-  owner: "shared",
-  attachedBy: [],
-  dir: `/w/${name}`,
-  ...over,
-});
-
-export const listingOf = (
-  over: Partial<WorkflowListing> = {},
-): WorkflowListing => ({
-  workflows: [entry("dev-change"), entry("loop"), entry("adaptive")],
-  errors: [],
-  unresolved: [],
-  ...over,
-});
-
-/** A dir with no workflow here fails to load, like a broken folder. */
-export const fakeWorkflows = (
-  listing = listingOf(),
-  loaded: Workflow[] = [devChange, loop, adaptive],
-) => {
-  const load = (dir: string): Workflow => {
-    const wf = loaded.find((w) => w.dir === dir);
-    if (!wf) throw new AgentConfigError(dir, null, "cannot load");
-    return wf;
-  };
-  return {
-    workflows: vi.fn(() => listing),
-    workflow: vi.fn(load),
-    workflowSteps: vi.fn((dir: string) => stepsOf(load(dir))),
-  };
-};

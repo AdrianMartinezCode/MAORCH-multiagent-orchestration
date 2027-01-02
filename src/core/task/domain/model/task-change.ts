@@ -10,6 +10,13 @@ export type TaskChangeResult = {
   cancelled: EndedThread[];
 };
 
+/** A new task's first message, in place of its input. */
+export type TaskOpening = {
+  readonly body: string;
+  /** Told the id of that message. */
+  sent(messageId: string): void;
+};
+
 /** A task change a turn asked for, applied only when the turn commits. */
 export type TaskChange =
   | {
@@ -36,6 +43,11 @@ export type TaskChange =
       /** Absent for the human and outside callers: they read tasks instead. */
       replyThread?: string;
       cause?: string;
+      /**
+       * For a task of the server's own: called once the task is stored, before
+       * its message is queued, for a message the server words itself.
+       */
+      opening?: () => TaskOpening | undefined;
     }
   /** Marks an existing task's thread as tainted, for good. */
   | { op: "taint"; taskId: string }

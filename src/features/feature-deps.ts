@@ -14,6 +14,7 @@ import type { DismissStaleWaitsPort } from "../core/message/ports/in/dismiss-sta
 import type { EndThreadPort } from "../core/message/ports/in/end-thread.port.ts";
 import type { SendMessagePort } from "../core/message/ports/in/send-message.port.ts";
 import type { AnswerQuestionPort } from "../core/question/ports/in/answer-question.port.ts";
+import type { CheckAnswerTrustPort } from "../core/question/ports/in/check-answer-trust.port.ts";
 import type { ConfirmAnswerPort } from "../core/question/ports/in/confirm-answer.port.ts";
 import type { ListPendingQuestionsPort } from "../core/question/ports/in/list-pending-questions.port.ts";
 import type { RelayAnswerPort } from "../core/question/ports/in/relay-answer.port.ts";
@@ -74,6 +75,7 @@ export type FeatureTasks = {
   answerQuestion: AnswerQuestionPort;
   confirmAnswer: ConfirmAnswerPort;
   relayAnswer: RelayAnswerPort;
+  checkAnswerTrust: CheckAnswerTrustPort;
   listPendingQuestions: ListPendingQuestionsPort;
 };
 

@@ -6,14 +6,11 @@ import type {
 import type { WorkflowRun } from "../../domain/model/workflow-run.ts";
 import type { FindWorkflowQuery } from "../../queries/find-workflow/find-workflow.query.ts";
 
-/** One workflow with its runs; a broken folder has errors and no body, steps or `kindView`. */
+/** One workflow with its steps and its runs, newest first. */
 export type WorkflowDetail = {
   entry: WorkflowEntry;
-  errors: string[];
-  body: string;
   steps: WorkflowStep[];
   runs: WorkflowRun[];
-  kindView?: unknown;
 };
 
 export interface FindWorkflowPort

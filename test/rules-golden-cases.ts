@@ -153,21 +153,7 @@ const BASE: Case[] = [
     () => ({ action: feature({ kind: "list_tasks", all: true }) }),
   ],
 
-  // Workflows, plans, feedback, custom tools and questions.
-  ...["adaptive-change", "dev-change/steps/x.md", "nope"].map(
-    (workflow): Case => [
-      `read_workflow ${workflow}`,
-      () => ({ action: feature({ kind: "read_workflow", workflow }) }),
-    ],
-  ),
-  ...["get", "update"].flatMap((op): Case[] =>
-    ["adaptive-change", "nope"].map(
-      (workflow): Case => [
-        `plan ${op} ${workflow}`,
-        () => ({ action: feature({ kind: "plan", op, workflow, args: {} }) }),
-      ],
-    ),
-  ),
+  // Feedback, custom tools and questions.
   ...["get", "list", "resolve"].map(
     (op): Case => [
       `feedback ${op}`,

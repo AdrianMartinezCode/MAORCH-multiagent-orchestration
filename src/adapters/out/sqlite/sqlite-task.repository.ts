@@ -9,8 +9,8 @@ import type {
 } from "../../../core/task/domain/model/task-event.ts";
 import type { TaskState } from "../../../core/task/domain/model/task-state.ts";
 import { FINAL_STATES } from "../../../core/task/domain/model/task-state.ts";
+import { WORKFLOW_PREFIX } from "../../../core/task/domain/model/workflow-title.ts";
 import type { TaskRepository } from "../../../core/task/ports/out/task.repository.ts";
-import { WORKFLOW_PREFIX } from "../../../core/workflow/domain/model/workflow-title.ts";
 import { now } from "./rows.ts";
 
 type TaskRow = {
@@ -261,6 +261,17 @@ export class SqliteTaskRepository implements TaskRepository {
           "SELECT * FROM tasks WHERE parent_task_id = ? ORDER BY created_at, rowid",
         )
         .all(id) as TaskRow[]
+    ).map(toTask);
+  }
+
+  openedFrom(thread: string): Task[] {
+    return (
+      this.db
+        .prepare(
+          `SELECT * FROM tasks WHERE reply_thread = ? AND requested_by = 'human'
+           ORDER BY created_at, rowid`,
+        )
+        .all(thread) as TaskRow[]
     ).map(toTask);
   }
 

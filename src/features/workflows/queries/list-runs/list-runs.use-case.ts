@@ -1,4 +1,5 @@
 // `list-runs`: the runs the asker may see, newest first.
+import { UnknownRunCursorError } from "../../domain/errors/unknown-run-cursor.error.ts";
 import { UnreadableRunError } from "../../domain/errors/unreadable-run.error.ts";
 import {
   mayViewRun,
@@ -15,12 +16,19 @@ import type { ListRunsQuery } from "./list-runs.query.ts";
 
 export class ListRunsUseCase implements ListRunsPort {
   constructor(
-    private readonly runs: Pick<RunRepository, "get" | "list" | "attempts">,
+    private readonly runs: Pick<
+      RunRepository,
+      "get" | "list" | "summary" | "attempts"
+    >,
     private readonly ownerTasks: OwnerTaskReader,
     private readonly context: RunContextReader,
   ) {}
 
-  execute({ by, of, limit, task }: ListRunsQuery): RunList {
+  execute({ by, of, limit, task, page }: ListRunsQuery): RunList {
+    const { shape, before } = page;
+    if (before !== undefined && !this.runs.summary(before)) {
+      throw new UnknownRunCursorError(before);
+    }
     const owners = new Map<string, ReturnType<OwnerTaskReader["find"]>>();
     const ownerOf = (id: string) => {
       if (!owners.has(id)) owners.set(id, this.ownerTasks.find(id));
@@ -34,7 +42,11 @@ export class ListRunsUseCase implements ListRunsPort {
     }
     const filter = of !== "all" && "task" in of ? { ownerTask: of.task } : {};
     const found = this.runs
-      .list(filter)
+      .list({
+        ...filter,
+        ...(shape !== undefined && { ofShape: shape }),
+        ...(before !== undefined && { before }),
+      })
       .filter(
         (run) =>
           inScope(run) &&

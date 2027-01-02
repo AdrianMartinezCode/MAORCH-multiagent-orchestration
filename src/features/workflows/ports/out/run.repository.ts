@@ -1,5 +1,6 @@
 import type { Attempt } from "../../domain/model/attempt.ts";
 import type { GraphRevision } from "../../domain/model/graph-revision.ts";
+import type { ShapeUse } from "../../domain/model/shape-request.ts";
 import type {
   RunStatus,
   RunSummary,
@@ -10,6 +11,10 @@ export type RunFilter = {
   readonly ownerAgent?: string;
   readonly ownerTask?: string;
   readonly shapeId?: string;
+  /** Runs of any version of the shape, and those adapted from it. */
+  readonly ofShape?: string;
+  /** Only what comes after this run in the order of the list. */
+  readonly before?: string;
   readonly status?: RunStatus;
   /** Left out, every run that matches. */
   readonly limit?: number;
@@ -57,6 +62,10 @@ export interface RunRepository {
   ofOwnerTask(ownerTask: string): readonly RunSummary[];
   /** The newest first, of those that match everything the filter names. */
   list(filter: RunFilter): readonly RunSummary[];
+  /** One run without its state, also when that no longer reads. */
+  summary(id: string): RunSummary | null;
+  /** The use of every shape that ran or was adapted, by shape id. */
+  shapeUse(): ReadonlyMap<string, ShapeUse>;
   attemptOfTask(taskId: string): Attempt | null;
   attemptOfQuestion(questionId: string): Attempt | null;
   /** The attempt that the nested run carries out. */

@@ -81,9 +81,7 @@ export function TaskList({
             <strong>{t.agent}</strong>
             <OriginChip plugin={taskPlugin(t, agents, teams)} />
             <TeamChip task={t} teams={teams} />
-            {t.workflow && (
-              <WorkflowChip workflow={t.workflow} step={t.step} task={t.id} />
-            )}
+            {t.workflow && <WorkflowChip workflow={t.workflow} step={t.step} />}
             <TaskState state={t.state} requestedBy={t.requestedBy} />
           </span>
           <span className="input" title={t.input}>

@@ -1,4 +1,8 @@
-import type { ShapeLifetime, ShapeScope } from "../../domain/model/shape.ts";
+import type {
+  Shape,
+  ShapeLifetime,
+  ShapeScope,
+} from "../../domain/model/shape.ts";
 import type { ShapeRequester } from "../../domain/model/shape-request.ts";
 
 export class DefineShapeCommand {
@@ -12,5 +16,7 @@ export class DefineShapeCommand {
     readonly scope?: ShapeScope,
     /** Checks everything and stores nothing. */
     readonly dryRun = false,
+    /** Nested shapes to check against in these versions, not their latest. */
+    readonly held?: readonly Shape[],
   ) {}
 }

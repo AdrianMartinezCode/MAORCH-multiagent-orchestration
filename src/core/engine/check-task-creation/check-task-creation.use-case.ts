@@ -1,5 +1,6 @@
 import type { FeatureAction } from "../../../features/types.ts";
 import { FindAgentQuery } from "../../agent/queries/find-agent/find-agent.query.ts";
+import { ResolveAddressQuery } from "../../agent/queries/resolve-address/resolve-address.query.ts";
 import {
   actionLabel,
   auditEntry,
@@ -38,6 +39,40 @@ const refused = (reason: string): TaskCreationCheck => ({
 });
 
 /**
+ * The task reads as they will be once `opens` is stored: a top task that the
+ * human asked for, with nothing under it yet.
+ */
+function withOpened(
+  tasks: TaskCheckContext["tasks"],
+  opens: Task,
+): TaskCheckContext["tasks"] {
+  return {
+    ...tasks,
+    findTaskChain: {
+      execute: (q) =>
+        q.id === opens.id ? [opens] : tasks.findTaskChain.execute(q),
+    },
+    findThreadTask: {
+      execute: (q) =>
+        q.thread === opens.thread ? opens : tasks.findThreadTask.execute(q),
+    },
+    findDelegationFacts: {
+      execute: (q) => {
+        const facts = tasks.findDelegationFacts.execute(q);
+        if (q.thread !== opens.thread) return facts;
+        const left = opens.budgetUsd;
+        return {
+          ...facts,
+          depth: 1,
+          chainAgents: [opens.agent, opens.requestedBy],
+          ...(left !== undefined && { budgetLeft: left }),
+        };
+      },
+    },
+  };
+}
+
+/**
  * The answer an in-turn `create_task` of the agent would get, for server code:
  * the same checks and gate facts, its thread's included, and it is audited.
  * Nothing is created; what was created before is counted from the store.
@@ -53,13 +88,16 @@ export class CheckTaskCreationUseCase implements CheckTaskCreationPort {
   ) {}
 
   async execute(query: CheckTaskCreationQuery): Promise<TaskCreationCheck> {
-    const { agent, to, input, workspace } = query;
+    const { agent, to, input } = query;
     const spec = this.agents.find.execute(new FindAgentQuery(agent));
     if (!spec) return refused(`unknown agent '${agent}'`);
-    const chain = new FindTaskChainQuery(query.taskId);
-    if (this.tasks.findTaskChain.execute(chain).length === 0) {
-      return refused(`no task ${query.taskId}`);
-    }
+    const tasks = query.opens
+      ? withOpened(this.tasks, query.opens)
+      : this.tasks;
+    const [parent] = tasks.findTaskChain.execute(
+      new FindTaskChainQuery(query.taskId),
+    );
+    if (!parent) return refused(`no task ${query.taskId}`);
     const thread = Task.threadOf(query.taskId);
     // The message the agent's turns in this thread answer.
     const latest = this.threads
@@ -69,11 +107,12 @@ export class CheckTaskCreationUseCase implements CheckTaskCreationPort {
       spec,
       trigger: { thread },
       agents: this.agents,
-      tasks: this.tasks,
+      tasks,
       taskOps: [],
     };
     let prepared: ReturnType<typeof prepareTask>;
     try {
+      const workspace = query.workspace ?? this.inherited(parent, to);
       const asked = { kind: "create_task", agent: to, input };
       prepared = prepareTask(
         {
@@ -89,13 +128,14 @@ export class CheckTaskCreationUseCase implements CheckTaskCreationPort {
     if ("error" in prepared) return refused(prepared.error);
     const { action, team } = prepared;
     const facts = taskGateFacts(action, ctx);
+    const context = this.getThreadContext.execute(
+      new GetThreadContextQuery({ thread, hops: latest?.hops ?? 0 }),
+    );
     const result = await this.policy.decide({
       agent,
       action,
       spec,
-      thread: this.getThreadContext.execute(
-        new GetThreadContextQuery({ thread, hops: latest?.hops ?? 0 }),
-      ),
+      thread: query.opens?.tainted ? { ...context, tainted: true } : context,
       ...(facts && { task: facts }),
       ...(team && { team }),
     });
@@ -114,5 +154,18 @@ export class CheckTaskCreationUseCase implements CheckTaskCreationPort {
       return { decision: "ask", ...answer, passes, task };
     }
     return { decision: "allow", ...answer, task };
+  }
+
+  /**
+   * The repo that the parent task names, for an agent that works in repos other
+   * than its own; any other agent stays in its own.
+   */
+  private inherited(parent: Task, to: string): string | undefined {
+    if (!parent.workspace) return undefined;
+    const address = this.agents.resolveAddress.execute(
+      new ResolveAddressQuery(to),
+    );
+    const spec = this.agents.find.execute(new FindAgentQuery(address.agent));
+    return spec?.workspaces?.length ? parent.workspace : undefined;
   }
 }

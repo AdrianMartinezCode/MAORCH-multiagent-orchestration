@@ -67,6 +67,30 @@ export function fixedShapes(
   });
 }
 
+/**
+ * The nested shapes of a revised `graph`: a name that a node of the run already
+ * gave, and still gives, keeps the version the run uses, with all below it; any
+ * other takes the `latest`. A run holds one version for each name in a graph.
+ */
+export function keptNested(
+  before: { readonly graph: Graph; readonly nested: readonly NestedShape[] },
+  graph: Graph,
+  latest: readonly NestedShape[],
+): readonly NestedShape[] {
+  const gives = (of: Graph, id: string, ref: string) =>
+    of.nodes.some(
+      (n) => n.id === id && n.kind === "workflow" && n.shape === ref,
+    );
+  return nestedRefs(graph).flatMap((ref) => {
+    const stays = graph.nodes.some(
+      (n) => gives(graph, n.id, ref) && gives(before.graph, n.id, ref),
+    );
+    const held = stays ? before.nested.find((n) => n.ref === ref) : undefined;
+    const found = held ?? latest.find((n) => n.ref === ref);
+    return found ? [found] : [];
+  });
+}
+
 export const everyNested = (
   nested: readonly NestedShape[],
 ): readonly NestedShape[] =>

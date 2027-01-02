@@ -98,11 +98,11 @@ const createTask: ToolCall = {
   name: "create_task",
   args: { agent: "writer", input: "do it" },
 };
-// Not offered to the planner, which reads no adaptive workflow.
-const getPlan: ToolCall = {
+// Not offered to the planner, which judges no evals.
+const getEvalItem: ToolCall = {
   id: "c1",
-  name: "get_plan",
-  args: { workflow: "w" },
+  name: "get_eval_item",
+  args: { item: "t_1:overall" },
 };
 
 type Method = "execute" | "prepare" | "toAction";
@@ -150,7 +150,7 @@ describe("a DomainError from a feature tool", () => {
   it.each([
     ["prepare", "prepare", createTask],
     ["toAction of an offered tool", "toAction", createTask],
-    ["toAction of a tool not offered to the agent", "toAction", getPlan],
+    ["toAction of a tool not offered to the agent", "toAction", getEvalItem],
   ] as const)(
     "ends a call as its error text from %s",
     async (_case, method, call) => {
@@ -173,7 +173,7 @@ describe("any other error from a feature tool", () => {
     ["execute", "execute", createTask],
     ["prepare", "prepare", createTask],
     ["toAction of an offered tool", "toAction", createTask],
-    ["toAction of a tool not offered to the agent", "toAction", getPlan],
+    ["toAction of a tool not offered to the agent", "toAction", getEvalItem],
   ] as const)("escapes the call from %s", async (_case, method, call) => {
     const { run } = chain();
     replace(call.name, method, () => {

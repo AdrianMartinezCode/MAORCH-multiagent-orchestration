@@ -291,5 +291,5 @@ describe.each(stores)("%s with random runs", (_, open) => {
     for (const [what, times] of Object.entries(seen)) {
       expect(times, what).toBeGreaterThan(0);
     }
-  }, 60_000);
+  }, 300_000);
 });

@@ -1,6 +1,8 @@
 import type { ListPendingApprovalsPort } from "../../../approval/ports/in/list-pending-approvals.port.ts";
 import { ListPendingApprovalsQuery } from "../../../approval/queries/list-pending-approvals/list-pending-approvals.query.ts";
+import type { CheckAnswerTrustPort } from "../../../question/ports/in/check-answer-trust.port.ts";
 import type { ListPendingQuestionsPort } from "../../../question/ports/in/list-pending-questions.port.ts";
+import { CheckAnswerTrustQuery } from "../../../question/queries/check-answer-trust/check-answer-trust.query.ts";
 import { ListPendingQuestionsQuery } from "../../../question/queries/list-pending-questions/list-pending-questions.query.ts";
 import { Task } from "../../../task/domain/model/task.ts";
 import { milestoneLine } from "../../../task/domain/model/task-milestone.ts";
@@ -29,6 +31,7 @@ export class FindPendingNoticesUseCase implements FindPendingNoticesPort {
     private readonly findTaskChain: FindTaskChainPort,
     private readonly listPendingApprovals: ListPendingApprovalsPort,
     private readonly listPendingQuestions: ListPendingQuestionsPort,
+    private readonly checkAnswerTrust: CheckAnswerTrustPort,
     private readonly noticeHints: NoticeHintReader,
   ) {}
 
@@ -105,13 +108,16 @@ export class FindPendingNoticesUseCase implements FindPendingNoticesPort {
       notices.push(Notice.approval(a, hit.task.id));
       told.add(a.id);
     }
+    const trusted = this.checkAnswerTrust.execute(
+      new CheckAnswerTrustQuery(who.caller),
+    );
     for (const q of this.listPendingQuestions.execute(
       new ListPendingQuestionsQuery(),
     )) {
       waiting.add(q.id);
       const hit = inTask(q.thread);
       if (!hit || told.has(q.id)) continue;
-      notices.push(Notice.question(q, hit.task.id));
+      notices.push(Notice.question(q, hit.task.id, trusted));
       told.add(q.id);
     }
     return {

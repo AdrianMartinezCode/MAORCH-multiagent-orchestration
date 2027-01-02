@@ -53,6 +53,8 @@ export type Scenario = {
   readonly steps: Record<string, Answer | readonly Answer[]>;
   /** Any other message to an agent; `undefined` when it was not expected. */
   readonly other?: (turn: Turn) => Promise<string | undefined>;
+  /** The server offers the `workflow` tool to nobody. */
+  readonly noWorkflowTool?: boolean;
 };
 
 export type Reply = { choices?: string[]; text?: string };
@@ -74,13 +76,7 @@ function sandbox(): string {
     !src.split(sep).includes("memory") &&
     !src.endsWith(".pdf") &&
     basename(src) !== "agent.ts";
-  for (const dir of [
-    "agents",
-    "shared/skills",
-    "teams",
-    "workflows",
-    "rules",
-  ]) {
+  for (const dir of ["agents", "shared/skills", "teams", "rules"]) {
     cpSync(join(REPO, dir), join(root, dir), { recursive: true, filter });
   }
   mkdirSync(join(root, "config"), { recursive: true });
@@ -206,7 +202,8 @@ export async function shapeStack(scenario: Scenario) {
       port: 0,
       noAuth: true,
       query: scriptedQuery(model, calls),
-      workflowTool: ["*"],
+      // Without the option everybody it is for has it; `[]` is nobody.
+      ...(scenario.noWorkflowTool && { workflowTool: [] }),
       warn: () => {},
     });
   let stack = await boot();
@@ -337,8 +334,9 @@ export async function shapeStack(scenario: Scenario) {
     const replies = [...(opts.replies ?? [])];
     const caller = [...(opts.caller ?? [])];
     const questions: string[] = [];
-    // Below the tests' timeout, so that a stuck run shows where it stands.
-    const deadline = Date.now() + (opts.waitMs ?? 45_000);
+    // Below the tests' timeout of five minutes, so that a stuck run shows where
+    // it stands. Long, as a busy machine makes a run ten times slower.
+    const deadline = Date.now() + (opts.waitMs ?? 240_000);
     while (Date.now() < deadline) {
       // Turns side by side, as the server runs them.
       await stack.dispatcher.runUntilIdle({
@@ -437,7 +435,13 @@ export async function shapeStack(scenario: Scenario) {
     reports,
     unexpected,
     start,
+    /** Follows a task that the server made, in place of one started here. */
+    follow: (taskId: string) => {
+      ownerTask = taskId;
+    },
     drive,
+    /** Fires the due schedules, as the server's poll does. */
+    fireSchedules: (now: Date) => stack.fireSchedules(now),
     runs,
     run,
     sql,

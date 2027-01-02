@@ -4,7 +4,6 @@ import { join } from "node:path";
 import { FsAgentRepository } from "../adapters/out/definitions/fs-agent.repository.ts";
 import { FsPluginRepository } from "../adapters/out/definitions/fs-plugin.repository.ts";
 import { FsTeamRepository } from "../adapters/out/definitions/fs-team.repository.ts";
-import { FsWorkflowRepository } from "../adapters/out/definitions/fs-workflow.repository.ts";
 import {
   loadRuleAssignments,
   readCatalogue,
@@ -34,14 +33,12 @@ import {
   type PluginRoots,
   rootsNow,
 } from "../core/plugin/domain/model/plugin-root.ts";
-import type { WorkflowRepository } from "../core/workflow/ports/out/workflow.repository.ts";
-import { ReadWorkflowUseCase } from "../core/workflow/queries/read-workflow/read-workflow.use-case.ts";
 import { type AgentModule, agentModule } from "./agent.module.ts";
 import { explainActionModule } from "./gate.module.ts";
 import { pluginModule } from "./plugin.module.ts";
 
 /**
- * The queries, workflows and folders of the project of `agentsDir` and of every
+ * The queries and folders of the project of `agentsDir` and of every
  * plugin root (ADR 0206). `memoryDir` is where listed agents find their notes.
  */
 export function entityDeps(
@@ -51,9 +48,7 @@ export function entityDeps(
 ): EntityDeps & {
   agents: AgentModule;
   agentRepository: AgentRepository;
-  workflows: WorkflowRepository;
 } {
-  const workflows = new FsWorkflowRepository(agentsDir, pluginRoots);
   const agentRepository = new FsAgentRepository(
     agentsDir,
     pluginRoots,
@@ -67,9 +62,6 @@ export function entityDeps(
     // For the dispatcher, which runs a turn over an agent's folder.
     agentRepository,
     ...pluginModule({ plugins: new FsPluginRepository(pluginRoots) }),
-    workflows,
-    // Here and not in `workflow.module.ts`: a turn's context needs no store.
-    readWorkflow: new ReadWorkflowUseCase(workflows, agentsDir),
     projectRoot: corePluginRoot(agentsDir),
     agentsDir,
   };

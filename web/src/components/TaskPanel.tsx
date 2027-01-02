@@ -136,12 +136,7 @@ export function TaskPanel({
         <AgentOrigin id={task.agent} />
         <TeamChip task={task} teams={teams} />
         {task.workflow && (
-          <WorkflowChip
-            workflow={task.workflow}
-            step={task.step}
-            task={task.id}
-            link
-          />
+          <WorkflowChip workflow={task.workflow} step={task.step} link />
         )}
         <TaskState state={task.state} requestedBy={task.requestedBy} />
         <span className="muted">

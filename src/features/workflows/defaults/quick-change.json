@@ -6,6 +6,7 @@
     "when_to_use": "A small, clear change or bug fix with a known cause, that needs no spec and no approval.",
     "not_for": "A design choice, a schema, API or data change, or more than a few files (use dev-change). A bug whose cause is not known (use step-debug).",
     "start": "build",
+    "limits": { "budget_usd": 5 },
     "parameters": [
       {
         "name": "request",

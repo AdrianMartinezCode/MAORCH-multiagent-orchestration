@@ -2,16 +2,19 @@
 import { expect, it } from "vitest";
 import { offersWorkflowTool } from "../../../src/features/workflows/domain/model/tool-audience.ts";
 
-const spec = (workflows: string[] = []) => ({
-  id: "lead",
-  workflows: workflows.map((name) => ({ name }) as never),
+const named = (from: "agent" | "team", teamRole?: "lead" | "member") => ({
+  workflows: [{ name: "x", from }],
+  ...(teamRole && { teamRole }),
 });
-const other = (id: string, acceptsTasks: boolean) => ({ id, acceptsTasks });
+const nobody = () => false;
 
-it("offers the tool to an agent with workflows or with another that accepts tasks", () => {
-  expect(offersWorkflowTool(spec(["x"]), [])).toBe(true);
-  expect(offersWorkflowTool(spec(), [other("builder", true)])).toBe(true);
-  expect(
-    offersWorkflowTool(spec(), [other("lead", true), other("scribe", false)]),
-  ).toBe(false);
+it("offers the tool to an agent with a recommended workflow or with somebody to hand a task to", () => {
+  expect(offersWorkflowTool(named("agent"), nobody)).toBe(true);
+  expect(offersWorkflowTool(named("team", "lead"), nobody)).toBe(true);
+  expect(offersWorkflowTool({}, () => true)).toBe(true);
+  expect(offersWorkflowTool({}, nobody)).toBe(false);
+});
+
+it("does not take the workflow of a member's team for a recommendation", () => {
+  expect(offersWorkflowTool(named("team", "member"), nobody)).toBe(false);
 });

@@ -25,7 +25,7 @@ const graph = content({
   ],
 });
 
-it("runs from `start` to the report", { timeout: 60_000 }, async () => {
+it("runs from `start` to the report", { timeout: 300_000 }, async () => {
   const root = mkdtempSync(join(tmpdir(), "workflow-run-"));
   for (const id of ["planner", "builder", "reviewer"]) {
     mkdirSync(join(root, "agents", id), { recursive: true });

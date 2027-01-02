@@ -75,6 +75,7 @@ export async function startHttp(
     ...entities,
     agentPages: agentPagesModule({
       ...entities,
+      shapeRuns: store.shapeRuns,
       liveAgents,
       countQueuedMessages: messages.countQueuedMessages,
       listPendingApprovals: approvals.listPending,
