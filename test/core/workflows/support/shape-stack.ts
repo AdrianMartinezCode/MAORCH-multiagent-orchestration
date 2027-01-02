@@ -280,7 +280,16 @@ export async function shapeStack(scenario: Scenario) {
     return ownerTask;
   }
 
-  const runs = () => store.workflowRuns.ofOwnerTask(ownerTask);
+  /** Every run of the owner's task, nested ones too, in the order made. */
+  const runs = () =>
+    sql<{ id: string }>(
+      "SELECT id FROM workflow_runs WHERE owner_task = ? ORDER BY rowid",
+      ownerTask,
+    ).map(({ id }) => {
+      const found = store.workflowRuns.get(id);
+      if (!found) throw new Error(`no run ${id}`);
+      return found;
+    });
   /** The run the owner started, not a nested one. */
   const run = () => runs().find((r) => !r.parent);
 
@@ -327,9 +336,11 @@ export async function shapeStack(scenario: Scenario) {
     const replies = [...(opts.replies ?? [])];
     const caller = [...(opts.caller ?? [])];
     const questions: string[] = [];
-    const deadline = Date.now() + (opts.waitMs ?? 25_000);
+    // Below the tests' timeout, so that a stuck run shows where it stands.
+    const deadline = Date.now() + (opts.waitMs ?? 45_000);
     while (Date.now() < deadline) {
-      await stack.dispatcher.runUntilIdle();
+      // Turns side by side, as the server runs them.
+      await stack.dispatcher.runUntilIdle({ parallel: 4, pollMs: 20 });
       if (unexpected.length > 0) break;
       if (done()) return questions;
       const asked = sql<{ id: string; text: string }>(
