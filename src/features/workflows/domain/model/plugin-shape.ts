@@ -22,3 +22,15 @@ export type PluginShapes = {
   readonly plugin: string;
   readonly files: readonly PluginShapeFile[];
 };
+
+/** What a sync wrote, and the workflows that did not come in. */
+export type PluginSync = {
+  readonly changes: readonly {
+    readonly shape: string;
+    readonly change: "added" | "new version" | "archived" | "restored";
+  }[];
+  readonly problems: readonly {
+    readonly shape: string;
+    readonly problem: string;
+  }[];
+};

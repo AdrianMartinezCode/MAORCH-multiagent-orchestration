@@ -11,6 +11,7 @@ import type { ActionPolicy } from "../core/gate/ports/out/action.policy.ts";
 import type { AnnounceEndedThreadsPort } from "../core/message/ports/in/announce-ended-threads.port.ts";
 import type { FindMessagePort } from "../core/message/ports/in/find-message.port.ts";
 import type { SendMessagePort } from "../core/message/ports/in/send-message.port.ts";
+import type { PluginRoots } from "../core/plugin/domain/model/plugin-root.ts";
 import type { Clock } from "../core/shared/clock.ts";
 import type { EventPublisher } from "../core/shared/event.publisher.ts";
 import type { IdGenerator } from "../core/shared/id.generator.ts";
@@ -92,6 +93,8 @@ export type FeatureUseCasesDeps = EntityDeps & {
   announceEndedThreads: AnnounceEndedThreadsPort;
   /** The one `main` already built for `pluginsFile`; built here when it has none. */
   listLoadableRoots?: ListLoadableRootsPort;
+  /** The plugins the server loads, whose shapes it syncs. */
+  pluginRoots?: PluginRoots | undefined;
   getTask: GetTaskPort;
   createTask: CreateTaskPort;
   chargeTask: ChargeTaskPort;
@@ -184,6 +187,8 @@ export function featureUseCases(deps: FeatureUseCasesDeps): FeatureUseCases {
       unitOfWork,
       ids: deps.ids,
       clock: deps.clock,
+      pluginRoots: deps.pluginRoots,
+      agentsDir: deps.agentsDir,
     }),
     runs: runModule({
       ...deps.runEngine,

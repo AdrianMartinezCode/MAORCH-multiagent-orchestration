@@ -135,6 +135,7 @@ export async function stackServices(core: StackCore, opts: StackOptions) {
   const features = featureUseCases({
     store,
     ...entities,
+    pluginRoots,
     clock,
     ids,
     events,
