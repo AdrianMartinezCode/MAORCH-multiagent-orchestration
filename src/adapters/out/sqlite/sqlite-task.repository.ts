@@ -264,6 +264,17 @@ export class SqliteTaskRepository implements TaskRepository {
     ).map(toTask);
   }
 
+  openedFrom(thread: string): Task[] {
+    return (
+      this.db
+        .prepare(
+          `SELECT * FROM tasks WHERE reply_thread = ? AND requested_by = 'human'
+           ORDER BY created_at, rowid`,
+        )
+        .all(thread) as TaskRow[]
+    ).map(toTask);
+  }
+
   workflowTasks(): Task[] {
     return (
       this.db
