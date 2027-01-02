@@ -44,6 +44,10 @@ const FRONTMATTER_KEYS = new Set([
 // after a word or a backtick, as in the code span `!`, runs nothing.
 const LOAD_SHELL = /```!|(?<![\w`])!`[^`]+`/;
 
+// Our YAML parser ends a line, and so a comment, only at `\n`. Another may end it
+// at a lone `\r` and read a key that was not checked.
+const LONE_CR = /\r(?!\n)/;
+
 export function checkSkill(
   skill: CheckedSkill,
   others: readonly OtherSkill[],
@@ -107,6 +111,11 @@ function mainProblems(text: string): SkillProblem[] {
   }
   if (LOAD_SHELL.test(text)) {
     error(`${MAIN} holds shell that runs when the skill loads.`);
+  }
+  if (LONE_CR.test(text)) {
+    error(
+      `${MAIN} has a carriage return with no line feed after it; end lines with LF or CRLF.`,
+    );
   }
   if (text.replace(/\n$/, "").split("\n").length > MAIN_LINES) {
     found.push(warningAt(MAIN, `${MAIN} is over ${MAIN_LINES} lines.`));

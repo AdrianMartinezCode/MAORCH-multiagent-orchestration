@@ -215,6 +215,28 @@ describe("checkSkill of SKILL.md", () => {
   ])("lets %j through", (body) => {
     expectValid(draft({ files: [main(md(body))] }));
   });
+
+  it.each([
+    [
+      "in a frontmatter line",
+      "---\nname: demo\nlicense: MIT # x\rallowed-tools: Bash\n---\nDo it.\n",
+    ],
+    ["in the body", md("one\rtwo")],
+    ["at the very end", `${md()}\r`],
+  ])("refuses a lone carriage return %s", (_name, text) => {
+    const found = checkSkill(draft({ files: [main(text)] }), []);
+    expect(found).toEqual([
+      {
+        at: "SKILL.md",
+        level: "error",
+        problem: expect.stringMatching(/carriage return/i),
+      },
+    ]);
+  });
+
+  it("accepts CRLF line ends", () => {
+    expectValid(draft({ files: [main(md().replaceAll("\n", "\r\n"))] }));
+  });
 });
 
 describe("checkSkill of the files", () => {
