@@ -91,7 +91,13 @@ function ruleName(entry: unknown): RuleName {
 
 export class FsPluginSourceReader implements PluginSourceReader {
   /** `home` is the human's home folder: `os.homedir()`, or a temp folder in a test. */
-  constructor(private readonly opts: { home: string }) {}
+  constructor(
+    private readonly opts: {
+      home: string;
+      /** Core's `agents/`; `<serverRoot>/agents` when unset. */
+      coreAgentsDir?: string;
+    },
+  ) {}
 
   exists(path: string): boolean {
     return existsSync(path);
@@ -152,7 +158,10 @@ export class FsPluginSourceReader implements PluginSourceReader {
     );
     const plugin = load.plugins[0];
     if (!plugin) return { ...NOTHING, errors };
-    const scope = scopeOf(plugin, join(serverRoot, "agents"));
+    const scope = scopeOf(
+      plugin,
+      this.opts.coreAgentsDir ?? join(serverRoot, "agents"),
+    );
     const agents: string[] = [];
     const agentFolders = existsSync(plugin.agentsDir)
       ? loadAgents(plugin.agentsDir, undefined, root, scope)

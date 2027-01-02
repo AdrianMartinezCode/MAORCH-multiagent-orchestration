@@ -1,16 +1,21 @@
 // The three roots of a plugin (ADR 0154, decision 2). Every place that needs a
 // folder above `agents/` reads one named root from here instead of calling
 // `dirname` itself, so a second plugin can give each its own.
-import { dirname, resolve } from "node:path";
+import { basename, dirname, resolve } from "node:path";
 
 /** The folder of a repo that holds its plugin. */
 export const PLUGIN_DIR = ".agentbus";
 
+/** The folder of a repo that holds core's definitions, when they are not at its root. */
+export const DEFINITIONS_DIR = "agentbus";
+
 /**
  * Where a plugin's things live. `definitionsDir` holds `agents/`, `teams/`,
- * `workflows/` and `shared/`; `repoDir` is what workspaces are relative to;
- * `serverRoot` is this server's `data/`, `rules/`, `config/` and `user/`.
- * For core all three are the project root.
+ * `workflows/` and `shared/`, and for core also `rules/`, `config/` and
+ * `user/`; `repoDir` is what workspaces are relative to; `serverRoot` is where
+ * this server's `data/` is, for a plugin too.
+ * For core, `definitionsDir` is the folder that holds `agents/`, and the other
+ * two are its repo root (`repoRootOf`).
  */
 export type PluginRoot = {
   readonly definitionsDir: string;
@@ -33,10 +38,17 @@ export type PluginRoots = readonly PluginRoot[] | (() => readonly PluginRoot[]);
 export const rootsNow = (roots: PluginRoots): readonly PluginRoot[] =>
   typeof roots === "function" ? roots() : roots;
 
+/** The repo of core's definitions folder: its parent when named `agentbus`, else itself. */
+export const repoRootOf = (definitionsDir: string): string =>
+  basename(definitionsDir) === DEFINITIONS_DIR
+    ? dirname(definitionsDir)
+    : definitionsDir;
+
 /** The roots of core, the project whose agents are in `agentsDir`. */
 export function corePluginRoot(agentsDir: string): PluginRoot {
-  const root = dirname(resolve(agentsDir));
-  return { definitionsDir: root, repoDir: root, serverRoot: root };
+  const definitionsDir = dirname(resolve(agentsDir));
+  const repo = repoRootOf(definitionsDir);
+  return { definitionsDir, repoDir: repo, serverRoot: repo };
 }
 
 /**
