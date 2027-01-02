@@ -16,6 +16,7 @@ import {
   toHandOut,
 } from "../../domain/model/engine-settle.ts";
 import { nodeBrief } from "../../domain/model/node-brief.ts";
+import { openTopRuns } from "../../domain/model/run-tree.ts";
 import type { AdvanceRunPort } from "../../ports/in/advance-run.port.ts";
 import type {
   Announce,
@@ -67,42 +68,33 @@ export class AdvanceRunUseCase implements AdvanceRunPort {
       const view = this.steps.read(runId);
       if (!view) return;
       const plan = decide(view);
-      if (plan.turnsLow) this.stopTogether(view, plan, announcements);
+      if (plan.turnsLow) this.stopTogether(view.run.ownerTask, announcements);
       else this.steps.write(view, plan, announcements);
     });
   }
 
   /**
-   * The turns are those of the task: its other open runs stop in the same
-   * transaction, and the reports reach the owner as one message.
+   * The turns are those of the task: its open runs stop in one transaction,
+   * from the outermost ones, which end those nested in them, and their reports
+   * reach the owner as one message.
    */
-  private stopTogether(
-    view: EngineView,
-    plan: Plan,
-    announcements: Announce[],
-  ): void {
-    const reports: string[] = [];
-    const untold = ({ effects, ...rest }: Plan): Plan => ({
-      ...rest,
-      effects: effects.filter((effect) => {
-        if (effect.kind === "tell") reports.push(effect.body);
-        return effect.kind !== "tell";
-      }),
+  private stopTogether(ownerTask: string, announcements: Announce[]): void {
+    const runs = openTopRuns(this.runs.ofOwnerTask(ownerTask));
+    const stopped = runs.flatMap(({ id }) => {
+      const view = this.steps.read(id);
+      return view ? [{ view, plan: settle(view) }] : [];
     });
-    const first = untold(plan);
-    for (const { id, status } of this.runs.ofOwnerTask(view.run.ownerTask)) {
-      if (id === view.run.id || status !== "open") continue;
-      const other = this.steps.read(id);
-      if (other) {
-        this.steps.write(other, untold(settle(other)), announcements);
-      }
-    }
-    const told: Plan["effects"] =
-      reports.length > 0 ? [{ kind: "tell", body: reports.join("\n\n") }] : [];
-    this.steps.write(
-      view,
-      { ...first, effects: [...first.effects, ...told] },
-      announcements,
+    const reports = stopped.flatMap(({ plan }) =>
+      plan.effects.flatMap((e) => (e.kind === "tell" ? [e.body] : [])),
     );
+    for (const [index, { view, plan }] of stopped.entries()) {
+      const effects: Plan["effects"][number][] = plan.effects.filter(
+        (e) => e.kind !== "tell",
+      );
+      if (index === stopped.length - 1 && reports.length > 0) {
+        effects.push({ kind: "tell", body: reports.join("\n\n") });
+      }
+      this.steps.write(view, { ...plan, effects }, announcements);
+    }
   }
 }
