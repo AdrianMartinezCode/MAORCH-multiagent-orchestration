@@ -124,14 +124,13 @@ const runTask = () => {
 };
 
 describe("plan tools", () => {
-  it("are offered to agents that read an adaptive workflow only", () => {
+  it("are offered to no agent since the switch to the workflow tool", () => {
     const names = (id: string) => agentToolSpecs(spec(id)).map((t) => t.name);
-    for (const id of ["lead", "planner", "builder"]) {
-      expect(names(id)).toEqual(
-        expect.arrayContaining(["get_plan", "set_plan", "update_plan"]),
-      );
+    for (const id of ["lead", "planner", "builder", "ops"]) {
+      for (const old of ["get_plan", "set_plan", "update_plan"]) {
+        expect(names(id)).not.toContain(old);
+      }
     }
-    expect(names("ops")).not.toContain("set_plan");
     expect(spec("lead").workflows?.find((w) => w.name === "x")?.kind).toBe(
       "adaptive",
     );

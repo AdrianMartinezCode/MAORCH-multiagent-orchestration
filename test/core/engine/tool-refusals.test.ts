@@ -111,6 +111,13 @@ type Method = "execute" | "prepare" | "toAction";
 function replace(name: string, method: Method, impl: () => unknown) {
   const tool = registry.tools.get(name);
   if (!tool) throw new Error(`no tool ${name}`);
+  // `get_plan` is retired, which answers before it is parsed: here it stands
+  // for a tool that is only not offered, as it was.
+  const { retired } = tool;
+  delete tool.retired;
+  onTestFinished(() => {
+    if (retired) tool.retired = retired;
+  });
   const spy = vi.spyOn(tool as Required<typeof tool>, method);
   spy.mockImplementation(impl as never);
   onTestFinished(() => spy.mockRestore());

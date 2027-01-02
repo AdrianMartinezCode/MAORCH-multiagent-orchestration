@@ -19,13 +19,10 @@ export class ReadWorkflowUseCase implements ReadWorkflowPort {
   execute({ attached, workflow, file }: ReadWorkflowQuery): string {
     const root = workflow.split("/")[0];
     const def = attached?.find((w) => w.name === root);
-    if (!def) throw new WorkflowNotFoundError(workflow);
+    const dir = def?.dir;
+    if (!dir) throw new WorkflowNotFoundError(workflow);
     try {
-      const found = this.workflows.workflowAt(
-        def.dir,
-        workflow,
-        this.agentsDir,
-      );
+      const found = this.workflows.workflowAt(dir, workflow, this.agentsDir);
       if (!found) throw new WorkflowNotFoundError(workflow);
       return file === undefined
         ? renderRouter(found, workflow)

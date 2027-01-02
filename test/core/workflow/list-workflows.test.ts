@@ -37,6 +37,23 @@ describe("ListWorkflowsUseCase", () => {
     });
   });
 
+  it("drops an unresolved name that a shape has, also behind its plugin's prefix", () => {
+    const full = listingOf({
+      unresolved: [
+        { by: "agent:lead", name: "quick-change" },
+        { by: "agent:acme.a", name: "acme.flow" },
+        { by: "agent:lead", name: "ghost" },
+      ],
+    });
+    const got = new ListWorkflowsUseCase(
+      listWorkflowTasksOf([], []),
+      fakeWorkflows(full),
+      placesFake(),
+      { ...noShapes, names: () => ["quick-change", "flow"] },
+    ).execute(new ListWorkflowsQuery());
+    expect(got.unresolved).toStrictEqual([{ by: "agent:lead", name: "ghost" }]);
+  });
+
   it("counts runs and the open ones, not a step's own subtask", () => {
     const got = list([
       task("step", { parentTaskId: "open" }),

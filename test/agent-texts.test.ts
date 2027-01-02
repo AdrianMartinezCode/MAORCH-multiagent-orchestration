@@ -30,8 +30,6 @@ const CASES = /^(?:agents|teams)\/[^/]+\/evals$/;
 const ALLOWED: Record<string, string> = {
   "agents/eval-designer/skills/failure-taxonomy/SKILL.md: step-repetition":
     "a failure label of the taxonomy, not a shape",
-  "teams/dev/team.md: adaptive-change":
-    "the loader refuses a `workflows:` name with no folder, so the line stays until the code of the switch takes shape names",
 };
 
 const OLD: readonly RegExp[] = [

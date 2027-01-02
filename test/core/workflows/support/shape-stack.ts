@@ -208,7 +208,8 @@ export async function shapeStack(scenario: Scenario) {
       port: 0,
       noAuth: true,
       query: scriptedQuery(model, calls),
-      ...(!scenario.noWorkflowTool && { workflowTool: ["*"] }),
+      // Without the option everybody it is for has it; `[]` is nobody.
+      ...(scenario.noWorkflowTool && { workflowTool: [] }),
       warn: () => {},
     });
   let stack = await boot();

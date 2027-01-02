@@ -175,7 +175,7 @@ export function workflowSteps(
 
 /** The workflow `path` (`dev-change/hotfix`) in the folder of its root, or undefined. */
 export function workflowAt(
-  def: Pick<WorkflowDef, "dir">,
+  def: { dir: string },
   path: string,
   agentsDir?: string,
   scope?: PluginScope,
@@ -227,11 +227,15 @@ export function workflowFields(
     try {
       found = resolveScoped(root, owners, short, scope);
     } catch (err) {
-      // A plugin's `.json` shape has no folder, so it is not offered here
-      // (w7-cutover.md, decision 4). Anything else that is not there still fails.
-      const json = join(root, "workflows", `${short}.json`);
-      if (scope && existsSync(json)) continue;
-      throw err;
+      // A name without a folder is a shape's, or nobody's: the listing says which,
+      // since this loader reads no database (w7-cutover.md, decision 4).
+      if (!(err instanceof AgentConfigError)) throw err;
+      if (!seen.has(short)) {
+        seen.add(short);
+        const owner = owners[0]?.kind ?? "shared";
+        workflows.push({ name: short, description: "", owner, inPrompt });
+      }
+      continue;
     }
     const name = scope && found.own ? qualify(scope.id, short) : short;
     if (seen.has(name)) continue;

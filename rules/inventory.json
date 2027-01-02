@@ -1212,7 +1212,7 @@
     "adrs": ["0090", "0095"]
   },
   {
-    "name": "lead_records_progress",
+    "name": "planner_draws_only",
     "kind": "restrict",
     "scope": "agent:planner",
     "file": "agents/planner/rules/plan-only.pl",

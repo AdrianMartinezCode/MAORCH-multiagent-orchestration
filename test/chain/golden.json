@@ -1345,27 +1345,12 @@
       "gate": "test/0",
       "thread": "task:t_lead0001"
     },
-    "content": "# Workflow x\n\nKind: adaptive.\n\nBody.\n\n## Files\n- build.md — Step build. Agent: builder.\n- review.md — Step review. Agent: reviewer.\n\n## Step library\n- build (builder, writes) — when always.\n- review (reviewer, checks) — when small and up.\n\n## How to run this adaptive workflow\nA plan takes only the library steps this task needs: the smallest plan that covers it, at most 3 steps, sizes trivial, small, medium, large.\n1. Plan. Task `planner` with the request (first line `Workflow: x, step: plan`, plus your task's `Workspace:`). It sizes the task and stores the plan on your task with set_plan; read it with get_plan(\"x\").\n2. Approve. Plans larger than trivial need your caller's approval before their first step. Ask with update_task (state input-required), showing the size, rationale and steps; record the answer with update_plan(approval). Never run a step of a plan that waits for approval.\n3. Run. Hand each step to its agent with create_task, first line `Workflow: x, step: <id>`, then what its template says; a step with no agent is yours. Steps whose depends_on are all done may run at the same time. Subtasks mark their step running, done or failed; mark skipped or failed steps yourself with update_plan(step, status).\n4. Re-plan with set_plan and a reason when a step fails twice, a check rejects the work twice, or a result changes what later steps need. Steps that are done or running stay.\n5. When every step is done or skipped, end your turn with the report.\n\nRead a file with read_workflow(\"x\", \"<path>\").",
-    "decision": {
-      "decision": "allow",
-      "rule": "test/0"
-    },
-    "audit": [
-      {
-        "agent": "lead",
-        "action": "read_workflow",
-        "args": {
-          "workflow": "x"
-        },
-        "decision": "allow",
-        "rule": "test/0",
-        "messageId": "<msg43>"
-      }
-    ],
+    "content": "error: `read_workflow` is gone: workflows are shapes now. Use the tool `workflow`: `action: \"list\"` shows them and `action: \"get\"` reads one.",
+    "audit": [],
     "outgoing": [],
     "questions": [],
     "taskOps": [],
-    "gateCalls": 1
+    "gateCalls": 0
   },
   {
     "call": {
@@ -1377,28 +1362,12 @@
       "gate": "can_message/2",
       "thread": "task:t_lead0001"
     },
-    "content": "denied by can_message",
-    "decision": {
-      "decision": "deny",
-      "rule": "can_message/2"
-    },
-    "audit": [
-      {
-        "agent": "lead",
-        "action": "read_workflow",
-        "args": {
-          "workflow": "x",
-          "file": "build.md"
-        },
-        "decision": "deny",
-        "rule": "can_message/2",
-        "messageId": "<msg44>"
-      }
-    ],
+    "content": "error: `read_workflow` is gone: workflows are shapes now. Use the tool `workflow`: `action: \"list\"` shows them and `action: \"get\"` reads one.",
+    "audit": [],
     "outgoing": [],
     "questions": [],
     "taskOps": [],
-    "gateCalls": 1
+    "gateCalls": 0
   },
   {
     "call": {
@@ -1407,7 +1376,7 @@
       "gate": "test/0",
       "thread": "task:t_lead0001"
     },
-    "content": "error: get_plan needs a non-empty string 'workflow'",
+    "content": "error: `get_plan` is gone: a run is read with the tool `workflow`, `action: \"status\"`. An old plan can be read with `pnpm cli plan <task>`, which the human runs.",
     "audit": [],
     "outgoing": [],
     "questions": [],
@@ -1428,7 +1397,7 @@
       "gate": "test/0",
       "thread": "task:t_lead0001"
     },
-    "content": "error: set_plan needs a non-empty string 'workflow'",
+    "content": "error: `set_plan` is gone: store a graph with the tool `workflow`, `action: \"define\"`, which `action: \"start\"` runs. An old plan can be read with `pnpm cli plan <task>`, which the human runs.",
     "audit": [],
     "outgoing": [],
     "questions": [],
@@ -1445,7 +1414,7 @@
       "gate": "tainted/1",
       "thread": "task:t_lead0001"
     },
-    "content": "error: update_plan needs a non-empty string 'workflow'",
+    "content": "error: `update_plan` is gone: change a run with the tool `workflow`, `action: \"revise\"`, as the server records its progress itself. An old plan can be read with `pnpm cli plan <task>`, which the human runs.",
     "audit": [],
     "outgoing": [],
     "questions": [],
@@ -1544,29 +1513,12 @@
       "gate": "test/0",
       "thread": "task:t_lead0001"
     },
-    "content": "no plan yet for task t_lead0001",
-    "decision": {
-      "decision": "allow",
-      "rule": "test/0"
-    },
-    "audit": [
-      {
-        "agent": "lead",
-        "action": "plan",
-        "args": {
-          "op": "get",
-          "workflow": "x",
-          "args": {}
-        },
-        "decision": "allow",
-        "rule": "test/0",
-        "messageId": "<msg52>"
-      }
-    ],
+    "content": "error: `get_plan` is gone: a run is read with the tool `workflow`, `action: \"status\"`. An old plan can be read with `pnpm cli plan <task>`, which the human runs.",
+    "audit": [],
     "outgoing": [],
     "questions": [],
     "taskOps": [],
-    "gateCalls": 1
+    "gateCalls": 0
   },
   {
     "call": {
@@ -1592,45 +1544,12 @@
       "gate": "can_message/2",
       "thread": "task:t_lead0001"
     },
-    "content": "denied by can_message",
-    "decision": {
-      "decision": "deny",
-      "rule": "can_message/2"
-    },
-    "audit": [
-      {
-        "agent": "lead",
-        "action": "plan",
-        "args": {
-          "op": "set",
-          "workflow": "x",
-          "args": {
-            "size": "small",
-            "rationale": "Small change.",
-            "steps": [
-              {
-                "id": "build",
-                "template": "build",
-                "title": "Build it"
-              },
-              {
-                "id": "review",
-                "template": "review",
-                "title": "Review it",
-                "depends_on": ["build"]
-              }
-            ]
-          }
-        },
-        "decision": "deny",
-        "rule": "can_message/2",
-        "messageId": "<msg53>"
-      }
-    ],
+    "content": "error: `set_plan` is gone: store a graph with the tool `workflow`, `action: \"define\"`, which `action: \"start\"` runs. An old plan can be read with `pnpm cli plan <task>`, which the human runs.",
+    "audit": [],
     "outgoing": [],
     "questions": [],
     "taskOps": [],
-    "gateCalls": 1
+    "gateCalls": 0
   },
   {
     "call": {
@@ -1656,45 +1575,12 @@
       "gate": "test/0",
       "thread": "task:t_lead0001"
     },
-    "content": "stored v1\nPlan v1 for task t_lead0001 (x): size small, approval pending, 0/2 done.\nRationale: Small change.\n- build [pending] build → builder: Build it\n- review [pending] review → reviewer: Review it (after build)\nNow: nothing; the plan is waiting for approval.\nThe plan needs approval: show it to your caller and record the answer with update_plan(approval).",
-    "decision": {
-      "decision": "allow",
-      "rule": "test/0"
-    },
-    "audit": [
-      {
-        "agent": "lead",
-        "action": "plan",
-        "args": {
-          "op": "set",
-          "workflow": "x",
-          "args": {
-            "size": "small",
-            "rationale": "Small change.",
-            "steps": [
-              {
-                "id": "build",
-                "template": "build",
-                "title": "Build it"
-              },
-              {
-                "id": "review",
-                "template": "review",
-                "title": "Review it",
-                "depends_on": ["build"]
-              }
-            ]
-          }
-        },
-        "decision": "allow",
-        "rule": "test/0",
-        "messageId": "<msg54>"
-      }
-    ],
+    "content": "error: `set_plan` is gone: store a graph with the tool `workflow`, `action: \"define\"`, which `action: \"start\"` runs. An old plan can be read with `pnpm cli plan <task>`, which the human runs.",
+    "audit": [],
     "outgoing": [],
     "questions": [],
     "taskOps": [],
-    "gateCalls": 1
+    "gateCalls": 0
   },
   {
     "call": {
@@ -1720,45 +1606,12 @@
       "gate": "test/0",
       "thread": "task:t_lead0001"
     },
-    "content": "unchanged: this is already v1\nPlan v1 for task t_lead0001 (x): size small, approval pending, 0/2 done.\nRationale: Small change.\n- build [pending] build → builder: Build it\n- review [pending] review → reviewer: Review it (after build)\nNow: nothing; the plan is waiting for approval.",
-    "decision": {
-      "decision": "allow",
-      "rule": "test/0"
-    },
-    "audit": [
-      {
-        "agent": "lead",
-        "action": "plan",
-        "args": {
-          "op": "set",
-          "workflow": "x",
-          "args": {
-            "size": "small",
-            "rationale": "Small change.",
-            "steps": [
-              {
-                "id": "build",
-                "template": "build",
-                "title": "Build it"
-              },
-              {
-                "id": "review",
-                "template": "review",
-                "title": "Review it",
-                "depends_on": ["build"]
-              }
-            ]
-          }
-        },
-        "decision": "allow",
-        "rule": "test/0",
-        "messageId": "<msg55>"
-      }
-    ],
+    "content": "error: `set_plan` is gone: store a graph with the tool `workflow`, `action: \"define\"`, which `action: \"start\"` runs. An old plan can be read with `pnpm cli plan <task>`, which the human runs.",
+    "audit": [],
     "outgoing": [],
     "questions": [],
     "taskOps": [],
-    "gateCalls": 1
+    "gateCalls": 0
   },
   {
     "call": {
@@ -1770,31 +1623,12 @@
       "gate": "test/0",
       "thread": "task:t_lead0001"
     },
-    "content": "Plan v1 for task t_lead0001 (x): size small, approval approved (v1), 0/2 done.\nRationale: Small change.\n- build [pending] build → builder: Build it\n- review [pending] review → reviewer: Review it (after build)\nNow: build.",
-    "decision": {
-      "decision": "allow",
-      "rule": "test/0"
-    },
-    "audit": [
-      {
-        "agent": "lead",
-        "action": "plan",
-        "args": {
-          "op": "update",
-          "workflow": "x",
-          "args": {
-            "approval": "approved"
-          }
-        },
-        "decision": "allow",
-        "rule": "test/0",
-        "messageId": "<msg56>"
-      }
-    ],
+    "content": "error: `update_plan` is gone: change a run with the tool `workflow`, `action: \"revise\"`, as the server records its progress itself. An old plan can be read with `pnpm cli plan <task>`, which the human runs.",
+    "audit": [],
     "outgoing": [],
     "questions": [],
     "taskOps": [],
-    "gateCalls": 1
+    "gateCalls": 0
   },
   {
     "call": {
@@ -1807,32 +1641,12 @@
       "gate": "tainted/1",
       "thread": "task:t_lead0001"
     },
-    "content": "needs approval (request <hex>); end your turn, you will get a message when it is decided",
-    "decision": {
-      "decision": "ask",
-      "rule": "tainted/1"
-    },
-    "audit": [
-      {
-        "agent": "lead",
-        "action": "plan",
-        "args": {
-          "op": "update",
-          "workflow": "x",
-          "args": {
-            "step": "build",
-            "status": "done"
-          }
-        },
-        "decision": "ask",
-        "rule": "tainted/1",
-        "messageId": "<msg57>"
-      }
-    ],
+    "content": "error: `update_plan` is gone: change a run with the tool `workflow`, `action: \"revise\"`, as the server records its progress itself. An old plan can be read with `pnpm cli plan <task>`, which the human runs.",
+    "audit": [],
     "outgoing": [],
     "questions": [],
     "taskOps": [],
-    "gateCalls": 1
+    "gateCalls": 0
   },
   {
     "call": {
@@ -1845,32 +1659,12 @@
       "gate": "test/0",
       "thread": "task:t_lead0001"
     },
-    "content": "Plan v1 for task t_lead0001 (x): size small, approval approved (v1), 1/2 done.\nRationale: Small change.\n- build [done] build → builder: Build it\n- review [pending] review → reviewer: Review it (after build)\nNow: review.",
-    "decision": {
-      "decision": "allow",
-      "rule": "test/0"
-    },
-    "audit": [
-      {
-        "agent": "lead",
-        "action": "plan",
-        "args": {
-          "op": "update",
-          "workflow": "x",
-          "args": {
-            "step": "build",
-            "status": "done"
-          }
-        },
-        "decision": "allow",
-        "rule": "test/0",
-        "messageId": "<msg58>"
-      }
-    ],
+    "content": "error: `update_plan` is gone: change a run with the tool `workflow`, `action: \"revise\"`, as the server records its progress itself. An old plan can be read with `pnpm cli plan <task>`, which the human runs.",
+    "audit": [],
     "outgoing": [],
     "questions": [],
     "taskOps": [],
-    "gateCalls": 1
+    "gateCalls": 0
   },
   {
     "call": {
@@ -1881,29 +1675,12 @@
       "gate": "test/0",
       "thread": "task:t_lead0001"
     },
-    "content": "Plan v1 for task t_lead0001 (x): size small, approval approved (v1), 1/2 done.\nRationale: Small change.\n- build [done] build → builder: Build it\n- review [pending] review → reviewer: Review it (after build)\nNow: review.",
-    "decision": {
-      "decision": "allow",
-      "rule": "test/0"
-    },
-    "audit": [
-      {
-        "agent": "lead",
-        "action": "plan",
-        "args": {
-          "op": "get",
-          "workflow": "x",
-          "args": {}
-        },
-        "decision": "allow",
-        "rule": "test/0",
-        "messageId": "<msg59>"
-      }
-    ],
+    "content": "error: `get_plan` is gone: a run is read with the tool `workflow`, `action: \"status\"`. An old plan can be read with `pnpm cli plan <task>`, which the human runs.",
+    "audit": [],
     "outgoing": [],
     "questions": [],
     "taskOps": [],
-    "gateCalls": 1
+    "gateCalls": 0
   },
   {
     "call": {
@@ -1913,29 +1690,12 @@
       },
       "gate": "test/0"
     },
-    "content": "error: the plan tools work only from a task's thread",
-    "decision": {
-      "decision": "allow",
-      "rule": "test/0"
-    },
-    "audit": [
-      {
-        "agent": "lead",
-        "action": "plan",
-        "args": {
-          "op": "get",
-          "workflow": "x",
-          "args": {}
-        },
-        "decision": "allow",
-        "rule": "test/0",
-        "messageId": "<msg60>"
-      }
-    ],
+    "content": "error: `get_plan` is gone: a run is read with the tool `workflow`, `action: \"status\"`. An old plan can be read with `pnpm cli plan <task>`, which the human runs.",
+    "audit": [],
     "outgoing": [],
     "questions": [],
     "taskOps": [],
-    "gateCalls": 1
+    "gateCalls": 0
   },
   {
     "call": {

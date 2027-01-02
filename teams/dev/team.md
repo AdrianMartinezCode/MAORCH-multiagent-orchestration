@@ -4,7 +4,7 @@ eval_profile: team
 description: Takes a code change from request to a reviewed branch (spec, approval, build, review, one fix round). Use to hand off a whole change in a repo.
 lead: lead
 members: [scout, architect, builder, reviewer, debugger, planner, verifier]
-workflows: [dev-change, verify-change, adaptive-change]
+workflows: [quick-change, dev-change, verify-change]
 ---
 The lead does not read or write code. It starts a run of a shape (`quick-change`, `dev-change`, `verify-change` or a drawn graph), and the server gives each step to a member. Members have not seen the conversation, so parameters, instructions and task inputs must be complete.
 
