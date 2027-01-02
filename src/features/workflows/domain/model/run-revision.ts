@@ -9,12 +9,7 @@ import {
   type GraphProblem,
   type KnownParts,
 } from "./graph-check-problem.ts";
-import {
-  fits,
-  isOneOf,
-  parameterOf,
-  tooShort,
-} from "./graph-check-values.ts";
+import { fits, isOneOf, parameterOf, tooShort } from "./graph-check-values.ts";
 import { forwardReach } from "./graph-paths.ts";
 import {
   activeExecutions,
