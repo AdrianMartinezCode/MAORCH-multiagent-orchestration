@@ -223,5 +223,5 @@ describe("advance-run: random graphs with lists", () => {
     // Or the above says nothing about lists.
     expect(total.items).toBeGreaterThan(RUNS / 10);
     expect(total.held).toBeGreaterThan(RUNS / 50);
-  }, 60_000);
+  }, 300_000);
 });

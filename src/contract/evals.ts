@@ -37,6 +37,8 @@ export type EvalReportView = {
   reporter: string;
   status: ReportStatus;
   investigation_task: string | null;
+  /** Why the investigation of an open report is no workflow run. */
+  workflow_note?: string;
   verdict: null | {
     verdict: ReportVerdict;
     severity: ReportSeverity | null;

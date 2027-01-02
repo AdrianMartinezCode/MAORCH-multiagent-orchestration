@@ -50,6 +50,7 @@ SELECT u.id, u.agent, u.state, u.created_at, u.updated_at, u.cost_usd,
         LIMIT 1) AS auto_rating,
        c.state AS check_state, c.result AS check_result,
        ck.check_id IS NOT NULL AND c.id IS NOT NULL AS checked,
+       wa.task_id IS NOT NULL AS check_step, wa.outcome AS check_outcome,
        ${OVER_MEMBERS(
          "count(*)",
          `JOIN messages m ON m.thread = mt.thread
@@ -75,6 +76,8 @@ JOIN roots r ON r.id = u.id
 JOIN shape sh ON sh.unit = u.id
 LEFT JOIN checks ck ON ck.task_id = u.id
 LEFT JOIN tasks c ON c.id = ck.check_id AND c.state = 'completed'
+-- A checker that is a step of a run; one attempt at most has a task.
+LEFT JOIN workflow_run_attempts wa ON wa.task_id = c.id
 ORDER BY u.created_at, u.rowid`;
 
 // Exported so a test can read its query plan.
@@ -93,6 +96,8 @@ type Row = {
   check_state: string | null;
   check_result: string | null;
   checked: number;
+  check_step: number;
+  check_outcome: string | null;
   denials: number;
   timeouts: number;
   stalls: number;
@@ -140,7 +145,11 @@ export class SqliteScorecardReader implements ScorecardReader {
       autoRating: r.auto_rating,
       check:
         r.checked === 1 && r.check_state !== null
-          ? { state: r.check_state, result: r.check_result }
+          ? {
+              state: r.check_state,
+              result: r.check_result,
+              ...(r.check_step === 1 && { step: { outcome: r.check_outcome } }),
+            }
           : null,
       denials: r.denials,
       timeouts: r.timeouts,

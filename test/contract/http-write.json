@@ -559,7 +559,7 @@
     "after": {
       "queued": [
         {
-          "at": "2026-12-21T12:03:48.000Z",
+          "at": "2026-12-21T12:03:24.000Z",
           "entry": {
             "action": "tool:Bash",
             "agent": "builder",
@@ -572,7 +572,7 @@
           "type": "audit"
         },
         {
-          "at": "2026-12-21T12:03:48.000Z",
+          "at": "2026-12-21T12:03:24.000Z",
           "entry": {
             "action": "tool:Bash",
             "agent": "builder",
@@ -1245,6 +1245,12 @@
   "POST /api/workflow-runs/:id/decide :: body not a decision [wrong-shape]": {
     "body": {
       "error": "expected JSON { \"node\", \"item\"?, \"decision\": take|again|skip|end|fail, \"on\" with take, \"outputs\"? with take }"
+    },
+    "status": 400
+  },
+  "POST /api/workflow-runs/:id/revise :: body with no change [wrong-shape]": {
+    "body": {
+      "error": "expected JSON { \"graph\"?, \"parameters\"?, \"budget_usd\"?, \"reason\"? } with at least one of the first three"
     },
     "status": 400
   },

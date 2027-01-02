@@ -42,8 +42,34 @@ export type RunRevision = {
   readonly reason: string;
 };
 
+/** A graph as JSON, and the shapes that it nests. */
+export type ShownGraph = {
+  readonly graph: Readonly<Record<string, unknown>>;
+  readonly nested: readonly {
+    readonly key: string;
+    readonly id: string;
+    readonly version: number;
+    readonly graph: Readonly<Record<string, unknown>>;
+  }[];
+};
+
+/** What a revision was checked against, and what it changes. */
+export type RevisionSeen = {
+  readonly title: string;
+  /** The revision of the run that was checked. */
+  readonly revision: number;
+  /** Absent for a run with no budget of its own. */
+  readonly budgetUsd: { readonly before?: number; readonly after?: number };
+  readonly before: ShownGraph;
+  readonly after: ShownGraph;
+};
+
 export type ReviseAnswer =
-  | { readonly kind: "revised"; readonly run: StoredRun }
+  | {
+      readonly kind: "revised";
+      readonly run: StoredRun;
+      readonly seen: RevisionSeen;
+    }
   /** Every problem at once. The run goes on as it is. */
   | { readonly kind: "refused"; readonly problems: readonly GraphProblem[] }
   /** The run goes on as it is: revise again with the approval. */
@@ -53,10 +79,28 @@ export type ReviseAnswer =
       readonly reason: string;
       /** What the run may spend. */
       readonly usd: number;
-    };
+      readonly seen: RevisionSeen;
+    }
+  /** A dry run that would revise. */
+  | { readonly kind: "checked"; readonly seen: RevisionSeen };
 
 export type StartAnswer =
-  | { readonly kind: "started"; readonly run: StoredRun }
+  | {
+      readonly kind: "started";
+      readonly run: StoredRun;
+      /** The task that the start opened for the run, outside a task. */
+      readonly task?: string;
+      /** The repo of that task, when the start named one. */
+      readonly workspace?: string;
+      /**
+       * A start of the server: the first step, which no message carries yet.
+       * Whoever words it records the message that does.
+       */
+      readonly opening?: {
+        readonly body: string;
+        delivered(messageId: string): void;
+      };
+    }
   /** Every problem at once. Nothing was stored. */
   | { readonly kind: "refused"; readonly problems: readonly GraphProblem[] }
   /** Nothing was stored: start again with the approval. */
@@ -71,6 +115,8 @@ export type StartAnswer =
       readonly title: string;
       /** Of the stored shape that was checked; absent for a drawn graph. */
       readonly version?: number;
+      /** The repo the start named, resolved to its top. */
+      readonly workspace?: string;
       readonly parameters: RunValues;
       /** As JSON, with the chosen agents. */
       readonly graph: Readonly<Record<string, unknown>>;
@@ -82,4 +128,10 @@ export type StartAnswer =
       }[];
     }
   /** A dry run that would start. */
-  | { readonly kind: "checked" };
+  | { readonly kind: "checked" }
+  /** The message already opened a task: one message opens one. */
+  | {
+      readonly kind: "opened-before";
+      readonly task: string;
+      readonly run?: string;
+    };

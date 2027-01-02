@@ -5,6 +5,7 @@ import type {
   ShapeStatus,
   ShapeSummary,
 } from "../../domain/model/shape.ts";
+import type { ShapeVersion } from "../../domain/model/shape-request.ts";
 
 export type ShapeFilter = {
   /**
@@ -69,6 +70,8 @@ export interface ShapeRepository {
    * `UnreadableShapeError` for a stored one that no longer reads.
    */
   get(id: string, version?: number): Shape | null;
+  /** Every version, the newest first. None for an unknown shape. */
+  versions(id: string): readonly ShapeVersion[];
   /** The persistent shapes of that name, of every status; in one scope or all. */
   findByName(name: string, scope?: ShapeScope): FoundShapes;
   /** Latest versions without their graphs, by name, scope and id. */

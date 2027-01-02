@@ -29,6 +29,7 @@ import type { RecordFindingPort } from "./ports/in/record-finding.port.ts";
 import type { EvalRunRepository } from "./ports/out/eval-run.repository.ts";
 import type { EvalTaskReader } from "./ports/out/eval-task.reader.ts";
 import type { FindingRepository } from "./ports/out/finding.repository.ts";
+import type { InvestigationRunGateway } from "./ports/out/investigation-run.gateway.ts";
 import type { ProposalRepository } from "./ports/out/proposal.repository.ts";
 import type { ReportRepository } from "./ports/out/report.repository.ts";
 import { FindTargetUseCase } from "./queries/find-target/find-target.use-case.ts";
@@ -72,6 +73,8 @@ export type EvalReportsModuleDeps = {
   ids: IdGenerator;
   clock: Pick<Clock, "now">;
   events?: EventPublisher | undefined;
+  /** Makes an investigation a workflow run; without it, a plain task. */
+  investigationRun?: InvestigationRunGateway | undefined;
 };
 
 /** The use cases of reports, findings and proposals. */
@@ -90,7 +93,12 @@ export function evalReportsModule(deps: EvalReportsModuleDeps): {
       evalReports,
       evalTasks,
       findTarget,
-      new StartInvestigationUseCase(findAgent, applyTaskChanges, ids),
+      new StartInvestigationUseCase(
+        findAgent,
+        applyTaskChanges,
+        ids,
+        deps.investigationRun,
+      ),
       ids,
       clock,
       unitOfWork,

@@ -9,17 +9,16 @@ export function findWorkflowRoute(
   findWorkflow: FindWorkflowPort,
 ): void {
   app.get("/api/workflows/:name", (c) => {
-    const { entry, errors, body, steps, runs, kindView } = findWorkflow.execute(
+    const { entry, steps, runs } = findWorkflow.execute(
       new FindWorkflowQuery(c.req.param("name")),
     );
     // The detail's `runs` is the list itself; the row's `runs` is its count.
     const detail: WorkflowDetailView = {
-      ...workflowRowResponse(entry, errors),
-      dir: entry.dir,
-      body,
+      ...workflowRowResponse(entry),
+      dir: `shape:${entry.name}`,
+      body: "",
       steps,
       runs,
-      ...(kindView !== undefined && { kindView }),
     };
     return c.json(detail);
   });

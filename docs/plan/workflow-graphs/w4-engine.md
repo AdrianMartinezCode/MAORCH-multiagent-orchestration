@@ -44,7 +44,7 @@ A timer calls it for every open run when the server starts and every 2 seconds. 
 
 ## Agent nodes
 
-- A task below the owner's task: parent, team and workspace as when the owner creates one itself, effort from the node, and `notifiesCaller: false`.
+- A task below the owner's task: parent and team as when the owner creates one itself; the repo that the owner's task names, for an agent that has `workspaces:`, and its own repo for any other; effort from the node, and `notifiesCaller: false`.
 - **Brief:** first line `Workflow: <name>`, then the step, the instructions, the inputs (marked as data of another agent), the acceptance criteria, the documents, and how to end. On a second try also the error of the first. On a later round also that it is round N.
 - **Ending:** `finish_node` checks the outcome and the outputs at once, so that the agent can correct them in the same turn, and stores them. The task then ends as any task does. What was stored counts even when the task fails afterwards.
 - **No `finish_node`:** while nothing is stored, the feature holds the task open. Once its thread is quiet the engine asks for it there, one time. If it is quiet again without it, the hold is released and the owner decides, with the agent's last words.

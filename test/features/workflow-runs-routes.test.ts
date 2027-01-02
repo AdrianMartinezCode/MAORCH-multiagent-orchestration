@@ -80,6 +80,26 @@ describe("POST /api/workflow-runs/:id", () => {
     expect(w.held()).toBeUndefined();
   });
 
+  it("revises a run as the human", async () => {
+    const w = await world();
+    const revise = (body?: unknown) => w.send("POST", `/${w.run}/revise`, body);
+    expect((await revise()).status).toBe(400);
+    expect((await revise({ reason: "nothing to change" })).status).toBe(400);
+    const empty = { start: "x", nodes: [], edges: [] };
+    const refused = await revise({ graph: empty });
+    expect(refused.status).toBe(400);
+    expect(JSON.stringify(refused.body)).toContain("x");
+    expect((await w.send("POST", "/nope/revise", {})).status).toBe(400);
+    const unknown = await w.send("POST", "/nope/revise", { budget_usd: 1 });
+    expect(unknown.status).toBe(404);
+
+    const done = await revise({ budget_usd: 50, reason: "more" });
+    expect(done.status, JSON.stringify(done.body)).toBe(200);
+    expect(done.body.budgetUsd).toBe(50);
+    expect(done.body.revisions.at(-1).why).toBe("more");
+    expect(done.body.revisions.at(-1).by).toBe("human");
+  });
+
   it("cancels a run once", async () => {
     const w = await world();
     const done = await w.send("POST", `/${w.run}/cancel`, { reason: "enough" });

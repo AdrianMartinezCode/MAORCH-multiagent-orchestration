@@ -6,7 +6,9 @@ import type { ReachReader } from "../../ports/out/reach.reader.ts";
 import type { ListReachableAgentsQuery } from "./list-reachable-agents.query.ts";
 
 export class ListReachableAgentsUseCase implements ListReachableAgentsPort {
-  constructor(private readonly reach: ReachReader) {}
+  constructor(
+    private readonly reach: Pick<ReachReader, "messages" | "tasks">,
+  ) {}
 
   execute({ only }: ListReachableAgentsQuery): ReachableAgents {
     return {

@@ -1,6 +1,6 @@
 // The brief of a node, for the agent that does it: all it knows of the run.
 
-import { WORKFLOW_PREFIX } from "../../../../core/workflow/domain/model/workflow-title.ts";
+import { WORKFLOW_PREFIX } from "../../../../core/task/domain/model/workflow-title.ts";
 import { oneLine, quoted } from "./data-block.ts";
 import type { GraphDocument, GraphOutput, GraphValue } from "./graph.ts";
 import type { RunValues } from "./run.ts";

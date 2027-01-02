@@ -31,6 +31,11 @@ export interface ReportRepository {
   /** Links reports to an investigation task and marks them investigating. */
   setInvestigation(ids: string[], taskId: string): void;
   /**
+   * Why the report's investigation is a plain task and no run. It is kept as the
+   * summary until the report closes, which writes the verdict's over it.
+   */
+  setWorkflowProblem(id: string, problem: string): void;
+  /**
    * Closes the report and every other open or investigating report that shares
    * its investigation task; answers the ids it closed, oldest first.
    */

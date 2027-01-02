@@ -70,10 +70,8 @@ export type AgentSpec = {
   teamRole?: TeamRole;
   /** The team block for the system message, built when the spec is loaded (ADR 0096). */
   teamContext?: string;
-  /** Workflows it may read, resolved at load (ADR 0108). */
-  workflows?: WorkflowDef[];
-  /** The `## Workflows` block for the system message, built when the spec is loaded (ADR 0108). */
-  workflowContext?: string;
+  /** The shapes its `workflows:` and its team's recommend, each name once and as written (ADR 0221). */
+  workflows?: RecommendedShape[];
   systemPrompt: string; // body of agent.md
   /** The agent's own `SOUL.md`, comments stripped (ADR 0097); absent when empty. */
   soul?: string;
@@ -127,18 +125,23 @@ export type SkillDef = {
   sharedDir?: string;
 };
 
-/** A workflow an agent may read: where it lives and what it is (ADR 0108). */
-export type WorkflowDef = {
+/** A name in a `workflows:`; whether a shape has it is asked of the store. */
+export type RecommendedShape = {
   name: string;
-  description: string;
-  /** Absolute folder of the workflow. */
-  dir: string;
-  owner: "agent" | "team" | "shared";
-  /** Listed in the agent's prompt (its own, or its team's for the lead). */
-  inPrompt: boolean;
-  /** `kind:` of its `WORKFLOW.md` (ADR 0122); `adaptive` offers the plan tools (ADR 0120). */
-  kind?: string;
+  /** Whose file names it; the agent's when both do. */
+  from: "agent" | "team";
 };
+
+/** An agent's own names, then its team's that it does not name itself. */
+export const recommendedNames = (
+  own: readonly string[],
+  team: readonly string[] = [],
+): RecommendedShape[] => [
+  ...[...new Set(own)].map((name) => ({ name, from: "agent" as const })),
+  ...[...new Set(team)]
+    .filter((name) => !own.includes(name))
+    .map((name) => ({ name, from: "team" as const })),
+];
 
 /** The runner kind that runs an agent's turns (ADR 0081). */
 export type RunnerName =

@@ -5,6 +5,8 @@ import { CheckTaskCreationUseCase } from "../core/engine/check-task-creation/che
 import type { TaskCheckContext } from "../core/engine/task-tools/prepare-task.ts";
 import type { ActionPolicy } from "../core/gate/ports/out/action.policy.ts";
 import type { AuditLog } from "../core/gate/ports/out/audit.log.ts";
+import type { ReachReader } from "../core/gate/ports/out/reach.reader.ts";
+import { CheckAgentFolderUseCase } from "../core/gate/queries/check-agent-folder/check-agent-folder.use-case.ts";
 import type { ThreadReader } from "../core/message/ports/out/thread.reader.ts";
 import type { TurnReader } from "../core/turn/ports/out/turn.reader.ts";
 import type { RunModuleDeps } from "../features/workflows/run.module.ts";
@@ -12,6 +14,8 @@ import type { RunModuleDeps } from "../features/workflows/run.module.ts";
 export type RunEnginePorts = Pick<
   RunModuleDeps,
   | "checkTaskCreation"
+  | "resolveTaskWorkspace"
+  | "checkAgentFolder"
   | "checkThreadQuiet"
   | "checkThreadEnded"
   | "checkApprovalGrant"
@@ -31,6 +35,7 @@ export function runEngineModule({
   checkApprovalGrant,
   store,
   gate,
+  reach,
 }: {
   tasks: TaskCheckContext["tasks"] &
     Pick<
@@ -49,6 +54,7 @@ export function runEngineModule({
   store: Pick<ThreadReader, "threadMessages"> &
     Pick<AuditLog, "audit"> & { turnReader: Pick<TurnReader, "lastAnswer"> };
   gate: ActionPolicy;
+  reach: Pick<ReachReader, "mayWorkIn">;
 }): RunEnginePorts {
   const { checkThreadQuiet, checkThreadEnded, getThreadContext } = tasks;
   return {
@@ -60,6 +66,8 @@ export function runEngineModule({
       gate,
       store,
     ),
+    resolveTaskWorkspace: tasks.resolveTaskWorkspace,
+    checkAgentFolder: new CheckAgentFolderUseCase(reach),
     checkThreadQuiet,
     checkThreadEnded,
     checkApprovalGrant,

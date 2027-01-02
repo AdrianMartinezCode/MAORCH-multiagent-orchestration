@@ -8,12 +8,16 @@ import type { GraphProblem } from "../features/workflows/domain/model/graph-chec
 import type { ShapeSummary } from "../features/workflows/domain/model/shape.ts";
 import type {
   ShapeDetail,
+  ShapeHistory,
   ShapeListing,
 } from "../features/workflows/domain/model/shape-request.ts";
 
 export type ShapeListResponse = { shapes: readonly ShapeListing[] };
 
 export type ShapeDetailResponse = ShapeDetail;
+
+/** `GET /api/workflow-shapes/:ref/versions`. */
+export type ShapeVersionsResponse = ShapeHistory;
 
 /** Of an archive or a restore. */
 export type ShapeMovedResponse = { shape: ShapeSummary };

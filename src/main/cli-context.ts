@@ -74,12 +74,7 @@ export function openCliContext(
     externalCallers,
   });
   const entities = entitiesOf(values.agents, values.db, io, values.memory);
-  const workflowViews = workflowModule({
-    store,
-    workflows: entities.workflows,
-    agentsDir: entities.agentsDir,
-    listSubtasks: tasks.listSubtasks,
-  });
+  const workflowViews = workflowModule({ store, agents: entities.agents });
   // What starts a task (the gate, the real createTask) is built on first use.
   let started: Promise<StartedTasks> | undefined;
   const startTasks = (): Promise<StartedTasks> => {
@@ -119,6 +114,12 @@ export function openCliContext(
         checkTaskCreation: {
           execute: () => Promise.reject(new Error("the CLI starts no run")),
         },
+        resolveTaskWorkspace: {
+          execute: () => {
+            throw new Error("the CLI starts no run");
+          },
+        },
+        checkAgentFolder: { execute: () => false },
         checkThreadQuiet: tasks.checkThreadQuiet,
         checkThreadEnded: tasks.checkThreadEnded,
         checkApprovalGrant: approvals.checkGrant,

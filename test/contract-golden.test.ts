@@ -505,15 +505,32 @@ const reads: Case[] = [
     "/api/workflow-shapes/defaults",
   ),
   get("/api/workflow-shapes/:ref", "unknown id", "/api/workflow-shapes/none"),
+  get(
+    "/api/workflow-shapes/:ref/versions",
+    "unknown id",
+    "/api/workflow-shapes/none/versions",
+  ),
   get("/api/workflow-runs", "no runs", "/api/workflow-runs"),
+  get("/api/workflow-runs", "of a shape", "/api/workflow-runs?shape=none"),
+  get("/api/workflow-runs", "unknown before", "/api/workflow-runs?before=none"),
   get("/api/workflow-runs/:id", "unknown id", "/api/workflow-runs/none"),
   get("/api/workflows", "every workflow", "/api/workflows", { keep: 20 }),
-  get("/api/workflows/:name", "adaptive", "/api/workflows/adaptive-change", {
-    keep: 4,
-  }),
-  get("/api/workflows/:name", "loop", "/api/workflows/verify-change", {
-    keep: 4,
-  }),
+  get(
+    "/api/workflows/:name",
+    "old runs, one with a plan",
+    "/api/workflows/adaptive-change",
+    {
+      keep: 4,
+    },
+  ),
+  get(
+    "/api/workflows/:name",
+    "old runs of a loop",
+    "/api/workflows/verify-change",
+    {
+      keep: 4,
+    },
+  ),
   get("/api/workflows/:name", "unknown id", "/api/workflows/none"),
 ];
 
@@ -692,6 +709,12 @@ const writes: Case[] = [
     "/api/workflow-runs/:id/decide",
     "body not a decision [wrong-shape]",
     "/api/workflow-runs/none/decide",
+    { raw: "{}" },
+  ),
+  post(
+    "/api/workflow-runs/:id/revise",
+    "body with no change [wrong-shape]",
+    "/api/workflow-runs/none/revise",
     { raw: "{}" },
   ),
 

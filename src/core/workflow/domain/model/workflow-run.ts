@@ -1,9 +1,13 @@
-// Workflow runs, derived from tasks when the page asks; nothing is stored (ADR
-// 0115). A task is about a workflow when its input starts `Workflow: <name>`.
+// Workflow runs as the page shows them. The run tables tell of a shape's runs.
+// Older ones are told by their text alone: a task in no run whose input starts
+// `Workflow: <name>` (ADR 0115). Nothing of this is stored.
 
-import { Task } from "../../../task/domain/model/task.ts";
-import type { WorkflowStep } from "./workflow-listing.ts";
-import { runWorkflowName } from "./workflow-title.ts";
+import type { Task } from "../../../task/domain/model/task.ts";
+import type { TaskPlace } from "../../../task/domain/model/task-place.ts";
+import {
+  runWorkflowName,
+  workflowRequest,
+} from "../../../task/domain/model/workflow-title.ts";
 
 /** One run in `GET /api/workflows/:name`. */
 export type WorkflowRun = {
@@ -18,7 +22,7 @@ export type WorkflowRun = {
   step?: string;
   /** Its place in the workflow, from 1. */
   stepIndex?: number;
-  /** How many steps the workflow has. */
+  /** How many steps its graph has; 0 for an old run, whose steps are not known. */
   steps: number;
   thread: string;
   createdAt: string;
@@ -30,8 +34,12 @@ export type WorkflowRun = {
  */
 export type RunLabel = { readonly workflow: string; readonly step?: string };
 
-/** Where an open run is, for the step chip: `verify 2/3`, `build 3/5`. */
-export type KindRunStep = { step: string; stepIndex: number; steps: number };
+/** The label of a task that is in a run: its step, or its newest run. */
+export function placeLabel(place: TaskPlace): RunLabel {
+  return place.kind === "step"
+    ? { workflow: place.shape, step: place.node }
+    : { workflow: place.runs[0].shape };
+}
 
 /** A subtask whose parent names the same workflow. */
 export function isStep(task: Task, parent: Task | null): boolean {
@@ -46,22 +54,39 @@ export function runOf(task: Task, parent: Task | null): Task {
   return parent && runWorkflowName(parent.input) === undefined ? parent : task;
 }
 
+/** A run that only the text tells of, as the page lists it: with no step. */
+export function oldRun(task: Task): WorkflowRun {
+  return {
+    task: task.id,
+    title: workflowRequest(task.input),
+    state: task.state,
+    requestedBy: task.requestedBy,
+    costUsd: task.costUsd,
+    ...(task.budgetUsd !== undefined && { budgetUsd: task.budgetUsd }),
+    steps: 0,
+    thread: task.thread,
+    createdAt: task.createdAt,
+  };
+}
+
 /**
- * The step an open task is at: the step whose agent is the agent of its newest
- * open subtask, or of the task itself when none is open. None when the task is
- * over, when no step names that agent, or when two do (`build` and `fix` can
- * share an agent, and the task cannot say which).
+ * The runs that only the text tells of: a task that is in the run tables is
+ * neither listed as a run of its own nor as the run of another task.
  */
-export function stepOf(
-  task: Task,
-  steps: WorkflowStep[],
-  children: Task[],
-): WorkflowStep | undefined {
-  if (Task.isFinal(task.state)) return undefined;
-  const open = children.filter((c) => !Task.isFinal(c.state));
-  const agent = (open[open.length - 1] ?? task).agent;
-  const named = steps.filter((s) => s.agent === agent);
-  return named.length === 1 ? named[0] : undefined;
+export function textRuns(
+  workflowTasks: readonly { task: Task; parent: Task | null }[],
+  places: {
+    placesOf(tasks: readonly string[]): ReadonlyMap<string, TaskPlace>;
+  },
+): { name: string; task: Task }[] {
+  const placed = places.placesOf(
+    workflowTasks.flatMap(({ task, parent }) =>
+      parent ? [task.id, parent.id] : [task.id],
+    ),
+  );
+  return runTasks(
+    workflowTasks.filter(({ task }) => !placed.has(task.id)),
+  ).filter((run) => !placed.has(run.task.id));
 }
 
 /**

@@ -45,7 +45,14 @@ export class CoreNodeTaskGateway implements NodeTaskGateway {
 
   async check(ask: NodeTaskAsk): Promise<NodeTaskCheck> {
     const answer = await this.checkTaskCreation.execute(
-      new CheckTaskCreationQuery(ask.owner, ask.ownerTask, ask.to, ask.input),
+      new CheckTaskCreationQuery(
+        ask.owner,
+        ask.ownerTask,
+        ask.to,
+        ask.input,
+        undefined,
+        ask.opens,
+      ),
     );
     if (answer.decision === "allow") {
       const { budgetUsd } = answer.task;

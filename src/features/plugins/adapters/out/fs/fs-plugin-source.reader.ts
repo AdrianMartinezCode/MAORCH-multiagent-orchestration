@@ -20,7 +20,6 @@ import {
 import { readPluginManifest } from "../../../../../adapters/out/definitions/plugin-manifest.ts";
 import { loadPlugins } from "../../../../../adapters/out/definitions/plugins.ts";
 import { loadTeams } from "../../../../../adapters/out/definitions/teams.ts";
-import { listWorkflows } from "../../../../../adapters/out/definitions/workflow-listing.ts";
 import { CodeOffError } from "../../../../../core/plugin/domain/errors/code-off.error.ts";
 import { within } from "../../../../../core/plugin/domain/model/plugin-code.ts";
 import {
@@ -62,7 +61,6 @@ const NOTHING = {
   manifest: null,
   agents: [],
   teams: [],
-  workflows: [],
   skills: [],
   rules: [],
 };
@@ -170,10 +168,6 @@ export class FsPluginSourceReader implements PluginSourceReader {
     for (const e of teamLoad.errors) {
       errors.push(issueOf(e, plugin.agentsDir));
     }
-    const workflowLoad = listWorkflows(plugin.agentsDir, scope);
-    for (const e of workflowLoad.errors) {
-      errors.push({ file: e.file, field: null, problem: e.message });
-    }
     const unreadable = codeProblem(root.definitionsDir);
     if (unreadable) errors.push({ ...unreadable, field: null });
     const { id, name, version } = plugin.manifest;
@@ -181,7 +175,6 @@ export class FsPluginSourceReader implements PluginSourceReader {
       manifest: { id, name, version },
       agents,
       teams: teamLoad.teams.map((t) => t.id),
-      workflows: workflowLoad.workflows.map((w) => w.name),
       skills: sharedSkillsOf(root.definitionsDir, id),
       rules: plugin.manifest.rules.map(ruleName),
       errors,

@@ -203,29 +203,28 @@ describe("dev agents' rules (ADR 0086)", () => {
     });
   });
 
-  it("the planner stores plans but leaves progress and approval to the lead (ADR 0120)", async () => {
-    const plan = (op: "get" | "set" | "update", workflow = "adaptive-change") =>
-      ({ kind: "plan", op, workflow, args: {} }) as unknown as FeatureAction;
-    for (const op of ["get", "set"] as const) {
-      await expect(decide("planner", plan(op))).resolves.toEqual({
-        decision: "allow",
-        rule: "adaptive_workflow/2",
-      });
-    }
-    await expect(decide("planner", plan("update"))).resolves.toEqual({
+  it("the planner stores graphs but leaves running them to the lead (w7-cutover, decision 8)", async () => {
+    const workflow = (op: string) =>
+      ({
+        kind: "workflow",
+        op,
+        reach: "ephemeral",
+        call: { action: op },
+      }) as unknown as FeatureAction;
+    await expect(decide("planner", workflow("define"))).resolves.toMatchObject({
+      decision: "allow",
+    });
+    await expect(decide("planner", workflow("start"))).resolves.toEqual({
       decision: "deny",
-      rule: "planner:lead_records_progress",
+      rule: "planner:planner_draws_only",
     });
     await expect(decide("planner", task("builder"))).resolves.toEqual({
       decision: "deny",
       rule: "planner:no_delegation",
     });
-    await expect(decide("lead", plan("update"))).resolves.toMatchObject({
+    await expect(decide("lead", workflow("start"))).resolves.toMatchObject({
       decision: "allow",
     });
-    await expect(
-      decide("lead", plan("set", "dev-change")),
-    ).resolves.toMatchObject({ decision: "deny" });
   });
 
   it("the lead hands steps only to its workflows' agents, and never edits", async () => {

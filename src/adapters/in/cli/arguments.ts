@@ -43,6 +43,7 @@ export function parse(argv: string[]) {
       kind: { type: "string" },
       expected: { type: "string" },
       status: { type: "string" },
+      shape: { type: "string" },
       task: { type: "string", multiple: true },
       agent: { type: "string" },
       state: { type: "string" },
@@ -62,6 +63,7 @@ export function parse(argv: string[]) {
       reason: { type: "string" },
       item: { type: "string" },
       outputs: { type: "string" },
+      file: { type: "string" },
       id: { type: "string" },
       json: { type: "boolean", default: false },
       fact: { type: "string", multiple: true },
@@ -200,11 +202,11 @@ export function runOptions(values: CliValues) {
   };
 }
 
-/** `--workflow-tool a,b` or `*`. */
+/** `--workflow-tool a,b`, `*` (as without it) or `none`. */
 function workflowTool(raw: string | undefined): { workflowTool?: string[] } {
   if (raw === undefined) return {};
   const named = raw.split(",").map((id) => id.trim());
-  return { workflowTool: named.filter((id) => id !== "") };
+  return { workflowTool: named.filter((id) => id !== "" && id !== "none") };
 }
 
 /** What `serve` takes. */

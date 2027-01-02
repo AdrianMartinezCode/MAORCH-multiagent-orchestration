@@ -1,6 +1,6 @@
 # 0110. Workflow lookup through the team, and live sub-workflow paths
 
-- Status: accepted
+- Status: superseded by [0221](0221-workflow-graphs.md)
 - Date: 2026-12-09
 
 ## Context

@@ -7,9 +7,9 @@ import { defaultWorktreesDir } from "../adapters/out/git/worktrees-dir.ts";
 import { RegistryToolOfferReader } from "../adapters/out/registry/registry-tool-offer.reader.ts";
 import { PrologEngine } from "../adapters/out/swipl/engine.ts";
 import { FindAgentQuery } from "../core/agent/queries/find-agent/find-agent.query.ts";
-import { ListAgentsQuery } from "../core/agent/queries/list-agents/list-agents.query.ts";
 import type { EntityDeps } from "../core/engine/entity-use-cases.ts";
 import { TraceSettings } from "../core/gate/domain/model/trace-settings.ts";
+import type { ReachReader } from "../core/gate/ports/out/reach.reader.ts";
 import { workflowBlocks } from "../features/workflows/adapters/in/turn/prompt-block.ts";
 import { offersWorkflowTool } from "../features/workflows/domain/model/tool-audience.ts";
 import { approvalModule } from "./approval.module.ts";
@@ -31,18 +31,22 @@ import { keptAfterTimeoutModule } from "./worktree.module.ts";
 
 export type StackServices = Awaited<ReturnType<typeof stackServices>>;
 
-/** Who may try the `workflow` tool: those the option names, if it is for them. */
-function workflowAudience(
-  named: readonly string[] | undefined,
-  agents: EntityDeps["agents"],
-): ((tool: string, agent: string) => boolean) | undefined {
-  if (!named) return undefined;
+/**
+ * Who is offered the `workflow` tool: those it is for, of those the option
+ * names (everybody without it).
+ */
+export function workflowAudience(
+  named: readonly string[] = ["*"],
+  agents: Pick<EntityDeps["agents"], "find">,
+  reach: Pick<ReachReader, "handsTasks">,
+): (tool: string, agent: string) => boolean {
   return (tool, agent) => {
     if (tool !== "workflow") return false;
     if (!named.includes("*") && !named.includes(agent)) return false;
     const spec = agents.find.execute(new FindAgentQuery(agent));
-    const others = agents.list.execute(new ListAgentsQuery(agent));
-    return spec !== null && offersWorkflowTool(spec, others);
+    return (
+      spec !== null && offersWorkflowTool(spec, () => reach.handsTasks(agent))
+    );
   };
 }
 
@@ -133,9 +137,16 @@ export async function stackServices(core: StackCore, opts: StackOptions) {
   });
   const worktreesDir =
     opts.claude?.worktreesDir ?? defaultWorktreesDir(agentsDir);
+  const audience = workflowAudience(
+    opts.workflowTool,
+    entities.agents,
+    reachReader,
+  );
   const features = featureUseCases({
+    offersWorkflowTool: (agent) => audience("workflow", agent),
     store,
     ...entities,
+    pluginRoots,
     clock,
     ids,
     events,
@@ -173,13 +184,11 @@ export async function stackServices(core: StackCore, opts: StackOptions) {
       checkApprovalGrant: approvals.checkGrant,
       store,
       gate,
+      reach: reachReader,
     }),
     runApprovalLimitUsd: opts.runApprovalLimitUsd,
   });
-  const toolOffers = new RegistryToolOfferReader(
-    store,
-    workflowAudience(opts.workflowTool, entities.agents),
-  );
+  const toolOffers = new RegistryToolOfferReader(store, audience);
   const turnBlocks = workflowBlocks({
     features,
     tasks,
@@ -199,12 +208,7 @@ export async function stackServices(core: StackCore, opts: StackOptions) {
     events,
     toolOffers,
   });
-  const workflowViews = workflowModule({
-    listSubtasks: tasks.listSubtasks,
-    store,
-    workflows: entities.workflows,
-    agentsDir,
-  });
+  const workflowViews = workflowModule({ store, agents: entities.agents });
   const threadReads = threadReadsModule(store);
   const kept = keptAfterTimeoutModule(tasks);
   return {

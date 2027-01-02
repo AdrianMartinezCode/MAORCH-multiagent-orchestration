@@ -1,4 +1,5 @@
 import type { Effort } from "../../../../core/agent/domain/model/agent-spec.ts";
+import type { Task } from "../../../../core/task/domain/model/task.ts";
 import type { TaskState } from "../../../../core/task/domain/model/task-state.ts";
 
 /** Announces what a write queued or cancelled. Call it after the commit. */
@@ -11,6 +12,8 @@ export type NodeTaskAsk = {
   /** An agent id, or `team:<id>`. */
   readonly to: string;
   readonly input: string;
+  /** The owner's task, when it is not stored yet: a start outside a task. */
+  readonly opens?: Task;
 };
 
 /**

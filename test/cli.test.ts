@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import { main } from "../src/main/cli-main.ts";
-import { addRevision } from "./support/plans.ts";
+import { storeOldPlan } from "./support/plans.ts";
 import { requestApproval } from "./support/seed-approval.ts";
 
 let root: string;
@@ -192,36 +192,32 @@ describe("cli", () => {
     });
 
     function storePlan() {
-      const store = new SqliteDatabase(db);
-      addRevision(
-        store.plans,
-        "task-1",
-        "adaptive-change",
-        {
-          size: "small",
-          rationale: "one change",
-          risks: [],
-          steps: [step("scout", "planner")],
-          by: "planner",
-        },
-        { approval: "pending" },
-      );
-      addRevision(
-        store.plans,
-        "task-1",
-        "adaptive-change",
-        {
-          size: "medium",
-          rationale: "touches two modules",
-          risks: [],
-          steps: [step("scout", "planner"), step("build", "writer", ["scout"])],
-          reason: "the scout found a second module",
-          by: "planner",
-        },
-        { approval: "approved", by: "human" },
-      );
-      store.plans.mark("task-1", "scout", "done", "planner");
-      store.close();
+      new SqliteDatabase(db).close();
+      const plan = { risks: [], by: "planner" };
+      const scout = step("scout", "planner");
+      storeOldPlan(db, {
+        taskId: "task-1",
+        workflow: "adaptive-change",
+        approval: "approved",
+        approvedVersion: 2,
+        approvalBy: "human",
+        revisions: [
+          {
+            ...plan,
+            size: "small",
+            rationale: "one change",
+            steps: [scout],
+          },
+          {
+            ...plan,
+            size: "medium",
+            rationale: "touches two modules",
+            steps: [scout, step("build", "writer", ["scout"])],
+            reason: "the scout found a second module",
+          },
+        ],
+        marks: { scout: "done" },
+      });
     }
 
     it("prints the plan's fields, steps and revisions", async () => {

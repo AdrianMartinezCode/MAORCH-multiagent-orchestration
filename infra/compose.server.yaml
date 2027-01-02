@@ -1,0 +1,68 @@
+# Today's server in a container.
+#
+#   docker compose -f infra/compose.server.yaml up -d --build --wait
+#   docker compose -f infra/compose.server.yaml exec server cat data/url
+#   docker compose -f infra/compose.server.yaml down      (add -v to delete the data)
+#
+# Host networking, because the server listens on 127.0.0.1 only. On Docker
+# Desktop it has to be turned on in the settings. It also means the container
+# reaches every port of this machine, the live server on 7777 included: a
+# command run inside the container that takes --port must be given this one.
+#
+# The database, memory notes and worktrees are in the volume server-data. The
+# host's data/ is never mounted, and no ~/.aws or AWS_* is passed in.
+#
+# Claude's login (for your own use only): run `claude setup-token`, export the
+# result as CLAUDE_CODE_OAUTH_TOKEN, stop the server, then
+#
+#   docker compose -f infra/compose.server.yaml run --rm \
+#     -e CLAUDE_CODE_OAUTH_TOKEN server serve --port 7877
+#
+# The token is not listed below, so `up` never takes it from your shell.
+#
+# Never run two servers on the volume at once. The database lock holds a pid,
+# which is the same in two containers, so it does not stop the second one.
+name: maorch-server
+
+services:
+  server:
+    image: maorch-server:local
+    build:
+      context: ..
+      dockerfile: infra/server.Dockerfile
+      args:
+        # With other ids than the volumes were made with, run `down -v` first.
+        APP_UID: "${MAORCH_SERVER_UID:-1000}"
+        APP_GID: "${MAORCH_SERVER_GID:-1000}"
+    network_mode: host
+    # A small init process reaps the processes that turns leave behind.
+    init: true
+    # INVOCATION_ID is not set, so the server does not think systemd runs it.
+    command:
+      [
+        "serve",
+        "--port",
+        "${MAORCH_SERVER_PORT:-7877}",
+        "--url-file",
+        "data/url",
+      ]
+    volumes:
+      - server-data:/app/data
+      # Claude's sessions, so that a new container can resume them.
+      - claude-home:/home/node/.claude
+    healthcheck:
+      # Healthy once data/url holds the token of this start. The file is written
+      # some seconds after the port opens, and the one of the last start stays
+      # in the volume until then: the server answers 303 to its token only.
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch(require('node:fs').readFileSync('data/url', 'utf8').trim(), { redirect: 'manual' }).then((r) => process.exit(r.status === 303 ? 0 : 1), () => process.exit(1))"
+      interval: 5s
+      timeout: 5s
+      retries: 24
+
+volumes:
+  server-data:
+  claude-home:

@@ -801,12 +801,12 @@
             "success": {
               "failed": 0,
               "high": 1,
-              "low": 0.7008472464490407,
-              "n": 9,
-              "pass": 9,
+              "low": 0.6755843804891231,
+              "n": 8,
+              "pass": 8,
               "rate": 1
             },
-            "tasks": 10,
+            "tasks": 9,
             "week": "all"
           },
           "versions": [],
@@ -897,7 +897,7 @@
             },
             {
               "<more>": 4,
-              "<digest>": "b325144570f96c43"
+              "<digest>": "11c0f166e91904ef"
             }
           ]
         },
@@ -1091,7 +1091,7 @@
         },
         {
           "<more>": 8,
-          "<digest>": "de770dea8a90c775"
+          "<digest>": "f54bb7c07add3c8e"
         }
       ],
       "since": null
@@ -1116,7 +1116,7 @@
           "total": {
             "canceled": 3,
             "efficiency": {
-              "costPerSuccessUsd": 0.832051282051282,
+              "costPerSuccessUsd": 0.8515624999999999,
               "medianWallSeconds": 0,
               "toolCallsPerTask": 0,
               "turnsPerTask": 0
@@ -1125,9 +1125,9 @@
               "denials": 0,
               "denialsPerTask": 0,
               "high": 1,
-              "low": 0.9286499658256813,
-              "n": 50,
-              "pass": 50,
+              "low": 0.9179874299767729,
+              "n": 43,
+              "pass": 43,
               "rate": 1,
               "retries": 0,
               "stalls": 0,
@@ -1150,19 +1150,19 @@
             },
             "success": {
               "failed": 8,
-              "high": 0.9111374190873607,
-              "low": 0.6985994892711489,
-              "n": 47,
-              "pass": 39,
-              "rate": 0.8297872340425532
+              "high": 0.8950013502683314,
+              "low": 0.6524239261814333,
+              "n": 40,
+              "pass": 32,
+              "rate": 0.8
             },
-            "tasks": 51,
+            "tasks": 44,
             "verified": {
-              "high": 0.7923450448735121,
-              "low": 0.0614903152761605,
-              "n": 3,
+              "high": 1,
+              "low": 0.20654329147389294,
+              "n": 1,
               "pass": 1,
-              "rate": 0.3333333333333333
+              "rate": 1
             },
             "week": "all"
           },
@@ -1383,7 +1383,7 @@
             {
               "canceled": 0,
               "efficiency": {
-                "costPerSuccessUsd": 0.7,
+                "costPerSuccessUsd": 0.4,
                 "medianWallSeconds": 0,
                 "toolCallsPerTask": 0,
                 "turnsPerTask": 0
@@ -1392,9 +1392,9 @@
                 "denials": 0,
                 "denialsPerTask": 0,
                 "high": 1,
-                "low": 0.6755843804891231,
-                "n": 8,
-                "pass": 8,
+                "low": 0.20654329147389294,
+                "n": 1,
+                "pass": 1,
                 "rate": 1,
                 "retries": 0,
                 "stalls": 0,
@@ -1418,18 +1418,18 @@
               "success": {
                 "failed": 0,
                 "high": 1,
-                "low": 0.6755843804891231,
-                "n": 8,
-                "pass": 8,
+                "low": 0.20654329147389294,
+                "n": 1,
+                "pass": 1,
                 "rate": 1
               },
-              "tasks": 9,
+              "tasks": 2,
               "verified": {
-                "high": 0.7923450448735121,
-                "low": 0.0614903152761605,
-                "n": 3,
+                "high": 1,
+                "low": 0.20654329147389294,
+                "n": 1,
                 "pass": 1,
-                "rate": 0.3333333333333333
+                "rate": 1
               },
               "week": "2026-12-21"
             }

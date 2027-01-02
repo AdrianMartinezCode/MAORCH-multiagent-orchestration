@@ -17,6 +17,7 @@ import { CheckShapeUseCase } from "../../../../src/features/workflows/queries/ch
 import { GetShapeUseCase } from "../../../../src/features/workflows/queries/get-shape/get-shape.use-case.ts";
 import { ListShapesUseCase } from "../../../../src/features/workflows/queries/list-shapes/list-shapes.use-case.ts";
 import { ImmediateUnitOfWork } from "../../fakes/immediate-unit-of-work.ts";
+import { InMemoryRunRepository } from "../../fakes/in-memory-run.repository.ts";
 import { InMemoryShapeRepository } from "../../fakes/in-memory-shape.repository.ts";
 
 export const human: ShapeActor = { kind: "human" };
@@ -49,6 +50,7 @@ export function world(
   const ids = { uuid: () => `id-${++made}` };
   const clock = { now: () => Date.parse("2027-01-01T00:00:00.000Z") };
   const check = new CheckShapeUseCase(shapes, parts);
+  const runs = new InMemoryRunRepository();
   return {
     shapes,
     check,
@@ -66,7 +68,8 @@ export function world(
       },
       { openRuns: () => [], graphs: () => [] },
     ),
-    list: new ListShapesUseCase(shapes),
+    runs,
+    list: new ListShapesUseCase(shapes, runs),
     get: new GetShapeUseCase(shapes, json),
   };
 }

@@ -13,12 +13,12 @@ import type { CountQueuedMessagesPort } from "../core/message/ports/in/count-que
 import type { FindModelKindPort } from "../core/model/ports/in/find-model-kind.port.ts";
 import type { ListPendingQuestionsPort } from "../core/question/ports/in/list-pending-questions.port.ts";
 import type { GetAgentActivityPort } from "../core/turn/ports/in/get-agent-activity.port.ts";
-import type { WorkflowRepository } from "../core/workflow/ports/out/workflow.repository.ts";
+import type { ShapeRunsReader } from "../core/workflow/ports/out/shape-runs.reader.ts";
 import type { ListWorktreesPort } from "../core/worktree/ports/in/list-worktrees.port.ts";
 
 export type AgentPagesModuleDeps = {
   agents: Pick<AgentUseCases, "listListings" | "findListing" | "loadTeams">;
-  workflows: WorkflowRepository;
+  shapeRuns: ShapeRunsReader;
   liveAgents: LiveAgentRegistry;
   countQueuedMessages: CountQueuedMessagesPort;
   listPendingApprovals: ListPendingApprovalsPort;
@@ -39,7 +39,7 @@ export function agentPagesModule(d: AgentPagesModuleDeps) {
       d.countQueuedMessages,
       d.listPendingApprovals,
       d.listPendingQuestions,
-      d.workflows,
+      d.shapeRuns,
       d.liveAgents,
       d.findModelKind,
     ),
@@ -51,9 +51,9 @@ export function agentPagesModule(d: AgentPagesModuleDeps) {
       d.listPendingApprovals,
       d.liveAgents,
       d.listWorktrees,
-      d.workflows,
+      d.shapeRuns,
       d.getAgentActivity,
     ),
-    listTeamOverviews: new ListTeamOverviewsUseCase(loadTeams, d.workflows),
+    listTeamOverviews: new ListTeamOverviewsUseCase(loadTeams, d.shapeRuns),
   };
 }

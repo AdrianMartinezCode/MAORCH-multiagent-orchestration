@@ -6,11 +6,13 @@ import {
   requireTarget,
   type Validation,
   validationOf,
+  withWorkflows,
 } from "../../domain/model/validation.ts";
 import type { ValidatePluginPort } from "../../ports/in/validate-plugin.port.ts";
 import type { CoreAgentReader } from "../../ports/out/core-agent.reader.ts";
 import type { PluginEntryRepository } from "../../ports/out/plugin-entry.repository.ts";
 import type { PluginSourceReader } from "../../ports/out/plugin-source.reader.ts";
+import type { PluginWorkflowReader } from "../../ports/out/plugin-workflow.reader.ts";
 import type { ValidatePluginQuery } from "./validate-plugin.query.ts";
 
 export class ValidatePluginUseCase implements ValidatePluginPort {
@@ -22,6 +24,7 @@ export class ValidatePluginUseCase implements ValidatePluginPort {
     >,
     private readonly coreAgents: CoreAgentReader,
     private readonly serverRoot: string,
+    private readonly workflows?: PluginWorkflowReader,
   ) {}
 
   execute({ target }: ValidatePluginQuery): Validation {
@@ -30,11 +33,12 @@ export class ValidatePluginUseCase implements ValidatePluginPort {
     requireTarget(target, entry !== undefined || this.source.exists(path));
     const trustedHash = entry?.trustedHash ?? "";
     const found = this.source.inspect(path, this.serverRoot, trustedHash);
-    return validationOf(
+    const validation = validationOf(
       path,
       found,
       this.coreAgents.ids(),
       this.source.exists(path) ? this.source.trustOf(path, trustedHash) : null,
     );
+    return withWorkflows(validation, this.workflows?.of(path) ?? []);
   }
 }

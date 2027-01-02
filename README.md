@@ -41,7 +41,7 @@ Twenty-nine agents, all Claude-backed, most of them grouped in six teams. Most h
 
 | Team | Lead | Members | Does |
 | --- | --- | --- | --- |
-| `dev` | `lead` | `scout`, `architect`, `builder`, `reviewer`, `debugger`, `planner`, `verifier` | Takes a code change from request to a reviewed branch. Three workflows: `dev-change` (spec, your approval, tests-first build, validated review, one fix round), `verify-change` (a verification loop: build, then fresh-context checks until they pass, at most 3 rounds) and `adaptive-change` (the `planner` sizes the change and builds a plan to fit it, from one step to many). |
+| `dev` | `lead` | `scout`, `architect`, `builder`, `reviewer`, `debugger`, `planner`, `verifier` | Takes a code change from request to a reviewed branch. Three workflows: `quick-change` (build, review, one fix), `dev-change` (spec, your approval, tests-first build, validated review, one fix round) and `verify-change` (build, then fresh-context checks until they pass, at most 3 rounds). For anything else the `planner` draws a graph that fits the change. |
 | `ml` | `ml-planner` | `data-generator`, `data-curator`, `ml-engineer`, `model-evaluator` | Trains a model toward a stated goal, one change per experiment, with your approval at three gates. The held-out test set is read once, by the evaluator. |
 | `ui` | `ui-lead` | `ux-evaluator`, `ui-designer` | Audits and redesigns a web page from real screenshots (headless browser, local dev server), then hands the design to `builder` and checks the branch. |
 | `bughunt` | `bughunt-lead` | `bug-crawler` | Hunts the bugs of any trusted git repo within a scope and a budget: maps it, crawls it area by area, proves or judges each finding and returns a ranked list. If you ask, it fixes the ones you pick on a local branch, reviewed and checked. It borrows `scout`, `debugger`, `verifier`, `builder`, `reviewer` and `ux-evaluator`. |
@@ -57,7 +57,7 @@ Twenty-nine agents, all Claude-backed, most of them grouped in six teams. Most h
 - **Claude Code agents** that run headless in their own git worktree through the Agent SDK or the CLI, with their own subagents and skills, every tool call gated ([guide](docs/guides/claude-code-agents.md)).
 - **Antigravity agents**: `runner: antigravity-cli` runs Google's `agy` in a worktree behind the same gate. It is built and tried on five real turns; none of the shipped agents uses it ([guide](docs/guides/antigravity-agents.md)).
 - **Tasks** that agents and your own Claude sessions hand to each other, with budgets split down the chain, a task tree you can answer or cancel anywhere in, and a live event log ([guide](docs/guides/tasks-and-orchestrators.md)).
-- **Teams** with a lead that routes work to its members ([guide](docs/guides/teams.md)), and **workflows**: folders of markdown a lead follows. A workflow is a fixed sequence, a **verification loop** (a maker and fresh-context verifiers, repeated until they pass or a round limit is hit) or **adaptive** (a planner sizes a stored, versioned plan to the task from a library of steps) ([guide](docs/guides/workflows.md)).
+- **Teams** with a lead that routes work to its members ([guide](docs/guides/teams.md)), and **workflows**: graphs of steps with bounded loops, stored in the database and run by the server. Agents pick a stored graph, change it or draw their own, and are woken when a step needs judgement ([guide](docs/guides/workflows.md)).
 - **Capabilities** an agent declares in its frontmatter: a headless browser, or a dev server started in its worktree ([guide](docs/guides/capabilities.md)).
 - **Prolog gate** with message permissions, hop and turn limits, delegation guards, approvals, rules per feature, team and agent with strengths (`default`, `firm`, `invariant`), and recorded proof trees that explain each decision ([guide](docs/guides/rules-and-approvals.md)).
 - **Scoped memory**: each agent's notes by role and by project, loaded selectively and read with `recall`; your own Claude Code notes shown beside them, read-only. An outside session may propose an edit, which waits for your confirmation ([guide](docs/guides/memory.md)).
@@ -75,13 +75,7 @@ Twenty-nine agents, all Claude-backed, most of them grouped in six teams. Most h
 
 ![The Tasks view: a team:evals task running an eval review, its eval-designer subtasks, each against its budget, and the task's full brief](docs/images/tasks.png)
 
-**Workflows** draws each workflow by its kind, with every run, where it is now and its cost. A verification loop shows the maker, the verifiers side by side and the way back, then each run's rounds with a verdict per verifier and the findings sent back.
-
-![The Workflows view: the verify-change loop, builder then two verifiers, and a real run that failed review in round 1 and passed in round 2 of 3](docs/images/workflow-loop.png)
-
-An adaptive workflow shows each run's plan: the size the planner chose and why, its approval, progress, the steps grouped by stage (parallel steps side by side) and every revision with its reason, then the step library it picks from.
-
-![The Workflows view: a real adaptive-change run sized small by the planner, with its rationale, the risks it named and its two stages, build and review](docs/images/workflow-adaptive.png)
+**Workflows** lists each workflow with its steps, who recommends it, and every run with its state and its cost.
 
 **Memory** shows what agents have noted, by project or by agent: role notes for every project, then each project's topics, with `always loaded` marking the ones read in every prompt. By project, your own Claude Code notes for that repo sit beside them, read-only.
 
@@ -111,7 +105,7 @@ Needs Node 24, pnpm (`corepack enable pnpm` if you don't have it), and Claude Co
 git clone https://github.com/AdrianMartinezCode/MAORCH-multiagent-orchestration.git
 cd MAORCH-multiagent-orchestration
 pnpm install
-cp .env.example .env        # optional: OPENROUTER_API_KEY for native agents
+cp config/env.example .env  # optional: OPENROUTER_API_KEY for native agents
 cp user/README.md user/USER.md   # optional: your preferences, read by every agent
 pnpm check                  # typecheck, lint, page build and tests; no model needed
 ```
@@ -168,7 +162,6 @@ The full map is in [docs/README.md](docs/README.md).
 ```
 agents/      one folder per agent (agent.md, SOUL.md, skills/, subagents/, rules/, agent.ts)
 teams/       one folder per team (team.md: lead, members, workflows, rules/)
-workflows/   shared workflows, folders of markdown
 evals/       eval profiles, rubrics and fixtures (cases live in agents/ and teams/)
 rules/       the Prolog gate (core/, features/, lib/)
 config/      model catalog (models.json), webhooks and schedules
@@ -184,7 +177,7 @@ docs/        architecture, guides, decisions, plans, research
 
 ## Status
 
-Iterations 1 to 12 are built: the durable queue and gate, the page, Claude Code agents, the Prolog gate, approvals and outside events, the React page, instances and metrics, model chains and routers, tasks and outside orchestrators, and teams. On top of them came agent packages (code, rules and events per agent), capabilities, workflows (sequences, verification loops and adaptive plans) and the UI team. Since then: scoped memory and feedback, skills for every agent, a full hexagonal layout of `src/`, gate rules by feature, team and agent with strengths, and decision traces with a Gate page. The latest work is project plugins and the `onboarding` team, evals with their own team and automatic labelling, the Antigravity runner, and the `bughunt` team. The page rework of iteration 9 continues. Each iteration has a plan in [docs/plan/](docs/plan/). Expect breaking changes: the database schema, frontmatter fields and APIs still move between iterations.
+Iterations 1 to 12 are built: the durable queue and gate, the page, Claude Code agents, the Prolog gate, approvals and outside events, the React page, instances and metrics, model chains and routers, tasks and outside orchestrators, and teams. On top of them came agent packages (code, rules and events per agent), capabilities, workflows and the UI team. Since then: scoped memory and feedback, skills for every agent, a full hexagonal layout of `src/`, gate rules by feature, team and agent with strengths, and decision traces with a Gate page. The latest work is project plugins and the `onboarding` team, evals with their own team and automatic labelling, the Antigravity runner, and the `bughunt` team. The page rework of iteration 9 continues. Each iteration has a plan in [docs/plan/](docs/plan/). Expect breaking changes: the database schema, frontmatter fields and APIs still move between iterations.
 
 ## Security
 
@@ -197,7 +190,7 @@ MAORCH is a local tool. Read this before running it:
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). Read [docs/architecture.md](docs/architecture.md) and the relevant ADRs before changing anything; every design choice gets a new ADR.
+See [CONTRIBUTING.md](.github/CONTRIBUTING.md). Read [docs/architecture.md](docs/architecture.md) and the relevant ADRs before changing anything; every design choice gets a new ADR.
 
 ## License
 

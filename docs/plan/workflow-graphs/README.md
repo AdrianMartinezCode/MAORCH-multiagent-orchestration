@@ -31,10 +31,10 @@ The live server is not updated before W7 is merged and a run in a sandbox has wo
 | W2 | Store | Spec: [w2-store.md](w2-store.md). Tables, repositories, scopes, lifetimes, versions; define, persist, archive, list, get; defaults source and switches; CLI and routes | W1 | Built |
 | W3 | Core seams | Per task: `effort`, no notice to the caller; `budget_usd` on `create_task`; a tool offered by turn | | Built, reviewed |
 | W4 | Engine | Spec: [w4-engine.md](w4-engine.md). `start-run`, `advance-run`, `finish-node`, owner and human nodes, `decide`, `revise`, `cancel`, limits, approval, recovery | W1, W2, W3 | Built |
-| W5 | Agents' side | Spec: [w5-agents.md](w5-agents.md). The `workflow` tool, gate rules, the prompt block, the two skills | W4 | Being built |
+| W5 | Agents' side | Spec: [w5-agents.md](w5-agents.md). The `workflow` tool, gate rules, the prompt block, the two skills | W4 | Built |
 | W6 | Defaults | Spec: [w6-defaults.md](w6-defaults.md). The eight workflows as shapes, and the node presets; each compared with its folder | W2 | Built |
-| W7 | Cutover | Spec: [w7-cutover.md](w7-cutover.md). Run data behind the page, CLI and sweep; plugins' shapes; prompts, charters and planner; old code, tools and folders removed, old plans still readable | W5, W6 | Being built |
-| W8 | Proof | Real runs, eval cases, use counted by kind, guides; `same_as` for other agents built or dropped | W7 | |
+| W7 | Cutover | Spec: [w7-cutover.md](w7-cutover.md). Run data behind the page, CLI and sweep; plugins' shapes; prompts, charters and planner; old code, tools and folders removed, old plans still readable | W5, W6 | Built |
+| [W8](w8-proof.md) | Proof | The reads that the new page needs, real runs, eval cases, use counted by kind, guides; `same_as` for other agents built or dropped | W7 | Built; the eval cases have not run |
 
 W1 and W3 share no files and run side by side. So do W5 and W6 once W4 stands.
 

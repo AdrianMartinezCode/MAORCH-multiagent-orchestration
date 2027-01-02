@@ -8,7 +8,10 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { openDatabase } from "../../../src/adapters/out/sqlite/schema.ts";
 import { DomainError } from "../../../src/core/shared/domain.error.ts";
-import { SqliteRunRepository } from "../../../src/features/workflows/adapters/out/sqlite/sqlite-run.repository.ts";
+import {
+  SqliteRunRepository,
+  USE_OF_SHAPES,
+} from "../../../src/features/workflows/adapters/out/sqlite/sqlite-run.repository.ts";
 import { SqliteShapeRepository } from "../../../src/features/workflows/adapters/out/sqlite/sqlite-shape.repository.ts";
 import { UnreadableRunError } from "../../../src/features/workflows/domain/errors/unreadable-run.error.ts";
 import { persistent } from "./support/shapes.ts";
@@ -28,6 +31,23 @@ beforeEach(() => {
   path = join(dir, "agents.db");
   db = openDatabase(path);
   repo = new SqliteRunRepository(db);
+});
+
+// One read of the table for each kind of run and a grouping. No index of
+// shape_id: every run is read either way.
+it("reads the use of every shape in one statement", () => {
+  const plan = db.prepare(`EXPLAIN QUERY PLAN ${USE_OF_SHAPES}`).all();
+
+  expect(plan.map((row) => (row as { detail: string }).detail)).toEqual([
+    "CO-ROUTINE (subquery-2)",
+    "COMPOUND QUERY",
+    "LEFT-MOST SUBQUERY",
+    "SCAN workflow_runs",
+    "UNION ALL",
+    "SCAN workflow_runs",
+    "SCAN (subquery-2)",
+    "USE TEMP B-TREE FOR GROUP BY",
+  ]);
 });
 
 afterEach(() => {

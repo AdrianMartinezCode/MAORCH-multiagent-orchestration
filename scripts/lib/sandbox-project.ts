@@ -18,15 +18,7 @@ import {
 import { join, resolve } from "node:path";
 
 /** What the server reads from the project root: definitions, rules and config. */
-const LINKED = [
-  "agents",
-  "teams",
-  "workflows",
-  "rules",
-  "shared",
-  "config",
-  "user",
-];
+const LINKED = ["agents", "teams", "rules", "shared", "config", "user"];
 
 const gitIn = (cwd: string, ...args: string[]) =>
   execFileSync(

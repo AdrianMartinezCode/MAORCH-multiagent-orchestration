@@ -217,7 +217,7 @@ describe("the list pane", () => {
     show({ listing: { workflows: [], errors: [], unresolved: [] } });
     expect(
       screen.getByText(
-        "No workflows yet. Add a folder with WORKFLOW.md under a team, an agent or workflows/.",
+        "No workflows yet. Turn on the default ones with “pnpm cli shapes defaults on”.",
       ),
     ).toBeTruthy();
   });
@@ -263,7 +263,7 @@ describe("the detail pane", () => {
       await screen.findByText(/Take a change from a request/),
     ).toBeTruthy();
     // The folder's absolute host path is not shown, only its file count.
-    expect(screen.getByText("6 files")).toBeTruthy();
+    expect(screen.getByText("6 steps")).toBeTruthy();
     expect(screen.queryByText(/\/root\/teams/)).toBeNull();
   });
 
@@ -387,11 +387,13 @@ describe("the detail pane", () => {
     expect(screen.queryByRole("list", { name: "Steps" })).toBeNull();
   });
 
-  it("says a workflow with no root files has no steps", async () => {
+  it("says that only old runs have a name with no steps", async () => {
     stubFetch(() => json({ ...detail, steps: [], runs: [] }));
     show({ selected: "dev-change" });
     expect(
-      await screen.findByText("No steps: this folder has no root files."),
+      await screen.findByText(
+        "No workflow in use has this name. Only its old runs are left.",
+      ),
     ).toBeTruthy();
   });
 

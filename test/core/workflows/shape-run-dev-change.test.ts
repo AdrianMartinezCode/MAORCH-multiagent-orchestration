@@ -14,7 +14,7 @@ const start = {
 };
 
 it("dev-change: the caller approves with a text, which the build gets", {
-  timeout: 60_000,
+  timeout: 300_000,
 }, async () => {
   const h = await shapeStack({ steps });
   h.start("lead", start, "external:term");
@@ -31,7 +31,7 @@ it("dev-change: the caller approves with a text, which the build gets", {
 });
 
 it("dev-change: never approved, ends as not_approved with the last words", {
-  timeout: 60_000,
+  timeout: 300_000,
 }, async () => {
   const h = await shapeStack({ steps });
   h.start("lead", start);

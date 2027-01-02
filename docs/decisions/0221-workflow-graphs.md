@@ -2,7 +2,7 @@
 
 - Status: accepted
 - Date: 2027-01-01
-- Supersedes, when its last epic lands: [0108](0108-workflows.md), [0119](0119-verification-loop-workflows.md), [0120](0120-adaptive-workflows.md), [0122](0122-workflow-kinds.md), [0123](0123-kind-run-steps.md)
+- Supersedes: [0108](0108-workflows.md), [0110](0110-workflow-lookup-and-live-sub-paths.md), [0119](0119-verification-loop-workflows.md), [0120](0120-adaptive-workflows.md), [0122](0122-workflow-kinds.md), [0123](0123-kind-run-steps.md)
 
 ## Context
 
@@ -37,4 +37,4 @@ Rejected: the owner running the graph by hand (limits are not enforced and each 
 - Every loop has a limit that is checked before a graph is stored.
 - A run survives a restart and can be looked up in full later.
 - The page keeps its views, fed from the run tables, until the human's own rework of them.
-- Old runs stay readable as tasks; stored plans are copied as finished runs.
+- Old runs stay readable as tasks, and stored plans stay readable where they are.
