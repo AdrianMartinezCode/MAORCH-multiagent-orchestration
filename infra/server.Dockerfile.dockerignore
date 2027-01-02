@@ -27,7 +27,6 @@
 !test
 !user
 !web
-!workflows
 
 # Private or built files inside the folders above.
 **/node_modules
