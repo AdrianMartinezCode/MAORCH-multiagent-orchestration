@@ -2,12 +2,10 @@ import type { FindAgentPort } from "../../../../../core/agent/ports/in/find-agen
 import { FindAgentQuery } from "../../../../../core/agent/queries/find-agent/find-agent.query.ts";
 import type { CheckAgentFolderPort } from "../../../../../core/gate/ports/in/check-agent-folder.port.ts";
 import { CheckAgentFolderQuery } from "../../../../../core/gate/queries/check-agent-folder/check-agent-folder.query.ts";
-import { DomainError } from "../../../../../core/shared/domain.error.ts";
-import type { ResolveTaskWorkspacePort } from "../../../../../core/task/ports/in/resolve-task-workspace.port.ts";
-import { ResolveTaskWorkspaceQuery } from "../../../../../core/task/queries/resolve-task-workspace/resolve-task-workspace.query.ts";
 import type { FindMessagePort } from "../../../../../core/message/ports/in/find-message.port.ts";
 import { FindMessageQuery } from "../../../../../core/message/queries/find-message/find-message.query.ts";
 import type { Clock } from "../../../../../core/shared/clock.ts";
+import { DomainError } from "../../../../../core/shared/domain.error.ts";
 import type { EventPublisher } from "../../../../../core/shared/event.publisher.ts";
 import type { IdGenerator } from "../../../../../core/shared/id.generator.ts";
 import { ApplyTaskChangesCommand } from "../../../../../core/task/commands/apply-task-changes/apply-task-changes.command.ts";
@@ -16,7 +14,9 @@ import { newTaskBudget } from "../../../../../core/task/domain/model/task-budget
 import type { TaskOpening } from "../../../../../core/task/domain/model/task-change.ts";
 import type { ApplyTaskChangesPort } from "../../../../../core/task/ports/in/apply-task-changes.port.ts";
 import type { ListOpenedTasksPort } from "../../../../../core/task/ports/in/list-opened-tasks.port.ts";
+import type { ResolveTaskWorkspacePort } from "../../../../../core/task/ports/in/resolve-task-workspace.port.ts";
 import { ListOpenedTasksQuery } from "../../../../../core/task/queries/list-opened-tasks/list-opened-tasks.query.ts";
+import { ResolveTaskWorkspaceQuery } from "../../../../../core/task/queries/resolve-task-workspace/resolve-task-workspace.query.ts";
 import type {
   NewOwnerTask,
   NewOwnerTaskGateway,

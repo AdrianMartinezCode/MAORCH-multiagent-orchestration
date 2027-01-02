@@ -8,6 +8,7 @@ import {
   StartRunCommand,
 } from "../../../src/features/workflows/commands/start-run/start-run.command.ts";
 import type { AskingMessage } from "../../../src/features/workflows/domain/model/run-opening.ts";
+import type { Shape } from "../../../src/features/workflows/domain/model/shape.ts";
 import type { NewOwnerTaskGateway } from "../../../src/features/workflows/ports/out/new-owner-task.gateway.ts";
 import { runWorld } from "./support/engine-fakes.ts";
 import { edge, endStep, step, type World } from "./support/engine-run.ts";
@@ -378,7 +379,7 @@ describe("a start outside a task", () => {
       scope,
       lifetime: "persistent",
       status: "active",
-    });
+    } as unknown as Shape);
   }
 
   it.each([

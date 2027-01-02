@@ -224,6 +224,7 @@ describe("workflow runs on SQLite", () => {
       checkApprovalGrant: s.approvals.checkGrant,
       store: h.store,
       gate: s.gate,
+      reach: { mayWorkIn: () => false },
     });
     const events = new EventBus();
     const nodeTasks = new CoreNodeTaskGateway(

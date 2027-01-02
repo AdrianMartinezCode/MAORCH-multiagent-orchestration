@@ -258,9 +258,7 @@ it(
     );
     expect(answers[1]).toContain("workspace_allowed/2");
     expect(answers[2]).toContain(`Its repo is \`${other}\``);
-    expect(
-      h.sql("SELECT agent, workspace FROM tasks ORDER BY rowid"),
-    ).toEqual([
+    expect(h.sql("SELECT agent, workspace FROM tasks ORDER BY rowid")).toEqual([
       { agent: "lead", workspace: other },
       { agent: "builder", workspace: other },
     ]);

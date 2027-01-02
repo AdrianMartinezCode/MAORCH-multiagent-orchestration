@@ -91,7 +91,7 @@ type Checked = {
   readonly workspace?: string;
 };
 
-const refused =(problems: readonly GraphProblem[]): StartAnswer => ({
+const refused = (problems: readonly GraphProblem[]): StartAnswer => ({
   kind: "refused",
   problems,
 });
