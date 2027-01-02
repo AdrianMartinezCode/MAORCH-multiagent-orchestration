@@ -187,13 +187,6 @@ function specFacts(specs: AgentSpec[]): Fact[] {
       { name: "own_tool", args: [s.id, t.name] },
       ...(t.risky ? [{ name: "risky_tool", args: [s.id, t.name] }] : []),
     ]),
-    // A name without a folder gives access to none.
-    ...(s.workflows ?? [])
-      .filter((w) => w.dir)
-      .map((w) => ({ name: "own_workflow", args: [s.id, w.name] })),
-    ...(s.workflows ?? [])
-      .filter((w) => w.kind === "adaptive")
-      .map((w) => ({ name: "adaptive_workflow", args: [s.id, w.name] })),
     // An own skill by bare and plugin name; a shared one only by the name
     // Claude uses (`shared:<name>`, or `shared.<plugin>:<name>` for a
     // plugin's), so its bare name never matches an own skill (ADR 0127, 0155).

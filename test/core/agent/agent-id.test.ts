@@ -13,11 +13,7 @@ import {
   usesClause,
 } from "../../../src/core/gate/domain/model/rule-assignments.ts";
 import type { AgentNames } from "../../../src/core/plugin/domain/model/plugin-id.ts";
-import { readAdaptive } from "../../../src/core/workflow/domain/model/adaptive-settings.ts";
-import {
-  parseWorkflowFile,
-  type Workflow,
-} from "../../../src/core/workflow/domain/model/workflow.ts";
+import { readFolder } from "../../../src/features/workflows/domain/model/plugin-folder-file.ts";
 
 const ACCEPTED = [
   "data_gen",
@@ -108,40 +104,22 @@ describe("an accepted agent name", () => {
     },
   );
 
-  it.each(ACCEPTED)("%j is a workflow file's agent", (name) => {
-    const data = { name: "step", description: "d", agent: name };
-    const file = parseWorkflowFile(
-      data,
-      "w/step.md",
-      "step.md",
-      "step",
-      [],
-      anyAgent,
-    );
-    expect(file.agent).toBe(name);
-  });
-
-  it.each(ACCEPTED)("%j is an adaptive workflow's planner", (name) => {
-    const wf: Workflow = {
-      name: "w",
-      description: "d",
-      kind: "adaptive",
-      settings: { planner: name },
-      body: "",
-      dir: "w",
-      depth: 0,
-      files: [
+  it.each(ACCEPTED)("%j is the agent of a plugin's workflow file", (name) => {
+    const head = (name: string) => ({ name, description: "d" });
+    const { folder } = readFolder(
+      "w",
+      { file: "WORKFLOW.md", path: "WORKFLOW.md", data: head("w"), body: "" },
+      [
         {
-          name: "step",
+          file: "step.md",
           path: "step.md",
-          group: "",
-          description: "d",
-          extra: { when: "always" },
+          data: { ...head("step"), agent: name },
+          body: "",
         },
       ],
-      subs: [],
-    };
-    expect(readAdaptive(wf).planner).toBe(name);
+      anyAgent,
+    );
+    expect(folder.steps[0]?.agent).toBe(name);
   });
 });
 

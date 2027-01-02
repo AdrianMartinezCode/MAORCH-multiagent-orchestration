@@ -1,12 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { SqliteDatabase } from "../src/adapters/out/sqlite/sqlite-database.ts";
 import type { Task } from "../src/core/task/domain/model/task.ts";
-import { FindRunStepsUseCase } from "../src/core/workflow/queries/find-run-steps/find-run-steps.use-case.ts";
 import { ListThreadWorkflowsQuery } from "../src/core/workflow/queries/list-thread-workflows/list-thread-workflows.query.ts";
 import { ListThreadWorkflowsUseCase } from "../src/core/workflow/queries/list-thread-workflows/list-thread-workflows.use-case.ts";
 import {
-  fakeWorkflows,
-  listSubtasksOf,
   listWorkflowTasksOf,
   ownerPlace,
   placesFake,
@@ -119,11 +116,6 @@ describe("thread titles", () => {
       listWorkflowTasksOf(
         made.filter((t) => t.input.startsWith("Workflow:")),
         made,
-      ),
-      new FindRunStepsUseCase(
-        listSubtasksOf(made),
-        fakeWorkflows(),
-        () => undefined,
       ),
       placesFake({
         t_step: stepPlace("quick-change", "build"),

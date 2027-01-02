@@ -70,7 +70,7 @@ Agents for everyday development, all Claude agents that take tasks in any git re
 | `architect` | a feature or change request | a spec: goal, design, files, tests to write, done-when checks |
 | `builder` | a spec or a clear change | a branch with tests written first, and the checks it ran |
 | `reviewer` | a branch (and base, spec) | `Verdict: pass` or `fail`, then validated correctness findings with `file:line` |
-| `verifier` | an artifact (branch, files, output) and criteria | `Verdict: pass`, `fail` or `unknown`, then findings by severity; read-only, used by verification loops ([ADR 0119](../decisions/0119-verification-loop-workflows.md)) |
+| `verifier` | an artifact (branch, files, output) and criteria | `Verdict: pass`, `fail` or `unknown`, then findings by severity; read-only, used by the workflow `verify-change` ([guide](workflows.md)) |
 | `debugger` | a failing test, stack trace, CI log or bug report | the root cause and a fix branch with a reproduction test |
 | `lead` | a feature request | the whole flow: spec, your approval, build, review, one fix round; a reviewed branch |
 | `researcher` | a question needing outside sources | a cited report |

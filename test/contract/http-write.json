@@ -559,7 +559,7 @@
     "after": {
       "queued": [
         {
-          "at": "2026-12-21T12:03:48.000Z",
+          "at": "2026-12-21T12:03:24.000Z",
           "entry": {
             "action": "tool:Bash",
             "agent": "builder",
@@ -572,7 +572,7 @@
           "type": "audit"
         },
         {
-          "at": "2026-12-21T12:03:48.000Z",
+          "at": "2026-12-21T12:03:24.000Z",
           "entry": {
             "action": "tool:Bash",
             "agent": "builder",

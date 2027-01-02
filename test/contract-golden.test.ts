@@ -515,12 +515,22 @@ const reads: Case[] = [
   get("/api/workflow-runs", "unknown before", "/api/workflow-runs?before=none"),
   get("/api/workflow-runs/:id", "unknown id", "/api/workflow-runs/none"),
   get("/api/workflows", "every workflow", "/api/workflows", { keep: 20 }),
-  get("/api/workflows/:name", "adaptive", "/api/workflows/adaptive-change", {
-    keep: 4,
-  }),
-  get("/api/workflows/:name", "loop", "/api/workflows/verify-change", {
-    keep: 4,
-  }),
+  get(
+    "/api/workflows/:name",
+    "old runs, one with a plan",
+    "/api/workflows/adaptive-change",
+    {
+      keep: 4,
+    },
+  ),
+  get(
+    "/api/workflows/:name",
+    "old runs of a loop",
+    "/api/workflows/verify-change",
+    {
+      keep: 4,
+    },
+  ),
   get("/api/workflows/:name", "unknown id", "/api/workflows/none"),
 ];
 

@@ -3,9 +3,8 @@ import type { FeatureDeps } from "../../../../feature-deps.ts";
 import { FindTaskPlanQuery } from "../../../queries/find-task-plan/find-task-plan.query.ts";
 
 /**
- * `GET /api/tasks/:id/plan` (ADR 0120): the plan of an adaptive workflow run,
- * as `GET /api/workflows/:name` shows it in `kindView.plans`; 404 when the task
- * has none.
+ * `GET /api/tasks/:id/plan` (ADR 0120): the stored plan of an old adaptive
+ * workflow run; 404 when the task has none.
  */
 export function planRoutes(
   app: Hono,

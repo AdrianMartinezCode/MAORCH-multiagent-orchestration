@@ -1,18 +1,15 @@
 // Stored plans of adaptive workflow runs (ADR 0120): one plan per run task,
 // every revision kept with its reason, the approval state, and the explicit
-// status of each step. Checking a plan is not done here: the plans feature
-// does it (domain/model/plan-check.ts, ADR 0136).
+// status of each step. Only read: runs of shapes took their place (ADR 0221).
 import type Database from "better-sqlite3";
-import { allOf, now } from "../../../../../adapters/out/sqlite/rows.ts";
-import {
-  type ApprovalChange,
-  type PlanApproval,
-  type PlanRevision,
-  type PlanStep,
-  type StepMark,
-  type StepStatus,
-  type StoredPlan,
-  withApproval,
+import { allOf } from "../../../../../adapters/out/sqlite/rows.ts";
+import type {
+  PlanApproval,
+  PlanRevision,
+  PlanStep,
+  StepMark,
+  StepStatus,
+  StoredPlan,
 } from "../../../domain/model/plan.ts";
 import type { PlanRepository } from "../../../ports/out/plan.repository.ts";
 
@@ -62,108 +59,6 @@ export class SqlitePlanRepository implements PlanRepository {
       .prepare("SELECT * FROM plans WHERE task_id = ?")
       .get(taskId) as PlanRow | undefined;
     return row ? this.toPlan(row) : null;
-  }
-
-  byWorkflow(workflow: string): StoredPlan[] {
-    const rows = this.db
-      .prepare(
-        "SELECT * FROM plans WHERE workflow = ? ORDER BY created_at DESC, rowid DESC",
-      )
-      .all(workflow) as PlanRow[];
-    return rows.map((r) => this.toPlan(r));
-  }
-
-  addRevision(plan: StoredPlan): StoredPlan {
-    const rev = plan.revisions.at(-1);
-    if (!rev) throw new Error(`plan of task ${plan.taskId} has no revision`);
-    this.db
-      .transaction(() => {
-        this.db
-          .prepare(
-            `INSERT INTO plans (task_id, workflow, version, approval, approved_version,
-                               approval_by, approval_note, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-           ON CONFLICT (task_id) DO UPDATE SET version = excluded.version,
-             approval = excluded.approval, approved_version = excluded.approved_version,
-             approval_by = excluded.approval_by, approval_note = excluded.approval_note,
-             updated_at = excluded.updated_at`,
-          )
-          .run(
-            plan.taskId,
-            plan.workflow,
-            plan.version,
-            plan.approval,
-            plan.approvedVersion ?? null,
-            plan.approvalBy ?? null,
-            plan.approvalNote ?? null,
-            plan.createdAt,
-            plan.updatedAt,
-          );
-        this.db
-          .prepare(
-            `INSERT INTO plan_revisions (task_id, version, size, rationale, risks_json,
-                                       steps_json, reason, by_agent, created_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-          )
-          .run(
-            plan.taskId,
-            rev.version,
-            rev.size,
-            rev.rationale,
-            JSON.stringify(rev.risks),
-            JSON.stringify(rev.steps),
-            rev.reason ?? null,
-            rev.by,
-            rev.createdAt,
-          );
-      })
-      .immediate();
-    const stored = this.get(plan.taskId);
-    if (!stored) throw new Error(`no plan for task ${plan.taskId}`);
-    return stored;
-  }
-
-  setApproval(taskId: string, change: ApprovalChange): StoredPlan {
-    const known = this.get(taskId);
-    if (!known) throw new Error(`no plan for task ${taskId}`);
-    const next = withApproval(known, change, now());
-    this.db
-      .prepare(
-        `UPDATE plans SET approval = ?, approved_version = ?, approval_by = ?,
-                          approval_note = ?, updated_at = ?
-         WHERE task_id = ?`,
-      )
-      .run(
-        next.approval,
-        next.approvedVersion ?? null,
-        next.approvalBy ?? null,
-        next.approvalNote ?? null,
-        next.updatedAt,
-        taskId,
-      );
-    return this.get(taskId) as StoredPlan;
-  }
-
-  mark(
-    taskId: string,
-    stepId: string,
-    status: StepStatus,
-    by: string,
-    note?: string,
-  ): StoredPlan {
-    const at = now();
-    this.db
-      .prepare(
-        `INSERT INTO plan_steps (task_id, step_id, status, note, by_agent, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?)
-         ON CONFLICT (task_id, step_id) DO UPDATE SET status = excluded.status,
-           note = excluded.note, by_agent = excluded.by_agent, updated_at = excluded.updated_at`,
-      )
-      .run(taskId, stepId, status, note ?? null, by, at);
-    this.db
-      .prepare("UPDATE plans SET updated_at = ? WHERE task_id = ?")
-      .run(at, taskId);
-    return this.get(taskId) as StoredPlan;
   }
 
   private toPlan(row: PlanRow): StoredPlan {

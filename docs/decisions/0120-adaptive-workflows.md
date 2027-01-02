@@ -1,6 +1,6 @@
 # 0120. Adaptive workflows: a planner sizes a stored plan from a step library
 
-- Status: accepted
+- Status: superseded by [0221](0221-workflow-graphs.md)
 - Date: 2026-12-10
 
 ## Context

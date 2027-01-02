@@ -1,7 +1,6 @@
 import type { AgentListing } from "../../agent/domain/model/agent-listing.ts";
 import type { UseCase } from "../../shared/use-case.ts";
 import type { AgentState } from "../../turn/domain/model/live-turn.ts";
-import type { agentSteps } from "../../workflow/domain/model/workflow-listing.ts";
 import type { ListAgentOverviewsQuery } from "./list-agent-overviews.query.ts";
 
 /** One agent as the list shows it; a broken one has no model, workflows or reach. */
@@ -15,8 +14,8 @@ export type AgentOverview = {
   /** Messages queued for it. */
   queued: number;
   modelKind?: string | undefined;
-  /** The workflows it reads in which a step names it. */
-  workflows: ReturnType<typeof agentSteps>;
+  /** The shapes recommended to it in which a step names it, with those steps' ids. */
+  workflows: { name: string; steps: string[] }[];
   reaches: string[];
   handsTasksTo: string[];
 };

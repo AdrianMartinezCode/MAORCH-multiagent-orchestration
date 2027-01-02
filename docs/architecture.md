@@ -50,20 +50,20 @@ A request goes one way: an entry point in `adapters/in` parses it into a command
 | `approval`, `question` | What waits for the human |
 | `gate` | The policy's input, answer, audit log and traces |
 | `model` | The catalog, chains, routers and health of models |
-| `workflow` | Workflow folders, their kinds and open runs |
+| `workflow` | The list of workflows: shapes, who recommends them, and the runs of old ones |
 | `worktree` | Git worktrees of instances and what may be swept |
 | `plugin` | The folders of other repos that bring agents |
 | `external-caller`, `subscription` | Outside sessions, and the notices they get |
 | `schedule` | Timed and webhook messages |
 | `metrics` | Cost, tokens and time over turns |
 
-The features are `memory`, `feedback`, `evals`, `plans` and `plugins`. `approvals`, `questions`, `tasks` and `workflows` are also entries of the registry, but their code is in the core entity of the same name.
+The features are `memory`, `feedback`, `evals`, `plans` (stored plans of old workflows, only read), `plugins` and `workflows` (shapes, runs and their engine). `approvals`, `questions` and `tasks` are also entries of the registry, but their code is in the core entity of the same name.
 
 ## Tool-call chain and feature registry
 
 [ADR 0128](decisions/0128-feature-modules-tool-call-chain.md). Every tool call runs through one ordered chain of interceptors (`src/core/engine/tool-call/`): resolve → guards → gate → approvals → limits → budget → audit → execute → metrics. Within a stage, core steps run before feature steps; a step that does not call `next()` ends the chain, so a guard error never reaches the gate. The core steps are in `steps/`, listed in `core-steps.ts` (a bus tool) and `hook-steps.ts` (the tools of Claude Code and the SDK, which run elsewhere). The gate is the policy decision point and the chain is the enforcement point: the audit row is written as soon as the decision is known, before any effect. Only the execute step gets the `EffectSink`.
 
-Each feature is one `defineFeature({...})` in its `index.ts`, listed in `src/main/feature-list.ts`. `src/features/registry.ts` builds the lookup maps from them (tools, frontmatter fields, fact names, interceptors, external tools, workflow kinds) and `adapter-registry.ts` the ones of the adapters (routes, migrations, CLI, repositories). Both throw `RegistryError` on a duplicate or a missing `dependsOn`. Core reads the registry and never imports a feature ([ADR 0139](decisions/0139-feature-modules-contract.md)). `test/chain/golden.json` pins the texts, decisions and audit rows of the chain.
+Each feature is one `defineFeature({...})` in its `index.ts`, listed in `src/main/feature-list.ts`. `src/features/registry.ts` builds the lookup maps from them (tools, frontmatter fields, fact names, interceptors, external tools) and `adapter-registry.ts` the ones of the adapters (routes, migrations, CLI, repositories). Both throw `RegistryError` on a duplicate or a missing `dependsOn`. Core reads the registry and never imports a feature ([ADR 0139](decisions/0139-feature-modules-contract.md)). `test/chain/golden.json` pins the texts, decisions and audit rows of the chain.
 
 ## Iterative plan
 

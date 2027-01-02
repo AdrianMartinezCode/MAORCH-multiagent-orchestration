@@ -31,13 +31,12 @@ export class ListRegisteredPluginsUseCase implements ListRegisteredPluginsPort {
         this.serverRoot,
         entry.trustedHash,
       );
-      const view = pluginView(
+      return pluginView(
         entry,
         found,
         this.source.trustOf(entry.path, entry.trustedHash),
+        this.workflows?.of(entry.path) ?? [],
       );
-      const shapes = this.workflows?.of(entry.path) ?? [];
-      return shapes.length > 0 ? { ...view, shapes } : view;
     });
   }
 }

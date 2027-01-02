@@ -205,7 +205,7 @@ export class SqliteShapeRunsReader implements ShapeRunsReader {
           name: row.name,
           ...ownerOf(row.scope),
           description: row.description,
-          steps: stepsOfGraph(row.graph).length,
+          steps: stepsOfGraph(row.graph).map(stepView),
         }),
         runs: (first?.runs ?? 0) + row.runs,
         running: (first?.running ?? 0) + row.running,

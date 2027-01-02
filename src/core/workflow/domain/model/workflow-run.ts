@@ -1,10 +1,13 @@
-// Workflow runs, derived from tasks when the page asks; nothing is stored (ADR
-// 0115). A task is about a workflow when its input starts `Workflow: <name>`.
+// Workflow runs as the page shows them. The run tables tell of a shape's runs.
+// Older ones are told by their text alone: a task in no run whose input starts
+// `Workflow: <name>` (ADR 0115). Nothing of this is stored.
 
-import { Task } from "../../../task/domain/model/task.ts";
+import type { Task } from "../../../task/domain/model/task.ts";
 import type { TaskPlace } from "../../../task/domain/model/task-place.ts";
-import { runWorkflowName } from "../../../task/domain/model/workflow-title.ts";
-import type { WorkflowStep } from "./workflow-listing.ts";
+import {
+  runWorkflowName,
+  workflowRequest,
+} from "../../../task/domain/model/workflow-title.ts";
 
 /** One run in `GET /api/workflows/:name`. */
 export type WorkflowRun = {
@@ -19,7 +22,7 @@ export type WorkflowRun = {
   step?: string;
   /** Its place in the workflow, from 1. */
   stepIndex?: number;
-  /** How many steps the workflow has. */
+  /** How many steps its graph has; 0 for an old run, whose steps are not known. */
   steps: number;
   thread: string;
   createdAt: string;
@@ -38,9 +41,6 @@ export function placeLabel(place: TaskPlace): RunLabel {
     : { workflow: place.runs[0].shape };
 }
 
-/** Where an open run is, for the step chip: `verify 2/3`, `build 3/5`. */
-export type KindRunStep = { step: string; stepIndex: number; steps: number };
-
 /** A subtask whose parent names the same workflow. */
 export function isStep(task: Task, parent: Task | null): boolean {
   return (
@@ -54,22 +54,19 @@ export function runOf(task: Task, parent: Task | null): Task {
   return parent && runWorkflowName(parent.input) === undefined ? parent : task;
 }
 
-/**
- * The step an open task is at: the step whose agent is the agent of its newest
- * open subtask, or of the task itself when none is open. None when the task is
- * over, when no step names that agent, or when two do (`build` and `fix` can
- * share an agent, and the task cannot say which).
- */
-export function stepOf(
-  task: Task,
-  steps: WorkflowStep[],
-  children: Task[],
-): WorkflowStep | undefined {
-  if (Task.isFinal(task.state)) return undefined;
-  const open = children.filter((c) => !Task.isFinal(c.state));
-  const agent = (open[open.length - 1] ?? task).agent;
-  const named = steps.filter((s) => s.agent === agent);
-  return named.length === 1 ? named[0] : undefined;
+/** A run that only the text tells of, as the page lists it: with no step. */
+export function oldRun(task: Task): WorkflowRun {
+  return {
+    task: task.id,
+    title: workflowRequest(task.input),
+    state: task.state,
+    requestedBy: task.requestedBy,
+    costUsd: task.costUsd,
+    ...(task.budgetUsd !== undefined && { budgetUsd: task.budgetUsd }),
+    steps: 0,
+    thread: task.thread,
+    createdAt: task.createdAt,
+  };
 }
 
 /**

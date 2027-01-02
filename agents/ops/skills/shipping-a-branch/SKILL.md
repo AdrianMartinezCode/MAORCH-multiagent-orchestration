@@ -26,7 +26,7 @@ Run the checks on the tree you are about to merge. A green run earlier, by the b
 
 On the branch, detached in your worktree: `pnpm install --frozen-lockfile`, `pnpm check`, `pnpm test:e2e`. All three must pass; on a failure report the command and its failing lines, and stop. Do not retry a failing test hoping it passes, and do not call it flaky: a failure on the tree you merge stops everything.
 
-**Docs only.** For a branch that changes docs only, `pnpm check:docs` replaces `pnpm check` and `pnpm test:e2e`, here and in section 4. The command decides: if it refuses, the full checks are needed. Markdown under `agents/`, `teams/`, `workflows/` and `shared/` is not docs.
+**Docs only.** For a branch that changes docs only, `pnpm check:docs` replaces `pnpm check` and `pnpm test:e2e`, here and in section 4. The command decides: if it refuses, the full checks are needed. Markdown under `agents/`, `teams/`, `shared/` and `src/` is not docs.
 
 **Exit 75** from `pnpm check` means the machine is busy and the tests did not run: neither a pass nor a failure. Never merge on it. Try again later; if it is still busy, report that the branch is unchecked.
 

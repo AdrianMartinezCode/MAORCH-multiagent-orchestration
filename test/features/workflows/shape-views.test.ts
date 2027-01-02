@@ -1,4 +1,4 @@
-// GET /api/workflows and /api/workflows/:name over shapes, runs and folders, as
+// GET /api/workflows and /api/workflows/:name over shapes, runs and old runs, as
 // the server builds them (decision 11 of the cutover).
 import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
@@ -6,16 +6,10 @@ import { mapErrors } from "../../../src/adapters/in/http/error.mapper.ts";
 import { workflowRoutes } from "../../../src/adapters/in/http/workflow/workflow.routes.ts";
 import { openDatabase } from "../../../src/adapters/out/sqlite/schema.ts";
 import { SqliteTaskRepository } from "../../../src/adapters/out/sqlite/sqlite-task.repository.ts";
-import type { WorkflowRepository } from "../../../src/core/workflow/ports/out/workflow.repository.ts";
 import { SqliteShapeRunsReader } from "../../../src/features/workflows/adapters/out/sqlite/sqlite-shape-runs.reader.ts";
 import { SqliteTaskPlaceReader } from "../../../src/features/workflows/adapters/out/sqlite/sqlite-task-place.reader.ts";
 import { workflowModule } from "../../../src/main/workflow.module.ts";
-import {
-  entry,
-  fakeWorkflows,
-  listingOf,
-  listSubtasksOf,
-} from "../../core/workflow/fakes.ts";
+import { recommending } from "../../core/workflow/fakes.ts";
 import { runRows } from "../../support/run-rows.ts";
 
 const NODES = [
@@ -27,8 +21,7 @@ const NODES = [
 
 const at = (n: number) => `2027-01-01T00:00:0${n}.000Z`;
 
-/** `folders` are the names that have a folder; no task of theirs is old. */
-function world(folders: string[] = [], name = "quick-change") {
+function world(name = "quick-change") {
   const db = openDatabase(":memory:");
   const rows = runRows(db);
   const task = db.prepare(
@@ -53,9 +46,7 @@ function world(folders: string[] = [], name = "quick-change") {
   rows.step("r1", "build", "t1", { outcome: "done" });
   rows.step("r1", "verify", "t2");
 
-  const workflows = fakeWorkflows(
-    listingOf({ workflows: folders.map((name) => entry(name)) }),
-  );
+  const by = recommending({ lead: [name] });
   const app = new Hono();
   mapErrors(app);
   workflowRoutes(app, {
@@ -65,9 +56,7 @@ function world(folders: string[] = [], name = "quick-change") {
         taskPlaces: new SqliteTaskPlaceReader(db),
         shapeRuns: new SqliteShapeRunsReader(db),
       },
-      workflows: workflows as unknown as WorkflowRepository,
-      agentsDir: "/nowhere",
-      listSubtasks: listSubtasksOf([]),
+      agents: { listListings: by.listings, loadTeams: by.teams },
     }),
   });
   const get = async (path: string) => {
@@ -87,7 +76,7 @@ const row = {
   kind: "sequence",
   files: 3,
   subWorkflows: 0,
-  attachedBy: [],
+  attachedBy: ["agent:lead"],
 };
 
 const run = {
@@ -129,9 +118,9 @@ describe("the workflow routes with shapes", () => {
     });
   });
 
-  it("makes one row of a shape and a folder, with the runs of both", async () => {
-    const { get, add } = world(["dev-change"], "dev-change");
-    add("old", "Workflow: dev-change\n\nBy the folder", "completed", 4);
+  it("makes one row of a shape and the old runs of its name", async () => {
+    const { get, add } = world("dev-change");
+    add("old", "Workflow: dev-change\n\nBy its text", "completed", 4);
     const list = await get("/api/workflows");
     expect(list.body).toMatchObject({
       workflows: [{ name: "dev-change", runs: 2, running: 1 }],
@@ -139,13 +128,13 @@ describe("the workflow routes with shapes", () => {
     expect((list.body as { workflows: unknown[] }).workflows).toHaveLength(1);
     const detail = await get("/api/workflows/dev-change");
     expect(detail.body).toMatchObject({
-      dir: entry("dev-change").dir,
-      runs: [{ task: "old", title: "By the folder" }, run],
+      dir: "shape:dev-change",
+      runs: [{ task: "old", title: "By its text" }, run],
     });
   });
 
   it("lists an old run and its step once, and no run's task again", async () => {
-    const { get, add, rows } = world(["dev-change"]);
+    const { get, add, rows } = world();
     add("old", "Workflow: dev-change\n\nDo", "working", 4);
     add("old-step", "Workflow: dev-change\n\nStep", "working", 5, "old");
     // Its text names another workflow than the run it owns.

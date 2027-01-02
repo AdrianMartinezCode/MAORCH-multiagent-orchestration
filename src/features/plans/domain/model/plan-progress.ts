@@ -1,31 +1,14 @@
-// A stored plan as the page and the tools show it (ADR 0120): each step's
-// status, from its explicit mark or from the subtask handed out for it
-// (whichever is newer), its dependency level, the steps running or next, and
-// what each revision added or dropped.
+// A stored plan as it is shown (ADR 0120): each step's status, from its explicit
+// mark or from the subtask handed out for it (whichever is newer), its
+// dependency level, the steps running or next, and what each revision added or
+// dropped. Plans are an old record: nothing writes one any more (ADR 0221).
 
 import { Task } from "../../../../core/task/domain/model/task.ts";
 import {
   fileNamed,
   workflowRequest,
 } from "../../../../core/task/domain/model/workflow-title.ts";
-import type { AdaptiveSettings } from "../../../../core/workflow/domain/model/adaptive-settings.ts";
 import type { PlanApproval, PlanStep, StepStatus, StoredPlan } from "./plan.ts";
-
-/** The agent a step goes to: its own, else its template's; undefined means the lead does it. */
-export function stepAgent(
-  step: PlanStep,
-  st: AdaptiveSettings,
-): string | undefined {
-  return step.agent ?? st.library.find((t) => t.name === step.template)?.agent;
-}
-
-/** `kindView` of an adaptive workflow in `GET /api/workflows/:name`. */
-export type AdaptiveKindView = {
-  settings: Omit<AdaptiveSettings, "library">;
-  library: AdaptiveSettings["library"];
-  /** Runs with a plan, newest first. */
-  plans: PlanView[];
-};
 
 export type PlanStepView = PlanStep & {
   status: StepStatus;
@@ -114,22 +97,27 @@ function levels(steps: readonly PlanStep[]): Map<string, number> {
   return out;
 }
 
+type StepProgress = {
+  status: StepStatus;
+  note?: string;
+  subtask?: string;
+  /** Who the newest subtask went to. */
+  agent?: string;
+};
+
 /** Each step's status and note: the newer of its mark and its newest subtask. */
-export function stepStatuses(
+function stepStatuses(
   plan: StoredPlan,
   /** The subtasks of the run's task, oldest first. */
   children: readonly Task[],
-): Map<string, { status: StepStatus; note?: string; subtask?: string }> {
+): Map<string, StepProgress> {
   const steps = plan.revisions.at(-1)?.steps ?? [];
   const newest = new Map<string, Task>();
   for (const t of children) {
     const id = stepOfInput(t.input, steps);
     if (id !== undefined) newest.set(id, t);
   }
-  const out = new Map<
-    string,
-    { status: StepStatus; note?: string; subtask?: string }
-  >();
+  const out = new Map<string, StepProgress>();
   for (const s of steps) {
     const mark = plan.marks[s.id];
     const sub = newest.get(s.id);
@@ -137,7 +125,7 @@ export function stepStatuses(
     out.set(s.id, {
       status: useMark ? mark.status : sub ? fromTask(sub) : "pending",
       ...(useMark && mark.note !== undefined && { note: mark.note }),
-      ...(sub && { subtask: sub.id }),
+      ...(sub && { subtask: sub.id, agent: sub.agent }),
     });
   }
   return out;
@@ -145,7 +133,6 @@ export function stepStatuses(
 
 export function planView(
   plan: StoredPlan,
-  st: AdaptiveSettings | undefined,
   /** The run's task, if there is one still, and its subtasks. */
   run: { task: Task | null | undefined; children: readonly Task[] },
 ): PlanView {
@@ -154,11 +141,15 @@ export function planView(
   const statuses = stepStatuses(plan, run.children);
   const level = levels(steps);
   const views: PlanStepView[] = steps.map((s) => {
-    const agent = st ? stepAgent(s, st) : s.agent;
+    const { agent: did, ...known } = statuses.get(s.id) ?? {
+      status: "pending" as const,
+    };
+    // Steps were often written without one; then whoever got the step tells.
+    const agent = s.agent ?? did;
     return {
       ...s,
       ...(agent !== undefined && { agent }),
-      ...(statuses.get(s.id) ?? { status: "pending" as const }),
+      ...known,
       level: level.get(s.id) ?? 0,
     };
   });

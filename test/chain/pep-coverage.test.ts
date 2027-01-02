@@ -50,12 +50,8 @@ const CALLS: Record<string, [Record<string, unknown>, string]> = {
   cancel_task: [{ task_id: T.open }, lead],
   get_task: [{ task_id: T.child }, lead],
   list_tasks: [{}, lead],
-  read_workflow: [{ workflow: "x" }, lead],
   workflow: [{ action: "list" }, lead],
   finish_node: [{ outcome: "done" }, lead],
-  get_plan: [{ workflow: "x" }, lead],
-  set_plan: [{ workflow: "x", steps: [{ step: "build" }] }, lead],
-  update_plan: [{ workflow: "x", step: "build", status: "done" }, lead],
   report_behaviour: [
     { target: "builder", kind: "bug", what: "It skipped the tests" },
     "t1",
@@ -82,10 +78,9 @@ const CALLS: Record<string, [Record<string, unknown>, string]> = {
 
 const files = (dir: string) =>
   existsSync(dir) ? readdirSync(dir, { recursive: true }).sort() : [];
-/** What a call could change outside the turn: memory, plans, the feedback. */
+/** What a call could change outside the turn: memory, the feedback. */
 const stored = () => ({
   memory: files(world.memoryRoot),
-  plan: world.store.plans.get(T.lead),
   feedback: world.store.feedback.get(world.feedback.id),
 });
 const lead_spec = world.context(ALLOW).ctx.spec;

@@ -12,14 +12,11 @@ export function listWorkflowsRoute(
     const listing = listWorkflows.execute(new ListWorkflowsQuery());
     const view: WorkflowListingView = {
       workflows: listing.workflows.map((w) => ({
-        ...workflowRowResponse(
-          w,
-          listing.errors.filter((e) => e.dir === w.dir).map((e) => e.message),
-        ),
+        ...workflowRowResponse(w),
         runs: w.runs,
         running: w.running,
       })),
-      errors: listing.errors.map(({ file, message }) => ({ file, message })),
+      errors: [],
       unresolved: [...listing.unresolved],
     };
     return c.json(view);

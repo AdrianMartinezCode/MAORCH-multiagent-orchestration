@@ -564,7 +564,7 @@
     "file": "rules/features/workflows.pl",
     "strength": "firm",
     "decisions": ["ask"],
-    "adrs": ["0108", "0110"]
+    "adrs": ["0221"]
   },
   {
     "name": "workflow_approval/2",
@@ -573,7 +573,7 @@
     "file": "rules/features/workflows.pl",
     "strength": "default",
     "decisions": ["ask"],
-    "adrs": ["0108", "0110"]
+    "adrs": ["0221"]
   },
   {
     "name": "workflow/2",
@@ -582,7 +582,7 @@
     "file": "rules/features/workflows.pl",
     "strength": "default",
     "decisions": ["allow"],
-    "adrs": ["0108", "0110"]
+    "adrs": ["0221"]
   },
   {
     "name": "finish_node/1",
@@ -591,25 +591,7 @@
     "file": "rules/features/workflows.pl",
     "strength": "default",
     "decisions": ["allow"],
-    "adrs": ["0108", "0110"]
-  },
-  {
-    "name": "own_workflow/2",
-    "kind": "decide",
-    "scope": "feature:workflows",
-    "file": "rules/features/workflows.pl",
-    "strength": "default",
-    "decisions": ["any"],
-    "adrs": ["0108", "0110"]
-  },
-  {
-    "name": "adaptive_workflow/2",
-    "kind": "decide",
-    "scope": "feature:workflows",
-    "file": "rules/features/workflows.pl",
-    "strength": "default",
-    "decisions": ["any"],
-    "adrs": ["0120"]
+    "adrs": ["0221"]
   },
   {
     "name": "human_any/0",
@@ -1540,13 +1522,6 @@
     "adrs": ["0032", "0033", "0035"]
   },
   {
-    "name": "own_workflow/2",
-    "kind": "fact",
-    "scope": "global",
-    "file": "rules/core/gate.pl",
-    "adrs": ["0032", "0033", "0035"]
-  },
-  {
     "name": "plugin_of/2",
     "kind": "fact",
     "scope": "global",
@@ -1608,13 +1583,6 @@
     "scope": "global",
     "file": "rules/core/gate.pl",
     "adrs": ["0151"]
-  },
-  {
-    "name": "adaptive_workflow/2",
-    "kind": "fact",
-    "scope": "global",
-    "file": "rules/core/gate.pl",
-    "adrs": ["0120"]
   },
   {
     "name": "capability/2",

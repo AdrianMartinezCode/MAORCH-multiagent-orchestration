@@ -98,11 +98,11 @@ const createTask: ToolCall = {
   name: "create_task",
   args: { agent: "writer", input: "do it" },
 };
-// Not offered to the planner, which reads no adaptive workflow.
-const getPlan: ToolCall = {
+// Not offered to the planner, which judges no evals.
+const getEvalItem: ToolCall = {
   id: "c1",
-  name: "get_plan",
-  args: { workflow: "w" },
+  name: "get_eval_item",
+  args: { item: "t_1:overall" },
 };
 
 type Method = "execute" | "prepare" | "toAction";
@@ -111,13 +111,6 @@ type Method = "execute" | "prepare" | "toAction";
 function replace(name: string, method: Method, impl: () => unknown) {
   const tool = registry.tools.get(name);
   if (!tool) throw new Error(`no tool ${name}`);
-  // `get_plan` is retired, which answers before it is parsed: here it stands
-  // for a tool that is only not offered, as it was.
-  const { retired } = tool;
-  delete tool.retired;
-  onTestFinished(() => {
-    if (retired) tool.retired = retired;
-  });
   const spy = vi.spyOn(tool as Required<typeof tool>, method);
   spy.mockImplementation(impl as never);
   onTestFinished(() => spy.mockRestore());
@@ -157,7 +150,7 @@ describe("a DomainError from a feature tool", () => {
   it.each([
     ["prepare", "prepare", createTask],
     ["toAction of an offered tool", "toAction", createTask],
-    ["toAction of a tool not offered to the agent", "toAction", getPlan],
+    ["toAction of a tool not offered to the agent", "toAction", getEvalItem],
   ] as const)(
     "ends a call as its error text from %s",
     async (_case, method, call) => {
@@ -180,7 +173,7 @@ describe("any other error from a feature tool", () => {
     ["execute", "execute", createTask],
     ["prepare", "prepare", createTask],
     ["toAction of an offered tool", "toAction", createTask],
-    ["toAction of a tool not offered to the agent", "toAction", getPlan],
+    ["toAction of a tool not offered to the agent", "toAction", getEvalItem],
   ] as const)("escapes the call from %s", async (_case, method, call) => {
     const { run } = chain();
     replace(call.name, method, () => {

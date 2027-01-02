@@ -75,24 +75,6 @@ export type {
   SubagentUse,
 } from "../core/turn/domain/model/subagent.ts";
 export type { TurnStep } from "../core/turn/domain/model/turn-step.ts";
-export type {
-  LoopFile,
-  LoopSettings,
-} from "../core/workflow/domain/model/kinds/verification-loop.ts";
-// The verification-loop kind's view (ADR 0119).
-export type {
-  LoopIteration,
-  LoopOutcome,
-  LoopRunView,
-  VerificationLoopView,
-  VerifierCheck,
-} from "../core/workflow/domain/model/loop-run.ts";
-// The adaptive kind's plan view (ADR 0120).
-export type {
-  AdaptiveKindView,
-  PlanStepView,
-  PlanView,
-} from "../features/plans/domain/model/plan-progress.ts";
 export type { PluginView } from "../features/plugins/domain/model/plugin-view.ts";
 
 import type { PluginView as ListedPlugin } from "../features/plugins/domain/model/plugin-view.ts";

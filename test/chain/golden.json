@@ -1338,91 +1338,6 @@
   },
   {
     "call": {
-      "name": "read_workflow",
-      "args": {
-        "workflow": "x"
-      },
-      "gate": "test/0",
-      "thread": "task:t_lead0001"
-    },
-    "content": "error: `read_workflow` is gone: workflows are shapes now. Use the tool `workflow`: `action: \"list\"` shows them and `action: \"get\"` reads one.",
-    "audit": [],
-    "outgoing": [],
-    "questions": [],
-    "taskOps": [],
-    "gateCalls": 0
-  },
-  {
-    "call": {
-      "name": "read_workflow",
-      "args": {
-        "workflow": "x",
-        "file": "build.md"
-      },
-      "gate": "can_message/2",
-      "thread": "task:t_lead0001"
-    },
-    "content": "error: `read_workflow` is gone: workflows are shapes now. Use the tool `workflow`: `action: \"list\"` shows them and `action: \"get\"` reads one.",
-    "audit": [],
-    "outgoing": [],
-    "questions": [],
-    "taskOps": [],
-    "gateCalls": 0
-  },
-  {
-    "call": {
-      "name": "get_plan",
-      "args": {},
-      "gate": "test/0",
-      "thread": "task:t_lead0001"
-    },
-    "content": "error: `get_plan` is gone: a run is read with the tool `workflow`, `action: \"status\"`. An old plan can be read with `pnpm cli plan <task>`, which the human runs.",
-    "audit": [],
-    "outgoing": [],
-    "questions": [],
-    "taskOps": [],
-    "gateCalls": 0
-  },
-  {
-    "call": {
-      "name": "set_plan",
-      "args": {
-        "steps": [
-          {
-            "step": "build"
-          }
-        ],
-        "size": "small"
-      },
-      "gate": "test/0",
-      "thread": "task:t_lead0001"
-    },
-    "content": "error: `set_plan` is gone: store a graph with the tool `workflow`, `action: \"define\"`, which `action: \"start\"` runs. An old plan can be read with `pnpm cli plan <task>`, which the human runs.",
-    "audit": [],
-    "outgoing": [],
-    "questions": [],
-    "taskOps": [],
-    "gateCalls": 0
-  },
-  {
-    "call": {
-      "name": "update_plan",
-      "args": {
-        "step": "build",
-        "status": "done"
-      },
-      "gate": "tainted/1",
-      "thread": "task:t_lead0001"
-    },
-    "content": "error: `update_plan` is gone: change a run with the tool `workflow`, `action: \"revise\"`, as the server records its progress itself. An old plan can be read with `pnpm cli plan <task>`, which the human runs.",
-    "audit": [],
-    "outgoing": [],
-    "questions": [],
-    "taskOps": [],
-    "gateCalls": 0
-  },
-  {
-    "call": {
       "name": "give_feedback",
       "args": {
         "task_id": "t_rated001",
@@ -1446,7 +1361,7 @@
         },
         "decision": "allow",
         "rule": "test/0",
-        "messageId": "<msg48>"
+        "messageId": "<msg43>"
       }
     ],
     "outgoing": [],
@@ -1506,199 +1421,6 @@
   },
   {
     "call": {
-      "name": "get_plan",
-      "args": {
-        "workflow": "x"
-      },
-      "gate": "test/0",
-      "thread": "task:t_lead0001"
-    },
-    "content": "error: `get_plan` is gone: a run is read with the tool `workflow`, `action: \"status\"`. An old plan can be read with `pnpm cli plan <task>`, which the human runs.",
-    "audit": [],
-    "outgoing": [],
-    "questions": [],
-    "taskOps": [],
-    "gateCalls": 0
-  },
-  {
-    "call": {
-      "name": "set_plan",
-      "args": {
-        "workflow": "x",
-        "size": "small",
-        "rationale": "Small change.",
-        "steps": [
-          {
-            "id": "build",
-            "template": "build",
-            "title": "Build it"
-          },
-          {
-            "id": "review",
-            "template": "review",
-            "title": "Review it",
-            "depends_on": ["build"]
-          }
-        ]
-      },
-      "gate": "can_message/2",
-      "thread": "task:t_lead0001"
-    },
-    "content": "error: `set_plan` is gone: store a graph with the tool `workflow`, `action: \"define\"`, which `action: \"start\"` runs. An old plan can be read with `pnpm cli plan <task>`, which the human runs.",
-    "audit": [],
-    "outgoing": [],
-    "questions": [],
-    "taskOps": [],
-    "gateCalls": 0
-  },
-  {
-    "call": {
-      "name": "set_plan",
-      "args": {
-        "workflow": "x",
-        "size": "small",
-        "rationale": "Small change.",
-        "steps": [
-          {
-            "id": "build",
-            "template": "build",
-            "title": "Build it"
-          },
-          {
-            "id": "review",
-            "template": "review",
-            "title": "Review it",
-            "depends_on": ["build"]
-          }
-        ]
-      },
-      "gate": "test/0",
-      "thread": "task:t_lead0001"
-    },
-    "content": "error: `set_plan` is gone: store a graph with the tool `workflow`, `action: \"define\"`, which `action: \"start\"` runs. An old plan can be read with `pnpm cli plan <task>`, which the human runs.",
-    "audit": [],
-    "outgoing": [],
-    "questions": [],
-    "taskOps": [],
-    "gateCalls": 0
-  },
-  {
-    "call": {
-      "name": "set_plan",
-      "args": {
-        "workflow": "x",
-        "size": "small",
-        "rationale": "Small change.",
-        "steps": [
-          {
-            "id": "build",
-            "template": "build",
-            "title": "Build it"
-          },
-          {
-            "id": "review",
-            "template": "review",
-            "title": "Review it",
-            "depends_on": ["build"]
-          }
-        ]
-      },
-      "gate": "test/0",
-      "thread": "task:t_lead0001"
-    },
-    "content": "error: `set_plan` is gone: store a graph with the tool `workflow`, `action: \"define\"`, which `action: \"start\"` runs. An old plan can be read with `pnpm cli plan <task>`, which the human runs.",
-    "audit": [],
-    "outgoing": [],
-    "questions": [],
-    "taskOps": [],
-    "gateCalls": 0
-  },
-  {
-    "call": {
-      "name": "update_plan",
-      "args": {
-        "workflow": "x",
-        "approval": "approved"
-      },
-      "gate": "test/0",
-      "thread": "task:t_lead0001"
-    },
-    "content": "error: `update_plan` is gone: change a run with the tool `workflow`, `action: \"revise\"`, as the server records its progress itself. An old plan can be read with `pnpm cli plan <task>`, which the human runs.",
-    "audit": [],
-    "outgoing": [],
-    "questions": [],
-    "taskOps": [],
-    "gateCalls": 0
-  },
-  {
-    "call": {
-      "name": "update_plan",
-      "args": {
-        "workflow": "x",
-        "step": "build",
-        "status": "done"
-      },
-      "gate": "tainted/1",
-      "thread": "task:t_lead0001"
-    },
-    "content": "error: `update_plan` is gone: change a run with the tool `workflow`, `action: \"revise\"`, as the server records its progress itself. An old plan can be read with `pnpm cli plan <task>`, which the human runs.",
-    "audit": [],
-    "outgoing": [],
-    "questions": [],
-    "taskOps": [],
-    "gateCalls": 0
-  },
-  {
-    "call": {
-      "name": "update_plan",
-      "args": {
-        "workflow": "x",
-        "step": "build",
-        "status": "done"
-      },
-      "gate": "test/0",
-      "thread": "task:t_lead0001"
-    },
-    "content": "error: `update_plan` is gone: change a run with the tool `workflow`, `action: \"revise\"`, as the server records its progress itself. An old plan can be read with `pnpm cli plan <task>`, which the human runs.",
-    "audit": [],
-    "outgoing": [],
-    "questions": [],
-    "taskOps": [],
-    "gateCalls": 0
-  },
-  {
-    "call": {
-      "name": "get_plan",
-      "args": {
-        "workflow": "x"
-      },
-      "gate": "test/0",
-      "thread": "task:t_lead0001"
-    },
-    "content": "error: `get_plan` is gone: a run is read with the tool `workflow`, `action: \"status\"`. An old plan can be read with `pnpm cli plan <task>`, which the human runs.",
-    "audit": [],
-    "outgoing": [],
-    "questions": [],
-    "taskOps": [],
-    "gateCalls": 0
-  },
-  {
-    "call": {
-      "name": "get_plan",
-      "args": {
-        "workflow": "x"
-      },
-      "gate": "test/0"
-    },
-    "content": "error: `get_plan` is gone: a run is read with the tool `workflow`, `action: \"status\"`. An old plan can be read with `pnpm cli plan <task>`, which the human runs.",
-    "audit": [],
-    "outgoing": [],
-    "questions": [],
-    "taskOps": [],
-    "gateCalls": 0
-  },
-  {
-    "call": {
       "name": "get_feedback",
       "args": {
         "feedback_id": "<fb>"
@@ -1723,7 +1445,7 @@
         },
         "decision": "allow",
         "rule": "test/0",
-        "messageId": "<msg61>"
+        "messageId": "<msg47>"
       }
     ],
     "outgoing": [],
@@ -1757,7 +1479,7 @@
         },
         "decision": "deny",
         "rule": "can_message/2",
-        "messageId": "<msg62>"
+        "messageId": "<msg48>"
       }
     ],
     "outgoing": [],
@@ -1787,7 +1509,7 @@
         },
         "decision": "allow",
         "rule": "test/0",
-        "messageId": "<msg63>"
+        "messageId": "<msg49>"
       }
     ],
     "outgoing": [],
@@ -1821,7 +1543,7 @@
         },
         "decision": "allow",
         "rule": "test/0",
-        "messageId": "<msg64>"
+        "messageId": "<msg50>"
       }
     ],
     "outgoing": [],
@@ -1863,7 +1585,7 @@
         },
         "decision": "deny",
         "rule": "can_message/2",
-        "messageId": "<msg65>"
+        "messageId": "<msg51>"
       }
     ],
     "outgoing": [],
@@ -1905,7 +1627,7 @@
         },
         "decision": "allow",
         "rule": "test/0",
-        "messageId": "<msg66>"
+        "messageId": "<msg52>"
       }
     ],
     "outgoing": [],
@@ -1945,7 +1667,7 @@
         },
         "decision": "allow",
         "rule": "test/0",
-        "messageId": "<msg67>"
+        "messageId": "<msg53>"
       }
     ],
     "outgoing": [],
@@ -1983,7 +1705,7 @@
         },
         "decision": "deny",
         "rule": "can_message/2",
-        "messageId": "<msg68>"
+        "messageId": "<msg54>"
       }
     ],
     "outgoing": [],
@@ -2021,7 +1743,7 @@
         },
         "decision": "allow",
         "rule": "test/0",
-        "messageId": "<msg69>"
+        "messageId": "<msg55>"
       }
     ],
     "outgoing": [],
@@ -2059,7 +1781,7 @@
         },
         "decision": "allow",
         "rule": "test/0",
-        "messageId": "<msg70>"
+        "messageId": "<msg56>"
       }
     ],
     "outgoing": [],

@@ -18,13 +18,14 @@ import type { AgentActivity } from "../../../src/core/turn/domain/model/agent-ac
 import type { LiveTurn } from "../../../src/core/turn/domain/model/live-turn.ts";
 import type { GetAgentActivityPort } from "../../../src/core/turn/ports/in/get-agent-activity.port.ts";
 import { GetAgentActivityQuery } from "../../../src/core/turn/queries/get-agent-activity/get-agent-activity.query.ts";
-import type { WorkflowEntry } from "../../../src/core/workflow/domain/model/workflow-listing.ts";
-import type { WorkflowRepository } from "../../../src/core/workflow/ports/out/workflow.repository.ts";
+import type { ShapeSummary } from "../../../src/core/workflow/domain/model/shape-runs.ts";
+import type { ShapeRunsReader } from "../../../src/core/workflow/ports/out/shape-runs.reader.ts";
 import type { WorktreeInstance } from "../../../src/core/worktree/domain/model/worktree-instance.ts";
 import type { ListWorktreesPort } from "../../../src/core/worktree/ports/in/list-worktrees.port.ts";
 import { ListWorktreesQuery } from "../../../src/core/worktree/queries/list-worktrees/list-worktrees.query.ts";
 import { anAgentSpec } from "../fakes/an-agent-spec.ts";
 import { anApproval } from "../fakes/an-approval.ts";
+import { shape } from "../workflow/fakes.ts";
 
 const folder = {
   id: "worker",
@@ -34,22 +35,19 @@ const folder = {
 const spec = anAgentSpec();
 const worker = AgentListing.of(folder, { spec });
 
-const aTeam = (id: string, members: string[]): Team => ({
+const aTeam = (
+  id: string,
+  members: string[],
+  workflowNames: string[] = [],
+): Team => ({
   id,
   name: id,
   description: "d",
   lead: members[0] ?? "worker",
   members,
-  workflowNames: [],
+  workflowNames,
   charter: "",
   dir: `/r/teams/${id}`,
-});
-
-const entry = (name: string, attachedBy: string[]): WorkflowEntry => ({
-  name,
-  owner: "shared",
-  attachedBy,
-  dir: `/r/workflows/${name}`,
 });
 
 const instance: WorktreeInstance = {
@@ -90,7 +88,7 @@ function useCaseWith(
     total?: number;
     /** Called when the instances arrive, a turn of the loop after the ask. */
     arrived?: (reads: string[]) => void;
-    entries?: WorkflowEntry[];
+    shapes?: ShapeSummary[];
   } = {},
 ) {
   const reads: string[] = [];
@@ -148,10 +146,10 @@ function useCaseWith(
       );
     },
   };
-  const workflows: Pick<WorkflowRepository, "workflows"> = {
-    workflows: () => {
+  const shapeRuns: Pick<ShapeRunsReader, "shapes"> = {
+    shapes: () => {
       reads.push("workflows");
-      return { workflows: given.entries ?? [], errors: [], unresolved: [] };
+      return given.shapes ?? [];
     },
   };
   const getAgentActivity: GetAgentActivityPort = {
@@ -169,7 +167,7 @@ function useCaseWith(
     listPendingApprovals,
     liveAgents,
     listWorktrees,
-    workflows,
+    shapeRuns,
     getAgentActivity,
   );
   return {
@@ -234,32 +232,19 @@ describe("FindAgentDetailsUseCase", () => {
     expect((await details()).approvals).toEqual([own]);
   });
 
-  it("lists the workflows of the agent and of the team that names it", async () => {
+  it("lists the shapes that the agent or its team names", async () => {
+    const workflows = [
+      { name: "ship", from: "agent" as const },
+      { name: "ghost", from: "agent" as const },
+      { name: "review", from: "team" as const },
+    ];
     const { details } = useCaseWith({
-      listing: AgentListing.of(folder, {
-        spec: anAgentSpec({ team: "old" }),
-      }),
-      teams: [aTeam("dev", ["worker"])],
-      entries: [
-        entry("ship", ["agent:worker"]),
-        entry("review", ["team:dev"]),
-        entry("stale", ["team:old"]),
-        entry("other", ["agent:boss"]),
-      ],
+      listing: AgentListing.of(folder, { spec: anAgentSpec({ workflows }) }),
+      teams: [aTeam("dev", ["worker"], ["review"])],
+      shapes: [shape("other"), shape("review"), shape("ship")],
     });
 
-    expect((await details()).workflows).toEqual(["ship", "review"]);
-  });
-
-  it("takes the spec's team when no loaded team names the agent", async () => {
-    const { details } = useCaseWith({
-      listing: AgentListing.of(folder, {
-        spec: anAgentSpec({ team: "dev" }),
-      }),
-      entries: [entry("review", ["team:dev"])],
-    });
-
-    expect((await details()).workflows).toEqual(["review"]);
+    expect((await details()).workflows).toEqual(["review", "ship"]);
   });
 
   it("still returns the reads of an agent that does not load", async () => {
@@ -268,8 +253,8 @@ describe("FindAgentDetailsUseCase", () => {
     });
     const { details, queries } = useCaseWith({
       listing: broken,
-      teams: [aTeam("dev", ["worker"])],
-      entries: [entry("review", ["team:dev"])],
+      teams: [aTeam("dev", ["worker"], ["review"])],
+      shapes: [shape("review")],
     });
 
     const found = await details();

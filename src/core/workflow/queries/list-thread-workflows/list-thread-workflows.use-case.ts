@@ -8,9 +8,7 @@ import { runWorkflowName } from "../../../task/domain/model/workflow-title.ts";
 import type { ListWorkflowTasksPort } from "../../../task/ports/in/list-workflow-tasks.port.ts";
 import { ListWorkflowTasksQuery } from "../../../task/queries/list-workflow-tasks/list-workflow-tasks.query.ts";
 import { placeLabel, type RunLabel } from "../../domain/model/workflow-run.ts";
-import type { FindRunStepsPort } from "../../ports/in/find-run-steps.port.ts";
 import type { ListThreadWorkflowsPort } from "../../ports/in/list-thread-workflows.port.ts";
-import { FindRunStepsQuery } from "../find-run-steps/find-run-steps.query.ts";
 import type { ListThreadWorkflowsQuery } from "./list-thread-workflows.query.ts";
 
 type Places = {
@@ -21,7 +19,6 @@ type Places = {
 export class ListThreadWorkflowsUseCase implements ListThreadWorkflowsPort {
   constructor(
     private readonly listWorkflowTasks: ListWorkflowTasksPort,
-    private readonly findRunSteps: FindRunStepsPort,
     private readonly places: Places,
   ) {}
 
@@ -48,15 +45,6 @@ export class ListThreadWorkflowsUseCase implements ListThreadWorkflowsPort {
       }
     }
     const places = this.places.placesOf([...picked.values()]);
-    // The text is read only for a task that is in no run.
-    const steps = this.findRunSteps.execute(
-      new FindRunStepsQuery(
-        [...newest.values()].filter(
-          ({ task }) =>
-            picked.get(task.thread) === task.id && !places.has(task.id),
-        ),
-      ),
-    );
     return new Map(
       [...picked].flatMap(([thread, id]) => {
         type Row = [string, RunLabel & { title?: string }];
@@ -66,10 +54,9 @@ export class ListThreadWorkflowsUseCase implements ListThreadWorkflowsPort {
           return [[thread, { ...placeLabel(place), title }] as Row];
         }
         if (place) return [[thread, placeLabel(place)] as Row];
-        const name = newest.get(thread)?.name;
-        if (name === undefined) return [];
-        const step = steps.get(id)?.step;
-        return [[thread, { workflow: name, ...(step && { step }) }] as Row];
+        // The text is read only for a task that is in no run.
+        const workflow = newest.get(thread)?.name;
+        return workflow === undefined ? [] : [[thread, { workflow }] as Row];
       }),
     );
   }

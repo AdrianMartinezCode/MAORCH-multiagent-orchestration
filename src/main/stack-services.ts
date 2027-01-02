@@ -207,12 +207,7 @@ export async function stackServices(core: StackCore, opts: StackOptions) {
     events,
     toolOffers,
   });
-  const workflowViews = workflowModule({
-    listSubtasks: tasks.listSubtasks,
-    store,
-    workflows: entities.workflows,
-    agentsDir,
-  });
+  const workflowViews = workflowModule({ store, agents: entities.agents });
   const threadReads = threadReadsModule(store);
   const kept = keptAfterTimeoutModule(tasks);
   return {

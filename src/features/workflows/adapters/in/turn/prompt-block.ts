@@ -3,6 +3,7 @@
 // stays the same while nothing happens, and the open runs of the task.
 
 import { Task } from "../../../../../core/task/domain/model/task.ts";
+import { recommendedShapes } from "../../../../../core/workflow/domain/model/recommended-shapes.ts";
 import type {
   FeatureRepositories,
   FeatureUseCases,
@@ -63,11 +64,11 @@ export function workflowBlocks({
     };
 
     function shapeLines(): string[] {
-      const named = new Set((spec.workflows ?? []).map((w) => w.name));
       const found = features.shapes.list.execute(new ListShapesQuery(by.actor));
       // One that no longer reads cannot be started.
-      const shown = found
-        .filter((s) => named.has(s.name) && s.parameters)
+      const named = (spec.workflows ?? []).map((w) => w.name);
+      const shown = recommendedShapes(found, spec.id, named)
+        .filter((s) => s.parameters)
         .sort(
           (a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id),
         )
