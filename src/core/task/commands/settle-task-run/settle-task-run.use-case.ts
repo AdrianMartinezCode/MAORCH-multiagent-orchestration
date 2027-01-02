@@ -52,7 +52,8 @@ export class SettleTaskRunUseCase implements SettleTaskRunPort {
     const { quiet, openSubtasks } = this.checkThreadQuiet.execute(
       new CheckThreadQuietQuery(task.thread),
     );
-    if (!quiet || openSubtasks || this.holds.isHeld(current)) return nothing;
+    const held = this.holds.holdReason(current) !== undefined;
+    if (!quiet || openSubtasks || held) return nothing;
     if (agent !== task.agent) {
       const why = `the thread went quiet after ${agent}'s turn, without an answer from ${task.agent}`;
       return this.failTask.execute(new FailTaskCommand(task, why, true));

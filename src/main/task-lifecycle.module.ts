@@ -43,6 +43,7 @@ import type { SettleTaskRunPort } from "../core/task/ports/in/settle-task-run.po
 import type { StartTaskRunPort } from "../core/task/ports/in/start-task-run.port.ts";
 import type { TaskRepository } from "../core/task/ports/out/task.repository.ts";
 import type { TaskBranchReader } from "../core/task/ports/out/task-branch.reader.ts";
+import type { TaskHoldReader } from "../core/task/ports/out/task-hold.reader.ts";
 import { CheckThreadQuietUseCase } from "../core/task/queries/check-thread-quiet/check-thread-quiet.use-case.ts";
 import { FindTaskChainUseCase } from "../core/task/queries/find-task-chain/find-task-chain.use-case.ts";
 import { FindThreadTaskUseCase } from "../core/task/queries/find-thread-task/find-thread-task.use-case.ts";
@@ -79,6 +80,7 @@ export type TaskLifecycleModule = MessageModule &
     recordTaskToolCall: RecordTaskToolCallPort;
     settleTaskRun: SettleTaskRunPort;
     startTaskRun: StartTaskRunPort;
+    taskHolds: TaskHoldReader;
   };
 
 export type TaskReadsModule = {
@@ -146,9 +148,11 @@ export function taskLifecycleModule({
     reads.listPendingApprovals,
     reads.listPendingQuestions,
   );
+  const taskHolds = new RegistryTaskHoldReader(store);
   return {
     ...message,
     checkThreadQuiet,
+    taskHolds,
     applyTaskChanges: new ApplyTaskChangesUseCase(
       tasks,
       moveTask,
@@ -195,7 +199,7 @@ export function taskLifecycleModule({
       tasks,
       moveTask,
       checkThreadQuiet,
-      new RegistryTaskHoldReader(store),
+      taskHolds,
       chargeTask,
       failTask,
       notifyTaskCaller,

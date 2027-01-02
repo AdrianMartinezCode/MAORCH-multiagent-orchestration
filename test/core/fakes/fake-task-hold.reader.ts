@@ -4,7 +4,7 @@ import type { TaskHoldReader } from "../../../src/core/task/ports/out/task-hold.
 export class FakeTaskHoldReader implements TaskHoldReader {
   readonly held = new Set<string>();
 
-  isHeld(task: Task): boolean {
-    return this.held.has(task.id);
+  holdReason(task: Task): string | undefined {
+    return this.held.has(task.id) ? "waiting on a probe" : undefined;
   }
 }

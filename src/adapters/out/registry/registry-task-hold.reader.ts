@@ -7,9 +7,11 @@ import type { FeatureRepositories } from "../../../features/types.ts";
 export class RegistryTaskHoldReader implements TaskHoldReader {
   constructor(private readonly repositories: FeatureRepositories) {}
 
-  isHeld(task: Task): boolean {
-    return registry.features.some(
-      (f) => f.holdsTask?.(this.repositories, task) ?? false,
-    );
+  holdReason(task: Task): string | undefined {
+    for (const feature of registry.features) {
+      const why = feature.holdsTask?.(this.repositories, task);
+      if (why !== undefined) return why;
+    }
+    return undefined;
   }
 }
