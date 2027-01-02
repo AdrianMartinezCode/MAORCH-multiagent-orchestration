@@ -44,6 +44,11 @@ export type TaskChange =
       taskId: string;
       state: "input-required" | "completed" | "failed";
       message: string;
+      /**
+       * On `input-required` only: the reply is stored and queues no message for
+       * the task's agent. Applying it to a task that is not working throws.
+       */
+      quiet?: true;
     }
   | {
       op: "reply";

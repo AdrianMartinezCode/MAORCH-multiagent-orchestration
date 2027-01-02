@@ -10,6 +10,7 @@ import { InvalidTaskError } from "../../domain/errors/invalid-task.error.ts";
 import { Task } from "../../domain/model/task.ts";
 import {
   createRefusal,
+  quietRefusal,
   replyRefusal,
   updateRefusal,
 } from "../../domain/model/task-access.ts";
@@ -25,7 +26,10 @@ import type { CheckTaskActionQuery } from "./check-task-action.query.ts";
  */
 export class CheckTaskActionUseCase implements CheckTaskActionPort {
   constructor(
-    private readonly tasks: Pick<TaskRepository, "get" | "ofThread">,
+    private readonly tasks: Pick<
+      TaskRepository,
+      "get" | "ofThread" | "eventsOfType"
+    >,
     private readonly listPendingApprovals: ListPendingApprovalsPort,
     private readonly listPendingQuestions: ListPendingQuestionsPort,
     private readonly holds: TaskHoldReader,
@@ -48,7 +52,10 @@ export class CheckTaskActionUseCase implements CheckTaskActionPort {
       case "update_task": {
         const task = thread === undefined ? null : this.tasks.ofThread(thread);
         const refusal = updateRefusal(task, actor);
-        if (refusal || !task || action.state !== "completed") return refusal;
+        if (refusal || !task) return refusal;
+        const events = this.tasks.eventsOfType(task.id, "task.state");
+        const quiet = quietRefusal(task.id, action.state, events);
+        if (quiet || action.state !== "completed") return quiet;
         return this.heldRefusal(task);
       }
       case "reply_task": {

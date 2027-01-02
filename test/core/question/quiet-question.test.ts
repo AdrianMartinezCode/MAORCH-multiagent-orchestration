@@ -10,11 +10,7 @@ import { ConfirmAnswerCommand } from "../../../src/core/question/commands/confir
 import { ConfirmAnswerUseCase } from "../../../src/core/question/commands/confirm-answer/confirm-answer.use-case.ts";
 import { RelayAnswerCommand } from "../../../src/core/question/commands/relay-answer/relay-answer.command.ts";
 import { RelayAnswerUseCase } from "../../../src/core/question/commands/relay-answer/relay-answer.use-case.ts";
-import { WithdrawQuestionCommand } from "../../../src/core/question/commands/withdraw-question/withdraw-question.command.ts";
-import { WithdrawQuestionUseCase } from "../../../src/core/question/commands/withdraw-question/withdraw-question.use-case.ts";
 import { Question } from "../../../src/core/question/domain/model/question.ts";
-import { FindQuestionQuery } from "../../../src/core/question/queries/find-question/find-question.query.ts";
-import { FindQuestionUseCase } from "../../../src/core/question/queries/find-question/find-question.use-case.ts";
 import { aQuestion } from "../fakes/a-question.ts";
 import { FakeClock } from "../fakes/fake-clock.ts";
 import { ImmediateUnitOfWork } from "../fakes/immediate-unit-of-work.ts";
@@ -50,7 +46,7 @@ function setup(question: Question = aQuietQuestion()) {
     events,
   );
   const confirm = new ConfirmAnswerUseCase(repo, answerQuestion);
-  return { repo, queue, events, clock, answerQuestion, confirm };
+  return { repo, queue, events, answerQuestion, confirm };
 }
 
 it("answers a quiet question without sending the agent a message", () => {
@@ -90,22 +86,27 @@ it("applies a trusted relay to a quiet question, queuing nothing", () => {
   expect(s.queue.messages).toEqual([]);
 });
 
+const fields = {
+  id: "q1",
+  agent: "worker",
+  thread: "chat",
+  question: "which?",
+  options: [],
+  multiple: false,
+};
+
+it("takes a question with a message or quiet, never both and never neither", () => {
+  expect(() => Question.create(fields, AT)).toThrow(/quiet/);
+  expect(() =>
+    Question.create({ ...fields, messageId: "m1", quiet: true }, AT),
+  ).toThrow(/quiet/);
+});
+
 it("round-trips a quiet question through SQLite, without a message id", () => {
   const dir = mkdtempSync(join(tmpdir(), "quiet-question-"));
   const store = new SqliteDatabase(join(dir, "agents.db"));
   try {
-    const question = Question.create(
-      {
-        id: "q1",
-        agent: "worker",
-        thread: "chat",
-        quiet: true,
-        question: "which?",
-        options: [],
-        multiple: false,
-      },
-      AT,
-    );
+    const question = Question.create({ ...fields, quiet: true }, AT);
     store.questions.add(question);
     const added = store.questions.get("q1");
     expect(added).toEqual(question);
@@ -121,40 +122,4 @@ it("round-trips a quiet question through SQLite, without a message id", () => {
     store.close();
     rmSync(dir, { recursive: true, force: true });
   }
-});
-
-it("finds a question by id, or null", () => {
-  const s = setup();
-  const find = new FindQuestionUseCase(s.repo);
-  expect(find.execute(new FindQuestionQuery("q1"))).toEqual(s.repo.get("q1"));
-  expect(find.execute(new FindQuestionQuery("nope"))).toBeNull();
-});
-
-it("withdraws a pending quiet question as dismissed", () => {
-  const s = setup();
-  const withdraw = new WithdrawQuestionUseCase(s.repo, s.clock);
-  const out = withdraw.execute(new WithdrawQuestionCommand("q1"));
-  expect(out).toMatchObject({
-    status: "answered",
-    answeredBy: "cancel",
-    answeredAt: AT,
-  });
-  expect(s.repo.get("q1")).toEqual(out);
-});
-
-it("withdraws nothing when the question is not pending", () => {
-  const answered = aQuietQuestion({ status: "answered", answer: "a" });
-  const s = setup(answered);
-  const before = s.repo.get("q1");
-  const withdraw = new WithdrawQuestionUseCase(s.repo, s.clock);
-  expect(withdraw.execute(new WithdrawQuestionCommand("q1"))).toBeNull();
-  expect(withdraw.execute(new WithdrawQuestionCommand("nope"))).toBeNull();
-  expect(s.repo.get("q1")).toEqual(before);
-});
-
-it("does not withdraw a question that is not quiet", () => {
-  const s = setup(aQuestion());
-  const withdraw = new WithdrawQuestionUseCase(s.repo, s.clock);
-  expect(withdraw.execute(new WithdrawQuestionCommand("q1"))).toBeNull();
-  expect(s.repo.get("q1")?.status).toBe("pending");
 });

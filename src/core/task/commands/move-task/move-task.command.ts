@@ -6,6 +6,10 @@ export class MoveTaskCommand {
     readonly taskId: string,
     readonly state: TaskState,
     /** `question` is only recorded in the event; the task does not keep it. */
-    readonly outcome: TaskOutcome & { readonly question?: string } = {},
+    readonly outcome: TaskOutcome & {
+      readonly question?: string;
+      /** The question is a quiet one. */
+      readonly quiet?: true;
+    } = {},
   ) {}
 }

@@ -10,8 +10,12 @@ import type { CancelThreadMessagesPort } from "../../../message/ports/in/cancel-
 import type { EndThreadPort } from "../../../message/ports/in/end-thread.port.ts";
 import type { SendMessagePort } from "../../../message/ports/in/send-message.port.ts";
 import type { Clock } from "../../../shared/clock.ts";
+import { InvalidTaskError } from "../../domain/errors/invalid-task.error.ts";
+import { TaskStateError } from "../../domain/errors/task-state.error.ts";
 import { Task } from "../../domain/model/task.ts";
+import { quietRefusal } from "../../domain/model/task-access.ts";
 import type { TaskChangeResult } from "../../domain/model/task-change.ts";
+import { openQuietQuestion } from "../../domain/model/task-event.ts";
 import {
   callerBody,
   knowsOfCancel,
@@ -37,7 +41,7 @@ export class ApplyTaskChangesUseCase implements ApplyTaskChangesPort {
   constructor(
     private readonly tasks: Pick<
       TaskRepository,
-      "get" | "add" | "append" | "save"
+      "get" | "add" | "append" | "save" | "eventsOfType"
     >,
     private readonly moveTask: MoveTaskPort,
     private readonly cancelThreadMessages: CancelThreadMessagesPort,
@@ -103,6 +107,21 @@ export class ApplyTaskChangesUseCase implements ApplyTaskChangesPort {
         const task = this.tasks.get(op.taskId);
         if (task) this.tasks.save({ ...task, tainted: true });
       } else if (op.op === "update") {
+        const quiet = op.state === "input-required" && op.quiet;
+        if (quiet) this.checkWorking(op.taskId);
+        else {
+          // The quiet question was asked after the tool call was let through:
+          // the agent is told, for this change would be dropped in silence.
+          const refused = quietRefusal(
+            op.taskId,
+            op.state,
+            this.states(op.taskId),
+          );
+          if (refused) {
+            push(this.tellDropped(op.taskId, op.state, refused.message));
+            continue;
+          }
+        }
         const task = this.move(
           op.taskId,
           op.state,
@@ -110,7 +129,7 @@ export class ApplyTaskChangesUseCase implements ApplyTaskChangesPort {
             ? { result: op.message }
             : op.state === "failed"
               ? { error: op.message }
-              : { question: op.message },
+              : { question: op.message, ...(quiet && { quiet }) },
         );
         if (task?.state === "failed") failed.push(task);
         else if (task) {
@@ -145,17 +164,21 @@ export class ApplyTaskChangesUseCase implements ApplyTaskChangesPort {
         }
       } else if (op.op === "reply") {
         // A task already working only takes the message, for its next turn (ADR 0146).
+        // A quiet question's reply is only stored: no message wakes the agent.
+        const asked = openQuietQuestion(this.states(op.taskId));
         const current = this.tasks.get(op.taskId);
         const task =
           current?.state === "working"
             ? current
             : this.move(op.taskId, "working");
-        if (task) {
-          this.tasks.append(task.id, "message", {
-            from: op.from,
-            body: op.message,
-            ...(op.via && { via: op.via }),
-          });
+        if (!task) continue;
+        this.tasks.append(task.id, "message", {
+          from: op.from,
+          body: op.message,
+          ...(op.via && { via: op.via }),
+          ...(asked !== undefined && { answers: asked }),
+        });
+        if (asked === undefined) {
           push(
             this.send({
               thread: task.thread,
@@ -195,6 +218,40 @@ export class ApplyTaskChangesUseCase implements ApplyTaskChangesPort {
       push(notice);
     }
     return { queued, cancelled };
+  }
+
+  private states(taskId: string) {
+    return this.tasks.eventsOfType(taskId, "task.state");
+  }
+
+  /** A quiet question is asked only of a working task, or the asker must know. */
+  private checkWorking(taskId: string): void {
+    const task = this.tasks.get(taskId);
+    if (!task) throw new InvalidTaskError(`no task ${taskId}`);
+    if (task.state !== "working") {
+      throw new TaskStateError(taskId, task.state);
+    }
+  }
+
+  private tellDropped(
+    taskId: string,
+    state: "input-required" | "completed" | "failed",
+    why: string,
+  ): Message | null {
+    const task = this.tasks.get(taskId);
+    if (!task) return null;
+    const what =
+      state === "completed"
+        ? `Task ${taskId} was not completed`
+        : "Your question was not asked";
+    return this.send({
+      thread: task.thread,
+      from: "human",
+      to: task.agent,
+      kind: "reply",
+      body: `${what}: ${why}.`,
+      hops: 0,
+    });
   }
 
   private send(message: NewMessage): Message {

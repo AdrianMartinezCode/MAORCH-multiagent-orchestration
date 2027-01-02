@@ -1,4 +1,6 @@
 // A task's stored event log (ADR 0064).
+import type { Caller } from "../../../shared/caller.ts";
+
 export type TaskEventType =
   | "task.state"
   | "run.started"
@@ -53,6 +55,60 @@ export function askedQuestion(
 export function stillAsks(events: readonly TaskEvent[], seq: number): boolean {
   const last = events.findLast((e) => e.type === "task.state");
   return last?.seq === seq && last.data.state === "input-required";
+}
+
+/**
+ * The `seq` of the quiet question the task waits on, if it waits on one. A quiet
+ * question's answer is stored and sends the task's agent no message: whoever
+ * asked for it reads it.
+ */
+export function openQuietQuestion(
+  events: readonly TaskEvent[],
+): number | undefined {
+  const last = events.findLast((e) => e.type === "task.state");
+  return last?.data.state === "input-required" && last.data.quiet === true
+    ? last.seq
+    : undefined;
+}
+
+export type QuietQuestion = Readonly<{
+  /** Of the state event that asked; a reply's `asked` is this. */
+  seq: number;
+  question: string;
+  open: boolean;
+  /** Absent while open, and when it was taken back or the task ended. */
+  reply?: Readonly<{
+    from: Caller;
+    message: string;
+    via?: string;
+    at: string;
+  }>;
+}>;
+
+/**
+ * The last quiet question of a task, from its `task.state` and `message` events,
+ * or null when it was asked none. The reply that answered it names its `seq`.
+ */
+export function quietQuestion(
+  states: readonly TaskEvent[],
+  messages: readonly TaskEvent[],
+): QuietQuestion | null {
+  const asked = states.findLast((e) => e.data.quiet === true);
+  if (!asked) return null;
+  const reply = messages.find((e) => e.data.answers === asked.seq);
+  return {
+    seq: asked.seq,
+    question: String(asked.data.question),
+    open: stillAsks(states, asked.seq),
+    ...(reply && {
+      reply: {
+        from: reply.data.from as Caller,
+        message: String(reply.data.body),
+        ...(typeof reply.data.via === "string" && { via: reply.data.via }),
+        at: reply.at,
+      },
+    }),
+  };
 }
 
 /**

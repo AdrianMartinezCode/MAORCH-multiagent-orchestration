@@ -18,13 +18,14 @@ export class MoveTaskUseCase implements MoveTaskPort {
     const moved = Task.move(task, state, outcome, at);
     if (!moved) return null;
     this.tasks.save(moved);
-    const { result, error, question } = outcome;
+    const { result, error, question, quiet } = outcome;
     this.tasks.append(taskId, "task.state", {
       state,
       from: task.state,
       ...(result !== undefined && { result }),
       ...(error !== undefined && { error }),
       ...(question !== undefined && { question }),
+      ...(quiet && { quiet }),
     });
     return moved;
   }

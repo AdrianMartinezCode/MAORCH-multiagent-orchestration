@@ -9,6 +9,7 @@ import { CheckThreadBusyQuery } from "../../../message/queries/check-thread-busy
 import { FindMessageQuery } from "../../../message/queries/find-message/find-message.query.ts";
 import type { EventPublisher } from "../../../shared/event.publisher.ts";
 import type { UnitOfWork } from "../../../shared/unit-of-work.ts";
+import { openQuietQuestion } from "../../domain/model/task-event.ts";
 import { resumedBody, timedOutTwice } from "../../domain/model/task-notice.ts";
 import { stoppedRun } from "../../domain/model/task-run.ts";
 import type { FailTaskPort } from "../../ports/in/fail-task.port.ts";
@@ -81,7 +82,12 @@ export class FailTaskRunUseCase implements FailTaskRunPort {
         status,
         error,
       });
-      if (run.failTask) {
+      // A quiet question outlives the turns around it: only its answer, its
+      // taking back or the task's end closes it.
+      const asking =
+        openQuietQuestion(this.tasks.eventsOfType(task.id, "task.state")) !==
+        undefined;
+      if (run.failTask && !asking) {
         const out = this.failTask.execute(
           new FailTaskCommand(task, timedOutTwice(error, work)),
         );
@@ -89,6 +95,7 @@ export class FailTaskRunUseCase implements FailTaskRunPort {
         return out.notice;
       }
       if (
+        asking ||
         status === "cancelled" ||
         this.checkThreadBusy.execute(new CheckThreadBusyQuery(task.thread))
       ) {
