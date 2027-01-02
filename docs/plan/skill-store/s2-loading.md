@@ -124,7 +124,7 @@ The sync therefore stays in `onStart`, and raises the revision, so the next spec
 
 ### 5. The lock of a task
 
-One migration, **34** for now, in `src/features/skills/adapters/out/sqlite/lock-migration.ts`. The number is set at merge.
+One migration, the number after S1's (S1 takes 34, since 33 goes to ADR 0227; so **35** for now), in `src/features/skills/adapters/out/sqlite/lock-migration.ts`. The number is set at merge.
 
 | Table | Columns |
 |---|---|
