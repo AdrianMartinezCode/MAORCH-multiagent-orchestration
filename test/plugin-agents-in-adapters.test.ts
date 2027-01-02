@@ -184,10 +184,10 @@ describe("listInstances of a plugin agent's worktrees", () => {
     });
   };
 
-  it("resolves the workspace of a clean idle worktree", () => {
+  it("resolves the workspace of a clean idle worktree", async () => {
     const { repo, plugin } = audioRepo({ git: true });
     ensureWorktree("audio.mixer", repo, worktreesDir(), "idle");
-    const [found, ...more] = instances(plugin);
+    const [found, ...more] = await instances(plugin);
     expect(more).toEqual([]);
     expect(found).toMatchObject({
       agent: "audio.mixer",
@@ -199,7 +199,7 @@ describe("listInstances of a plugin agent's worktrees", () => {
     });
   });
 
-  it("still keeps one with uncommitted changes, pending work or commits ahead", () => {
+  it("still keeps one with uncommitted changes, pending work or commits ahead", async () => {
     const { repo, plugin } = audioRepo({ git: true });
     for (const t of ["dirty", "busy", "ahead"]) {
       ensureWorktree("audio.mixer", repo, worktreesDir(), t);
@@ -222,7 +222,10 @@ describe("listInstances of a plugin agent's worktrees", () => {
       { cwd: ahead },
     );
     const by = Object.fromEntries(
-      instances(plugin).map((i) => [i.thread, [i.dirty, i.pending, i.ahead]]),
+      (await instances(plugin)).map((i) => [
+        i.thread,
+        [i.dirty, i.pending, i.ahead],
+      ]),
     );
     expect(by).toEqual({
       dirty: [true, 0, 0],
@@ -231,14 +234,14 @@ describe("listInstances of a plugin agent's worktrees", () => {
     });
   });
 
-  it("gives workspace null to an agent whose definition does not load", () => {
+  it("gives workspace null to an agent whose definition does not load", async () => {
     const { repo, plugin } = audioRepo({ git: true });
     writeFileSync(
       join(repo, ".agentbus", "agents", "reviewer", "agent.md"),
       "---\nrunner: nonsense\n---\nBroken.\n",
     );
     ensureWorktree("audio.reviewer", repo, worktreesDir(), "idle");
-    const [found] = instances(plugin);
+    const [found] = await instances(plugin);
     expect(found).toMatchObject({
       agent: "audio.reviewer",
       workspace: null,

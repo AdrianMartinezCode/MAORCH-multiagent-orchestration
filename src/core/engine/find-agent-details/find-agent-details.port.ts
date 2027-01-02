@@ -18,7 +18,9 @@ export type FoundAgentDetails = {
   approvals: Approval[];
   /** Its running turns with their latest metrics (ADR 0053). */
   live: LiveTurn[];
+  /** Its instance worktrees with the most to show, at most 20. */
   instances: WorktreeInstance[];
+  instancesTotal: number;
   /** Workflows it reads: its own and its team's, by name (ADR 0115). */
   workflows: string[];
   activity: AgentActivity;
@@ -26,4 +28,4 @@ export type FoundAgentDetails = {
 
 /** Throws AgentNotFoundError for an id no folder has. */
 export interface FindAgentDetailsPort
-  extends UseCase<FindAgentDetailsQuery, FoundAgentDetails> {}
+  extends UseCase<FindAgentDetailsQuery, Promise<FoundAgentDetails>> {}

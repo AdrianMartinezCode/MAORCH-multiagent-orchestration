@@ -87,6 +87,9 @@ function useCaseWith(
     approvals?: Approval[];
     live?: LiveTurn[];
     instances?: WorktreeInstance[];
+    total?: number;
+    /** Called when the instances arrive, a turn of the loop after the ask. */
+    arrived?: (reads: string[]) => void;
     entries?: WorkflowEntry[];
   } = {},
 ) {
@@ -136,7 +139,13 @@ function useCaseWith(
     execute: (query) => {
       reads.push("worktrees");
       queries.push(query);
-      return given.instances ?? [];
+      const instances = given.instances ?? [];
+      return new Promise((resolve) =>
+        setImmediate(() => {
+          given.arrived?.(reads);
+          resolve({ instances, total: given.total ?? instances.length });
+        }),
+      );
     },
   };
   const workflows: Pick<WorkflowRepository, "workflows"> = {
@@ -171,15 +180,16 @@ function useCaseWith(
 }
 
 describe("FindAgentDetailsUseCase", () => {
-  it("returns everything about the agent", () => {
+  it("returns everything about the agent", async () => {
     const turn = { messageId: "m1", agent: "worker", thread: "chat" };
     const { details } = useCaseWith({
       messages: { worker: ["boss"] },
       live: [turn],
       instances: [instance],
+      total: 7,
     });
 
-    const { views, ...rest } = details();
+    const { views, ...rest } = await details();
 
     expect(views).toEqual(expect.any(Object));
     expect(rest).toEqual({
@@ -189,15 +199,16 @@ describe("FindAgentDetailsUseCase", () => {
       approvals: [],
       live: [turn],
       instances: [instance],
+      instancesTotal: 7,
       workflows: [],
       activity,
     });
   });
 
-  it("asks each read for this agent, and reach by messages only", () => {
+  it("asks each read for this agent, and reach by messages only", async () => {
     const { details, queries } = useCaseWith();
 
-    details();
+    await details();
 
     expect(queries).toEqual([
       new FindAgentListingQuery("worker"),
@@ -208,22 +219,22 @@ describe("FindAgentDetailsUseCase", () => {
     ]);
   });
 
-  it("gives an agent that reaches nobody an empty list", () => {
+  it("gives an agent that reaches nobody an empty list", async () => {
     const { details } = useCaseWith({ messages: { boss: ["worker"] } });
 
-    expect(details().reaches).toEqual([]);
+    expect((await details()).reaches).toEqual([]);
   });
 
-  it("keeps only the agent's own approvals", () => {
+  it("keeps only the agent's own approvals", async () => {
     const own = anApproval();
     const { details } = useCaseWith({
       approvals: [own, anApproval({ id: "a2", agent: "boss" })],
     });
 
-    expect(details().approvals).toEqual([own]);
+    expect((await details()).approvals).toEqual([own]);
   });
 
-  it("lists the workflows of the agent and of the team that names it", () => {
+  it("lists the workflows of the agent and of the team that names it", async () => {
     const { details } = useCaseWith({
       listing: AgentListing.of(folder, {
         spec: anAgentSpec({ team: "old" }),
@@ -237,10 +248,10 @@ describe("FindAgentDetailsUseCase", () => {
       ],
     });
 
-    expect(details().workflows).toEqual(["ship", "review"]);
+    expect((await details()).workflows).toEqual(["ship", "review"]);
   });
 
-  it("takes the spec's team when no loaded team names the agent", () => {
+  it("takes the spec's team when no loaded team names the agent", async () => {
     const { details } = useCaseWith({
       listing: AgentListing.of(folder, {
         spec: anAgentSpec({ team: "dev" }),
@@ -248,10 +259,10 @@ describe("FindAgentDetailsUseCase", () => {
       entries: [entry("review", ["team:dev"])],
     });
 
-    expect(details().workflows).toEqual(["review"]);
+    expect((await details()).workflows).toEqual(["review"]);
   });
 
-  it("still returns the reads of an agent that does not load", () => {
+  it("still returns the reads of an agent that does not load", async () => {
     const broken = AgentListing.of(folder, {
       error: new Error("bad agent.md"),
     });
@@ -261,7 +272,7 @@ describe("FindAgentDetailsUseCase", () => {
       entries: [entry("review", ["team:dev"])],
     });
 
-    const found = details();
+    const found = await details();
 
     expect(found.agent).toBe(broken);
     expect(found.workflows).toEqual(["review"]);
@@ -269,18 +280,32 @@ describe("FindAgentDetailsUseCase", () => {
     expect(queries).toContainEqual(new GetAgentRulesQuery(undefined));
   });
 
-  it("throws AgentNotFoundError for an unknown id and reads nothing else", () => {
+  it("throws AgentNotFoundError for an unknown id and reads nothing else", async () => {
     const { details, reads } = useCaseWith();
 
-    expect(() => details("nobody")).toThrow(AgentNotFoundError);
+    await expect(details("nobody")).rejects.toThrow(AgentNotFoundError);
     expect(reads).toEqual(["listing"]);
-    expect(() => details("nobody")).toThrow("no agent 'nobody'");
+    await expect(details("nobody")).rejects.toThrow("no agent 'nobody'");
   });
 
-  it("reads listing, rules, teams, reach, approvals, live, worktrees, workflows and activity in order", () => {
+  it("does every other read before the instances arrive", async () => {
+    let before: string[] = [];
+    const { details } = useCaseWith({
+      arrived: (reads) => {
+        before = [...reads];
+      },
+    });
+
+    await details();
+
+    expect(before).toContain("workflows");
+    expect(before).toContain("activity");
+  });
+
+  it("reads listing, rules, teams, reach, approvals, live, worktrees, workflows and activity in order", async () => {
     const { details, reads } = useCaseWith();
 
-    details();
+    await details();
 
     expect(reads).toEqual([
       "listing",

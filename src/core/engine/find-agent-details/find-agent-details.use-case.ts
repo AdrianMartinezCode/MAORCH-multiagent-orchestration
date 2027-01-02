@@ -37,7 +37,7 @@ export class FindAgentDetailsUseCase implements FindAgentDetailsPort {
     private readonly getAgentActivity: GetAgentActivityPort,
   ) {}
 
-  execute({ id }: FindAgentDetailsQuery): FoundAgentDetails {
+  async execute({ id }: FindAgentDetailsQuery): Promise<FoundAgentDetails> {
     const agent = this.findListing.execute(new FindAgentListingQuery(id));
     if (!agent) throw new AgentNotFoundError(`no agent '${id}'`);
     // A broken agent.md still shows its activity.
@@ -46,8 +46,9 @@ export class FindAgentDetailsUseCase implements FindAgentDetailsPort {
     );
     const { teams } = this.loadTeams.execute(new LoadTeamsQuery());
     const team = teamRoles(teams).get(id)?.team ?? agent.spec?.team;
-    // The keys are read in this order.
-    return {
+    // The keys are read in this order, all of them before the wait for git, so
+    // the answer is of one moment.
+    const found = {
       agent,
       views: Object.assign(
         {},
@@ -62,12 +63,15 @@ export class FindAgentDetailsUseCase implements FindAgentDetailsPort {
         .execute(new ListPendingApprovalsQuery())
         .filter((a) => a.agent === id),
       live: this.liveAgents.live(id),
-      instances: this.listWorktrees.execute(new ListWorktreesQuery(id)),
+      worktrees: this.listWorktrees.execute(new ListWorktreesQuery(id)),
       workflows: attachedNames(this.workflows.workflows(), [
         `agent:${id}`,
         ...(team ? [`team:${team}`] : []),
       ]),
       activity: this.getAgentActivity.execute(new GetAgentActivityQuery(id)),
     };
+    const { worktrees, ...read } = found;
+    const { instances, total } = await worktrees;
+    return { ...read, instances, instancesTotal: total };
   }
 }

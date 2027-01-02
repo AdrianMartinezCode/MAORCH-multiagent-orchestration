@@ -771,7 +771,7 @@ describe("the watchdog timer", () => {
 });
 
 describe("the worktree of a task that stalled is kept", () => {
-  it("is kept though clean, idle and with nothing ahead", () => {
+  it("is kept though clean, idle and with nothing ahead", async () => {
     const id = "t_0000d00d";
     gitRepo(join(h.root, "repo"));
     mkdirSync(join(h.root, "agents", "res"), { recursive: true });
@@ -798,11 +798,13 @@ describe("the worktree of a task that stalled is kept", () => {
     });
     moveTask(h.store.tasks, id, "failed", { error: "stalled: queued 21 min" });
 
-    const found = listInstances({
-      store: h.store,
-      specs: fsProject(join(h.root, "agents")).agents.all(),
-      worktreesDir: worktrees,
-    }).find((i) => i.thread === `task:${id}`);
+    const found = (
+      await listInstances({
+        store: h.store,
+        specs: fsProject(join(h.root, "agents")).agents.all(),
+        worktreesDir: worktrees,
+      })
+    ).find((i) => i.thread === `task:${id}`);
     if (!found) throw new Error("no instance");
 
     expect(found).toMatchObject({ dirty: false, ahead: 0, pending: 0 });

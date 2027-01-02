@@ -557,12 +557,14 @@ describe("the worktree of a task that timed out twice is kept", () => {
     moveTask(h.store.tasks, id, "failed", { error: "boom" });
   }
 
-  const instance = (id: string) => {
-    const found = listInstances({
-      store: h.store,
-      specs: fsProject(join(h.root, "agents")).agents.all(),
-      worktreesDir: join(h.root, "data", "worktrees"),
-    }).find((i) => i.thread === `task:${id}`);
+  const instance = async (id: string) => {
+    const found = (
+      await listInstances({
+        store: h.store,
+        specs: fsProject(join(h.root, "agents")).agents.all(),
+        worktreesDir: join(h.root, "data", "worktrees"),
+      })
+    ).find((i) => i.thread === `task:${id}`);
     if (!found) throw new Error(`no instance for ${id}`);
     return found;
   };
@@ -576,16 +578,16 @@ describe("the worktree of a task that timed out twice is kept", () => {
     );
   });
 
-  it("is kept though clean, idle and with nothing ahead", () => {
+  it("is kept though clean, idle and with nothing ahead", async () => {
     failedTask("t_0000dead", true);
-    const i = instance("t_0000dead");
+    const i = await instance("t_0000dead");
     expect(i).toMatchObject({ dirty: false, ahead: 0, pending: 0 });
     expect(i.kept).toBe(true);
   });
 
-  it("a task that failed without a timeout is not kept", () => {
+  it("a task that failed without a timeout is not kept", async () => {
     failedTask("t_0000beef", false);
-    const i = instance("t_0000beef");
+    const i = await instance("t_0000beef");
     expect(i).toMatchObject({ dirty: false, ahead: 0, pending: 0 });
     expect(i.workspace).not.toBeNull();
     expect(i.kept).toBe(false);

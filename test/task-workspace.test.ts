@@ -227,7 +227,7 @@ describe("where the task's turn runs", () => {
     );
 
     // Cleanup looks at the task's repo.
-    const instances = listInstances({
+    const instances = await listInstances({
       store,
       specs: fsProject(agentsDir).agents.all(),
       worktreesDir,

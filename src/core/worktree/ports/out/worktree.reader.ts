@@ -5,9 +5,13 @@ export interface WorktreeReader {
   instances(): WorktreeFolder[];
   /**
    * A worktree's commit and whether it has uncommitted changes. One that cannot
-   * be read is dirty; one whose folder is gone is not.
+   * be read, or not in time, is dirty; one whose folder is gone is not.
    */
-  state(path: string): { head: string | null; dirty: boolean };
+  state(path: string): Promise<{ head: string | null; dirty: boolean }>;
   /** Commits of `head` or `branch` that `workspace`'s HEAD lacks; null if unread. */
-  ahead(workspace: string, head: string, branch: string): number | null;
+  ahead(
+    workspace: string,
+    head: string,
+    branch: string,
+  ): Promise<number | null>;
 }
