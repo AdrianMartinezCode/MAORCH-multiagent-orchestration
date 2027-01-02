@@ -4,7 +4,10 @@
       "call": {
         "args": {
           "question": "Ship it?",
-          "options": ["Approve", "Reject"]
+          "options": [
+            "Approve",
+            "Reject"
+          ]
         },
         "gate": "test/0"
       },
@@ -17,7 +20,10 @@
         {
           "kind": "ask_human",
           "question": "Ship it?",
-          "options": ["Approve", "Reject"],
+          "options": [
+            "Approve",
+            "Reject"
+          ],
           "multiple": false
         }
       ],
@@ -27,7 +33,10 @@
           "action": "ask_human",
           "args": {
             "question": "Ship it?",
-            "options": ["Approve", "Reject"],
+            "options": [
+              "Approve",
+              "Reject"
+            ],
             "multiple": false
           },
           "decision": "allow",
@@ -47,7 +56,10 @@
           "thread": "t1",
           "messageId": "<uuid0>",
           "question": "Ship it?",
-          "options": ["Approve", "Reject"],
+          "options": [
+            "Approve",
+            "Reject"
+          ],
           "multiple": false
         }
       ]
@@ -56,7 +68,11 @@
       "call": {
         "args": {
           "question": "Which?",
-          "options": [" a ", "b", "c"],
+          "options": [
+            " a ",
+            "b",
+            "c"
+          ],
           "multiple": true
         },
         "gate": "test/0"
@@ -70,7 +86,11 @@
         {
           "kind": "ask_human",
           "question": "Which?",
-          "options": ["a", "b", "c"],
+          "options": [
+            "a",
+            "b",
+            "c"
+          ],
           "multiple": true
         }
       ],
@@ -80,7 +100,11 @@
           "action": "ask_human",
           "args": {
             "question": "Which?",
-            "options": ["a", "b", "c"],
+            "options": [
+              "a",
+              "b",
+              "c"
+            ],
             "multiple": true
           },
           "decision": "allow",
@@ -100,7 +124,11 @@
           "thread": "t1",
           "messageId": "<uuid1>",
           "question": "Which?",
-          "options": ["a", "b", "c"],
+          "options": [
+            "a",
+            "b",
+            "c"
+          ],
           "multiple": true
         }
       ]
@@ -109,7 +137,9 @@
       "call": {
         "args": {
           "question": "Pick",
-          "options": ["only"],
+          "options": [
+            "only"
+          ],
           "multiple": true
         },
         "gate": "test/0"
@@ -123,7 +153,9 @@
         {
           "kind": "ask_human",
           "question": "Pick",
-          "options": ["only"],
+          "options": [
+            "only"
+          ],
           "multiple": false
         }
       ],
@@ -133,7 +165,9 @@
           "action": "ask_human",
           "args": {
             "question": "Pick",
-            "options": ["only"],
+            "options": [
+              "only"
+            ],
             "multiple": false
           },
           "decision": "allow",
@@ -153,7 +187,9 @@
           "thread": "t1",
           "messageId": "<uuid2>",
           "question": "Pick",
-          "options": ["only"],
+          "options": [
+            "only"
+          ],
           "multiple": false
         }
       ]
@@ -266,7 +302,14 @@
       "call": {
         "args": {
           "question": "Six?",
-          "options": ["1", "2", "3", "4", "5", "6"]
+          "options": [
+            "1",
+            "2",
+            "3",
+            "4",
+            "5",
+            "6"
+          ]
         },
         "gate": "test/0"
       },
@@ -279,7 +322,14 @@
         {
           "kind": "ask_human",
           "question": "Six?",
-          "options": ["1", "2", "3", "4", "5", "6"],
+          "options": [
+            "1",
+            "2",
+            "3",
+            "4",
+            "5",
+            "6"
+          ],
           "multiple": false
         }
       ],
@@ -289,7 +339,14 @@
           "action": "ask_human",
           "args": {
             "question": "Six?",
-            "options": ["1", "2", "3", "4", "5", "6"],
+            "options": [
+              "1",
+              "2",
+              "3",
+              "4",
+              "5",
+              "6"
+            ],
             "multiple": false
           },
           "decision": "allow",
@@ -309,7 +366,14 @@
           "thread": "t1",
           "messageId": "<uuid5>",
           "question": "Six?",
-          "options": ["1", "2", "3", "4", "5", "6"],
+          "options": [
+            "1",
+            "2",
+            "3",
+            "4",
+            "5",
+            "6"
+          ],
           "multiple": false
         }
       ]
@@ -318,7 +382,10 @@
       "call": {
         "args": {
           "question": "Ship it?",
-          "options": ["Approve", "Reject"]
+          "options": [
+            "Approve",
+            "Reject"
+          ]
         },
         "gate": "can_message/2"
       },
@@ -331,7 +398,10 @@
         {
           "kind": "ask_human",
           "question": "Ship it?",
-          "options": ["Approve", "Reject"],
+          "options": [
+            "Approve",
+            "Reject"
+          ],
           "multiple": false
         }
       ],
@@ -341,7 +411,10 @@
           "action": "ask_human",
           "args": {
             "question": "Ship it?",
-            "options": ["Approve", "Reject"],
+            "options": [
+              "Approve",
+              "Reject"
+            ],
             "multiple": false
           },
           "decision": "deny",
@@ -444,7 +517,15 @@
       "call": {
         "args": {
           "question": "Q",
-          "options": ["1", "2", "3", "4", "5", "6", "7"]
+          "options": [
+            "1",
+            "2",
+            "3",
+            "4",
+            "5",
+            "6",
+            "7"
+          ]
         },
         "gate": "test/0"
       },
@@ -458,7 +539,10 @@
       "call": {
         "args": {
           "question": "Q",
-          "options": ["a", ""]
+          "options": [
+            "a",
+            ""
+          ]
         },
         "gate": "test/0"
       },
@@ -472,7 +556,10 @@
       "call": {
         "args": {
           "question": "Q",
-          "options": [1, 2]
+          "options": [
+            1,
+            2
+          ]
         },
         "gate": "test/0"
       },
@@ -486,7 +573,10 @@
       "call": {
         "args": {
           "question": "Q",
-          "options": ["a", " a"]
+          "options": [
+            "a",
+            " a"
+          ]
         },
         "gate": "test/0"
       },
@@ -500,7 +590,10 @@
       "call": {
         "args": {
           "question": "Q",
-          "options": ["a", "b"],
+          "options": [
+            "a",
+            "b"
+          ],
           "multiple": "yes"
         },
         "gate": "test/0"
@@ -554,7 +647,9 @@
             "description": "Whether the human may pick several options"
           }
         },
-        "required": ["question"]
+        "required": [
+          "question"
+        ]
       }
     }
   ],
@@ -563,7 +658,10 @@
       "call": {
         "args": {
           "question": "Ship it?",
-          "options": ["Approve", "Reject"]
+          "options": [
+            "Approve",
+            "Reject"
+          ]
         },
         "gate": "test/0"
       },
@@ -578,7 +676,10 @@
         {
           "kind": "ask_human",
           "question": "Ship it?",
-          "options": ["Approve", "Reject"],
+          "options": [
+            "Approve",
+            "Reject"
+          ],
           "multiple": false
         }
       ],
@@ -588,7 +689,10 @@
           "action": "ask_human",
           "args": {
             "question": "Ship it?",
-            "options": ["Approve", "Reject"],
+            "options": [
+              "Approve",
+              "Reject"
+            ],
             "multiple": false
           },
           "decision": "allow",
@@ -603,7 +707,10 @@
           "thread": "t1",
           "messageId": "<uuid0>",
           "question": "Ship it?",
-          "options": ["Approve", "Reject"],
+          "options": [
+            "Approve",
+            "Reject"
+          ],
           "multiple": false
         }
       ]
@@ -612,7 +719,11 @@
       "call": {
         "args": {
           "question": "Which?",
-          "options": [" a ", "b", "c"],
+          "options": [
+            " a ",
+            "b",
+            "c"
+          ],
           "multiple": true
         },
         "gate": "test/0"
@@ -628,7 +739,11 @@
         {
           "kind": "ask_human",
           "question": "Which?",
-          "options": ["a", "b", "c"],
+          "options": [
+            "a",
+            "b",
+            "c"
+          ],
           "multiple": true
         }
       ],
@@ -638,7 +753,11 @@
           "action": "ask_human",
           "args": {
             "question": "Which?",
-            "options": ["a", "b", "c"],
+            "options": [
+              "a",
+              "b",
+              "c"
+            ],
             "multiple": true
           },
           "decision": "allow",
@@ -653,7 +772,11 @@
           "thread": "t1",
           "messageId": "<uuid0>",
           "question": "Which?",
-          "options": ["a", "b", "c"],
+          "options": [
+            "a",
+            "b",
+            "c"
+          ],
           "multiple": true
         }
       ]
@@ -662,7 +785,9 @@
       "call": {
         "args": {
           "question": "Pick",
-          "options": ["only"],
+          "options": [
+            "only"
+          ],
           "multiple": true
         },
         "gate": "test/0"
@@ -678,7 +803,9 @@
         {
           "kind": "ask_human",
           "question": "Pick",
-          "options": ["only"],
+          "options": [
+            "only"
+          ],
           "multiple": false
         }
       ],
@@ -688,7 +815,9 @@
           "action": "ask_human",
           "args": {
             "question": "Pick",
-            "options": ["only"],
+            "options": [
+              "only"
+            ],
             "multiple": false
           },
           "decision": "allow",
@@ -703,7 +832,9 @@
           "thread": "t1",
           "messageId": "<uuid0>",
           "question": "Pick",
-          "options": ["only"],
+          "options": [
+            "only"
+          ],
           "multiple": false
         }
       ]
@@ -810,7 +941,14 @@
       "call": {
         "args": {
           "question": "Six?",
-          "options": ["1", "2", "3", "4", "5", "6"]
+          "options": [
+            "1",
+            "2",
+            "3",
+            "4",
+            "5",
+            "6"
+          ]
         },
         "gate": "test/0"
       },
@@ -825,7 +963,14 @@
         {
           "kind": "ask_human",
           "question": "Six?",
-          "options": ["1", "2", "3", "4", "5", "6"],
+          "options": [
+            "1",
+            "2",
+            "3",
+            "4",
+            "5",
+            "6"
+          ],
           "multiple": false
         }
       ],
@@ -835,7 +980,14 @@
           "action": "ask_human",
           "args": {
             "question": "Six?",
-            "options": ["1", "2", "3", "4", "5", "6"],
+            "options": [
+              "1",
+              "2",
+              "3",
+              "4",
+              "5",
+              "6"
+            ],
             "multiple": false
           },
           "decision": "allow",
@@ -850,7 +1002,14 @@
           "thread": "t1",
           "messageId": "<uuid0>",
           "question": "Six?",
-          "options": ["1", "2", "3", "4", "5", "6"],
+          "options": [
+            "1",
+            "2",
+            "3",
+            "4",
+            "5",
+            "6"
+          ],
           "multiple": false
         }
       ]
@@ -859,7 +1018,10 @@
       "call": {
         "args": {
           "question": "Ship it?",
-          "options": ["Approve", "Reject"]
+          "options": [
+            "Approve",
+            "Reject"
+          ]
         },
         "gate": "can_message/2"
       },
@@ -874,7 +1036,10 @@
         {
           "kind": "ask_human",
           "question": "Ship it?",
-          "options": ["Approve", "Reject"],
+          "options": [
+            "Approve",
+            "Reject"
+          ],
           "multiple": false
         }
       ],
@@ -884,7 +1049,10 @@
           "action": "ask_human",
           "args": {
             "question": "Ship it?",
-            "options": ["Approve", "Reject"],
+            "options": [
+              "Approve",
+              "Reject"
+            ],
             "multiple": false
           },
           "decision": "deny",
@@ -1007,7 +1175,15 @@
       "call": {
         "args": {
           "question": "Q",
-          "options": ["1", "2", "3", "4", "5", "6", "7"]
+          "options": [
+            "1",
+            "2",
+            "3",
+            "4",
+            "5",
+            "6",
+            "7"
+          ]
         },
         "gate": "test/0"
       },
@@ -1026,7 +1202,10 @@
       "call": {
         "args": {
           "question": "Q",
-          "options": ["a", ""]
+          "options": [
+            "a",
+            ""
+          ]
         },
         "gate": "test/0"
       },
@@ -1045,7 +1224,10 @@
       "call": {
         "args": {
           "question": "Q",
-          "options": [1, 2]
+          "options": [
+            1,
+            2
+          ]
         },
         "gate": "test/0"
       },
@@ -1064,7 +1246,10 @@
       "call": {
         "args": {
           "question": "Q",
-          "options": ["a", " a"]
+          "options": [
+            "a",
+            " a"
+          ]
         },
         "gate": "test/0"
       },
@@ -1083,7 +1268,10 @@
       "call": {
         "args": {
           "question": "Q",
-          "options": ["a", "b"],
+          "options": [
+            "a",
+            "b"
+          ],
           "multiple": "yes"
         },
         "gate": "test/0"
@@ -1119,7 +1307,10 @@
           "tool": "mcp__agentbus__ask_human",
           "input": {
             "question": "Ship it?",
-            "options": ["Approve", "Reject"]
+            "options": [
+              "Approve",
+              "Reject"
+            ]
           }
         }
       ],
@@ -1129,7 +1320,10 @@
           "action": "tool:mcp__agentbus__ask_human",
           "args": {
             "question": "Ship it?",
-            "options": ["Approve", "Reject"]
+            "options": [
+              "Approve",
+              "Reject"
+            ]
           },
           "decision": "allow",
           "rule": "test/0",
@@ -1151,7 +1345,10 @@
             "name": "mcp__agentbus__ask_human",
             "args": {
               "question": "Ship it?",
-              "options": ["Approve", "Reject"]
+              "options": [
+                "Approve",
+                "Reject"
+              ]
             }
           },
           "result": "allowed by test",
@@ -1181,7 +1378,10 @@
           "tool": "mcp__agentbus__ask_human",
           "input": {
             "question": "Ship it?",
-            "options": ["Approve", "Reject"]
+            "options": [
+              "Approve",
+              "Reject"
+            ]
           }
         }
       ],
@@ -1208,7 +1408,10 @@
           "tool": "mcp__agentbus__ask_human",
           "input": {
             "question": "Ship it?",
-            "options": ["Approve", "Reject"]
+            "options": [
+              "Approve",
+              "Reject"
+            ]
           }
         }
       ],
@@ -1218,7 +1421,10 @@
           "action": "tool:mcp__agentbus__ask_human",
           "args": {
             "question": "Ship it?",
-            "options": ["Approve", "Reject"]
+            "options": [
+              "Approve",
+              "Reject"
+            ]
           },
           "decision": "deny",
           "rule": "can_message/2",
@@ -1236,7 +1442,10 @@
             "name": "mcp__agentbus__ask_human",
             "args": {
               "question": "Ship it?",
-              "options": ["Approve", "Reject"]
+              "options": [
+                "Approve",
+                "Reject"
+              ]
             }
           },
           "result": "denied by can_message",
@@ -1266,7 +1475,10 @@
           "tool": "mcp__agentbus__ask_human",
           "input": {
             "question": "Ship it?",
-            "options": ["Approve", "Reject"]
+            "options": [
+              "Approve",
+              "Reject"
+            ]
           }
         }
       ],
@@ -1276,7 +1488,10 @@
           "action": "tool:mcp__agentbus__ask_human",
           "args": {
             "question": "Ship it?",
-            "options": ["Approve", "Reject"]
+            "options": [
+              "Approve",
+              "Reject"
+            ]
           },
           "decision": "allow",
           "rule": "test/0",
@@ -1298,7 +1513,10 @@
             "name": "mcp__agentbus__ask_human",
             "args": {
               "question": "Ship it?",
-              "options": ["Approve", "Reject"]
+              "options": [
+                "Approve",
+                "Reject"
+              ]
             }
           },
           "result": "allowed by test",
@@ -1328,7 +1546,10 @@
           "tool": "mcp__agentbus__ask_human",
           "input": {
             "question": "Ship it?",
-            "options": ["Approve", "Reject"]
+            "options": [
+              "Approve",
+              "Reject"
+            ]
           }
         }
       ],
@@ -1380,13 +1601,17 @@
             "description": "Whether the human may pick several options"
           }
         },
-        "required": ["question"]
+        "required": [
+          "question"
+        ]
       }
     }
   ],
   "cli.questions.empty": {
     "code": 0,
-    "out": ["no pending questions"],
+    "out": [
+      "no pending questions"
+    ],
     "err": []
   },
   "cli.questions.pending": {
@@ -1400,33 +1625,45 @@
   },
   "cli.answer.option": {
     "code": 0,
-    "out": ["answered q_ship: lead gets \"Approve\""],
+    "out": [
+      "answered q_ship: lead gets \"Approve\""
+    ],
     "err": []
   },
   "cli.answer.blank": {
     "code": 1,
     "out": [],
-    "err": ["error: an answer needs a choice or some text"]
+    "err": [
+      "error: an answer needs a choice or some text"
+    ]
   },
   "cli.answer.free": {
     "code": 0,
-    "out": ["answered q_free: lead gets \"Use the blue one\""],
+    "out": [
+      "answered q_free: lead gets \"Use the blue one\""
+    ],
     "err": []
   },
   "cli.answer.notExact": {
     "code": 0,
-    "out": ["answered q_pick: lead gets \"b, c\""],
+    "out": [
+      "answered q_pick: lead gets \"b, c\""
+    ],
     "err": []
   },
   "cli.answer.again": {
     "code": 1,
     "out": [],
-    "err": ["error: question q_ship is already answered"]
+    "err": [
+      "error: question q_ship is already answered"
+    ]
   },
   "cli.answer.unknown": {
     "code": 1,
     "out": [],
-    "err": ["error: no question nope"]
+    "err": [
+      "error: no question nope"
+    ]
   },
   "cli.answer.noText": {
     "code": 2,
@@ -1554,6 +1791,16 @@
         "  shapes runs [--shape <id>] [--task <id>] [--all] [--json]  runs, the 20 newest unless --all; * marks the open ones",
         "  shapes show <ref> [--version <n>] [--json]  one shape: its texts, versions and graph",
         "  shapes use [--json]                     runs of each agent: of a stored shape, adapted, drawn; and shapes it kept",
+        "  skills add <folder> [--scope <s>] [--tags a,b] [--draft]  a new skill, named by its SKILL.md",
+        "  skills archive|restore <name>",
+        "  skills change <name> <folder> --why <text> [--base <n>] [--scope <s>] [--draft]  its next version",
+        "  skills export [<name>] --to <dir> [--force]  published global skills as folders",
+        "  skills list [--scope <s>] [--tag <t>] [--agent <id>] [--drafts] [--all] [--json]",
+        "  skills publish|reject <name>@<n>       publish an older one to roll back",
+        "  skills show <ref> [--file <path>] [--json]  one skill: a version and its SKILL.md, or one file",
+        "  skills sync                            bring the seed skills into the store",
+        "  skills tag <name> <tags>",
+        "  skills versions <ref> [--json]",
         "  teams [--json]                          teams (lead, members), broken team files, agents in no team",
         "  wait-notices <name> [--port <n>]        that hook's command: wait for this session's notices,",
         "  workflows [--json]                      workflow shapes by name, who recommends them, names no shape has",
@@ -1694,6 +1941,16 @@
         "  shapes runs [--shape <id>] [--task <id>] [--all] [--json]  runs, the 20 newest unless --all; * marks the open ones",
         "  shapes show <ref> [--version <n>] [--json]  one shape: its texts, versions and graph",
         "  shapes use [--json]                     runs of each agent: of a stored shape, adapted, drawn; and shapes it kept",
+        "  skills add <folder> [--scope <s>] [--tags a,b] [--draft]  a new skill, named by its SKILL.md",
+        "  skills archive|restore <name>",
+        "  skills change <name> <folder> --why <text> [--base <n>] [--scope <s>] [--draft]  its next version",
+        "  skills export [<name>] --to <dir> [--force]  published global skills as folders",
+        "  skills list [--scope <s>] [--tag <t>] [--agent <id>] [--drafts] [--all] [--json]",
+        "  skills publish|reject <name>@<n>       publish an older one to roll back",
+        "  skills show <ref> [--file <path>] [--json]  one skill: a version and its SKILL.md, or one file",
+        "  skills sync                            bring the seed skills into the store",
+        "  skills tag <name> <tags>",
+        "  skills versions <ref> [--json]",
         "  teams [--json]                          teams (lead, members), broken team files, agents in no team",
         "  wait-notices <name> [--port <n>]        that hook's command: wait for this session's notices,",
         "  workflows [--json]                      workflow shapes by name, who recommends them, names no shape has",
@@ -1834,6 +2091,16 @@
         "  shapes runs [--shape <id>] [--task <id>] [--all] [--json]  runs, the 20 newest unless --all; * marks the open ones",
         "  shapes show <ref> [--version <n>] [--json]  one shape: its texts, versions and graph",
         "  shapes use [--json]                     runs of each agent: of a stored shape, adapted, drawn; and shapes it kept",
+        "  skills add <folder> [--scope <s>] [--tags a,b] [--draft]  a new skill, named by its SKILL.md",
+        "  skills archive|restore <name>",
+        "  skills change <name> <folder> --why <text> [--base <n>] [--scope <s>] [--draft]  its next version",
+        "  skills export [<name>] --to <dir> [--force]  published global skills as folders",
+        "  skills list [--scope <s>] [--tag <t>] [--agent <id>] [--drafts] [--all] [--json]",
+        "  skills publish|reject <name>@<n>       publish an older one to roll back",
+        "  skills show <ref> [--file <path>] [--json]  one skill: a version and its SKILL.md, or one file",
+        "  skills sync                            bring the seed skills into the store",
+        "  skills tag <name> <tags>",
+        "  skills versions <ref> [--json]",
         "  teams [--json]                          teams (lead, members), broken team files, agents in no team",
         "  wait-notices <name> [--port <n>]        that hook's command: wait for this session's notices,",
         "  workflows [--json]                      workflow shapes by name, who recommends them, names no shape has",
@@ -1850,7 +2117,9 @@
   },
   "cli.questions.after": {
     "code": 0,
-    "out": ["no pending questions"],
+    "out": [
+      "no pending questions"
+    ],
     "err": []
   },
   "cli.rows": [
@@ -1860,7 +2129,10 @@
       "thread": "chat-1",
       "messageId": "<uuid0>",
       "question": "Ship it?",
-      "options": ["Approve", "Reject"],
+      "options": [
+        "Approve",
+        "Reject"
+      ],
       "multiple": false,
       "status": "answered",
       "answer": "Approve",
@@ -1874,7 +2146,11 @@
       "thread": "chat-2",
       "messageId": "<uuid1>",
       "question": "Which?",
-      "options": ["a", "b", "c"],
+      "options": [
+        "a",
+        "b",
+        "c"
+      ],
       "multiple": true,
       "status": "answered",
       "answer": "b, c",
@@ -1960,7 +2236,10 @@
         "thread": "chat-1",
         "messageId": "<uuid0>",
         "question": "Ship it?",
-        "options": ["Approve", "Reject"],
+        "options": [
+          "Approve",
+          "Reject"
+        ],
         "multiple": false,
         "status": "pending",
         "createdAt": "<time>"
@@ -1971,7 +2250,11 @@
         "thread": "chat-2",
         "messageId": "<uuid1>",
         "question": "Ship it?",
-        "options": ["a", "b", "c"],
+        "options": [
+          "a",
+          "b",
+          "c"
+        ],
         "multiple": true,
         "status": "pending",
         "createdAt": "<time>"
@@ -1982,7 +2265,10 @@
         "thread": "task:t_old00001",
         "messageId": "<uuid2>",
         "question": "Ship it?",
-        "options": ["Approve", "Reject"],
+        "options": [
+          "Approve",
+          "Reject"
+        ],
         "multiple": false,
         "status": "pending",
         "createdAt": "<time>"
@@ -2048,7 +2334,10 @@
         "thread": "chat-1",
         "messageId": "<uuid0>",
         "question": "Ship it?",
-        "options": ["Approve", "Reject"],
+        "options": [
+          "Approve",
+          "Reject"
+        ],
         "multiple": false,
         "status": "answered",
         "answer": "Reject — not yet",
@@ -2065,7 +2354,11 @@
         "thread": "chat-2",
         "messageId": "<uuid1>",
         "question": "Ship it?",
-        "options": ["a", "b", "c"],
+        "options": [
+          "a",
+          "b",
+          "c"
+        ],
         "multiple": true,
         "status": "answered",
         "answer": "a, c",
@@ -2121,7 +2414,10 @@
     "thread": "task:t_old00001",
     "messageId": "<uuid2>",
     "question": "Ship it?",
-    "options": ["Approve", "Reject"],
+    "options": [
+      "Approve",
+      "Reject"
+    ],
     "multiple": false,
     "status": "answered",
     "createdAt": "<time>",
@@ -2210,7 +2506,9 @@
     "cost_usd": 0,
     "created_at": "<time>",
     "updated_at": "<time>",
-    "notices": ["[agentbus] [writer · t_ext00001] working"]
+    "notices": [
+      "[agentbus] [writer · t_ext00001] working"
+    ]
   },
   "external.question": {
     "id": "q_ext",
@@ -2218,7 +2516,10 @@
     "thread": "task:t_ext00001",
     "messageId": "<uuid0>",
     "question": "Deploy now?",
-    "options": ["Approve", "Reject"],
+    "options": [
+      "Approve",
+      "Reject"
+    ],
     "multiple": false,
     "status": "pending",
     "createdAt": "<time>"
@@ -2237,7 +2538,10 @@
       "thread": "task:t_dis00001",
       "messageId": "<uuid0>",
       "question": "Ship it?",
-      "options": ["Approve", "Reject"],
+      "options": [
+        "Approve",
+        "Reject"
+      ],
       "multiple": false,
       "status": "answered",
       "createdAt": "<time>",
@@ -2250,7 +2554,10 @@
       "thread": "chat-9",
       "messageId": "<uuid1>",
       "question": "Ship it?",
-      "options": ["Approve", "Reject"],
+      "options": [
+        "Approve",
+        "Reject"
+      ],
       "multiple": false,
       "status": "pending",
       "createdAt": "<time>"
@@ -2260,16 +2567,22 @@
   "dismiss.answer": {
     "code": 1,
     "out": [],
-    "err": ["error: question q_dis is already answered"]
+    "err": [
+      "error: question q_dis is already answered"
+    ]
   },
   "dismiss.questions": {
     "code": 0,
-    "out": ["q_live  lead  Ship it?  [Approve | Reject]  (thread chat-9)"],
+    "out": [
+      "q_live  lead  Ship it?  [Approve | Reject]  (thread chat-9)"
+    ],
     "err": []
   },
   "dismiss.cancelAgain": {
     "code": 0,
-    "out": ["nothing to cancel in thread task:t_dis00001"],
+    "out": [
+      "nothing to cancel in thread task:t_dis00001"
+    ],
     "err": []
   }
 }
