@@ -17,6 +17,7 @@ import { holdNode, releaseNode } from "./run-hold.ts";
 import { missingInputs } from "./run-inputs.ts";
 import { holdItem, releaseItem } from "./run-item-steps.ts";
 import { startDue } from "./run-start.ts";
+import type { TimeLimit } from "./run-tree.ts";
 import type { RunStatus, StoredRun } from "./stored-run.ts";
 
 export type OwnerSeen = {
@@ -103,8 +104,8 @@ export type Nesting = {
       readonly step: string;
       readonly item?: number;
     };
-    /** When the first of the hours of the runs above is over. */
-    readonly deadline?: number;
+    /** The hours of the runs above that are over first. */
+    readonly deadline?: TimeLimit;
   };
   /** By the `shape` a `workflow` node of this run names. */
   readonly shapes: ReadonlyMap<string, Nestable>;
@@ -380,8 +381,10 @@ export class EngineDraft {
     const moved = this.state !== run.state || this.closed !== undefined;
     const pick = (keys: ReadonlySet<string>) =>
       [...keys].flatMap((k) => this.attempts.get(k) ?? []);
+    // The count of the tree is only what this step read.
+    const { tree: _, ...state } = this.state;
     return {
-      ...(moved && { run: { ...run, ...this.closed, state: this.state } }),
+      ...(moved && { run: { ...run, ...this.closed, state } }),
       changed: pick(this.changed),
       added: pick(this.added),
       effects: this.effects,

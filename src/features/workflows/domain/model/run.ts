@@ -110,9 +110,14 @@ export type WorkflowRun = {
    * owner ended it. What the cap holds back now is read from the arrivals.
    */
   readonly stopped?: "cap" | "owner";
-  /** Retries and the executions of nested runs, which count toward the cap. */
+  /** Retries, which count toward the cap and are no executions of the run. */
   readonly countedElsewhere: number;
+  /** Set while the engine moves a run of a tree; never stored. */
+  readonly tree?: TreeCount;
 };
+
+/** What the other runs of its tree used, and the cap of the outermost one. */
+export type TreeCount = { readonly elsewhere: number; readonly cap: number };
 
 /** The executions that run or are held: both still move. */
 export function activeExecutions(run: WorkflowRun): readonly Execution[] {
@@ -180,9 +185,22 @@ export function executionsUsed(run: WorkflowRun): number {
     );
 }
 
+/** The cap of the whole tree, or of the run alone. */
+export function capOf(run: WorkflowRun): number {
+  return run.tree?.cap ?? maxExecutionsOf(run.graph);
+}
+
+/** How many more executions its own cap and that of its tree let start. */
+export function executionsLeft(run: WorkflowRun): number {
+  const used = executionsUsed(run);
+  const own = maxExecutionsOf(run.graph) - used;
+  const { tree } = run;
+  return tree ? Math.min(own, tree.cap - tree.elsewhere - used) : own;
+}
+
 /** Whether the cap on executions lets no further one start. */
 export function atCap(run: WorkflowRun): boolean {
-  return executionsUsed(run) >= maxExecutionsOf(run.graph);
+  return executionsLeft(run) <= 0;
 }
 
 export function maxRunsOf(graph: Graph, node: string): number {

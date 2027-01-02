@@ -3,9 +3,8 @@
 
 import { InvalidRunStepError } from "../errors/invalid-run-step.error.ts";
 import {
-  executionsUsed,
+  atCap,
   type HoldReason,
-  maxExecutionsOf,
   maxRunsOf,
   type RunItem,
   type RunValues,
@@ -133,10 +132,7 @@ function runItemAgain(run: WorkflowRun, step: ItemStep): WorkflowRun {
       `${which} cannot run again: another one failed, so the node fails`,
     );
   }
-  if (
-    item.runs >= maxRunsOf(run.graph, found.id) ||
-    executionsUsed(run) >= maxExecutionsOf(run.graph)
-  ) {
+  if (item.runs >= maxRunsOf(run.graph, found.id) || atCap(run)) {
     throw new InvalidRunStepError(`${which} cannot run again: a cap`);
   }
   const runs = item.runs + 1;

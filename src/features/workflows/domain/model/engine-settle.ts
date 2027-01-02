@@ -20,7 +20,7 @@ import {
   USED,
   type UsedUpLimit,
 } from "./engine-limits.ts";
-import { money, PROMISED, shareOf, usedUp } from "./engine-money.ts";
+import { money, PROMISED, shareOf, timeLimit, usedUp } from "./engine-money.ts";
 import {
   collectNested,
   handOutNestedRuns,
@@ -214,7 +214,7 @@ function limits(draft: EngineDraft): void {
   draft.tell(
     usedUpMessage(
       why === "hours"
-        ? { ...ref, limit: why, hours: draft.run.graph.limits?.hours ?? 0 }
+        ? { ...ref, limit: why, hours: timeLimit(draft)?.hours ?? 0 }
         : {
             ...ref,
             limit: why,

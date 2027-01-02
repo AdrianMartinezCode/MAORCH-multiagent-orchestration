@@ -31,7 +31,14 @@ import {
   type NestedShape,
   nestedVersions,
 } from "../../../domain/model/run-nodes.ts";
-import { runsHold, treeCostUsd } from "../../../domain/model/run-tree.ts";
+import {
+  firstLimit,
+  runsBelow,
+  runsHold,
+  timeLimitOf,
+  treeCostUsd,
+  treeCount,
+} from "../../../domain/model/run-tree.ts";
 import type { ShapeVersionRef } from "../../../domain/model/shape.ts";
 import { nestedRefs } from "../../../domain/model/shape-nesting.ts";
 import type { StoredRun } from "../../../domain/model/stored-run.ts";
@@ -107,7 +114,7 @@ export class CoreRunStepGateway implements RunStepGateway {
     const owner = this.ownerTasks.find(run.ownerTask);
     const wait = this.ownerWait(run, owner);
     return {
-      run,
+      run: this.inTree(run),
       workflow: this.nameOf(run),
       attempts,
       owner,
@@ -199,9 +206,8 @@ export class CoreRunStepGateway implements RunStepGateway {
     return tasks;
   }
 
-  /** What the runs above a nested one say about it. */
-  private above(run: StoredRun): Nesting["above"] {
-    if (!run.parent) return;
+  /** The run and those above it, itself first. */
+  private chain(run: StoredRun): StoredRun[] {
     const chain = [run];
     for (
       let next: AttemptKey | undefined = run.parent;
@@ -212,6 +218,26 @@ export class CoreRunStepGateway implements RunStepGateway {
       if (!parent) break;
       chain.push(parent);
     }
+    return chain;
+  }
+
+  /** The run, told what its tree used when it is not alone in one. */
+  private inTree(run: StoredRun): StoredRun {
+    const all = this.runs.ofOwnerTask(run.ownerTask);
+    const top = this.chain(run).at(-1) ?? run;
+    const below = runsBelow(all, top.id).flatMap(
+      ({ id }) => this.runs.get(id) ?? [],
+    );
+    if (below.length === 0) return run;
+    const tree = treeCount(run.id, [top, ...below]);
+    return { ...run, state: { ...run.state, tree } };
+  }
+
+  /** What the runs above a nested one say about it. */
+  private above(run: StoredRun): Nesting["above"] {
+    if (!run.parent) return;
+    const chain = this.chain(run);
+    const deadline = firstLimit(chain.slice(1).map(timeLimitOf));
     const parent = chain[1];
     const top = chain.at(-1);
     const mine = this.runs.attemptOfRun(run.id);
@@ -224,6 +250,7 @@ export class CoreRunStepGateway implements RunStepGateway {
         step: step?.node ?? "",
         ...(step?.item !== undefined && { item: step.item }),
       },
+      ...(deadline && { deadline }),
     };
   }
 
