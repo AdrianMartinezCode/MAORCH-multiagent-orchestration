@@ -2198,6 +2198,15 @@
     "created_at": "<time>",
     "updated_at": "<time>",
     "question": "Which file?",
+    "pending_questions": [
+      {
+        "question_id": "q_ext",
+        "agent": "writer",
+        "question": "Deploy now?",
+        "options": ["Approve", "Reject"],
+        "multiple": false
+      }
+    ],
     "subtasks": [],
     "events": [
       {

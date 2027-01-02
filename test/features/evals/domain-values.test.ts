@@ -56,6 +56,8 @@ const row = (
   dimension,
   grader: `judge:overall@${sha}`,
   verdict,
+  reason: null,
+  createdAt: "2026-12-01T00:00:00.000Z",
 });
 
 const job = (labelTaskId: string, rubricSha: string, attempt = 1): ItemJob => ({

@@ -204,6 +204,26 @@ CREATE INDEX IF NOT EXISTS eval_run_waits_thread ON eval_run_waits (thread);
 };
 
 /**
+ * Version 33 (ADR 0227, weekly judging): the weeks already judged. A week's items
+ * and how far they are follow from the judge rows; that a week is finished does
+ * not, as a later rating would pick more of its tasks. Idempotent.
+ */
+export const EVALS_MIGRATION_V33: Migration = {
+  version: 33,
+  up: (db) => {
+    db.exec(`
+CREATE TABLE IF NOT EXISTS eval_judge_weeks (
+  week        TEXT PRIMARY KEY,
+  finished_at TEXT NOT NULL,
+  items       INTEGER NOT NULL,
+  done        INTEGER NOT NULL,
+  failed      INTEGER NOT NULL
+);
+`);
+  },
+};
+
+/**
  * Version 21 (E3, ADR 0162 §5): what the judge cache is keyed on
  * (`judge_model`, `result_hash`) and what tells a run a dead process left
  * `running` (`pid`, `host`). Each column is added only when it is missing.

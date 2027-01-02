@@ -1,6 +1,8 @@
 import type { EvalRunRepository } from "./eval-run.repository.ts";
 import type { EvalTaskReader } from "./eval-task.reader.ts";
 import type { FindingRepository } from "./finding.repository.ts";
+import type { JudgeTaskReader } from "./judge-task.reader.ts";
+import type { JudgeWeekRepository } from "./judge-week.repository.ts";
 import type { JudgedItemReader } from "./judged-item.reader.ts";
 import type { LabelRepository } from "./label.repository.ts";
 import type { LabelJobRepository } from "./label-job.repository.ts";
@@ -19,6 +21,8 @@ export interface EvalsRepository {
   readonly scorecardFacts: ScorecardReader;
   readonly judgedItems: JudgedItemReader;
   readonly evalTasks: EvalTaskReader;
+  readonly judgeWeeks: JudgeWeekRepository;
+  readonly judgeTasks: JudgeTaskReader;
 }
 
 // The feature adds its repositories to the store port; core never names them.

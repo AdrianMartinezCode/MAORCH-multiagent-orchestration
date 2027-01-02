@@ -25,6 +25,7 @@ import type { CountLabelQueuePort } from "./ports/in/count-label-queue.port.ts";
 import type { DispatchLabellingPort } from "./ports/in/dispatch-labelling.port.ts";
 import type { GetCalibrationPort } from "./ports/in/get-calibration.port.ts";
 import type { GetEvalItemPort } from "./ports/in/get-eval-item.port.ts";
+import type { GetJudgingStatusPort } from "./ports/in/get-judging-status.port.ts";
 import type { GetLabelItemPort } from "./ports/in/get-label-item.port.ts";
 import type { GetLabelQueueSummaryPort } from "./ports/in/get-label-queue-summary.port.ts";
 import type { IsHeldOutPort } from "./ports/in/is-held-out.port.ts";
@@ -84,11 +85,15 @@ export type EvalLabelsModuleDeps = {
   projectRoot: PluginRoot;
 };
 
-/** The use cases of labels and labelling; `getEvalItem` and `isHeldOut` are the runs part's. */
+/**
+ * The use cases of labels and labelling; `getEvalItem`, `isHeldOut` and
+ * `getJudgingStatus` are the runs part's.
+ */
 export function evalLabelsModule(
   deps: EvalLabelsModuleDeps,
   getEvalItem: GetEvalItemPort,
   isHeldOut: IsHeldOutPort,
+  getJudgingStatus: GetJudgingStatusPort,
 ): { labels: LabelUseCases; labelling: LabellingUseCases } {
   const { evalLabels, labelJobs, judgedItems, evalTasks } = deps;
   const { findAgent, listSubtasks, findTaskChain, applyTaskChanges } = deps;
@@ -119,6 +124,7 @@ export function evalLabelsModule(
     isHeldOut,
     findAgent,
     clock,
+    getJudgingStatus,
   );
   const startLabellingTask = new StartLabellingTaskUseCase(
     findAgent,

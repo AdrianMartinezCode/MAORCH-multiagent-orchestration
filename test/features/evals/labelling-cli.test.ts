@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { SqliteDatabase } from "../../../src/adapters/out/sqlite/sqlite-database.ts";
+import { lastFullWeek } from "../../../src/features/evals/domain/model/judge-week.ts";
 import { main } from "../../../src/main/cli-main.ts";
 import { seedTask } from "../../support/seed-task.ts";
 import { judge } from "./label-seed.ts";
@@ -95,6 +96,65 @@ describe("cli evals labelling", () => {
       expect(line).toContain("overall");
       expect(line).toContain(state);
     }
+  });
+
+  it("says after the counts how the last week was judged, and that it stopped at the cap", async () => {
+    const { week, nextAt } = lastFullWeek(Date.now());
+    withStore((s) =>
+      s.judgeWeeks.add({
+        week,
+        finishedAt: new Date().toISOString(),
+        items: 150,
+        done: 148,
+        failed: 0,
+      }),
+    );
+    const { out } = await cli("evals", "labelling");
+    expect(out[2]).toBe(
+      `judged week ${week}: 148 of 150 done, 0 failed, stopped at the $5 cap; next starts ${nextAt}`,
+    );
+    const json = await cli("evals", "labelling", "--json");
+    expect(JSON.parse(json.out.join("\n")).judging).toEqual({
+      week,
+      items: 150,
+      done: 148,
+      failed: 0,
+      finished: true,
+      capped: true,
+      nextAt,
+    });
+  });
+
+  it("says that no week is judged yet", async () => {
+    const { nextAt } = lastFullWeek(Date.now());
+    const { out } = await cli("evals", "labelling");
+    expect(out[2]).toBe(`no week judged yet; next starts ${nextAt}`);
+  });
+
+  it("says how a finished week was judged, with no cap text when it did not stop at it", async () => {
+    const { week, nextAt } = lastFullWeek(Date.now());
+    withStore((s) =>
+      s.judgeWeeks.add({
+        week,
+        finishedAt: new Date().toISOString(),
+        items: 150,
+        done: 149,
+        failed: 1,
+      }),
+    );
+    const { out } = await cli("evals", "labelling");
+    expect(out[2]).toBe(
+      `judged week ${week}: 149 of 150 done, 1 failed; next starts ${nextAt}`,
+    );
+  });
+
+  it("says that a week is being judged", async () => {
+    const { week, nextAt } = lastFullWeek(Date.now());
+    await cli("evals", "labelling", "on");
+    const { out } = await cli("evals", "labelling");
+    expect(out[2]).toBe(
+      `judging week ${week}: 0 of 0 done, 0 failed; next starts ${nextAt}`,
+    );
   });
 
   it("refuses a --state that is not one, as a usage error", async () => {

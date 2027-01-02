@@ -63,11 +63,16 @@ export const Notice = {
     const options = q.options.length
       ? ` options: ${q.options.join(" | ")}`
       : "";
+    const asked = clip(q.question, 200);
+    const whole =
+      asked === clip(q.question, Number.POSITIVE_INFINITY)
+        ? ""
+        : ` (cut: the whole question is in get_task ${taskId}, pending_questions)`;
     const how = trusted
       ? `(the human trusts this session: ask them here and relay their answer with answer_question ${q.id}, which reaches the agent at once; they can also answer on the page at /tasks/${taskId} or with pnpm cli answer ${q.id})`
       : `(only the human answers: on the page at /tasks/${taskId}, or with pnpm cli answer ${q.id}; relay their answer with answer_question for them to confirm)`;
     return {
-      line: `${NOTICE_PREFIX} [${q.agent} · ${taskId}] asks the human: "${clip(q.question, 200)}"${clip(options, 160)} ${how}`,
+      line: `${NOTICE_PREFIX} [${q.agent} · ${taskId}] asks the human: "${asked}"${whole}${clip(options, 160)} ${how}`,
       wakes: true,
     };
   },

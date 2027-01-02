@@ -278,6 +278,8 @@ export function featureUseCases(deps: FeatureUseCasesDeps): FeatureUseCases {
       evalTasks: store.evalTasks,
       evalLabels: store.evalLabels,
       judgedItems: store.judgedItems,
+      judgeTasks: store.judgeTasks,
+      judgeWeeks: store.judgeWeeks,
       evalReports: store.evalReports,
       evalFindings: store.evalFindings,
       evalProposals: store.evalProposals,

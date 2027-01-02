@@ -19,17 +19,24 @@ import {
 } from "../../../src/features/evals/adapters/out/fs/all-cases.ts";
 import { loadCases } from "../../../src/features/evals/adapters/out/fs/cases.ts";
 import { JudgeSampleCommand } from "../../../src/features/evals/commands/judge-sample/judge-sample.command.ts";
+import { JudgeWeekCommand } from "../../../src/features/evals/commands/judge-week/judge-week.command.ts";
 import { StartEvalRunCommand } from "../../../src/features/evals/commands/start-eval-run/start-eval-run.command.ts";
 import { judgeParallel } from "../../../src/features/evals/domain/model/judge-sample.ts";
+import {
+  lastFullWeek,
+  WEEKLY_REQUESTER,
+} from "../../../src/features/evals/domain/model/judge-week.ts";
 import { evalRunsModule } from "../../../src/features/evals/eval-runs.module.ts";
 import type { JudgedItemReader } from "../../../src/features/evals/ports/out/judged-item.reader.ts";
 import { GetEvalRunQuery } from "../../../src/features/evals/queries/get-eval-run/get-eval-run.query.ts";
+import { GetJudgingStatusQuery } from "../../../src/features/evals/queries/get-judging-status/get-judging-status.query.ts";
 import { ListEvalRunsQuery } from "../../../src/features/evals/queries/list-eval-runs/list-eval-runs.query.ts";
 import { systemClock } from "../../clock.ts";
 import { aTask } from "../../core/fakes/a-task.ts";
 import { hostPorts } from "../../ports.ts";
 import { prolog } from "../../prolog.ts";
 import { fsProject, projectDeps } from "../../support/agents.ts";
+import { moveTask, seedTask } from "../../support/seed-task.ts";
 import { taskPorts, withTasks } from "../../support/tasks.ts";
 
 const repo = resolve(".");
@@ -142,6 +149,9 @@ function evalsParts(
     evalTasks: store.evalTasks,
     evalLabels: store.evalLabels,
     judgedItems: store.judgedItems,
+    judgeTasks: store.judgeTasks,
+    judgeWeeks: store.judgeWeeks,
+    labelJobs: store.labelJobs,
     findAgent: agents.find,
     listPlugins,
     findTaskChain: new FindTaskChainUseCase(store.tasks),
@@ -236,6 +246,49 @@ describe("the evals module", () => {
       }
       expect(await run).toMatchObject({ judged: 8 });
       expect(peak).toBe(2);
+    } finally {
+      store.close();
+    }
+  });
+
+  // ADR 0227: weekly judging over the server's real task service and gate.
+  it("makes one weekly judge task through the gate and writes its verdict", async () => {
+    const store = new SqliteDatabase(join(tmp, "judging.db"));
+    // A week from now, so the task below is of the last full week.
+    const clock = {
+      ...systemClock,
+      now: () => Date.now() + 7 * 86_400_000,
+    };
+    const { week } = lastFullWeek(clock.now());
+    try {
+      seedTask(store.tasks, {
+        id: "t_done",
+        agent: "builder",
+        requestedBy: "human",
+        input: "do it",
+      });
+      moveTask(store.tasks, "t_done", "working");
+      moveTask(store.tasks, "t_done", "completed", { result: "done" });
+      store.labelJobs.setSettings({ enabled: true });
+      const { judging } = evalsParts(store, { clock });
+      const judgeTasks = () =>
+        store.tasks.list({ requestedBy: WEEKLY_REQUESTER });
+      const tick = judging.judgeWeek.execute(new JudgeWeekCommand());
+      await expect.poll(() => judgeTasks().length).toBe(1);
+      const [made] = judgeTasks();
+      if (!made) throw new Error("no judge task");
+      expect(made.agent).toBe("eval-judge");
+      moveTask(store.tasks, made.id, "working");
+      moveTask(store.tasks, made.id, "completed", {
+        result: '{"reasoning":"fine","verdict":"pass"}',
+      });
+      await tick;
+      expect(store.judgedItems.realRows().map((r) => r.verdict)).toEqual([
+        "pass",
+      ]);
+      expect(
+        judging.getJudgingStatus.execute(new GetJudgingStatusQuery()),
+      ).toMatchObject({ week, done: 1, finished: false });
     } finally {
       store.close();
     }
