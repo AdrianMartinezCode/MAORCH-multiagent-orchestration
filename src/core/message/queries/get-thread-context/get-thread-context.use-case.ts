@@ -14,8 +14,7 @@ export class GetThreadContextUseCase implements GetThreadContextPort {
 
   execute({ message }: GetThreadContextQuery): ThreadContext {
     return {
-      id: message.thread,
-      hops: message.hops,
+      id: message.thread,      hops: message.hops,
       turns: this.threads.threadTurns(message.thread),
       tainted: this.threads.threadTainted(message.thread),
     };
