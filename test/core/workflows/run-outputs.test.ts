@@ -149,6 +149,38 @@ describe("finishNode outputs", () => {
   });
 });
 
+describe("finishNode outputs of a workflow node", () => {
+  const nested = (outputs: readonly GraphOutput[]): GraphNode => ({
+    id: "a",
+    kind: "workflow",
+    shape: "sub",
+    outcomes: ["done"],
+    outputs,
+  });
+  const both = nested([
+    { name: "title", type: "text" },
+    { name: "count", type: "number" },
+  ]);
+
+  it("accepts a declared output that is missing", () => {
+    expect(finish(both, { title: "x" })).not.toThrow();
+  });
+
+  it("holds no size cap over an output", () => {
+    const node = nested([{ name: "value", type: "text" }]);
+    expect(finish(node, { value: "x".repeat(cap + 1) })).not.toThrow();
+  });
+
+  it("refuses unknown outputs and outcomes and wrong types only", () => {
+    const step = finish(both, { count: "many", extra: 1 }, "maybe");
+    const message = refusal(step);
+    expect(message).toContain("has no outcome");
+    expect(message).toContain("count");
+    expect(message).toContain("extra");
+    expect(message).not.toContain("missing");
+  });
+});
+
 describe("decideNode outputs", () => {
   const held = (): WorkflowRun => go(failNode(running(two), "a", "boom"));
   const take = (outputs?: RunValues) => () =>

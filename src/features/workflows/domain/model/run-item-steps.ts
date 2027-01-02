@@ -18,7 +18,7 @@ import {
   freePlaces,
   itemAt,
 } from "./run-items-node.ts";
-import { returnProblems } from "./run-outputs.ts";
+import { itemProblems } from "./run-outputs.ts";
 
 export type ItemDecision =
   /** An outcome of the node, with the outputs it declares. */
@@ -68,12 +68,7 @@ function finished(
   outputs: RunValues,
 ): WorkflowRun {
   const { found, index } = step;
-  const problems = returnProblems(
-    found.outcomes,
-    found.outputs ?? [],
-    outcome,
-    outputs,
-  );
+  const problems = itemProblems(found, outcome, outputs);
   if (problems.length > 0) {
     throw new InvalidRunStepError(
       `node ${found.id}, item ${index + 1}: ${problems.join("; ")}`,
