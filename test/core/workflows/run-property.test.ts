@@ -7,9 +7,11 @@ import {
   OWNER,
 } from "../../../src/features/workflows/domain/model/graph.ts";
 import { checkGraph } from "../../../src/features/workflows/domain/model/graph-check.ts";
-import type {
-  Execution,
-  WorkflowRun,
+import {
+  type Execution,
+  executionsUsed,
+  maxExecutionsOf,
+  type WorkflowRun,
 } from "../../../src/features/workflows/domain/model/run.ts";
 import {
   failNode,
@@ -439,7 +441,10 @@ function walkRun(seed: number, seen: Seen): void {
     run = checkedStart(walk, step.run);
   }
 
-  expect(run.arrivals, "the run hangs").toEqual([]);
+  // At the cap, what the held-back nodes wait with stays.
+  if (executionsUsed(run) < maxExecutionsOf(graph)) {
+    expect(run.arrivals, "the run hangs").toEqual([]);
+  }
   expect(isOver(run)).toBe(true);
   expect(runResult(run)).toBeDefined();
 

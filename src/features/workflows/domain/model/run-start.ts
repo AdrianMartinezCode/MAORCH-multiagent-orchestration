@@ -4,10 +4,9 @@
 import type { Graph, GraphNode } from "./graph.ts";
 import {
   activeExecutions,
+  atCap,
   type DroppedJoin,
-  executionsUsed,
   leadsTo,
-  maxExecutionsOf,
   type RunValues,
   runsOf,
   type WorkflowRun,
@@ -32,6 +31,7 @@ export function startRun(
     counts: [],
     ends: [],
     dropped: [],
+    countedElsewhere: 0,
   };
 }
 
@@ -47,8 +47,9 @@ export type Started = {
 };
 
 /**
- * The run after `node` takes its arrivals: it starts, drops them or meets the
- * cap. Undefined when it has none, or something that moves can still reach it.
+ * The run after `node` takes its arrivals: it starts or drops them. Undefined
+ * when it has none, something that moves can still reach it, or the cap holds it
+ * back.
  */
 function takeArrivals(
   run: WorkflowRun,
@@ -58,13 +59,19 @@ function takeArrivals(
   const mine = run.arrivals.filter((a) => a.to === node.id);
   if (mine.length === 0) return undefined;
   const loop = mine.some((a) => a.loop);
+  const active = activeExecutions(run);
+  // Once nothing runs, what the cap holds back keeps no end from being reached.
+  const pastWaiting = node.kind === "end" && active.length === 0 && atCap(run);
   const blocked =
-    activeExecutions(run).some(
+    active.some(
       (e) =>
         leadsTo(graph, e.node, node.id) ||
         (loop && leadsTo(graph, node.id, e.node)),
     ) ||
-    run.arrivals.some((a) => a.to !== node.id && leadsTo(graph, a.to, node.id));
+    (!pastWaiting &&
+      run.arrivals.some(
+        (a) => a.to !== node.id && leadsTo(graph, a.to, node.id),
+      ));
   if (blocked) return undefined;
 
   // A new round: what earlier ones left from this node and after it goes.
@@ -94,6 +101,8 @@ function takeArrivals(
       dropped.arrivedFrom,
     );
   }
+  // A node that the cap holds back leaves its arrivals where they are.
+  if (node.kind !== "end" && atCap(run)) return undefined;
   const cleared: WorkflowRun = {
     ...run,
     arrivals,
@@ -107,9 +116,6 @@ function takeArrivals(
   if (node.kind === "end") {
     if (taken.ends.includes(node.id)) return taken;
     return { ...taken, ends: [...taken.ends, node.id] };
-  }
-  if (executionsUsed(taken) >= maxExecutionsOf(graph)) {
-    return { ...taken, stopped: "cap" };
   }
   const number = runsOf(taken, node.id) + 1;
   return {

@@ -1,6 +1,7 @@
 // The state of a run of a workflow graph
 // (docs/plan/workflow-graphs/semantics.md): plain data that every step copies.
 
+import { InvalidRunStepError } from "../errors/invalid-run-step.error.ts";
 import { GRAPH_CAPS, type Graph, type GraphValue } from "./graph.ts";
 import { forwardReach } from "./graph-paths.ts";
 
@@ -104,8 +105,13 @@ export type WorkflowRun = {
   /** Ids of the end nodes reached. */
   readonly ends: readonly string[];
   readonly dropped: readonly DroppedJoin[];
-  /** Why the run was cut short: a cap, or its owner ended it. */
+  /**
+   * Why the run was cut short: the cap left items of a `for_each` out, or its
+   * owner ended it. What the cap holds back now is read from the arrivals.
+   */
   readonly stopped?: "cap" | "owner";
+  /** Retries and the executions of nested runs, which count toward the cap. */
+  readonly countedElsewhere: number;
 };
 
 /** The executions that run or are held: both still move. */
@@ -147,11 +153,30 @@ export function everyItemFailed({ items = [] }: Execution): boolean {
   return items.length > 0 && items.every((i) => i.error !== undefined);
 }
 
-/** What counts toward the cap: every execution and every run of an item. */
+/** The engine raises the count of the executions that the run does not hold. */
+export function countExecutions(run: WorkflowRun, count: number): WorkflowRun {
+  if (!Number.isInteger(count) || count < 1) {
+    throw new InvalidRunStepError(`${count} is not a number of executions`);
+  }
+  return { ...run, countedElsewhere: run.countedElsewhere + count };
+}
+
+/**
+ * What counts toward the cap: every execution, every run of an item, and those
+ * counted elsewhere.
+ */
 export function executionsUsed(run: WorkflowRun): number {
   return run.executions
     .flatMap((e) => e.items ?? [])
-    .reduce((sum, item) => sum + item.runs, run.executions.length);
+    .reduce(
+      (sum, item) => sum + item.runs,
+      run.executions.length + run.countedElsewhere,
+    );
+}
+
+/** Whether the cap on executions lets no further one start. */
+export function atCap(run: WorkflowRun): boolean {
+  return executionsUsed(run) >= maxExecutionsOf(run.graph);
 }
 
 export function maxRunsOf(graph: Graph, node: string): number {

@@ -1,10 +1,23 @@
 // Whether a run is over, and how it went.
 
-import { activeExecutions, type RunResult, type WorkflowRun } from "./run.ts";
+import {
+  activeExecutions,
+  atCap,
+  type RunResult,
+  type WorkflowRun,
+} from "./run.ts";
 
-/** Nothing runs, nothing is held and no arrival waits. */
+/**
+ * Nothing runs, nothing is held, and all that waits is held back by the cap,
+ * which holds no end back.
+ */
 export function isOver(run: WorkflowRun): boolean {
-  return activeExecutions(run).length === 0 && run.arrivals.length === 0;
+  if (activeExecutions(run).length > 0) return false;
+  if (run.arrivals.length === 0) return true;
+  const ends = new Set(
+    run.graph.nodes.flatMap((n) => (n.kind === "end" ? [n.id] : [])),
+  );
+  return atCap(run) && run.arrivals.every((a) => !ends.has(a.to));
 }
 
 const WORST_FIRST: readonly RunResult[] = ["failed", "stopped", "success"];
@@ -18,6 +31,7 @@ export function runResult(run: WorkflowRun): RunResult | undefined {
   const results: RunResult[] = run.graph.nodes.flatMap((n) =>
     n.kind === "end" && run.ends.includes(n.id) ? [n.result] : [],
   );
-  if (run.stopped) results.push("stopped");
+  // An arrival that still waits in a run that is over was held back by the cap.
+  if (run.stopped || run.arrivals.length > 0) results.push("stopped");
   return WORST_FIRST.find((r) => results.includes(r)) ?? "stopped";
 }

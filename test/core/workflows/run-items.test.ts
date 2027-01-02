@@ -376,6 +376,22 @@ describe("finishItem", () => {
     );
   });
 
+  it("lets an item of a workflow node miss outputs and pass 16 KB", () => {
+    const graph = changed(each(), "f", {
+      kind: "workflow",
+      agent: undefined,
+      instructions: undefined,
+      shape: "sub",
+    });
+    const run = over(graph, abc);
+    const give = (outputs: RunValues) => () =>
+      finishItem(run, "f", 0, "good", outputs);
+
+    expect(give({ note: 3 })).toThrow(InvalidRunStepError);
+    expect(give({})).not.toThrow();
+    expect(give({ note: "x".repeat(16 * 1024 + 1) })).not.toThrow();
+  });
+
   it("refuses an item that is not running", () => {
     const run = finish(over(each(), abc), 0);
     const attempt = (index: number) => () =>
@@ -537,7 +553,8 @@ describe("the cap on executions with for_each", () => {
     const run = finish(finish(over(capped(), ["a", "b"]), 0), 1);
 
     expect(run.executions.map((e) => e.node)).toEqual(["f"]);
-    expect(run.stopped).toBe("cap");
+    expect(run.arrivals).toEqual([{ to: "next", from: "f", loop: false }]);
+    expect(run.stopped).toBeUndefined();
   });
 
   it("does not run a held node again past the shared count", () => {
