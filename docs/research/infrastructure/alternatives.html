@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MAORCH infrastructure options</title>
+<meta name="claude:search" content="A visual proposal for running MAORCH, a multi-agent server, on two interchangeable infrastructures: an open stack with Postgres and NATS, and an AWS stack with DynamoDB and SQS. Both run locally in Docker with emulators and pass the same tests. Diagrams, tables and code on a pale blue and cream page. Also: architecture options, deployment diagram, ports and adapters, local AWS emulation.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fbfbf2,#0d1c24);--sea:light-dark(#bfe3ee,#14394a);--ink:light-dark(#13242e,#eaf3f3);--brown:light-dark(#8f4513,#e9a06b);--hot:light-dark(#b80d66,#ff7dbd);--line:light-dark(#9fb4b8,#3d5a66)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}html{scroll-padding-top:16px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Overpass,"Segoe UI",sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,60px) max(5vw,16px)}.sea{background:var(--sea)}
+.in{max-width:1180px;margin:auto}
+h1,h2,h3{font-weight:800;line-height:1.08;margin:0 0 14px;text-wrap:balance}
+h1{font-size:clamp(32px,5vw,50px)}h2{font-size:clamp(26px,3.4vw,36px)}h3{font-size:22px}
+p{margin:0 0 14px;max-width:68ch}a{color:inherit;text-underline-offset:3px}
+.hero{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,7fr);gap:36px;align-items:center}
+nav{display:flex;gap:22px;margin-top:24px}nav a{padding:11px 0;font-weight:600}
+.scroll{overflow-x:auto}.scroll a{flex:none}
+figure{margin:0}figcaption{font-size:15px;margin-top:8px}
+svg{display:block;width:100%;min-width:600px;height:auto}svg text{font-family:inherit}
+.nums{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px;margin-top:24px}
+.nums b{display:block;font-size:40px;line-height:1.1;font-weight:800}
+.opt{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:36px;align-items:center;padding-block:34px;border-top:1px solid var(--line)}
+table{width:100%;border-collapse:collapse}th,td{text-align:start;vertical-align:top;padding:12px 16px 12px 0;border-bottom:1px solid var(--line)}
+td:first-child{font-weight:600}.pick td{background:var(--sea)}.pick td:first-child{padding-left:10px}
+.v{font-weight:800;white-space:nowrap}.no{color:var(--hot)}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:36px}
+.lane{display:grid;grid-template-columns:110px minmax(0,1fr);align-items:center;margin:6px 0;font-size:15px}
+pre{margin:0;padding:16px;background:var(--ink);color:var(--bg);font-size:14px;line-height:1.5;overflow-x:auto}.track{position:relative;height:42px;border:1px solid var(--line)}
+.track i{position:absolute;top:4px;bottom:4px;background:var(--ink);color:var(--bg);font-style:normal;font-size:14px;display:grid;place-items:center;border-right:2px solid var(--bg)}
+.track i.long{background:var(--brown)}.track i.wait{background:var(--hot)}
+ol,ul{padding-left:22px;margin:0}li{margin-bottom:12px;max-width:72ch}
+code{font-size:.9em;overflow-wrap:anywhere}
+@media(max-width:860px){.hero,.opt,.two{grid-template-columns:minmax(0,1fr)}.nums{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){table{font-size:15px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em}.stack tr.pick td{padding-left:8em}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;font-weight:400}.stack tr{border-bottom:1px solid var(--line)}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head><body>
+
+<header class="band sea"><div class="in"><div class="hero">
+<div><h1>One core, two stacks</h1>
+<p>The API talks to people. Workers take jobs and supervise them. Each task gets its own container, kept until the task ends.</p>
+<p>One database holds the work queue, the tasks and the shared channels, so a message and the state it changes are saved together. Each machine runs one worker, so you grow by adding machines.</p>
+<p>An open stack and an AWS stack plug into the same ports. Both run on your machine in Docker, and both must pass the same tests.</p></div>
+<figure><div class="scroll" data-d="E"></div><figcaption><b>Proposed target.</b> Agents never touch the database. They ask their worker, and the worker asks the gate.</figcaption></figure>
+</div><nav class="scroll" aria-label="Sections"><a href="#ports">Ports</a><a href="#both">Both locally</a><a href="#stages">Stages</a><a href="#parts">Who does what</a><a href="#claim">Claiming</a><a href="#files">Files</a><a href="#talk">How tasks talk</a><a href="#load">Worst case</a><a href="#kafka">Kafka</a><a href="#code">Code changes</a><a href="#order">Order</a></nav></div></header>
+
+<section class="band"><div class="in">
+<h2>Today's load is small, but its turns are long</h2>
+<p>Measured in the live database, 1 December 2026 to 2 January 2027. The limit is how many agents may think at once, not how fast messages move.</p>
+<div class="nums"><div><b>11</b>messages in the busiest minute</div><div><b>668</b>messages on the busiest day</div><div><b>4</b>turns at once at peak, which is the default limit</div><div><b>18%</b>of turns run longer than 5 minutes</div></div>
+<p style="margin-top:24px">So the first way to scale costs nothing: raise <code>serve --parallel</code> above 4. One Node process can wait on many agents. Your Claude plan's usage limits and this machine's memory will stop you before SQLite does.</p>
+</div></section>
+
+<section class="band sea" id="ports"><div class="in">
+<h2>Swap the infrastructure, keep the core</h2>
+<div class="opt" style="border:0;padding-top:10px"><div><p>Each outside part sits behind a port written in the project's own words. An adapter translates it to one product.</p><p>A stack is a choice of adapters. Mixed ones work too, such as AWS with Postgres on RDS.</p></div><figure><div class="scroll" data-d="P"></div></figure></div>
+<table class="stack"><thead><tr><th>Port</th><th>Open stack</th><th>AWS stack</th><th>What every adapter must promise</th></tr></thead><tbody>
+<tr><td>Task data: queue, repositories, timers</td><td>Postgres</td><td>DynamoDB. Or RDS, with the Postgres adapter</td><td>One valid owner per task. A turn's result, messages and state save together</td></tr>
+<tr><td>Events: publisher, subscriber</td><td><code>NOTIFY</code>, then NATS</td><td>NATS in a container, or Redis pub/sub</td><td>Fast, but may lose or repeat. Readers catch up by event number</td></tr>
+<tr><td>Wake-ups for workers</td><td><code>NOTIFY</code>, then NATS</td><td>SQS</td><td>Only a hint. A lost or repeated one does no harm</td></tr>
+<tr><td>Task containers</td><td>Docker</td><td>ECS</td><td>Start, stop, limits, find by task id, connect input and output</td></tr>
+<tr><td>Files: snapshots, long results, archive</td><td>Garage, which speaks S3</td><td>S3, same adapter</td><td>A file is complete once saved, and never changes</td></tr>
+<tr><td>Secrets</td><td>A private env file</td><td>Secrets Manager</td><td>Read at start, never logged</td></tr>
+<tr><td>Identity</td><td>Local token</td><td>Cognito or another login</td><td>Who is calling, and which projects they may see</td></tr>
+</tbody></table>
+<div class="two" style="margin-top:30px"><div><h3>One file picks the adapters</h3>
+<pre><code>// src/main/infra/open.ts
+export const open = {
+  taskData: postgresTaskData(env.DATABASE_URL),
+  events: natsEvents(env.NATS_URL),
+  wakeUps: natsWakeUps(env.NATS_URL),
+  containers: dockerContainers(),
+  files: s3Files(env.S3_URL),
+};
+
+// src/main/infra/aws.ts
+export const aws = {
+  taskData: dynamoTaskData(env.TABLE),
+  events: natsEvents(env.NATS_URL),
+  wakeUps: sqsWakeUps(env.QUEUE_URL),
+  containers: ecsContainers(env.CLUSTER),
+  files: s3Files(env.BUCKET),
+};</code></pre><p style="margin-top:12px">A sketch. <code>src/main</code> already builds everything by hand, so this fits the current layout.</p></div>
+<div><h3>Four rules that make it true</h3><ol>
+<li><b>Task data is one bundle.</b> The queue, tasks and messages come from the same database. Mixing two would break "save together".</li>
+<li><b>Ports name a whole step,</b> such as "finish this turn". They do not lend out an open transaction, which DynamoDB cannot offer.</li>
+<li><b>Design for the weakest product.</b> Signals get lost, messages repeat, leases expire.</li>
+<li><b>One set of contract tests per port.</b> An adapter that fails them may not be used: two workers at once, lost connection, expired lease, late save.</li></ol></div></div>
+<h3 style="margin-top:28px">What no adapter can hide</h3>
+<ul><li><b>Access.</b> On AWS the API needs HTTPS, a login and users. It can run shell commands through agents.</li>
+<li><b>Claude.</b> Your plan's token is for your own use. Serving others needs an API key or Bedrock.</li>
+<li><b>Network.</b> With ECS, the agent's input, output and tool calls cross a network, so that link needs its own design and test.</li>
+<li><b>Reports on DynamoDB.</b> Task trees, scorecards and totals use joins today. There they need their own read copies, kept up to date as tasks change. This is the largest extra cost of the AWS stack.</li></ul>
+</div></section>
+<section class="band" id="both"><div class="in">
+<h2>Run both stacks on your machine</h2>
+<table class="stack"><thead><tr><th>Part</th><th>Open stack</th><th>AWS stack, emulated</th><th>On real AWS</th></tr></thead><tbody>
+<tr><td>Task data</td><td>Postgres</td><td>ExtendDB</td><td>DynamoDB, same adapter</td></tr>
+<tr><td>Wake-ups</td><td>NATS</td><td>ElasticMQ</td><td>SQS, same adapter</td></tr>
+<tr><td>Files</td><td>Garage</td><td>Garage</td><td>S3, same adapter</td></tr>
+<tr><td>Events</td><td>NATS</td><td>NATS</td><td>NATS in a container</td></tr>
+<tr><td>Task containers</td><td>Docker</td><td>Docker</td><td class="no">ECS adapter, tested only there</td></tr>
+<tr><td>Login, secrets</td><td>Local</td><td>Local</td><td class="no">AWS adapters, tested only there</td></tr>
+</tbody></table>
+<div class="two" style="margin-top:30px"><div><h3>One compose file, two profiles</h3><pre><code># docker compose --profile open up
+# docker compose --profile aws up
+services:
+  nats:      { image: nats }
+  garage:    { image: dxflrs/garage }
+
+  postgres:
+    image: postgres
+    profiles: [open]
+
+  extenddb:
+    image: extenddb/extenddb-dev
+    profiles: [aws]
+  elasticmq:
+    image: softwaremill/elasticmq-native
+    profiles: [aws]</code></pre><p style="margin-top:12px">A sketch: versions must be pinned, and settings added. The AWS adapters use the normal AWS SDK, and only the endpoint address changes.</p></div>
+<div><h3>Why these emulators</h3><ul>
+<li><b>ExtendDB</b> is what <a href="https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/ExtendDB.html">AWS now recommends</a> for local DynamoDB work. Its dev image is for local use and CI only.</li>
+<li><b>ElasticMQ</b> is a small server with the SQS interface.</li>
+<li><b>Garage</b> replaces MinIO, which an earlier version of this page named. MinIO's community edition is <a href="https://pinggy.io/blog/minio_archived_self_hosted_s3_alternatives/">archived</a> and gets no fixes.</li>
+<li><b>Not LocalStack:</b> it now <a href="https://github.com/localstack-dotnet/localstack-dotnet-client/issues/51">needs an account token</a>, and its free plan is reported as non-commercial only.</li></ul></div></div>
+<h3 style="margin-top:30px">Four levels of tests</h3>
+<table class="stack"><thead><tr><th>Level</th><th>What runs</th><th>Where</th><th>When</th></tr></thead><tbody>
+<tr><td>Contract</td><td>The same cases against every adapter of a port</td><td>Both stacks</td><td>A change to a port or adapter</td></tr>
+<tr><td>Whole system</td><td>One batch of tasks with scripted agents, so no model cost. Both stacks must end with the same tasks, results and events</td><td>Both stacks</td><td>Before a merge to the engine</td></tr>
+<tr><td>Failure</td><td>Kill a worker, freeze it past its lease, drop wake-ups, repeat them</td><td>Both stacks</td><td>Before a release</td></tr>
+<tr><td>Real AWS</td><td>The contract cases, plus ECS, permissions and throttling</td><td>A small test account</td><td>Before a release. It costs money</td></tr>
+</tbody></table>
+<h3 style="margin-top:30px">What the emulators will not show</h3>
+<ul><li><b>Conflicts.</b> When two transactions touch one item, DynamoDB can cancel one with <code>TransactionConflict</code>. ExtendDB <a href="https://github.com/ExtendDB/extenddb/blob/main/docs/differences-from-dynamodb.md">makes the second wait</a>, so both normally succeed. The tests must inject this error, and the adapter must retry.</li>
+<li><b>Speed and limits.</b> Local numbers say nothing about throttling, busy items or cost on AWS.</li>
+<li><b>Delay.</b> Indexes on AWS can lag behind a write. The adapter may use them to find tasks, never to decide a claim.</li></ul>
+</div></section>
+<section class="band sea" id="stages"><div class="in">
+<h2>Three stages, each useful by itself</h2>
+<div class="opt"><div><h3>Stage 1: one container</h3><p>The server as it is, in Docker, with SQLite. Agents see only the repos you mount.</p><p>Raise <code>--parallel</code>, and wake the queue with an in-process signal in place of the one-second poll.</p><p><b>Move on when</b> you need to restart the API without stopping turns, or to keep agents away from the database.</p></div><figure><div class="scroll" data-d="A"></div></figure></div>
+<div class="opt"><div><h3>Stage 2: split on one machine</h3><p>The setup at the top of this page. Postgres also sends the live signals, through <code>NOTIFY</code>. Repos stay on the local disk.</p><p>Run one worker here. A second one on the same machine shares the same CPU and memory, so it adds no room.</p><p><b>Move on when</b> one machine has no room for more turns.</p></div><figure><div class="scroll" data-d="E2"></div></figure></div>
+<div class="opt"><div><h3>Stage 3: several machines</h3><p>NATS carries the live signals. The queue stays in the database.</p><p>The disk no longer reaches every worker. After each turn, a task saves its Claude session and its uncommitted work outside the machine, so another one can continue it.</p><p><b>Add Kafka</b> only as an event history, if writing events overloads Postgres or outside systems want to replay them. Never as the work queue.</p></div><figure><div class="scroll" data-d="S"></div></figure></div>
+</div></section>
+<section class="band" id="parts"><div class="in">
+<h2>The supervisor guards turns. The timers start work.</h2>
+<div class="two"><div><h3>Supervisor, inside each worker</h3><p>It runs the turn from outside the agent's container. It never calls a model to think.</p>
+<ol><li>Claims a ready task when it has a free slot, and holds a lease on it.</li><li>Starts the task's container with its worktree, or wakes the one it already has.</li><li>Answers the agent's tool calls, asking the gate first.</li><li>Renews the lease, and streams progress to the page.</li><li>Stops the turn on cancel, timeout or an empty budget.</li><li>Saves the result and closes the message together. The container stays until the task ends.</li></ol>
+<p style="margin-top:14px">Most of this exists today as the dispatcher, the runner and the watchdog, in one process. The Agent SDK has a hook for the new part: <code>spawnClaudeCodeProcess</code>, documented for running Claude Code in containers.</p></div>
+<div><h3>Timers, inside each worker too</h3><p>A timer does no work itself. At the right time it puts a message in the queue, or checks that something has not stalled.</p>
+<ul><li><b>Today:</b> agent schedules (one is set: the weekly eval review), stalled tasks, worktree cleanup, and eval labelling and signal checks.</li><li><b>New:</b> expired leases, and "stop waiting for task X after 30 minutes".</li></ul>
+<h3 style="margin-top:20px">Yes, it can scale to N</h3><p>An earlier version of this page said two at most. This design is better: store each timer as a row with a due time. Every worker claims due rows the same way it claims tasks, so no two take the same one, and no leader is needed.</p>
+<p>Writing the message and moving the due time happen in one transaction, so a crash cannot fire it twice. Each firing is a few small queries, so the turns will need more workers long before the timers do.</p></div></div>
+<h3 style="margin-top:28px">Containers sit beside the worker, not inside it</h3>
+<p>The worker asks Docker on its own machine to start each one, with CPU and memory limits. Inside are the agent's harness (<code>claude</code> or <code>agy</code>), git and the project's tools. The worker talks to the agent through its input and output. Access to Docker is close to root on that machine, so no task container gets it.</p>
+<p>Agents on other models run their loop in the worker. They need a container only to run commands, a browser or their own code.</p>
+<h3 style="margin-top:28px">Aggregator: overview totals only</h3>
+<p>It reads task state changes once and publishes totals per project, such as running, waiting, failed and spent. It keeps nothing of its own: after a crash it counts again from the database. Until there are several API copies and many users, a query every second or two does the same job.</p>
+<h3 style="margin-top:28px">Why a container per task, not per turn</h3>
+<p>A task has many turns. Between them it must keep its Claude session, its installed packages, its caches and its uncommitted files. The container is stopped while the task waits, which frees memory and keeps its files, and started again for the next turn. The session and the worktree also sit on a mounted volume, so they survive if the container is lost. With several machines, a copy is saved elsewhere after each turn.</p>
+</div></section>
+<section class="band sea" id="files"><div class="in">
+<h2>Object storage has three separate jobs</h2>
+<table class="stack"><thead><tr><th>Job</th><th>What</th><th>Written by</th><th>When</th></tr></thead><tbody>
+<tr><td>Snapshot</td><td>Claude session and uncommitted files</td><td>The worker. These files exist only on its disk</td><td>End of each turn, if something changed</td></tr>
+<tr><td>Long results</td><td>Large tool output</td><td>The worker</td><td>When created. The database keeps its key</td></tr>
+<tr><td>Archive</td><td>Old events and turns</td><td>A separate job that moves them out of Postgres</td><td>On a schedule, such as after 30 days</td></tr></tbody></table>
+<div class="two" style="margin-top:28px"><div><h3>Upload first, then save the key</h3><p>The worker uploads the snapshot, then <code>finishTurn</code> saves its key with the result. The database never points to a missing file. Files that no row names are cleaned up later.</p></div>
+<div><h3>The API serves all but snapshots</h3><p>A small row says where the data is. The API checks access, then reads the file or gives a short-lived link. Snapshots are never shown, since they may hold secrets. This reading path is new work.</p></div></div>
+</div></section>
+<section class="band" id="claim"><div class="in">
+<h2>Fifty idle workers, one task, one owner</h2>
+<div class="opt" style="border:0;padding-top:10px"><div><p>A wake-up tells workers there may be work. Any of them can try, but only the database decides.</p><p>Workers claim the <b>task</b>, not a message. Two messages for one task can then never run it twice in parallel.</p><p>If a wake-up is lost, workers still look every few seconds.</p></div><figure><div class="scroll" data-d="C"></div></figure></div>
+<div class="two"><div><h3>Open stack: Postgres</h3><pre><code>UPDATE tasks
+SET run = 'claimed', worker = $1,
+    claim_no = claim_no + 1,
+    lease_until = now() + interval '60 s'
+WHERE id = (
+  SELECT id FROM tasks
+  WHERE run = 'ready'
+  ORDER BY ready_at LIMIT 1
+  FOR UPDATE SKIP LOCKED)
+RETURNING *;</code></pre><p style="margin-top:12px">Finding and claiming are one step.</p></div>
+<div><h3>AWS stack: DynamoDB</h3><pre><code>UpdateItem({
+  Key: { pk: "TASK#t_123", sk: "STATE" },
+  UpdateExpression:
+    "SET #r = :claimed, worker = :me, " +
+    "leaseUntil = :until ADD claimNo :one",
+  ConditionExpression: "#r = :ready",
+  ExpressionAttributeNames: { "#r": "run" },
+  ExpressionAttributeValues: values,
+  ReturnValues: "ALL_NEW",
+});</code></pre><p style="margin-top:12px">SQS hands out the task id, and this write confirms it. A refused write means another worker has it. The id is sent after the save. If that fails, the regular check finds the task.</p></div></div>
+<h3 style="margin-top:28px">The same four steps on both</h3>
+<table class="stack"><thead><tr><th>Step</th><th>What it does</th><th>Refused when</th></tr></thead><tbody>
+<tr><td><code>claimTask</code></td><td>Gives one ready task to this worker, with a lease and the next claim number</td><td>Another worker was first</td></tr>
+<tr><td><code>renewLease</code></td><td>Extends the lease, about every 20 seconds</td><td>The claim number is old</td></tr>
+<tr><td><code>finishTurn</code></td><td>Saves the result, closes its messages, and sets the task to waiting, ready or done</td><td>The claim number is old</td></tr>
+<tr><td><code>releaseTask</code></td><td>Makes it ready again, after an error or an expired lease</td><td>The claim number is old</td></tr></tbody></table>
+<p style="margin-top:18px">A message that arrives during a turn adds to the task's pending count. If messages are pending when the turn finishes, the task becomes ready, not waiting.</p>
+<p>The promise is one valid owner, not exactly one run. A frozen worker can wake up and repeat an outside action, such as a <code>git push</code>, before its save is refused.</p>
+</div></section>
+<section class="band sea" id="talk"><div class="in">
+<h2>Tasks talk in two ways: to one, or to all</h2>
+<div class="opt" style="border:0;padding-top:10px"><div><p><b>A message</b> is addressed to one task. It wakes that task if it waits, queues up if it works, and is refused if it has ended.</p>
+<p><b>A channel</b> belongs to one team run or workflow run. Posts stay for everyone, and each member has its own read position. New posts are added to a member's next turn, which was going to happen anyway.</p>
+<p><b>A mention</b> in a channel also creates a message, so only the named task wakes up.</p></div><figure><div class="scroll" data-d="M"></div></figure></div>
+<div class="nums"><div><b>150</b>extra turns if every post wakes everyone: 6 agents, 5 posts each, 5 readers per post</div><div><b>30</b>extra turns at most if each of those posts mentions one agent</div><div><b>0</b>extra turns if reading is passive</div><div><b>1</b>transaction for a post, its mention and the wake-up</div></div>
+<p style="margin-top:24px">Rules it needs: messages only inside one task tree, a wake-up limit charged to the budget, a timeout on every wait, and a check for two tasks waiting on each other. A post from a tainted thread taints its readers.</p>
+</div></section>
+
+<section class="band" id="load"><div class="in">
+<h2>Worst case: 1,000 requests, 7,500 tasks at once</h2>
+<p>This ignores today's project limits and any Claude plan limit, and assumes every task runs in parallel. The queue, Postgres and NATS hold. Waiting tasks, saved state and the overview page need a better design.</p>
+<div class="nums"><div><b>7,500</b>running tasks, at 7.5 per request</div><div><b>2,000</b>tool calls a second</div><div><b>6,000</b>database rows a second, 3 per tool call</div><div><b>9,500</b>live events a second, at most</div></div>
+<h3 style="margin-top:34px">Machines needed: CPU decides</h3>
+<div class="lane"><span>Mostly waiting</span><div class="track"><i style="left:0;width:10%">25</i></div></div>
+<div class="lane"><span>All on CPU</span><div class="track"><i class="long" style="left:0;width:100%">250</i></div></div>
+<p>Machines of 64 CPUs and 256 GB, 4 CPUs kept free. Waiting agents use 0.2 CPU each, busy ones 2. With only 50 machines, 1,500 busy tasks run and 6,000 wait. At 15 minutes of work each, that takes at least 75 minutes.</p>
+<div class="opt" style="margin-top:20px"><div><h3>The design at this size</h3><p>Workers pull tasks when they have room, and machines are added as the queue grows. No central scheduler places tasks.</p><p>After each turn, the Claude session and the uncommitted work are saved outside the machine. The container is then only a warm cache: any machine can continue the task.</p></div><figure><div class="scroll" data-d="W"></div></figure></div>
+<h3 style="margin-top:10px">Small machines also work, at a price</h3>
+<p>Example: 200 parallel tasks on machines of 2 CPUs, with half a CPU kept for the system and the worker.</p>
+<div class="lane"><span>Mostly waiting</span><div class="track"><i style="left:0;width:14.5%">29</i></div></div>
+<div class="lane"><span>All on CPU</span><div class="track"><i class="long" style="left:0;width:100%">200</i></div></div>
+<p>The reserve takes 25% of each machine, against 6% on a 64-CPU one, and one test run slows its neighbours. Machines of 8 to 16 CPUs are a better size. For one task per machine, use a service that runs single containers.</p>
+<p>When the batch ends, idle workers stop claiming, check their snapshots and shut down. One or two stay ready.</p>
+<h3 style="margin-top:28px">What breaks first, and what fixes it</h3>
+<table class="stack"><thead><tr><th>Problem</th><th>What happens</th><th>Fix</th></tr></thead><tbody>
+<tr><td>Slots</td><td class="no">Deadlock: waiting leads hold every slot, so no child can start</td><td>A waiting task gives up its slot. Children go before new requests</td></tr>
+<tr><td>CPU</td><td>Nothing crashes, but a full machine slows until turns time out</td><td>A CPU limit per container. Work waits in the queue instead</td></tr>
+<tr><td>Memory</td><td>The kernel kills a process in the container over its limit. Without limits it can kill anything</td><td>A memory limit per container, and a reserve for the worker</td></tr>
+<tr><td>Worker crash</td><td>Containers keep running, but their agents lose the gate</td><td>On restart, stop the old process and resume the session in the same container</td></tr>
+<tr><td>Machine lost</td><td>30 to 300 tasks stop at once</td><td>Resume from the last saved turn elsewhere, with retries spread over time</td></tr>
+<tr><td>Late save</td><td>A slow worker overwrites the task's new owner</td><td>Each claim has a growing number. An old number is refused</td></tr>
+<tr><td>Postgres</td><td>About 500 million rows a day if it never stops</td><td>Batch writes, partition by day, keep long tool results in object storage</td></tr>
+<tr><td>Leases</td><td>7,500 to renew every 20 seconds</td><td>None needed: about 375 small writes a second</td></tr>
+<tr><td>Git</td><td>Clones and pushes hit the host's limits. Trees in one repo conflict</td><td>A repo mirror per machine, and a merge queue per repo</td></tr>
+<tr><td>Fairness</td><td>One project's 1,000 requests block the others</td><td>A limit of running tasks per project</td></tr>
+</tbody></table>
+<h3 style="margin-top:34px">Live page: send each user only what is on screen</h3>
+<p>With 500 users, sending everything to everyone is 4.75 million messages a second. Batches of what each user sees are about 3,500.</p>
+<table class="stack"><thead><tr><th>On screen</th><th>What the API sends</th><th>How often</th></tr></thead><tbody>
+<tr><td>Overview</td><td>Totals from the aggregator, which reads all state changes once for every API copy</td><td>One batch a second</td></tr>
+<tr><td>Task list</td><td>Latest state of the visible rows only</td><td>One batch a second</td></tr>
+<tr><td>Open thread</td><td>Every step, long results on click</td><td>A batch every 100 to 250 ms</td></tr>
+<tr><td>Slow browser</td><td>Drop old metrics, then "reload from event 120"</td><td>When its buffer is full</td></tr></tbody></table>
+<p style="margin-top:16px">NATS knows topics, not users. The API checks who may see a task, subscribes once for all its viewers, and sends each browser its batches. The project has no user entity yet, so this needs users, projects and an owner per task tree.</p>
+<h3 style="margin-top:28px">Test these before building it</h3>
+<ol><li><b>One machine:</b> how many real tasks fit before turns slow down. This decides between 25 and 250.</li><li><b>One worker:</b> whether one Node process keeps up with 300 agent streams. The Prolog gate runs in it too, and may be the hidden limit.</li><li><b>A crash:</b> kill a machine during a run. Every task must continue, and no result may be saved twice.</li></ol>
+<p style="margin-top:16px">These are sizing estimates, not benchmarks. Event and tool rates scale up the past rate per running turn. The 0.2 CPU comes from only 4 turns, without their tests and builds. The 2 CPUs, the machine size and the 500 users are assumptions.</p>
+</div></section>
+<section class="band sea" id="kafka"><div class="in">
+<h2>One long turn blocks a Kafka partition</h2>
+<p>Example: two runners and six messages. Message 1 takes 11 minutes, which 1 turn in 20 reaches here. The others take 1 or 2.</p>
+<div class="two"><div><h3>Kafka consumer group</h3><div id="k"></div><p>Each partition belongs to one runner and is read in order. Message 3 waits 11 minutes while runner 2 sits idle.</p></div>
+<div><h3>Claims from Postgres</h3><div id="p"></div><p>A free runner takes the next allowed message. Message 3 waits 1 minute and all the short work ends by minute 6.</p></div></div>
+<h3 style="margin-top:20px">Other parts of this queue that Kafka does not give you</h3>
+<ul>
+<li><b>Claim rules.</b> The queue allows one turn per agent and thread, plus a task limit per agent. That is a query over current state. Kafka hands out records without looking at it.</li>
+<li><b>Cancel and count.</b> Cancelling a thread fails its waiting messages, and the page shows queue sizes. Kafka cannot remove or query single records, so a status table in SQL stays anyway.</li>
+<li><b>One commit.</b> A message and its task are saved together today. With any outside broker you need an outbox: a table of messages to publish, and a process that publishes them.</li>
+<li><b>Long processing.</b> A classic consumer that does not poll for 5 minutes (the default) loses its partitions. You can raise this or pause and keep polling, but you have to build it.</li>
+</ul>
+<p style="margin-top:14px">Kafka's newer share groups remove the partition block. They are <a href="https://kafka.apache.org/blog/2026/02/17/apache-kafka-4.2.0-release-announcement/">production-ready since Kafka 4.2</a> and can renew a lock during long work. But <a href="https://docs.confluent.io/platform/8.4/clients/share-consumers.html">Confluent's docs</a> list them for Java clients only. I found one third-party Node client and did not test it. The other points still hold.</p>
+</div></section>
+
+
+
+
+<section class="band" id="code"><div class="in"><h2>What blocks a second copy today</h2>
+<p>These hold for every split, with or without a broker.</p>
+<ul>
+<li><b>Transactions are synchronous.</b> <code>UnitOfWork.run</code> cannot span an <code>await</code>, and Postgres drivers are asynchronous. 53 call sites in the core and features depend on it. This is the largest piece. To stay independent of the database, each becomes one named step on a port, and the code standard that makes transactions synchronous has to change first.</li>
+<li><b>Startup re-queues every claimed message.</b> A second worker starting would re-run the first one's live turns. Claims need leases, and move from messages to tasks. The few threads that have no task today need one.</li>
+<li><b>Live events stay in memory.</b> Postgres <code>NOTIFY</code> can carry just the event's id, and each API copy then reads the row.</li>
+<li><b>Open turns stay in memory.</b> An agent's tools call back to the process that started it, at <code>127.0.0.1</code>, and cancel uses a handle there. Each worker keeps that endpoint for its own turns, on an address the task's container can reach.</li>
+<li><b>The parallel limit is per process.</b> Three workers would mean 12 turns on one Claude plan. The limit has to move into the database. <code>max_concurrent_tasks</code> has the opposite problem: it is one number for the whole system, 2 for <code>lead</code>.</li>
+<li><b>Credentials sit next to agents.</b> An agent in the runner container could read the database password and go around the gate. SQLite has the same weakness now. A container per task closes it for the database. The Claude token still has to reach the container.</li>
+<li><b>Some tools assume one checkout.</b> The CLI opens the database directly, and <code>apply_update</code> pulls code and restarts. With images, an update becomes a new image.</li>
+</ul></div></section>
+
+<section class="band sea" id="order"><div class="in"><h2>Build in this order</h2>
+<ol>
+<li><b>Measure and contain.</b> Put today's server in one container, and measure CPU and memory per task.</li>
+<li><b>Finish the workflow graphs cutover (W7).</b> It changes the same engine and store.</li>
+<li><b>Define the ports as whole steps,</b> asynchronous, with contract tests. Today's SQLite must pass them first.</li>
+<li><b>Build one thin slice on both stacks:</b> claim, renew, finish and release a task, with wake-ups. Postgres and NATS on one side, ExtendDB and ElasticMQ on the other.</li>
+<li><b>Stop and decide.</b> The slice shows whether the ports really fit both, before the large part is built twice.</li>
+<li><b>Complete the open stack:</b> all task data, timers, events and files. Then split the worker from the API, and give each task its container.</li>
+<li><b>Complete the AWS stack:</b> the rest of the DynamoDB adapters, then the read copies for reports, then ECS and login on a test account.</li>
+<li><b>Task messages and channels</b> come after step 3, so they are written once against the ports.</li>
+</ol>
+<p style="margin-top:18px">Steps 3 to 7 reverse the decision for SQLite and one process (ADR 0002), so they need a new ADR. Messages and channels need one each. Keeping ports on <code>127.0.0.1</code> leaves the local-only rule (ADR 0005) in place.</p>
+</div></section>
+
+<script>{
+const X=[10,255,500],Y=[16,126,236],W=150,H=66;
+const you=[0,0,'You','page, CLI, sessions'],disk=[0,2,'Disk','repos, worktrees','s'];
+const D={
+A:{t:'One container holds the server; it uses SQLite and mounted repos',n:[[0,1,'You','page, CLI, sessions'],[1,1,'Server','API, page, loop, gate'],[2,0,'SQLite','data, queue, events','s'],[2,2,'Disk','repos, worktrees','s']],e:[[160,159,255,159,'requests'],[405,148,500,66,'claims, saves',-38],[405,172,500,256,'edits code',42]],box:[245,8,415,302,'Docker']},
+E:{t:'API and workers share one database, Postgres or DynamoDB; each worker starts one container per task',n:[you,[1,0,'API','and page','n'],[1,1,'Worker','one per machine','n'],[1,2,'Task','no database access','nh'],[2,0,'Database','queue and channels','st2'],[0,2,'One repo','one worktree','s']],e:[[160,49,255,49,'requests'],[413,49,500,49,'writes'],[500,150,413,150,'claims'],[413,176,500,176,'saves',16],[330,192,330,236,'starts',0,1,1],[255,269,160,269,'edits code']]},
+E2:{t:'Inside Docker on one machine: API, workers and turns, with Postgres',n:[you,[1,0,'API','and page','n'],[1,1,'Worker','one per machine','n'],[1,2,'Task','no database access','nh'],[2,0,'Postgres','queue and channels','st2'],[0,2,'One repo','one worktree','s']],e:[[160,49,255,49,'requests'],[413,36,500,36,'writes'],[500,66,413,66,'notifies',16],[500,150,413,150,'claims'],[413,176,500,176,'saves',16],[330,192,330,236,'starts',0,1,1],[255,269,160,269,'edits code']],box:null},
+S:{t:'With several machines, NATS carries live signals from workers to API copies',n:[you,[1,0,'API','and page','n'],[1,1,'Worker','one per machine','n'],[1,2,'Task','no database access','nh'],[2,0,'Postgres','queue and channels','st2'],[0,1,'NATS','live signals','h'],[0,2,'Fresh clone','pushes its branch','s']],e:[[160,49,255,49,'requests'],[413,49,500,49,'writes'],[500,150,413,150,'claims'],[413,176,500,176,'saves',16],[330,192,330,236,'starts',0,1,1],[255,269,160,269,'edits code'],[255,159,160,159,'signals',0,1],[160,136,255,74,'events',-16,1]]},
+P:{t:'The core calls ports; the open stack and the AWS stack implement the same ones',n:[[0,0,'Postgres','open stack','s'],[0,1,'Docker','open stack','s'],[0,2,'Garage','open stack','s'],[1,0,'Core','tasks, gate, agents','ct'],[2,0,'DynamoDB','AWS stack','h'],[2,1,'ECS','AWS stack','h'],[2,2,'S3','AWS stack','h']],e:[[255,49,160,49,'task data'],[255,159,160,159,'containers'],[255,269,160,269,'files'],[405,49,500,49,'task data',0,1],[405,159,500,159,'containers',0,1],[405,269,500,269,'files',0,1]]},
+C:{t:'Many workers try to claim one task; the database accepts one and refuses the rest',n:[[0,1,'Wake-up','only a hint'],[1,0,'Worker 1',''],[1,1,'Worker 2',''],[1,2,'Worker 50',''],[2,0,'Task','ready, then claimed','st']],e:[[130,126,255,49,''],[160,159,255,159,''],[130,192,255,269,''],[405,49,500,49,'refused'],[405,159,500,159,'claimed',0,1],[405,269,500,269,'refused']]},
+W:{t:'At worst-case size, workers save task snapshots outside the machine, and an aggregator feeds overview totals to the API',n:[[0,0,'Browsers','one stream each','n'],[1,0,'API','checks access','n'],[2,0,'Aggregator','overview totals'],[1,1,'NATS','topics, no users','h'],[2,1,'Postgres','queue, tasks, events','s'],[0,2,'Tasks','one container each','n'],[1,2,'Worker','one per machine','n'],[2,2,'Object storage','sessions, results','s']],e:[[255,49,168,49,'batches'],[500,49,413,49,'totals'],[330,126,330,82,'by topic',0,1,1],[405,140,500,76,'state',-14,1],[330,229,330,192,'signals',0,1,1],[413,240,500,186,'saves',-14],[255,269,168,269,'runs'],[413,275,500,275,'snapshots']]},
+M:{t:'A direct message wakes one task; a channel post is read by all members on their next turn',n:[[0,1,'Task A','writes'],[1,0,'Channel','posts stay','s'],[1,2,'Queue','one receiver','h'],[2,0,'Tasks B, C, D','not woken'],[2,2,'Task B','woken']],e:[[120,126,255,60,'posts',-16],[405,49,500,49,'next turn'],[120,192,255,258,'message',34,1],[330,82,330,236,'mention',0,1,1],[405,269,500,269,'wakes',0,1]]}};
+const ht={ct:286,st:286,sm:176,st2:176};
+const draw=(k)=>{const d=D[k];let s=`<svg viewBox="0 0 670 318" role="img" aria-label="${d.t}"><defs>${['ink','hot'].map(c=>`<marker id="${k+c}" viewBox="0 0 8 8" refX="8" refY="4" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" orient="auto"><path d="M0 0L8 4L0 8z" fill="var(--${c})"/></marker>`).join('')}</defs>`;
+if(d.box){const[x,y,w,h,l]=d.box;s+=`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="none" stroke="var(--line)" stroke-width="2" stroke-dasharray="6 5"/><text x="${x+12}" y="${y+24}" font-size="14" fill="var(--ink)">${l}</text>`}
+for(const[x1,y1,x2,y2,l,dy=0,hot,vert]of d.e){const c=hot?'hot':'ink',mx=(x1+x2)/2,my=(y1+y2)/2;
+s+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="var(--${c})" stroke-width="${hot?3:1.6}" marker-end="url(#${k+c})" style="--m:1"/>`;
+s+=vert?`<text x="${mx+10}" y="${my+4}" font-size="13" fill="var(--${c})">${l}</text>`:`<text x="${mx}" y="${my+(dy||-7)}" font-size="13" text-anchor="middle" fill="var(--${c})">${l}</text>`}
+for(const[c,r,l,sub,f='']of d.n){const x=X[c],y=Y[r],h=ht[f]||H,st=f[0]=='s',hot=f.includes('h'),fill=st?'var(--brown)':hot?'var(--hot)':'var(--bg)',tx=st||hot?'var(--bg)':'var(--ink)',b=hot?'var(--hot)':st?'var(--brown)':'var(--ink)';
+if(f[0]=='n')s+=`<rect x="${x+8}" y="${y-7}" width="${W}" height="${h}" fill="var(--bg)" stroke="${b}" stroke-width="1.5"/>`;
+const cy=y+h/2;s+=`<rect x="${x}" y="${y}" width="${W}" height="${h}" fill="${fill}" stroke="${b}" stroke-width="1.5"/><text x="${x+W/2}" y="${cy+(sub?-3:6)}" font-size="17" font-weight="800" text-anchor="middle" fill="${tx}">${l}${f[0]=='n'?' × N':''}</text>${sub?`<text x="${x+W/2}" y="${cy+17}" font-size="13" text-anchor="middle" fill="${tx}">${sub}</text>`:''}`}
+return s+'</svg>'};
+for(const e of document.querySelectorAll('[data-d]'))e.innerHTML=draw(e.dataset.d);
+const lanes=(id,rows)=>document.getElementById(id).innerHTML=rows.map((r,i)=>`<div class="lane"><span>Runner ${i+1}</span><div class="track">${r.map(([n,a,b])=>`<i class="${n==1?'long':n==3?'wait':''}" style="left:${a/13*100}%;width:${(b-a)/13*100}%">${n}</i>`).join('')}</div></div>`).join('')+'<div class="lane"><span></span><span style="display:flex;justify-content:space-between"><span>0</span><span>13 minutes</span></span></div>';
+lanes('k',[[[1,0,11],[3,11,12],[5,12,13]],[[2,0,1],[4,1,3],[6,3,4]]]);
+lanes('p',[[[1,0,11]],[[2,0,1],[3,1,2],[4,2,4],[5,4,5],[6,5,6]]]);
+}</script></body></html>
