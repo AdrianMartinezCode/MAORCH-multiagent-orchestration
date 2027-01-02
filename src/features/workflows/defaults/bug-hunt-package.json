@@ -1,0 +1,248 @@
+{
+  "shape": {
+    "name": "bug-hunt-package",
+    "title": "One package of bug fixes: fix, review, one repair",
+    "description": "The builder fixes a package of confirmed bugs on its own branch, the reviewer reads it once, and what it finds is repaired once and checked. Nothing is merged or pushed.",
+    "when_to_use": "A few confirmed bugs that share files, each with its triggers and its proof, to be fixed and reviewed on one branch. The bug hunt runs it for each package.",
+    "not_for": "Finding bugs (use bug-hunt). A change that is not a bug fix (use quick-change or dev-change).",
+    "start": "fix",
+    "parameters": [
+      {
+        "name": "bugs",
+        "type": "text",
+        "description": "Each bug in full, with every trigger, its verdict line and its proof.",
+        "required": true
+      },
+      {
+        "name": "branch",
+        "type": "text",
+        "description": "The name of the branch to make.",
+        "required": true
+      },
+      {
+        "name": "start",
+        "type": "text",
+        "description": "The commit or branch to start from.",
+        "required": true
+      },
+      {
+        "name": "folder",
+        "type": "text",
+        "description": "The absolute path of the hunt's folder, which holds map.md.",
+        "required": true
+      },
+      {
+        "name": "decision_number",
+        "type": "text",
+        "description": "The decision record number the package may take.",
+        "required": false,
+        "default": "none"
+      }
+    ],
+    "documents": [
+      { "name": "safety", "text": { "$file": "bug-hunt/safety.md" } },
+      {
+        "name": "fix-rules",
+        "text": { "$file": "bug-hunt-package/fix-rules.md" }
+      },
+      {
+        "name": "refusal-check",
+        "text": { "$file": "bug-hunt-package/refusal-check.md" }
+      }
+    ],
+    "nodes": [
+      {
+        "id": "fix",
+        "kind": "agent",
+        "agent": "builder",
+        "instructions": { "$file": "bug-hunt-package/fix.md" },
+        "outcomes": ["fixed", "returned"],
+        "outputs": [
+          { "name": "branch", "type": "text" },
+          { "name": "commits", "type": "text" },
+          { "name": "bugs", "type": "list" },
+          { "name": "evidence", "type": "text" },
+          { "name": "stricter", "type": "text" }
+        ],
+        "documents": ["safety", "fix-rules"],
+        "retry": 1,
+        "tags": ["writes"]
+      },
+      {
+        "id": "review",
+        "kind": "agent",
+        "agent": "reviewer",
+        "instructions": { "$file": "bug-hunt-package/review.md" },
+        "inputs": [{ "node": "fix", "output": "branch" }],
+        "outcomes": ["pass", "fail"],
+        "outputs": [{ "name": "findings", "type": "list" }],
+        "documents": ["safety", "refusal-check"],
+        "retry": 1,
+        "tags": ["checks"]
+      },
+      {
+        "id": "repair",
+        "kind": "agent",
+        "agent": "builder",
+        "instructions": { "$file": "bug-hunt-package/repair.md" },
+        "inputs": [
+          { "node": "fix", "output": "branch" },
+          { "node": "review", "output": "findings" }
+        ],
+        "outcomes": ["repaired"],
+        "outputs": [
+          { "name": "branch", "type": "text" },
+          { "name": "commits", "type": "text" },
+          { "name": "evidence", "type": "text" },
+          { "name": "stricter", "type": "text" }
+        ],
+        "documents": ["safety", "fix-rules"],
+        "retry": 1,
+        "tags": ["writes"]
+      },
+      {
+        "id": "repair_check",
+        "kind": "agent",
+        "agent": "verifier",
+        "instructions": { "$file": "bug-hunt-package/repair-check.md" },
+        "inputs": [
+          { "node": "repair", "output": "branch" },
+          { "node": "review", "output": "findings" }
+        ],
+        "outcomes": ["pass", "fail"],
+        "outputs": [{ "name": "findings", "type": "list" }],
+        "documents": ["safety", "refusal-check"],
+        "retry": 1,
+        "tags": ["checks"]
+      },
+      {
+        "id": "passed",
+        "kind": "end",
+        "name": "passed",
+        "result": "success",
+        "outputs": [
+          { "name": "branch", "node": "fix", "output": "branch" },
+          {
+            "name": "repair_branch",
+            "node": "repair",
+            "output": "branch",
+            "optional": true
+          },
+          { "name": "bugs", "node": "fix", "output": "bugs" },
+          { "name": "review", "node": "review", "output": "findings" },
+          { "name": "stricter", "node": "fix", "output": "stricter" },
+          {
+            "name": "repair_stricter",
+            "node": "repair",
+            "output": "stricter",
+            "optional": true
+          },
+          {
+            "name": "check",
+            "node": "repair_check",
+            "output": "findings",
+            "optional": true
+          }
+        ]
+      },
+      {
+        "id": "parked",
+        "kind": "end",
+        "name": "parked",
+        "result": "stopped",
+        "outputs": [
+          { "name": "branch", "node": "fix", "output": "branch" },
+          {
+            "name": "repair_branch",
+            "node": "repair",
+            "output": "branch",
+            "optional": true
+          },
+          { "name": "bugs", "node": "fix", "output": "bugs" },
+          {
+            "name": "review",
+            "node": "review",
+            "output": "findings",
+            "optional": true
+          },
+          { "name": "stricter", "node": "fix", "output": "stricter" },
+          {
+            "name": "repair_stricter",
+            "node": "repair",
+            "output": "stricter",
+            "optional": true
+          },
+          {
+            "name": "check",
+            "node": "repair_check",
+            "output": "findings",
+            "optional": true
+          }
+        ]
+      },
+      {
+        "id": "returned",
+        "kind": "end",
+        "name": "returned",
+        "result": "stopped",
+        "outputs": [
+          {
+            "name": "branch",
+            "node": "fix",
+            "output": "branch",
+            "optional": true
+          },
+          {
+            "name": "repair_branch",
+            "node": "repair",
+            "output": "branch",
+            "optional": true
+          },
+          {
+            "name": "bugs",
+            "node": "fix",
+            "output": "bugs",
+            "optional": true
+          },
+          {
+            "name": "review",
+            "node": "review",
+            "output": "findings",
+            "optional": true
+          },
+          {
+            "name": "stricter",
+            "node": "fix",
+            "output": "stricter",
+            "optional": true
+          },
+          {
+            "name": "repair_stricter",
+            "node": "repair",
+            "output": "stricter",
+            "optional": true
+          },
+          {
+            "name": "check",
+            "node": "repair_check",
+            "output": "findings",
+            "optional": true
+          }
+        ]
+      }
+    ],
+    "edges": [
+      { "from": "fix", "to": "review", "on": "fixed" },
+      { "from": "fix", "to": "returned", "on": "returned" },
+      { "from": "fix", "to": "returned", "on": "error" },
+      { "from": "review", "to": "passed", "on": "pass" },
+      { "from": "review", "to": "repair", "on": "fail" },
+      { "from": "review", "to": "parked", "on": "error" },
+      { "from": "repair", "to": "repair_check", "on": "repaired" },
+      { "from": "repair", "to": "parked", "on": "error" },
+      { "from": "repair_check", "to": "passed", "on": "pass" },
+      { "from": "repair_check", "to": "parked", "on": "fail" },
+      { "from": "repair_check", "to": "parked", "on": "error" }
+    ]
+  }
+}

@@ -33702,6 +33702,24 @@
       "body": {
         "defaults": [
           {
+            "name": "bug-hunt",
+            "status": "missing",
+            "version": null,
+            "system": false,
+            "switchedOn": true,
+            "neededBy": [],
+            "offFor": "bug-hunt-package"
+          },
+          {
+            "name": "bug-hunt-package",
+            "status": "missing",
+            "version": null,
+            "system": false,
+            "switchedOn": true,
+            "neededBy": [],
+            "offFor": null
+          },
+          {
             "name": "dev-change",
             "status": "missing",
             "version": null,

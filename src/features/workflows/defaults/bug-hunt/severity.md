@@ -1,0 +1,3 @@
+- **Critical:** in normal use, data lost or corrupted, a usable security hole, or a wrong action in the human's name.
+- **Major:** a wrong result or a block, with a workaround or in a less common case.
+- **Minor:** the rest.

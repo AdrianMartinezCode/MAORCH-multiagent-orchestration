@@ -2769,17 +2769,19 @@
     "code": 0,
     "err": [],
     "out": [
-      "dev-change     not in the store  -",
-      "quick-change   not in the store  -",
-      "server-health  not in the store  -",
-      "step-build     not in the store  -",
-      "step-debug     not in the store  -",
-      "step-research  not in the store  -",
-      "step-review    not in the store  -",
-      "step-scout     not in the store  -",
-      "step-spec      not in the store  -",
-      "step-ui-check  not in the store  -",
-      "verify-change  not in the store  -"
+      "bug-hunt          not in the store  -  nests `bug-hunt-package`, which is not active",
+      "bug-hunt-package  not in the store  -",
+      "dev-change        not in the store  -",
+      "quick-change      not in the store  -",
+      "server-health     not in the store  -",
+      "step-build        not in the store  -",
+      "step-debug        not in the store  -",
+      "step-research     not in the store  -",
+      "step-review       not in the store  -",
+      "step-scout        not in the store  -",
+      "step-spec         not in the store  -",
+      "step-ui-check     not in the store  -",
+      "verify-change     not in the store  -"
     ]
   },
   "shapes list": {

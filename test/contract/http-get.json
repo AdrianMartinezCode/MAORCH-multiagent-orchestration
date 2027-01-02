@@ -3082,6 +3082,24 @@
     "body": {
       "defaults": [
         {
+          "name": "bug-hunt",
+          "neededBy": [],
+          "offFor": "bug-hunt-package",
+          "status": "missing",
+          "switchedOn": true,
+          "system": false,
+          "version": null
+        },
+        {
+          "name": "bug-hunt-package",
+          "neededBy": [],
+          "offFor": null,
+          "status": "missing",
+          "switchedOn": true,
+          "system": false,
+          "version": null
+        },
+        {
           "name": "dev-change",
           "neededBy": [],
           "offFor": null,
@@ -3136,26 +3154,8 @@
           "version": null
         },
         {
-          "name": "step-review",
-          "neededBy": [],
-          "offFor": null,
-          "status": "missing",
-          "switchedOn": true,
-          "system": false,
-          "version": null
-        },
-        {
-          "name": "step-scout",
-          "neededBy": [],
-          "offFor": null,
-          "status": "missing",
-          "switchedOn": true,
-          "system": false,
-          "version": null
-        },
-        {
-          "<more>": 3,
-          "<digest>": "cb2ae56fc906122f"
+          "<more>": 5,
+          "<digest>": "7f74ca2457b1b283"
         }
       ]
     },

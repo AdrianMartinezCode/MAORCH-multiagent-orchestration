@@ -107,6 +107,8 @@ describe("the default shape files", () => {
 
   it("hold the shapes of the plan in the real folder", () => {
     expect(new FsDefaultShapeReader().all().map((f) => f.name)).toEqual([
+      "bug-hunt",
+      "bug-hunt-package",
       "dev-change",
       "quick-change",
       "server-health",

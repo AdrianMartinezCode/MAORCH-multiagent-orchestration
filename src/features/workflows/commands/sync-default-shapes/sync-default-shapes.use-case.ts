@@ -94,11 +94,11 @@ export class SyncDefaultShapesUseCase implements SyncDefaultShapesPort {
       if (file && "problems" in file) {
         problem = `\`${name}\`: its file is broken, so its content is left as it was. ${told(file.problems)}`;
       } else if (unfit.has(name)) {
-        problem = `\`${name}\` is left as it was: ${unfit.get(name)}.`;
+        problem = `\`${name}\` is left as it was: ${unfit.get(name)?.replace(/\.$/, "")}.`;
       } else if (taken.has(name)) {
         problem = taken.get(name);
       } else if (blocked.has(name)) {
-        problem = `\`${name}\` is left as it was: ${blocked.get(name)}.`;
+        problem = `\`${name}\` is left as it was: ${blocked.get(name)?.replace(/\.$/, "")}.`;
       } else if (file && candidate) {
         const nested = offFor.get(name);
         result = this.store(candidate, held, file, on && !nested);

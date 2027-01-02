@@ -10,7 +10,6 @@ const read = (path: string) => readFileSync(path, "utf8");
 
 /** Folders that a later slice converts. Take one out when its rows are added. */
 const OPEN = [
-  "workflows/bug-hunt",
   "workflows/onboard-repo",
   "workflows/eval-review",
   "workflows/eval-investigate",
