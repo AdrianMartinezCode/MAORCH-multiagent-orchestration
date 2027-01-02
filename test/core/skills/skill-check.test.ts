@@ -114,6 +114,11 @@ describe("checkSkill of the description", () => {
     expectValid(draft({ frontmatter }));
   });
 
+  it("counts the description as it is stored, trimmed", () => {
+    const description = `  ${"x".repeat(1024)} \n`;
+    expectValid(draft({ frontmatter: front({ description }) }));
+  });
+
   it("warns of a description like another skill's, naming it", () => {
     const twin = other({
       name: "shipping",
