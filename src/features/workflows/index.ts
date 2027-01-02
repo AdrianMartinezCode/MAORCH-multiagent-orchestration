@@ -6,6 +6,7 @@ import { workflowRoutes } from "../../adapters/in/http/workflow/workflow.routes.
 import { WORKFLOWS_TOOLS } from "../../core/engine/workflow-tools/workflow-tools.ts";
 import { defineFeature } from "../adapter-types.ts";
 import { SHAPES_CLI } from "./adapters/in/cli/shapes.commands.ts";
+import { runRoutes } from "./adapters/in/http/run.routes.ts";
 import { shapeRoutes } from "./adapters/in/http/shape.routes.ts";
 import { startRunTimer } from "./adapters/in/server/run-timer.ts";
 import { syncDefaultsAtStart } from "./adapters/in/server/sync-defaults.ts";
@@ -47,6 +48,7 @@ export const workflows = defineFeature({
   routes: (app, deps) => {
     workflowRoutes(app, deps);
     shapeRoutes(app, deps);
+    runRoutes(app, deps);
   },
   onStart: ({ features }) => {
     syncDefaultsAtStart(features.shapes.syncDefaults);

@@ -175,7 +175,7 @@ export function runModule(deps: RunModuleDeps): RunUseCases {
   const context = new CoreRunContextReader(shapes, nodeTasks, questions);
   return {
     list: new ListRunsUseCase(runs, ownerTasks, context),
-    get: new GetRunUseCase(runs, ownerTasks, context),
+    get: new GetRunUseCase(runs, ownerTasks, context, json),
     revise: new ReviseRunUseCase(
       steps,
       runs,

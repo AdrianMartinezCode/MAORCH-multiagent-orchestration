@@ -167,5 +167,16 @@ export function turns(
   };
 
   const { features } = deps;
-  return { store, toolOffers, written, task, turn, spec, features };
+  const { tasks } = deps;
+  return {
+    root,
+    store,
+    toolOffers,
+    written,
+    task,
+    turn,
+    spec,
+    features,
+    tasks,
+  };
 }

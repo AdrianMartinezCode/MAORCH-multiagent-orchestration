@@ -16,7 +16,7 @@ import {
 } from "../../../src/features/workflows/domain/model/owner-messages.ts";
 
 /** Actions that the messages name and a later slice adds. */
-const NOT_YET = ["revise", "status"];
+const NOT_YET = ["revise"];
 
 const ref = { workflow: "Review loop", run: "r1" };
 
@@ -99,7 +99,7 @@ describe("the calls that texts show", () => {
       .flatMap(calls)
       .filter((c) => !NOT_YET.includes(c.action as string));
     expect(new Set(found.map((c) => c.action))).toEqual(
-      new Set(["decide", "cancel"]),
+      new Set(["decide", "cancel", "status"]),
     );
     for (const call of found) {
       expect(readWorkflowCall(call)).toHaveProperty("call");

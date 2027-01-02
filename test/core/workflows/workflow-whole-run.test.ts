@@ -40,7 +40,9 @@ it("runs from `start` to the report", { timeout: 60_000 }, async () => {
   const results: string[] = [];
   let started = false;
   let report = "";
+  const systems: string[] = [];
   const model = new FakeModel((req) => {
+    systems.push(String(req.messages[0]?.content));
     const result = lastToolResult(req.messages);
     if (result !== undefined) {
       results.push(String(result));
@@ -53,6 +55,15 @@ it("runs from `start` to the report", { timeout: 60_000 }, async () => {
     if (!started && tools.includes("workflow")) {
       started = true;
       const call = { action: "start", graph, budget_usd: 1 };
+      // A second turn of the owner while the run is open.
+      enqueue(store, {
+        thread: `task:${task}`,
+        from: "human",
+        to: "planner",
+        kind: "tell",
+        body: "how is it going?",
+        hops: 0,
+      });
       return [FakeModel.toolCall("workflow", call)];
     }
     report = String(req.messages.at(-1)?.content);
@@ -103,6 +114,12 @@ it("runs from `start` to the report", { timeout: 60_000 }, async () => {
     ["b", "done"],
   ]);
   expect(results[0]).toContain("End your turn");
+  // The named agent reads the block; the agents of the steps do not.
+  expect(systems[0]).toContain("## Workflow graphs");
+  const steps = systems.filter((s) => s.includes("You are builder."));
+  expect(steps.join()).not.toContain("## Workflow graphs");
+  // While the run is open the turn's context says so.
+  expect(systems.join()).toContain("## Open workflow runs");
   expect(results.slice(1)).toEqual([
     "Stored. End your turn.",
     "Stored. End your turn.",

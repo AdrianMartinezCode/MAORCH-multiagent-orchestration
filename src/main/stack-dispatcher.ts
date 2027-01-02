@@ -28,6 +28,7 @@ export function stackDispatcher(
   const { clock, ids, events, entities, capabilities, port, turns, cancels } =
     core;
   const { models, gate, tasks, toolUse, toolCalls, worktreesDir } = services;
+  const { turnBlocks } = services;
   const runnerTasks = {
     ...tasks,
     ...engineModule({ ...tasks, store, events }),
@@ -41,8 +42,9 @@ export function stackDispatcher(
     models,
     clock,
     events,
+    turnBlocks,
   });
-  const claudeSettings = { port, ...opts.claude, worktreesDir };
+  const claudeSettings = { port, ...opts.claude, worktreesDir, turnBlocks };
   // One runner per runner kind (ADR 0081).
   const runners: Record<RunnerName, AgentRunner> = {
     native,
@@ -54,7 +56,7 @@ export function stackDispatcher(
           ...claudeSettings,
           ...(opts.query && { query: opts.query }),
         },
-        antigravity: { port, ...opts.antigravity, worktreesDir },
+        antigravity: { port, ...opts.antigravity, worktreesDir, turnBlocks },
       },
     ),
     ...codeRunnerModule({

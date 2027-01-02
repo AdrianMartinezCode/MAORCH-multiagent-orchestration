@@ -3066,6 +3066,19 @@
     },
     "status": 404
   },
+  "GET /api/workflow-runs :: no runs": {
+    "body": {
+      "more": 0,
+      "runs": []
+    },
+    "status": 200
+  },
+  "GET /api/workflow-runs/:id :: unknown id": {
+    "body": {
+      "error": "No run of yours is `none`."
+    },
+    "status": 404
+  },
   "GET /api/workflow-shapes :: active shapes": {
     "body": {
       "shapes": []

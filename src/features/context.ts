@@ -4,7 +4,7 @@
 import type { AgentSpec } from "../core/agent/domain/model/agent-spec.ts";
 import type { TaskRepository } from "../core/task/ports/out/task.repository.ts";
 import { registry } from "./registry.ts";
-import type { TurnContext } from "./types.ts";
+import type { TurnBlocks, TurnContext } from "./types.ts";
 
 /** Whether a feature marks the agent `toolless`: no tools, no feature context. */
 export const isToolless = (spec: AgentSpec): boolean =>
@@ -24,6 +24,27 @@ export function featureContext(spec: AgentSpec, turn: TurnContext): string {
     .map((f) => f.context?.(spec, turn) ?? "")
     .filter((s) => s !== "")
     .join("\n\n");
+}
+
+const joined = (...parts: string[]): string =>
+  parts.filter((p) => p !== "").join("\n\n");
+
+/** `spec` and the turn's context, with the blocks of this turn. */
+export function withTurnBlocks(
+  spec: AgentSpec,
+  context: string,
+  blocks: TurnBlocks | undefined,
+  thread: string,
+  memoryRoot: string,
+): { spec: AgentSpec; context: string } {
+  if (!blocks || isToolless(spec)) return { spec, context };
+  const { standing, now } = blocks({ spec, thread, memoryRoot });
+  return {
+    spec: standing
+      ? { ...spec, featureContext: joined(spec.featureContext, standing) }
+      : spec,
+    context: joined(context, now),
+  };
 }
 
 /** `spec` with the features' context for this turn. */

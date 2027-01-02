@@ -10,6 +10,7 @@ import { FindAgentQuery } from "../core/agent/queries/find-agent/find-agent.quer
 import { ListAgentsQuery } from "../core/agent/queries/list-agents/list-agents.query.ts";
 import type { EntityDeps } from "../core/engine/entity-use-cases.ts";
 import { TraceSettings } from "../core/gate/domain/model/trace-settings.ts";
+import { workflowBlocks } from "../features/workflows/adapters/in/turn/prompt-block.ts";
 import { offersWorkflowTool } from "../features/workflows/domain/model/tool-audience.ts";
 import { approvalModule } from "./approval.module.ts";
 import { prologDeps } from "./deps.ts";
@@ -174,6 +175,16 @@ export async function stackServices(core: StackCore, opts: StackOptions) {
     }),
     runApprovalLimitUsd: opts.runApprovalLimitUsd,
   });
+  const toolOffers = new RegistryToolOfferReader(
+    store,
+    workflowAudience(opts.workflowTool, entities.agents),
+  );
+  const turnBlocks = workflowBlocks({
+    features,
+    tasks,
+    repositories: store,
+    offers: toolOffers,
+  });
   // One for the runners' turns and the server's `/mcp`.
   const toolCalls = toolCallModule({
     features,
@@ -185,10 +196,7 @@ export async function stackServices(core: StackCore, opts: StackOptions) {
     ids,
     clock,
     events,
-    toolOffers: new RegistryToolOfferReader(
-      store,
-      workflowAudience(opts.workflowTool, entities.agents),
-    ),
+    toolOffers,
   });
   const workflowViews = workflowModule({
     listSubtasks: tasks.listSubtasks,
@@ -216,5 +224,6 @@ export async function stackServices(core: StackCore, opts: StackOptions) {
     workflowViews,
     threadReads,
     kept,
+    turnBlocks,
   };
 }

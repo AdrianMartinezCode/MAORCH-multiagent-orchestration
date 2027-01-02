@@ -2,11 +2,9 @@
 // messages, audit rows, record and `complete` commit in one transaction at its
 // end; a turn that fails commits nothing and is released.
 
-import { withTurnContext } from "../../../features/context.ts";
-import {
-  type AgentCode,
-  contextText,
-} from "../../agent/domain/model/agent-code.ts";
+import { withTurnBlocks, withTurnContext } from "../../../features/context.ts";
+import type { TurnBlocks } from "../../../features/types.ts";
+import { contextText } from "../../agent/domain/model/agent-code.ts";
 import type { AgentSpec } from "../../agent/domain/model/agent-spec.ts";
 import type { AgentFolderReader } from "../../agent/ports/out/agent-folder.reader.ts";
 import type { CapabilityGateway } from "../../agent/ports/out/capability.gateway.ts";
@@ -82,6 +80,8 @@ export class NativeRunner implements AgentRunner {
     private readonly clock: Clock,
     /** Live events for a UI; the turn works the same without them. */
     private readonly events?: EventPublisher,
+    /** What a turn's prompt takes from stored state. */
+    private readonly turnBlocks?: TurnBlocks,
   ) {}
 
   async deliver(
@@ -109,10 +109,18 @@ export class NativeRunner implements AgentRunner {
   ): Promise<NativeTurn> {
     // Fresh read, with agent.ts: edits apply on this turn (ADR 0082).
     const loaded = await agent.loadWithCode();
-    const spec = this.withFeatures(loaded.spec, agent, trigger);
-    if (!spec.model) throw new Error(`agent '${spec.id}' has no model`);
-    const model = this.models.get(spec.model);
-    const messages = await this.prompt(spec, loaded.code, trigger);
+    const featured = this.withFeatures(loaded.spec, agent, trigger);
+    const modelName = featured.model;
+    if (!modelName) throw new Error(`agent '${featured.id}' has no model`);
+    const model = this.models.get(modelName);
+    const { spec, context: prompted } = withTurnBlocks(
+      featured,
+      await contextText(loaded.code, featured, trigger),
+      this.turnBlocks,
+      trigger.thread,
+      agent.memoryRoot,
+    );
+    const messages = this.prompt(spec, prompted, trigger);
     const effects = newEffects();
     const thread = this.getThreadContext.execute(
       new GetThreadContextQuery(trigger),
@@ -138,7 +146,7 @@ export class NativeRunner implements AgentRunner {
         ...(session && { capabilities: session }),
       },
       model,
-      request: { model: spec.model, messages, tools, context },
+      request: { model: modelName, messages, tools, context },
       effects,
       // Tokens, context and time (ADR 0053); a native turn has no process of its own.
       tracker: new MetricsTracker(() => this.clock.now(), model.contextWindow),
@@ -162,16 +170,16 @@ export class NativeRunner implements AgentRunner {
   }
 
   /** What the model reads first: the system prompt, the thread, the trigger. */
-  private async prompt(
+  private prompt(
     spec: AgentSpec,
-    code: AgentCode,
+    context: string,
     trigger: Message,
-  ): Promise<ChatMessage[]> {
+  ): ChatMessage[] {
     return buildContext(
       spec,
       this.messages.history(spec.id, trigger.thread, HISTORY_LIMIT),
       trigger,
-      await contextText(code, spec, trigger),
+      context,
       this.capabilities.prompt(spec),
     );
   }

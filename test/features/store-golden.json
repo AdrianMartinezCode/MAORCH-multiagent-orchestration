@@ -33866,5 +33866,44 @@
         "error": "No shape is named `nope`; use a listed name, or an id."
       }
     }
+  ],
+  "GET /api/workflow-runs": [
+    {
+      "url": "/api/workflow-runs",
+      "status": 200,
+      "type": "application/json",
+      "body": {
+        "runs": [],
+        "more": 0
+      }
+    },
+    {
+      "url": "/api/workflow-runs?task=nope&limit=1",
+      "status": 200,
+      "type": "application/json",
+      "body": {
+        "runs": [],
+        "more": 0
+      }
+    },
+    {
+      "url": "/api/workflow-runs?limit=0",
+      "status": 400,
+      "type": "application/json",
+      "body": {
+        "error": "limit must be a positive integer",
+        "field": "limit"
+      }
+    }
+  ],
+  "GET /api/workflow-runs/:id": [
+    {
+      "url": "/api/workflow-runs/nope",
+      "status": 404,
+      "type": "application/json",
+      "body": {
+        "error": "No run of yours is `nope`."
+      }
+    }
   ]
 }

@@ -188,6 +188,12 @@ const ROUTES: Record<string, (s: Seen) => string[]> = {
     ...s.tasks.map((t) => `/api/tasks/${t.id}/stream`),
     "/api/tasks/t_00000000/stream",
   ],
+  "/api/workflow-runs": () => [
+    "/api/workflow-runs",
+    "/api/workflow-runs?task=nope&limit=1",
+    "/api/workflow-runs?limit=0",
+  ],
+  "/api/workflow-runs/:id": () => ["/api/workflow-runs/nope"],
   "/api/workflow-shapes": () => [
     "/api/workflow-shapes",
     "/api/workflow-shapes?status=all",

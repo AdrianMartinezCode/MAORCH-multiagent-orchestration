@@ -274,7 +274,7 @@ export function runWorld() {
     questions,
     ids,
     listRuns: new ListRunsUseCase(runs, ownerTasks, context),
-    getRun: new GetRunUseCase(runs, ownerTasks, context),
+    getRun: new GetRunUseCase(runs, ownerTasks, context, json),
     finishNode: new FinishNodeUseCase(steps, runs, nodeTasks),
     decide: new DecideNodeUseCase(steps, runs, json),
     advance,

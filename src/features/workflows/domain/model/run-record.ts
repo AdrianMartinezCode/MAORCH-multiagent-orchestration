@@ -94,11 +94,16 @@ export type RunRecord = RunEntry & {
   /** What the run started with, by name, as of the last revision. */
   readonly parameters: RunValues;
   /** Every graph it had, the first one first. */
-  readonly revisions: readonly Omit<GraphRevision, "runId">[];
+  readonly revisions: readonly (Omit<GraphRevision, "runId"> & {
+    /** The graph as its shape file has it. */
+    readonly json: Readonly<Record<string, unknown>>;
+  })[];
   /** In the order they were made. */
   readonly attempts: readonly AttemptRecord[];
   /** Where the run went, as the domain has it. */
   readonly executions: readonly Execution[];
+  /** The executions that count toward the cap, retries with them, and the cap. */
+  readonly used: { readonly executions: number; readonly most: number };
   /** The loop edges taken, with their count. */
   readonly loops: readonly EdgeCount[];
   readonly dropped: readonly DroppedJoin[];
@@ -108,6 +113,19 @@ export type RunRecord = RunEntry & {
   /** The ends reached, with their outputs. */
   readonly ends: readonly EndResult[];
 };
+
+/** A record as it is sent: each graph as its shape file has it. */
+export function sentRecord({ revisions, ...run }: RunRecord) {
+  return {
+    ...run,
+    revisions: revisions.map(({ graph: _, json, ...revision }) => ({
+      ...revision,
+      graph: json,
+    })),
+  };
+}
+
+export type SentRunRecord = ReturnType<typeof sentRecord>;
 
 /**
  * The owner's agent in its task, the agents and sessions that the task and

@@ -55,7 +55,7 @@ describe("readWorkflowCall", () => {
     }
   });
 
-  it.each([{}, { action: "status" }])("lists the actions for %o", (args) => {
+  it.each([{}, { action: "revise" }])("lists the actions for %o", (args) => {
     const error = problem(args);
     for (const action of [
       "list",

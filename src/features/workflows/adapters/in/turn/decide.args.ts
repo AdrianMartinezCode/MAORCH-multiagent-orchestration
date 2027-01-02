@@ -81,7 +81,7 @@ export const DECIDE: Verb = {
   fields: {
     run: {
       type: "text",
-      description: "decide, cancel: the run's id",
+      description: "status, decide, cancel: the run's id",
       required: true,
     },
     node: {

@@ -1236,6 +1236,18 @@
     },
     "status": 404
   },
+  "POST /api/workflow-runs/:id/cancel :: unknown id": {
+    "body": {
+      "error": "No run of yours is `none`."
+    },
+    "status": 404
+  },
+  "POST /api/workflow-runs/:id/decide :: body not a decision [wrong-shape]": {
+    "body": {
+      "error": "expected JSON { \"node\", \"item\"?, \"decision\": take|again|skip|end|fail, \"on\" with take, \"outputs\"? with take }"
+    },
+    "status": 400
+  },
   "POST /api/workflow-shapes :: [wrong-shape]": {
     "body": {
       "error": "expected JSON { \"shape\": {…}, \"scope\"?: string }"

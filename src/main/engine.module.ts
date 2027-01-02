@@ -53,6 +53,7 @@ import type { StartTaskRunPort } from "../core/task/ports/in/start-task-run.port
 import type { TaskRepository } from "../core/task/ports/out/task.repository.ts";
 import type { ToolOfferReader } from "../core/turn/ports/out/tool-offer.reader.ts";
 import type { TurnRepository } from "../core/turn/ports/out/turn.repository.ts";
+import type { TurnBlocks } from "../features/types.ts";
 
 export type EngineModuleDeps = {
   store: Transactional &
@@ -209,6 +210,8 @@ export type NativeRunnerModuleDeps = {
   toolOffers: ToolOfferReader;
   clock: Clock;
   events?: EventPublisher | undefined;
+  /** What a turn's prompt takes from stored state. */
+  turnBlocks?: TurnBlocks;
 };
 
 /** The runner of `runner: native` agents. */
@@ -229,6 +232,7 @@ export function nativeRunnerModule(d: NativeRunnerModuleDeps): {
       d.tasks.chargeTask,
       d.clock,
       d.events,
+      d.turnBlocks,
     ),
   };
 }

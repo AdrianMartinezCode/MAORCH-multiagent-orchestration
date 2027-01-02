@@ -20,6 +20,7 @@ import type { TaskRepository } from "../../../core/task/ports/out/task.repositor
 import type { TurnResult } from "../../../core/turn/domain/model/turn.ts";
 import type { TurnMetrics } from "../../../core/turn/domain/model/turn-metrics.ts";
 import type { SessionRepository } from "../../../core/turn/ports/out/session.repository.ts";
+import type { TurnBlocks } from "../../../features/types.ts";
 import { DEFAULT_TIMEOUT_MS } from "../headless/default-timeout.ts";
 import { errorMessage } from "../headless/error-message.ts";
 import { type Prepared, prepareTurn } from "../headless/prepare-turn.ts";
@@ -56,6 +57,8 @@ export type AntigravitySettings = {
   port: number;
   /** Where agent worktrees live. */
   worktreesDir: string;
+  /** What a turn's prompt takes from stored state. */
+  turnBlocks?: TurnBlocks;
   /** Path of the `agy` binary; tests pass a fake. */
   bin?: string;
   timeoutMs?: number;
@@ -127,6 +130,7 @@ export class AntigravityRunner implements AgentRunner {
         this.tasks,
         this.settings.worktreesDir,
         taskEffort,
+        this.settings.turnBlocks,
       );
       const { spec, workdir } = prepared;
       const refusal = this.refusal(workdir);
