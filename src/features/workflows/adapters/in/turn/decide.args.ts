@@ -86,12 +86,13 @@ export const DECIDE: Verb = {
     },
     node: {
       type: "text",
-      description: "decide: the id of the step",
+      description: "status, decide: the id of the step",
       required: true,
     },
     item: {
       type: "count",
-      description: "decide: which item of a `for_each` step, 1 for the first",
+      description:
+        "status, decide: which item of a `for_each` step, 1 for the first",
     },
     decision: {
       type: "text",

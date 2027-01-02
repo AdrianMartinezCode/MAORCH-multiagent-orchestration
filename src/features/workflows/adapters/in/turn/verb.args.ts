@@ -36,6 +36,9 @@ export type Values = {
   readonly run?: string;
   readonly node?: string;
   readonly item?: number;
+  readonly execution?: number;
+  readonly part?: number;
+  readonly topic?: string;
   readonly decision?: string;
   readonly on?: string;
   readonly outputs?: Record<string, unknown>;
