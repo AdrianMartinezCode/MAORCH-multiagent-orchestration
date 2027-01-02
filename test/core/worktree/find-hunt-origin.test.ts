@@ -68,6 +68,36 @@ describe("a task's branch and the runs", () => {
   });
 });
 
+// A step of a folder workflow is in no run, and its own text need not name it.
+it.each([
+  ["bug-hunt", HUNT],
+  ["dev-change", null],
+])("knows an old step's task of a %s run by the task above it", (name_, is) => {
+  const task = (id: string, input: string, parentTaskId?: string) =>
+    ({
+      id,
+      agent: "builder",
+      requestedBy: parentTaskId ? "lead" : "human",
+      thread: `task:${id}`,
+      input,
+      ...(parentTaskId && { parentTaskId }),
+    }) as Task;
+  const run = task("run", `Workflow: ${name_}\n\nGo`);
+  const step = task("step", "Look at the parser", "run");
+  const tree = new FindTaskTreeUseCase(
+    { execute: () => [step, run] },
+    { execute: ({ taskId }) => (taskId === "run" ? [step] : []) },
+  );
+  const of = new FindHuntOriginUseCase(
+    { execute: () => step },
+    tree,
+    none,
+    placesFake(),
+  ).execute(new FindHuntOriginQuery());
+
+  expect(of({ ...name, agent: "builder", thread: "task:step" })).toBe(is);
+});
+
 it("takes an unknown task or thread for a possible bug hunt's", () => {
   expect(originOf({ ...name, agent: "coder", thread: "task:x" })).toBe(
     "its task is unknown, so it may be a bug hunt's",
