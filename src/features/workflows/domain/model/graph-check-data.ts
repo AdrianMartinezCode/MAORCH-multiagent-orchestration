@@ -23,7 +23,11 @@ import {
   outputOf,
   parameterOf,
 } from "./graph-check-values.ts";
-import { templateProblems, templateReferences } from "./template.ts";
+import {
+  templateProblems,
+  templateReferences,
+  withoutItemReferences,
+} from "./template.ts";
 
 function parameterProblems(
   graph: Graph,
@@ -122,18 +126,20 @@ function textProblems(
 function instructionProblems(graph: Graph, node: GraphNode): readonly string[] {
   if (node.kind !== "agent" && node.kind !== "human") return [];
   const acceptance = node.kind === "agent" ? (node.acceptance ?? "") : "";
+  const ofItems = node.kind === "agent" && node.forEach !== undefined;
+  const read = (text: string) => (ofItems ? withoutItemReferences(text) : text);
   return [
     ...textProblems(
       graph,
       "instructions",
       "instructions name",
-      node.instructions,
+      read(node.instructions),
     ),
     ...textProblems(
       graph,
       "acceptance criteria",
       "acceptance criteria name",
-      acceptance,
+      read(acceptance),
     ),
   ];
 }

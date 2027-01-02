@@ -11,7 +11,11 @@ import {
 } from "./graph.ts";
 import { outputValue, returnedExecutions, type WorkflowRun } from "./run.ts";
 import { nestedParameters } from "./run-parameters.ts";
-import { fillTemplate, templateReferences } from "./template.ts";
+import {
+  fillTemplate,
+  type TemplateItem,
+  templateReferences,
+} from "./template.ts";
 
 export type InputEntry = {
   /** The execution of the source it came from, 1 for the first. */
@@ -128,24 +132,35 @@ export function missingInputs(
 }
 
 /** `text` with the parameters in, except those that are data. */
-function filled(run: WorkflowRun, node: GraphNode, text: string): string {
+function filled(
+  run: WorkflowRun,
+  node: GraphNode,
+  text: string,
+  item?: TemplateItem,
+): string {
   const places = dataNamed(run, node).map((name) => [
     name,
     `see the input \`${name}\``,
   ]);
-  return fillTemplate(text, {
-    ...run.parameters,
-    ...Object.fromEntries(places),
-  });
+  const values = { ...run.parameters, ...Object.fromEntries(places) };
+  return fillTemplate(text, values, item);
 }
 
-export function instructionsOf(run: WorkflowRun, node: GraphNode): string {
+export function instructionsOf(
+  run: WorkflowRun,
+  node: GraphNode,
+  item?: TemplateItem,
+): string {
   if (node.kind !== "agent" && node.kind !== "human") return "";
-  return filled(run, node, node.instructions);
+  return filled(run, node, node.instructions, item);
 }
 
 /** The acceptance criteria, filled like the instructions. */
-export function acceptanceOf(run: WorkflowRun, node: GraphNode): string {
+export function acceptanceOf(
+  run: WorkflowRun,
+  node: GraphNode,
+  item?: TemplateItem,
+): string {
   if (node.kind !== "agent") return "";
-  return filled(run, node, node.acceptance ?? "");
+  return filled(run, node, node.acceptance ?? "", item);
 }

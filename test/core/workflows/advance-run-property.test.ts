@@ -100,6 +100,20 @@ function decision(
   }
 }
 
+/** `again`, or `end` by chance and when a cap keeps the step from running. */
+function stopOrAskAgain(run: WorkflowRun, node: string, random: Random) {
+  const end: Decision = { kind: "end" };
+  const again: Decision = { kind: "again" };
+  if (!random.chance(0.2)) {
+    try {
+      return { decided: again, after: decideNode(run, node, again) };
+    } catch {
+      // A cap: only `end` is left.
+    }
+  }
+  return { decided: end, after: decideNode(run, node, end) };
+}
+
 async function drive(seed: number, mode: Mode) {
   const random = mulberry32(seed);
   const graph = withoutItems(randomGraph(random), random, mode);
@@ -133,6 +147,8 @@ async function drive(seed: number, mode: Mode) {
   const done = { owned: 0, decided: 0, answered: 0 };
   /** By node, the unclear answer that holds its human step. */
   const unclear = new Map<string, string>();
+  /** The human steps held because their question was closed. */
+  const dismissed = new Set<string>();
   await advance();
 
   for (let step = 0; step < 500; step++) {
@@ -159,14 +175,17 @@ async function drive(seed: number, mode: Mode) {
       const outcome = simulated.executions.findLast(
         (e) => e.node === node,
       )?.outcome;
-      const picked = decision(
-        simulated,
-        node,
-        random,
-        found.kind === "agent"
-          ? undefined
-          : (on) => text !== undefined || on === outcome,
-      );
+      // A dismissed question leaves the owner `again` or `end`.
+      const picked = dismissed.delete(node)
+        ? stopOrAskAgain(simulated, node, random)
+        : decision(
+            simulated,
+            node,
+            random,
+            found.kind === "agent"
+              ? undefined
+              : (on) => text !== undefined || on === outcome,
+          );
       const { decided } = picked;
       let { after } = picked;
       if (decided.kind === "take" && text !== undefined) {
@@ -186,6 +205,7 @@ async function drive(seed: number, mode: Mode) {
       const roll = random.int(0, 99);
       if (roll < 10) {
         w.questions.dismiss(by.id);
+        dismissed.add(node);
         simulated = holdNode(simulated, node, "owner");
       } else if (roll < 25) {
         w.questions.answer("it depends", by.id);

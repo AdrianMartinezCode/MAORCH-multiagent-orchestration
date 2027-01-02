@@ -1,5 +1,5 @@
 import type { AgentId } from "../../../../core/agent/domain/model/agent-id.ts";
-import type { Decision } from "../../domain/model/run-hold.ts";
+import type { StepDecision } from "../../domain/model/engine-decide.ts";
 
 export class DecideNodeCommand {
   constructor(
@@ -7,9 +7,9 @@ export class DecideNodeCommand {
     readonly by: { readonly agent: AgentId; readonly task: string } | "human",
     readonly runId: string,
     readonly node: string,
-    readonly decision: Decision,
+    readonly decision: StepDecision,
     readonly options: {
-      /** For a `for_each`, which is not built yet. */
+      /** The item of a `for_each`, 1 for the first. */
       readonly item?: number;
       /** The approval that `again` needs was given. */
       readonly approved?: boolean;

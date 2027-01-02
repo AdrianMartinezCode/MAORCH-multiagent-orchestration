@@ -10,9 +10,10 @@ import {
   type HeldReason,
   heldMessage,
 } from "./owner-messages.ts";
-import type { RunResult, WorkflowRun } from "./run.ts";
+import type { HoldReason, RunResult, WorkflowRun } from "./run.ts";
 import { holdNode, releaseNode } from "./run-hold.ts";
 import { missingInputs } from "./run-inputs.ts";
+import { holdItem, releaseItem } from "./run-item-steps.ts";
 import { startDue } from "./run-start.ts";
 import type { RunStatus, StoredRun } from "./stored-run.ts";
 
@@ -215,6 +216,30 @@ export class EngineDraft {
     );
   }
 
+  /** How the domain has what the attempt is for: its item, or its execution. */
+  standing(attempt: AttemptKey) {
+    const execution = this.executionOf(attempt);
+    return attempt.item === undefined
+      ? execution
+      : execution?.items?.[attempt.item];
+  }
+
+  /** What runs for the attempt now waits. */
+  suspend({ node, item }: AttemptKey, heldFor: HoldReason): void {
+    this.state =
+      item === undefined
+        ? holdNode(this.state, node, heldFor)
+        : holdItem(this.state, node, item, heldFor);
+  }
+
+  /** It goes on; an item may first wait for a free place. */
+  release({ node, item }: AttemptKey): void {
+    this.state =
+      item === undefined
+        ? releaseNode(this.state, node)
+        : releaseItem(this.state, node, item);
+  }
+
   ref() {
     return { workflow: this.view.workflow, run: this.view.run.id };
   }
@@ -243,22 +268,25 @@ export class EngineDraft {
   /** The attempt and its node wait for the owner, who is told at once. */
   hold(attempt: Attempt, reason: HeldReason, task?: string): void {
     // A step whose task ended while it asked now waits for a decision instead.
-    if (this.executionOf(attempt)?.heldFor === "answer") {
-      this.state = releaseNode(this.state, attempt.node);
-    }
-    if (this.executionOf(attempt)?.state === "running") {
-      this.state = holdNode(this.state, attempt.node, "owner");
+    if (this.standing(attempt)?.heldFor === "answer") this.release(attempt);
+    if (this.standing(attempt)?.state === "running") {
+      this.suspend(attempt, "owner");
     }
     const node = this.node(attempt.node);
+    const { item } = attempt;
     // A person's outputs are the answer, and a clear answer is the outcome.
     const person = node.kind === "human";
     const outputs =
-      this.executionOf(attempt)?.outputs ??
-      (person ? attempt.outputs : undefined);
-    const takeable = this.state.graph.edges
-      .filter((e) => e.from === node.id && e.to !== OWNER)
-      .filter((e) => !person || (attempt.outcome ?? e.on) === e.on)
-      .map((e) => e.on);
+      this.standing(attempt)?.outputs ?? (person ? attempt.outputs : undefined);
+    // An item takes no edge: its owner says which outcome it had.
+    const takeable =
+      item !== undefined && node.kind !== "end" && node.kind !== "human"
+        ? node.outcomes
+        : this.state.graph.edges
+            .filter((e) => e.from === node.id && e.to !== OWNER)
+            .filter((e) => !person || (attempt.outcome ?? e.on) === e.on)
+            .map((e) => e.on);
+    const of = this.executionOf(attempt)?.items?.length ?? 0;
     const { ownerReminded: _, approved: __, askedRule, ...rest } = attempt;
     this.put({
       ...rest,
@@ -271,9 +299,15 @@ export class EngineDraft {
       heldMessage({
         ...this.ref(),
         step: node.id,
+        ...(item !== undefined && { item: { number: item + 1, of } }),
         ...(task !== undefined && { task }),
         takeable: [...new Set(takeable)],
-        needs: outputs ? [] : GraphNode.outputsOf(node),
+        needs: outputs
+          ? []
+          : item !== undefined &&
+              (node.kind === "agent" || node.kind === "workflow")
+            ? (node.outputs ?? [])
+            : GraphNode.outputsOf(node),
         reason,
       }),
     );

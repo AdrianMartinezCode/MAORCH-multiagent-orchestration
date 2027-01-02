@@ -2,12 +2,18 @@
 // is decided, and the answer for any other says how it stands.
 import { InvalidRunStepError } from "../errors/invalid-run-step.error.ts";
 import type { Attempt } from "./attempt.ts";
+import { isForEachStep, nextAttempt, nodeEnded } from "./engine-items.ts";
 import { type EngineDraft, fresh } from "./engine-plan.ts";
 import { begin, endAttempts } from "./engine-settle.ts";
 import { OWNER } from "./graph.ts";
 import { activeExecutions } from "./run.ts";
 import { type Decision, decideNode, holdNode } from "./run-hold.ts";
 import { missingInputs } from "./run-inputs.ts";
+import { decideItem } from "./run-item-steps.ts";
+import type { ForEachNode } from "./run-items-node.ts";
+
+/** `fail` counts one item of a `for_each` as failed. */
+export type StepDecision = Decision | { readonly kind: "fail" };
 
 export type Decided =
   | { readonly kind: "decided" }
@@ -17,6 +23,13 @@ export type Decided =
       readonly reason: string;
     }
   | { readonly kind: "refused"; readonly problems: readonly string[] };
+
+type Decider = {
+  readonly who: string;
+  readonly approved: boolean;
+  /** 1 for the first item of a `for_each`. */
+  readonly item?: number;
+};
 
 const refused = (problem: string): Decided => ({
   kind: "refused",
@@ -56,11 +69,78 @@ function notActive(draft: EngineDraft, node: string): Decided {
   );
 }
 
+/** An item is never skipped: it has an outcome, runs again or failed. */
+function decideOneItem(
+  draft: EngineDraft,
+  node: ForEachNode,
+  attempt: Attempt,
+  decision: StepDecision,
+  { who, approved }: Omit<Decider, "item">,
+): Decided {
+  const index = attempt.item ?? 0;
+  const step = `item ${index + 1} of step \`${node.id}\``;
+  const held = draft.standing(attempt);
+  if (attempt.state !== "held" || held?.heldFor !== "owner") {
+    return stands(draft, attempt);
+  }
+  if (decision.kind === "skip") {
+    return refused(
+      `An item is not skipped. Decide \`take\`, \`again\`, \`fail\` or \`end\` for ${step}.`,
+    );
+  }
+  const { askedRule } = attempt;
+  if (decision.kind === "again" && askedRule !== undefined && !approved) {
+    return {
+      kind: "needs-approval",
+      rule: askedRule,
+      reason: attempt.reason ?? "",
+    };
+  }
+
+  let next: typeof draft.run;
+  try {
+    next =
+      decision.kind === "end"
+        ? decideNode(holdNode(draft.run, node.id, "owner"), node.id, decision)
+        : decideItem(draft.run, node.id, index, decision);
+  } catch (e) {
+    if (!(e instanceof InvalidRunStepError)) throw e;
+    return refused(`${e.message}.`);
+  }
+
+  draft.beginAnew();
+  draft.move(next);
+  const { ownerReminded: _, ...rest } = attempt;
+  const took = decision.kind === "take" ? ` \`${decision.on}\`` : "";
+  draft.put({
+    ...rest,
+    state: "ended",
+    reason: `${who} decided: ${decision.kind}${took}`,
+    ...(decision.kind === "take" && {
+      outcome: decision.on,
+      ...(decision.outputs && { outputs: decision.outputs }),
+    }),
+    endedAt: new Date(draft.view.now).toISOString(),
+  });
+  if (decision.kind === "end") {
+    endAttempts(draft, `${who} ended the run`);
+    return { kind: "decided" };
+  }
+  if (decision.kind === "again") {
+    draft.put({
+      ...nextAttempt(draft, attempt),
+      ...(askedRule !== undefined && { askedRule, approved: true }),
+    });
+  }
+  nodeEnded(draft, attempt);
+  return { kind: "decided" };
+}
+
 export function decideStep(
   draft: EngineDraft,
   node: string,
-  decision: Decision,
-  { who, approved }: { readonly who: string; readonly approved: boolean },
+  decision: StepDecision,
+  { who, approved, item }: Decider,
 ): Decided {
   const { graph } = draft.run;
   const found = graph.nodes.find((n) => n.id === node);
@@ -72,9 +152,33 @@ export function decideStep(
     return refused(`The run has no step \`${node}\`. Its steps are ${steps}.`);
   }
   const active = activeExecutions(draft.run).find((e) => e.node === node);
-  const attempt = draft
+  const open_ = draft
     .all()
-    .findLast((a) => a.node === node && a.state !== "ended");
+    .filter((a) => a.node === node && a.state !== "ended");
+  if (isForEachStep(found)) {
+    if (item !== undefined) {
+      const of = open_.find((a) => a.item === item - 1);
+      if (!of) {
+        return refused(`Step \`${node}\` has no item ${item} to decide.`);
+      }
+      return decideOneItem(draft, found, of, decision, { who, approved });
+    }
+    const held = open_.flatMap((a) =>
+      a.state === "held" && a.item !== undefined ? [a.item + 1] : [],
+    );
+    if (held.length > 0 || open_.some((a) => a.item !== undefined)) {
+      const which = held.sort((a, b) => a - b).join(", ") || "none";
+      return refused(
+        `Step \`${node}\` runs once for each item: name one with \`item\`. Held for you: ${which}.`,
+      );
+    }
+  } else if (item !== undefined) {
+    return refused(`Step \`${node}\` has no \`for_each\`: give no \`item\`.`);
+  }
+  if (decision.kind === "fail") {
+    return refused("`fail` is for one item of a `for_each`.");
+  }
+  const attempt = open_.at(-1);
   if (!active || !attempt) return notActive(draft, node);
   const human = who === "the human";
   // A step whose question is open: the owner does not answer for the person.
@@ -86,6 +190,21 @@ export function decideStep(
   }
   if (!open && (attempt.state !== "held" || active.heldFor !== "owner")) {
     return stands(draft, attempt);
+  }
+  // Nobody approved or refused, so the owner does not go past the question.
+  const unanswered =
+    found.kind === "human" &&
+    attempt.by?.kind === "question" &&
+    attempt.outcome === undefined &&
+    attempt.outputs === undefined;
+  if (
+    unanswered &&
+    !human &&
+    (decision.kind === "take" || decision.kind === "skip")
+  ) {
+    return refused(
+      `The question of step \`${node}\` was closed without an answer. You may only decide \`again\` or \`end\`.`,
+    );
   }
   let taken = decision;
   if (found.kind === "human" && decision.kind === "take") {

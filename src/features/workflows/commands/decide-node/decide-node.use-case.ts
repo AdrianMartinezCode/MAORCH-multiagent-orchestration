@@ -35,15 +35,13 @@ export class DecideNodeUseCase implements DecideNodePort {
       }
       const view = this.steps.read(runId);
       if (!view) return refused(`The run \`${runId}\` is over.`);
-      if (options.item !== undefined) {
-        return refused("Items of a `for_each` are not built yet.");
-      }
       const draft = new EngineDraft(view, begin);
       // First what happened since the last tick: it may change what is held.
       collect(draft);
       const answer = decideStep(draft, node, decision, {
         who: by === "human" ? "the human" : "the owner",
         approved: options.approved === true,
+        ...(options.item !== undefined && { item: options.item }),
       });
       this.steps.write(view, draft.plan(), announcements);
       return answer;

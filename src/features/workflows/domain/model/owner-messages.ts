@@ -191,16 +191,20 @@ function choices(held: Held): readonly string[] {
     const task = held.task ? ` on task ${name(held.task)}` : "";
     return [`Answer it with \`reply_task\`${task}. The step then goes on.`];
   }
+  // A question nobody answered is an approval nobody gave: the owner asks
+  // again or stops.
+  const unanswered = held.reason.kind === "dismissed";
+  const skip =
+    '- `decision: "skip"`: the step ends and nothing follows from it.';
+  const end = '- `decision: "end"`: the whole run ends.';
+  const fail = '- `decision: "fail"`: count this item as failed.';
   const last = held.item
-    ? ['- `decision: "fail"`: count this item as failed.']
-    : [
-        '- `decision: "skip"`: the step ends and nothing follows from it.',
-        '- `decision: "end"`: the whole run ends.',
-      ];
+    ? [fail, ...(unanswered ? [end] : [])]
+    : [...(unanswered ? [] : [skip]), end];
   return [
     [
       `Decide with ${decide(held, held.step, held.item?.number)} and one of:`,
-      ...takeLine(held),
+      ...(unanswered ? [] : takeLine(held)),
       againLine(held),
       ...last,
     ].join("\n"),

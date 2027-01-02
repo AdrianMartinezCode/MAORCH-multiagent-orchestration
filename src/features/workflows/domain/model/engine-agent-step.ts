@@ -4,6 +4,7 @@
 import type { Effort } from "../../../../core/agent/domain/model/agent-spec.ts";
 import { Task } from "../../../../core/task/domain/model/task.ts";
 import type { Attempt } from "./attempt.ts";
+import { itemSeen, nodeEnded } from "./engine-items.ts";
 import {
   type EngineDraft,
   type EngineView,
@@ -16,12 +17,12 @@ import { nodeReminder } from "./node-reminder.ts";
 import { heldMessage } from "./owner-messages.ts";
 import { atCap, countExecutions, returnedExecutions } from "./run.ts";
 import { failNode, finishNode } from "./run-finish.ts";
-import { holdNode, releaseNode } from "./run-hold.ts";
 import { acceptanceOf, inputsOf, instructionsOf } from "./run-inputs.ts";
+import { failItem, finishItem } from "./run-item-steps.ts";
 
 /** Whether the engine can carry this node out today. */
 export function isAgentStep(node: GraphNode): node is AgentNode {
-  return node.kind === "agent" && node.agent !== OWNER && !node.forEach;
+  return node.kind === "agent" && node.agent !== OWNER;
 }
 
 export function agentOf(view: EngineView, node: AgentNode): string {
@@ -60,21 +61,25 @@ export function briefOf(
   view: EngineView,
   node: AgentNode,
   attempt: Attempt,
+  /** The run as this step of the engine left it. */
+  state = view.run.state,
 ): Brief {
-  const { state } = view.run;
   const previous = view.attempts.find(
     (a) =>
       a.node === attempt.node &&
       a.execution === attempt.execution &&
+      a.item === attempt.item &&
       a.try === attempt.try - 1,
   )?.error;
   const same = sameAs(view, node);
-  const acceptance = acceptanceOf(state, node);
+  const item = itemSeen(state, node, attempt);
+  const acceptance = acceptanceOf(state, node, item);
   return {
     workflow: view.workflow,
     step: node.id,
-    instructions: instructionsOf(state, node),
+    instructions: instructionsOf(state, node, item),
     ...(acceptance && { acceptance }),
+    ...(item && { item }),
     inputs: inputsOf(state, node),
     documents: (state.graph.documents ?? []).filter((d) =>
       node.documents?.includes(d.name),
@@ -100,11 +105,9 @@ function ended(draft: EngineDraft, attempt: Attempt, error?: string): void {
   });
 }
 
-/** An execution that waited for an answer goes on before it can return. */
+/** What waited for an answer goes on before it can return. */
 function answered(draft: EngineDraft, attempt: Attempt): void {
-  if (draft.executionOf(attempt)?.heldFor === "answer") {
-    draft.move(releaseNode(draft.run, attempt.node));
-  }
+  if (draft.standing(attempt)?.heldFor === "answer") draft.release(attempt);
 }
 
 /** The step of `attempt` returned what is stored on it. */
@@ -113,13 +116,37 @@ export function finished(
   attempt: Attempt,
   task?: string,
 ): void {
-  const { node, outcome = "", outputs = {} } = attempt;
+  const { node, item, outcome = "", outputs = {} } = attempt;
   answered(draft, attempt);
+  if (item !== undefined) {
+    draft.move(finishItem(draft.run, node, item, outcome, outputs));
+    ended(draft, attempt);
+    nodeEnded(draft, attempt);
+    return;
+  }
   draft.move(finishNode(draft.run, node, outcome, outputs));
   if (draft.executionOf(attempt)?.state === "held") {
     draft.hold(attempt, { kind: "edge", on: outcome, outputs }, task);
   } else ended(draft, attempt);
   draft.startDue();
+}
+
+/** The errors in a row that came before this try. */
+function failuresBefore(draft: EngineDraft, attempt: Attempt): number {
+  if (attempt.item === undefined) return attempt.try - 1;
+  // An item that its owner ran again keeps counting its tries, not its errors.
+  const earlier = draft
+    .all()
+    .filter(
+      (a) =>
+        a.node === attempt.node &&
+        a.execution === attempt.execution &&
+        a.item === attempt.item &&
+        a.try < attempt.try,
+    )
+    .sort((a, b) => b.try - a.try);
+  const ran = earlier.findIndex((a) => a.error === undefined);
+  return ran === -1 ? earlier.length : ran;
 }
 
 function failed(
@@ -132,11 +159,26 @@ function failed(
   const node = draft.node(attempt.node);
   const retries = isAgentStep(node) ? (node.retry ?? 1) : 0;
   answered(draft, attempt);
-  if (mayRetry && attempt.try <= retries && !atCap(draft.run)) {
+  const again = failuresBefore(draft, attempt) < retries;
+  if (mayRetry && again && !atCap(draft.run)) {
     ended(draft, attempt, error);
     draft.move(countExecutions(draft.run, 1));
-    const { runId, execution } = attempt;
-    draft.put(fresh({ runId, node: node.id, execution, try: attempt.try + 1 }));
+    const { runId, execution, item } = attempt;
+    draft.put(
+      fresh({
+        runId,
+        node: node.id,
+        execution,
+        ...(item !== undefined && { item }),
+        try: attempt.try + 1,
+      }),
+    );
+    return;
+  }
+  if (attempt.item !== undefined) {
+    draft.move(failItem(draft.run, attempt.node, attempt.item, error));
+    ended(draft, attempt, error);
+    nodeEnded(draft, attempt);
     return;
   }
   draft.move(failNode(draft.run, attempt.node, error));
@@ -183,8 +225,8 @@ function asks(
   id: string,
   question: string,
 ): void {
-  if (draft.executionOf(attempt)?.state === "running") {
-    draft.move(holdNode(draft.run, attempt.node, "answer"));
+  if (draft.standing(attempt)?.state === "running") {
+    draft.suspend(attempt, "answer");
   }
   if (attempt.reason === question) return;
   const task = draft.view.tasks.get(id);
@@ -203,9 +245,12 @@ function questionMessage(
   task: string,
   question: string,
 ): string {
+  const { item } = attempt;
+  const of = draft.executionOf(attempt)?.items?.length ?? 0;
   return heldMessage({
     ...draft.ref(),
     step: attempt.node,
+    ...(item !== undefined && { item: { number: item + 1, of } }),
     task,
     takeable: [],
     needs: [],
@@ -251,15 +296,25 @@ export function collectTask(
     attempt.costUsd === task.costUsd
       ? attempt
       : { ...attempt, costUsd: task.costUsd };
-  if (Task.isFinal(task.state)) {
-    taskEnded(draft, costed, id, task);
-    return;
-  }
-  if (task.state === "input-required" && task.question !== undefined) {
+  const final = Task.isFinal(task.state);
+  if (
+    !final &&
+    task.state === "input-required" &&
+    task.question !== undefined
+  ) {
     asks(draft, costed, id, task.question);
     return;
   }
   answered(draft, costed);
+  // An answered item takes a place again before anything follows from it.
+  if (draft.standing(costed)?.state === "waiting") {
+    if (costed !== attempt) draft.put(costed);
+    return;
+  }
+  if (final) {
+    taskEnded(draft, costed, id, task);
+    return;
+  }
   if (task.waitsOnHuman || task.state === "input-required") {
     if (costed.reason === undefined) draft.put({ ...costed, reason: WAITS });
     return;

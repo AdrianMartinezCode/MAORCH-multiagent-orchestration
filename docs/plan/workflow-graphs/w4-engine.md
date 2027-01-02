@@ -63,6 +63,7 @@ A timer calls it for every open run when the server starts and every 2 seconds. 
 - **While a quiet question is open** the owner's task shows `input-required` to its caller, other steps of the run go on, and a question that the owner itself asks comes after it: one question at a time in a task.
 - **Who is asked:** the caller when it is an agent or an outside session that gets the task's notices, or when the owner's task is a step of an outer run (the outer engine tells its owner, who answers with `reply_task`). Otherwise the human, also for an eval's task.
 - **Taken back:** when the run is canceled or stops, on `decide end`, and when the human decides the open step. The owner may not decide an open step otherwise, nor take another outcome than a clear answer gave.
+- **Closed without an answer** (dismissed): the step is held, and its owner may decide `again` or `end`, not `take` or `skip`: an approval that nobody gave must not come from an agent. The human may decide anything.
 - **Money and hours:** once the budget is used up a question is still asked if an edge of the step leads to an end, directly or over further `human` steps. After the `hours` none is asked, and an open one ends with the run when nothing else goes on. Without `hours` a run waits for the person as long as it takes.
 - **Held:** one message that says what happened and what the owner may do: `decide` or `revise`.
 - **Reminder:** when the owner's thread is quiet, no work of the run goes on, and something still waits for it, it is reminded once. Quiet again: the run ends as `stopped`.
@@ -79,6 +80,14 @@ A timer calls it for every open run when the server starts and every 2 seconds. 
 ## Nested runs and `for_each`
 
 A `workflow` node is a run of its own with the same owner, and adds no depth of tasks. Its messages to the owner say which run they are about. Its end is the outcome of the node. One that ended as `stopped` without reaching an end is an error of the node. Each item of a `for_each` is an attempt of its own.
+
+For `for_each`:
+
+- The node's `budget_usd` is for the whole list: each item gets its part. Retries are for each item.
+- A step that is held is decided with its `item`, 1 for the first: `take`, `again`, `fail` or `end`. `finish_node` of an item of the owner names it too.
+- `{{item}}` and `{{item.field}}` are put into the instructions only for a list the caller gave. An item that an agent wrote is data, so its place says where to read it.
+- The tries of an item go on counting when its owner runs it again, so that each attempt stays its own.
+- An answered item waits for a free place before anything follows from its task.
 
 ## Taint
 
