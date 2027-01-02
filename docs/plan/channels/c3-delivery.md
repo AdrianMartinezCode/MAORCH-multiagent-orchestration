@@ -8,6 +8,8 @@ A port of the core, for example `StepTextReader` with `stepText({ agent, thread,
 
 `context` is the read state's context: the Claude session id, or, where there is none, the trigger message with its attempt. At the start of a new session the id is not known yet: the state is stored under the trigger and its attempt, and taken over by the session's id as soon as the first `PostToolUse` of the same turn names it.
 
+**Reading and steps share one context.** The tool's `read` and `thread` store under the trigger message since C2. They must use the same context as the steps of their turn, or each makes the other look like a new session and headlines come twice. Test: step, `read`, step, in one turn and over a resumed session.
+
 ## Where
 
 | Runner | Turn start | After a tool call |
@@ -19,7 +21,7 @@ A port of the core, for example `StepTextReader` with `stepText({ agent, thread,
 - Tool calls that fail count as a step too, if the SDK's `PostToolUseFailure` can add text in the same way.
 - Several tools called side by side give several hooks at once: one step must not be given twice. The state is read and written in one synchronous transaction.
 - The wrap-up run of a budget that is used up gets nothing: it has to finish.
-- A step that adds nothing must cost next to nothing. Long turns make hundreds of tool calls, and the database has a gigabyte. No scan: one indexed read on a channel's highest number, and nothing at all when the task has no channel.
+- A step that adds nothing must cost next to nothing. Long turns make hundreds of tool calls, and the database has a gigabyte. `find-channels` walks the task tree and loads all teams once for each team today, and `take-step` reads every message: fix both. No scan: one indexed read on a channel's highest number, and nothing at all when the task has no channel.
 - What was added is stored in the turn's steps as its own kind, so that the page and later measurements can show what an agent was told, and when.
 
 ## Tests

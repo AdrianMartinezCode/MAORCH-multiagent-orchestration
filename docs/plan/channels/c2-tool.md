@@ -24,6 +24,8 @@ Needs C1. The rules are in [semantics.md](semantics.md). After this epic an agen
 
 `read` and `thread` may show text of a tainted task. Then, in this order: mark the reader's task as tainted in a transaction of its own; then return the text. The gate has to see it for the next call of the same turn. The `claude-sdk` path reads the thread's state at each call; `native` reads it once for each turn, so it must read it again after such a call. A test for each of the two: read a tainted post, then a Bash call asks.
 
+The first half of C2 returns tainted messages without their text, and `unread` gives each of them again for ever. When the taint is stored, both end: the text is given, and the read state keeps which tainted messages were announced but not read.
+
 ## The gate
 
 `rules/features/channels.pl`: the action `channel(Op, Info)`, allowed by default, audited like other tools. `Info` names the channel's owner and whether tainted text is asked for. Library rules `no_channel` (neither reads nor posts) and `no_channel_posts` (reads only) in `rules/lib/` and the catalogue, so that a team or a plugin can restrict it. Rules, golden files, inventory and the catalogue's guide are updated for exactly these.
