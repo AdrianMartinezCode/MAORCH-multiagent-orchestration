@@ -1,6 +1,6 @@
 # Plan: one store of skills
 
-- Status: accepted by the human on 2027-01-02 ([ADR 0224](../../decisions/0224-one-store-of-skills.md)). Nothing is built. Exact epics and contracts: [epics.md](epics.md); where they differ from this file, they win. First epic: [s1-store.md](s1-store.md).
+- Status: accepted by the human on 2027-01-02 ([ADR 0224](../../decisions/0224-one-store-of-skills.md)). Nothing is built. Exact epics and contracts: [epics.md](epics.md); where they differ from this file, they win. Specs: [s1-store.md](s1-store.md), [s2-loading.md](s2-loading.md).
 - Changes: [0078](../../decisions/0078-agent-skills.md), [0127](../../decisions/0127-shared-skills-architecture-fit.md), [0155](../../decisions/0155-plugin-skill-names.md).
 
 ## What we have

@@ -36,7 +36,7 @@ Right in outline, with four changes:
 
 Each is one builder task. S1's slices are in [s1-store.md](s1-store.md).
 
-**S2 Loading**
+**S2 Loading.** The exact slices and the corrected contracts are in [s2-loading.md](s2-loading.md), which wins over this file.
 
 | | What | Files | After |
 |---|---|---|---|
