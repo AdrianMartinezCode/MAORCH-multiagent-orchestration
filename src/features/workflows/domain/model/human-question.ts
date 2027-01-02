@@ -9,6 +9,8 @@ import type { NodeInput } from "./run-inputs.ts";
 export type HumanAsk = {
   readonly workflow: string;
   readonly step: string;
+  /** The number of the step's execution; said from the second on. */
+  readonly round?: number;
   /** Filled already: `instructionsOf`. */
   readonly text: string;
   readonly inputs: readonly NodeInput[];
@@ -51,6 +53,7 @@ export function humanQuestion(
   const offered = options.length <= MAX_OPTIONS;
   const text = [
     `The workflow \`${oneLine(ask.workflow)}\` has a question at its step \`${oneLine(ask.step)}\`.`,
+    ...((ask.round ?? 1) > 1 ? [`This is round ${ask.round}.`] : []),
     ask.text,
     ...inputSection(ask),
     ...ask.documents.flatMap((d) => [`## ${oneLine(d.name)}`, d.text]),

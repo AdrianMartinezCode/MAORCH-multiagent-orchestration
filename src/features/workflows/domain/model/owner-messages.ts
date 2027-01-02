@@ -25,6 +25,8 @@ export type HeldReason =
   | { readonly kind: "missing-input"; readonly inputs: readonly string[] }
   | { readonly kind: "question"; readonly question: string }
   | { readonly kind: "canceled" }
+  /** The question of a `human` step was closed without an answer. */
+  | { readonly kind: "dismissed" }
   /** A kind of node the engine cannot carry out yet; `what` names it. */
   | { readonly kind: "not-built"; readonly what: string }
   | {
@@ -119,6 +121,8 @@ function happened(held: Held): readonly string[] {
       return [
         `Someone canceled its ${its}. A canceled step is not tried again on its own.`,
       ];
+    case "dismissed":
+      return ["Its question was closed without an answer."];
     case "not-built":
       return [`It is ${reason.what}, and that is not built yet.`];
     case "approval":

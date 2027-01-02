@@ -14,6 +14,7 @@ import type {
 import type { OwnerTaskReader } from "../../ports/out/owner-task.reader.ts";
 import type { OwnerThreadGateway } from "../../ports/out/owner-thread.gateway.ts";
 import type { RunRepository } from "../../ports/out/run.repository.ts";
+import type { StepQuestionGateway } from "../../ports/out/step-question.gateway.ts";
 import type { CancelRunCommand } from "./cancel-run.command.ts";
 
 export class CancelRunUseCase implements CancelRunPort {
@@ -27,6 +28,7 @@ export class CancelRunUseCase implements CancelRunPort {
     private readonly ownerThreads: Pick<OwnerThreadGateway, "send">,
     private readonly unitOfWork: UnitOfWork,
     private readonly clock: Pick<Clock, "now">,
+    private readonly questions: Pick<StepQuestionGateway, "withdraw">,
   ) {}
 
   execute(command: CancelRunCommand): boolean {
@@ -60,7 +62,7 @@ export class CancelRunUseCase implements CancelRunPort {
     const all = this.runs.ofOwnerTask(run.ownerTask);
     for (const { id, status } of [run, ...runsBelow(all, run.id)]) {
       if (status !== "open") continue;
-      this.endAttempts(id, by, at, announcements);
+      this.endAttempts(id, run.ownerTask, by, at, announcements);
       const held = this.runs.get(id);
       const saved =
         held && this.runs.save({ ...held, status: "canceled", endedAt: at });
@@ -80,6 +82,7 @@ export class CancelRunUseCase implements CancelRunPort {
 
   private endAttempts(
     runId: string,
+    ownerTask: string,
     by: string,
     at: string,
     announcements: Announce[],
@@ -87,6 +90,9 @@ export class CancelRunUseCase implements CancelRunPort {
     for (const attempt of this.runs.attempts(runId)) {
       if (attempt.state === "ended") continue;
       let { costUsd } = attempt;
+      if (attempt.state === "running" && attempt.by?.kind === "question") {
+        announcements.push(this.questions.withdraw(ownerTask, attempt.by.id));
+      }
       if (attempt.by?.kind === "task") {
         const { id } = attempt.by;
         announcements.push(

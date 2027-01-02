@@ -4,6 +4,7 @@
 import type { TaskState } from "../../../../core/task/domain/model/task-state.ts";
 import type { Attempt, AttemptKey } from "./attempt.ts";
 import { GraphNode, OWNER } from "./graph.ts";
+import type { HumanQuestion } from "./human-question.ts";
 import {
   droppedMessage,
   type HeldReason,
@@ -36,7 +37,19 @@ export type OwnerWait = {
   readonly othersWork: boolean;
   /** The agent of a step of an open run of its task asks it something. */
   readonly asked: boolean;
+  /** Whether a `human` step asks the caller of the task, not the human. */
+  readonly askCaller: boolean;
+  /** The open question of a step of another run of its task. */
+  readonly otherQuestion?: { readonly run: string; readonly step: string };
+  /** Its own `ask_human` or `input-required` waits for an answer. */
+  readonly ownAsk?: true;
 };
+
+export type QuestionSeen =
+  | { readonly status: "open" }
+  | { readonly status: "answered"; readonly answer: string }
+  /** Closed without an answer. */
+  | { readonly status: "dismissed" };
 
 /** A node's task, with what its thread does. */
 export type TaskSeen = {
@@ -68,6 +81,8 @@ export type EngineView = {
   /** By task id, of the attempts that have not ended. */
   readonly tasks: ReadonlyMap<string, TaskSeen>;
   readonly wait: OwnerWait;
+  /** By the id of the question, of the attempts that run with one. */
+  readonly questions: ReadonlyMap<string, QuestionSeen>;
   readonly now: number;
 };
 
@@ -90,7 +105,15 @@ export type Effect =
       readonly taskId: string;
       readonly reason: string;
     }
-  | { readonly kind: "taint-owner" };
+  | { readonly kind: "taint-owner" }
+  /** The question of a `human` step; its id carries the attempt out. */
+  | {
+      readonly kind: "ask";
+      readonly attempt: Attempt;
+      readonly to: "human" | "caller";
+      readonly question: HumanQuestion;
+    }
+  | { readonly kind: "withdraw"; readonly id: string };
 
 export type Plan = {
   /** Absent when the run itself does not change. */
@@ -98,6 +121,10 @@ export type Plan = {
   readonly changed: readonly Attempt[];
   readonly added: readonly Attempt[];
   readonly effects: readonly Effect[];
+  /** The owner acted, which counts for every run of its task. */
+  readonly acted?: true;
+  /** The turns of the owner run low: its other runs stop with this one. */
+  readonly turnsLow?: true;
 };
 
 /** How an execution that just started is taken on, by the kind of its node. */
@@ -117,6 +144,8 @@ export class EngineDraft {
   private readonly changed = new Set<string>();
   private readonly added = new Set<string>();
   private readonly effects: Effect[] = [];
+  private acted = false;
+  turnsLow = false;
 
   constructor(
     readonly view: EngineView,
@@ -166,6 +195,7 @@ export class EngineDraft {
 
   /** The owner acted, so what still waits is reminded of again. */
   beginAnew(): void {
+    this.acted = true;
     for (const attempt of this.all()) {
       if (!attempt.ownerReminded) continue;
       const { ownerReminded: _, ...rest } = attempt;
@@ -220,9 +250,14 @@ export class EngineDraft {
       this.state = holdNode(this.state, attempt.node, "owner");
     }
     const node = this.node(attempt.node);
-    const outputs = this.executionOf(attempt)?.outputs;
+    // A person's outputs are the answer, and a clear answer is the outcome.
+    const person = node.kind === "human";
+    const outputs =
+      this.executionOf(attempt)?.outputs ??
+      (person ? attempt.outputs : undefined);
     const takeable = this.state.graph.edges
       .filter((e) => e.from === node.id && e.to !== OWNER)
+      .filter((e) => !person || (attempt.outcome ?? e.on) === e.on)
       .map((e) => e.on);
     const { ownerReminded: _, approved: __, askedRule, ...rest } = attempt;
     this.put({
@@ -266,6 +301,8 @@ export class EngineDraft {
       changed: pick(this.changed),
       added: pick(this.added),
       effects: this.effects,
+      ...(this.acted && { acted: true }),
+      ...(this.turnsLow && { turnsLow: true }),
     };
   }
 }
@@ -281,6 +318,8 @@ function why(reason: HeldReason): string {
       return `no value for ${reason.inputs.join(", ")}`;
     case "canceled":
       return "its task was canceled";
+    case "dismissed":
+      return "its question was closed without an answer";
     case "not-built":
       return `${reason.what} is not built yet`;
     case "approval":

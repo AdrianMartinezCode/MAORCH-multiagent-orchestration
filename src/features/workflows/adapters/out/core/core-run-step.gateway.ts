@@ -1,5 +1,6 @@
 // How the use cases of a run's steps read the world and write a plan: in one
 // transaction, with everything announced after the commit.
+import { isEvalCaller } from "../../../../../core/shared/caller.ts";
 import type { Clock } from "../../../../../core/shared/clock.ts";
 import type { UnitOfWork } from "../../../../../core/shared/unit-of-work.ts";
 import { RunConflictError } from "../../../domain/errors/run-conflict.error.ts";
@@ -7,6 +8,7 @@ import type {
   Effect,
   EngineView,
   OwnerWait,
+  QuestionSeen,
   TaskSeen,
 } from "../../../domain/model/engine-plan.ts";
 import type { HandOut } from "../../../domain/model/engine-settle.ts";
@@ -26,13 +28,20 @@ import type { OwnerThreadGateway } from "../../../ports/out/owner-thread.gateway
 import type { RunRepository } from "../../../ports/out/run.repository.ts";
 import type { RunStepGateway } from "../../../ports/out/run-step.gateway.ts";
 import type { ShapeRepository } from "../../../ports/out/shape.repository.ts";
+import type { StepQuestionGateway } from "../../../ports/out/step-question.gateway.ts";
 
 /** Who the core is told canceled a task of the engine's. */
 const ENGINE = "server";
 
 type Runs = Pick<
   RunRepository,
-  "get" | "save" | "attempts" | "addAttempt" | "changeAttempt" | "ofOwnerTask"
+  | "get"
+  | "save"
+  | "attempts"
+  | "addAttempt"
+  | "changeAttempt"
+  | "ofOwnerTask"
+  | "attemptOfTask"
 >;
 
 export class CoreRunStepGateway implements RunStepGateway {
@@ -44,6 +53,7 @@ export class CoreRunStepGateway implements RunStepGateway {
     private readonly ownerThreads: OwnerThreadGateway,
     private readonly unitOfWork: UnitOfWork,
     private readonly clock: Pick<Clock, "now">,
+    private readonly questions: StepQuestionGateway,
   ) {}
 
   /** Runs `work` in one transaction, and announces what it wrote after it. */
@@ -60,8 +70,13 @@ export class CoreRunStepGateway implements RunStepGateway {
     if (run?.status !== "open") return;
     const attempts = this.runs.attempts(runId);
     const tasks = new Map<string, TaskSeen>();
+    const questions = new Map<string, QuestionSeen>();
     for (const { by, state } of attempts) {
-      if (state === "ended" || by?.kind !== "task") continue;
+      if (state === "ended" || !by) continue;
+      if (by.kind === "question" && state === "running") {
+        questions.set(by.id, this.questions.read(run.ownerTask, by.id));
+      }
+      if (by.kind !== "task") continue;
       const seen = this.seen(by.id);
       if (seen) tasks.set(by.id, seen);
     }
@@ -74,6 +89,7 @@ export class CoreRunStepGateway implements RunStepGateway {
       owner,
       tasks,
       wait: this.ownerWait(run, owner),
+      questions,
       now: this.clock.now(),
     };
   }
@@ -126,6 +142,23 @@ export class CoreRunStepGateway implements RunStepGateway {
         return this.nodeTasks.cancel(effect.taskId, ENGINE, effect.reason);
       case "taint-owner":
         return this.nodeTasks.taint(view.run.ownerTask);
+      case "ask": {
+        if (!owner) return () => {};
+        const { id, announce } = this.questions.ask({
+          to: effect.to,
+          owner: {
+            task: view.run.ownerTask,
+            agent: owner.agent,
+            thread: owner.thread,
+          },
+          question: effect.question,
+        });
+        const by = { kind: "question", id } as const;
+        this.runs.changeAttempt({ ...effect.attempt, by });
+        return announce;
+      }
+      case "withdraw":
+        return this.questions.withdraw(view.run.ownerTask, effect.id);
     }
   }
 
@@ -134,7 +167,8 @@ export class CoreRunStepGateway implements RunStepGateway {
    * not subtasks it waits for, and what the other runs do is told apart.
    */
   private ownerWait(run: StoredRun, owner: OwnerTask | null): OwnerWait {
-    if (!owner) return { quiet: false, othersWork: false, asked: false };
+    const idle = { quiet: false, othersWork: false, asked: false };
+    if (!owner) return { ...idle, askCaller: false };
     const stepTasks: string[] = [];
     const tasks = new Map<string, NodeTaskState>();
     const open = this.runs
@@ -155,13 +189,42 @@ export class CoreRunStepGateway implements RunStepGateway {
       return workGoesOn(attempts, tasks, nodes, asked);
     });
     const thread = this.ownerThreads.quiet(owner.thread, stepTasks);
+    const asking = open.flatMap(({ id, attempts }) =>
+      attempts
+        .filter((a) => a.state === "running" && a.by?.kind === "question")
+        .map((a) => ({ run: id, step: a.node })),
+    );
+    const otherQuestion = asking.find((a) => a.run !== run.id);
+    const ownAsk =
+      thread.waitsOnHuman === true || owner.state === "input-required";
     const quiet =
       thread.quiet &&
       !thread.openSubtasks &&
-      !thread.waitsOnHuman &&
-      owner.state !== "input-required" &&
+      !ownAsk &&
+      asking.length === 0 &&
       this.nodeTasks.state(owner.id)?.heldElsewhere !== true;
-    return { quiet, othersWork, asked };
+    return {
+      quiet,
+      othersWork,
+      asked,
+      askCaller: this.askCaller(owner),
+      ...(otherQuestion && { otherQuestion }),
+      ...(ownAsk && { ownAsk }),
+    };
+  }
+
+  /**
+   * Whether the caller of the owner's task could answer: an agent or an outside
+   * session that gets its notices, or the engine of an outer run, which tells
+   * its owner of a step that waits for input.
+   */
+  private askCaller({ id, requesters, notifiesCaller }: OwnerTask): boolean {
+    const [caller = "human"] = requesters;
+    if (caller === "human" || isEvalCaller(caller)) return false;
+    return (
+      notifiesCaller !== false ||
+      this.runs.attemptOfTask(id)?.state === "running"
+    );
   }
 
   private seen(taskId: string): TaskSeen | undefined {

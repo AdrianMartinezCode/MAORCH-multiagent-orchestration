@@ -31,6 +31,7 @@ import { CheckShapeUseCase } from "../../../../src/features/workflows/queries/ch
 import { ImmediateUnitOfWork } from "../../fakes/immediate-unit-of-work.ts";
 import { InMemoryRunRepository } from "../../fakes/in-memory-run.repository.ts";
 import { InMemoryShapeRepository } from "../../fakes/in-memory-shape.repository.ts";
+import { FakeStepQuestions } from "./question-fakes.ts";
 import { by, json } from "./shape-use-cases.ts";
 
 export class InMemoryOwnerTasks implements OwnerTaskReader {
@@ -204,6 +205,7 @@ export function runWorld() {
     ids,
     clock,
   );
+  const questions = new FakeStepQuestions(ownerTasks);
   const steps = new CoreRunStepGateway(
     runs,
     shapes,
@@ -212,6 +214,7 @@ export function runWorld() {
     ownerThreads,
     unitOfWork,
     clock,
+    questions,
   );
   const advance = new AdvanceRunUseCase(steps, runs, nodeTasks);
   /** The lines the timer logged. */
@@ -256,7 +259,9 @@ export function runWorld() {
       ownerThreads,
       unitOfWork,
       clock,
+      questions,
     ),
+    questions,
     finishNode: new FinishNodeUseCase(steps, runs, nodeTasks),
     decide: new DecideNodeUseCase(steps, runs),
     advance,
