@@ -164,7 +164,7 @@ These turns count toward the 30 that a thread may have. The server keeps 3 of th
 
 ## Human nodes
 
-They ask the caller of the owner's task when there is one, and the human otherwise, as today. The answer has an outcome (the option), `choices` when several may be picked, and `text`. A reply that matches no option goes to the owner, which says what it means. A run asks one question at a time.
+With `asks: caller`, the default, they ask the caller of the owner's task when there is one, and the human otherwise, as today. With `asks: human` they always ask the human, never the caller: for a decision that an agent or an outside session may not take for them. A nested run keeps it. The answer has an outcome (the option), `choices` when several may be picked, and `text`. A reply that matches no option goes to the owner, which says what it means. A run asks one question at a time.
 
 ## Permissions and limits
 

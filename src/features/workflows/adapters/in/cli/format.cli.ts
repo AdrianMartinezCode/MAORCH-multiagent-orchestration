@@ -58,6 +58,7 @@ type JsonNode = {
   join?: string;
   max_runs?: number;
   for_each?: { over: Ref; max?: number };
+  asks?: "caller" | "human";
 };
 
 type JsonEdge = {
@@ -83,9 +84,11 @@ export type JsonGraph = {
   limits?: Record<string, number>;
 };
 
-function who({ kind, agent, shape, name, result }: JsonNode): string {
+function who({ kind, agent, shape, name, result, asks }: JsonNode): string {
   if (kind === "end") return `end "${name}": ${result}`;
-  if (kind === "human") return "asks you";
+  if (kind === "human") {
+    return asks === "human" ? "asks the human, never the caller" : "asks you";
+  }
   if (kind === "workflow") return `workflow ${shape}`;
   if (Array.isArray(agent)) return `agent, one of ${agent.join(", ")}`;
   if (typeof agent === "object") return `agent from ${agent.parameter}`;

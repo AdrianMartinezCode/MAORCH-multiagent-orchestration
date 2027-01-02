@@ -184,6 +184,11 @@ export type HumanNode = GraphNodeBase & {
   readonly outcomes: readonly string[];
   /** Several options may be picked. */
   readonly multiple?: boolean;
+  /**
+   * Who is asked: `caller`, the default, is the caller of the owner's task
+   * when there is one; `human` is always the human.
+   */
+  readonly asks?: "caller" | "human";
   readonly documents?: readonly string[];
 };
 
