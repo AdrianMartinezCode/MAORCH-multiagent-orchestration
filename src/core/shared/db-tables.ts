@@ -22,7 +22,10 @@ export type DbTable =
   | "eval_proposals"
   | "workflow_shapes"
   | "workflow_shape_versions"
-  | "workflow_default_switches";
+  | "workflow_default_switches"
+  | "workflow_runs"
+  | "workflow_run_graphs"
+  | "workflow_run_attempts";
 
 export const DB_TABLES = allOf<DbTable>()([
   "messages",
@@ -46,6 +49,9 @@ export const DB_TABLES = allOf<DbTable>()([
   "workflow_shapes",
   "workflow_shape_versions",
   "workflow_default_switches",
+  "workflow_runs",
+  "workflow_run_graphs",
+  "workflow_run_attempts",
 ]);
 
 export const isDbTable = (name: string): name is DbTable =>

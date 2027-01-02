@@ -13083,6 +13083,18 @@
         {
           "name": "workflow_default_switches",
           "rows": 0
+        },
+        {
+          "name": "workflow_runs",
+          "rows": 0
+        },
+        {
+          "name": "workflow_run_graphs",
+          "rows": 0
+        },
+        {
+          "name": "workflow_run_attempts",
+          "rows": 0
         }
       ]
     }
@@ -18509,6 +18521,36 @@
       "type": "application/json",
       "body": {
         "table": "workflow_default_switches",
+        "rows": [],
+        "next": null
+      }
+    },
+    {
+      "url": "/api/db/workflow_runs",
+      "status": 200,
+      "type": "application/json",
+      "body": {
+        "table": "workflow_runs",
+        "rows": [],
+        "next": null
+      }
+    },
+    {
+      "url": "/api/db/workflow_run_graphs",
+      "status": 200,
+      "type": "application/json",
+      "body": {
+        "table": "workflow_run_graphs",
+        "rows": [],
+        "next": null
+      }
+    },
+    {
+      "url": "/api/db/workflow_run_attempts",
+      "status": 200,
+      "type": "application/json",
+      "body": {
+        "table": "workflow_run_attempts",
         "rows": [],
         "next": null
       }

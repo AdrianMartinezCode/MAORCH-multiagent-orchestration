@@ -137,7 +137,7 @@ describe("a database of version 29", () => {
       )
       .all();
 
-  it("gets the tables of a fresh one at version 30 and keeps its data", () => {
+  it("gets the tables of a fresh one and keeps its data", () => {
     const store = new SqliteDatabase(path);
     seedTask(store.tasks, {
       agent: "researcher",
@@ -156,7 +156,7 @@ describe("a database of version 29", () => {
 
     const db = openDatabase(path);
     expect(schema(db)).toEqual(fresh);
-    expect(db.pragma("user_version", { simple: true })).toBe(31);
+    expect(db.pragma("user_version", { simple: true })).toBe(32);
     expect(db.prepare("SELECT input FROM tasks").all()).toEqual([
       { input: "compare X and Y" },
     ]);

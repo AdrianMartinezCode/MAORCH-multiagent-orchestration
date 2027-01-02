@@ -81,6 +81,9 @@ describe("database API", () => {
       "workflow_shapes",
       "workflow_shape_versions",
       "workflow_default_switches",
+      "workflow_runs",
+      "workflow_run_graphs",
+      "workflow_run_attempts",
     ]);
     expect(tables.find((t) => t.name === "messages")?.rows).toBe(5);
   });

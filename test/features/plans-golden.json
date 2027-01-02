@@ -1302,7 +1302,7 @@
       "error": "missing or bad token"
     }
   },
-  "schema.userVersion": 31,
+  "schema.userVersion": 32,
   "schema.plans": [
     {
       "type": "table",
