@@ -2,6 +2,7 @@
 // Pure: the judge rows, resolved labels and attempts are given, and so is what
 // has to be looked up.
 import { neverJudged } from "./eval-item.ts";
+import type { JudgingStatus } from "./judge-week.ts";
 import type { JudgedItem } from "./judged-item.ts";
 import type { LabelEvidence } from "./label.ts";
 import type { LabelJobState, LabellingSettings } from "./label-job.ts";
@@ -277,6 +278,8 @@ export type LabellingView = {
   today: { spentUsd: number; capUsd: number };
   counts: Record<LabellingState, number>;
   items: LabellingItem[];
+  /** The week being or last judged (ADR 0227). */
+  judging?: JudgingStatus;
 };
 
 export function labellingCounts(

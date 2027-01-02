@@ -13,6 +13,7 @@ import { loadRubrics } from "../../../src/features/evals/adapters/out/fs/rubrics
 import { DispatchLabellingCommand } from "../../../src/features/evals/commands/dispatch-labelling/dispatch-labelling.command.ts";
 import { LabelItemCommand } from "../../../src/features/evals/commands/label-item/label-item.command.ts";
 import { splitOf } from "../../../src/features/evals/domain/model/judge.ts";
+import { storedStatus } from "../../../src/features/evals/domain/model/judge-week.ts";
 import { evalLabelsModule } from "../../../src/features/evals/eval-labels.module.ts";
 import { GetEvalItemUseCase } from "../../../src/features/evals/queries/get-eval-item/get-eval-item.use-case.ts";
 import { IsHeldOutUseCase } from "../../../src/features/evals/queries/is-held-out/is-held-out.use-case.ts";
@@ -44,6 +45,10 @@ export function builtUseCases(d: Deps = deps()) {
     new FsRubricRepository(d.projectRoot.definitionsDir),
     d.agents.find,
   );
+  // These tests read no weekly judging.
+  const noJudging = {
+    execute: () => storedStatus(null, "2027-01-04T00:00:00.000Z"),
+  };
   return evalLabelsModule(
     {
       evalLabels: store.evalLabels,
@@ -63,6 +68,7 @@ export function builtUseCases(d: Deps = deps()) {
     },
     getEvalItem,
     new IsHeldOutUseCase(findTaskChain, store.evalRuns),
+    noJudging,
   );
 }
 

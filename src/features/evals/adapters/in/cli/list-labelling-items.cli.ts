@@ -1,5 +1,6 @@
 // `pnpm cli evals labelling`: the judged items and their automatic labelling.
 import { UsageError } from "../../../../../adapters/in/cli/usage-error.ts";
+import { WEEKLY_CAP_USD } from "../../../domain/model/judge-week.ts";
 import {
   isLabellingState,
   LABELLING_STATES,
@@ -10,6 +11,15 @@ import { ListLabellingItemsQuery } from "../../../queries/list-labelling-items/l
 import { labellingSettingsLine } from "./change-labelling-settings.cli.ts";
 import { type Ctx, one } from "./flags.cli.ts";
 
+/** How far the weekly judging is, on one line. */
+function judgingLine(j: NonNullable<LabellingView["judging"]>): string {
+  const next = `next starts ${j.nextAt}`;
+  if (j.week === null) return `no week judged yet; ${next}`;
+  const verb = j.finished ? "judged" : "judging";
+  const capped = j.capped ? `, stopped at the $${WEEKLY_CAP_USD} cap` : "";
+  return `${verb} week ${j.week}: ${j.done} of ${j.items} done, ${j.failed} failed${capped}; ${next}`;
+}
+
 /** The labelling view as text: the settings, the counts, then one line per item. */
 function labellingLines(view: LabellingView): string[] {
   return [
@@ -17,6 +27,7 @@ function labellingLines(view: LabellingView): string[] {
     Object.entries(view.counts)
       .map(([state, n]) => `${state} ${n}`)
       .join(", "),
+    ...(view.judging ? [judgingLine(view.judging)] : []),
     ...view.items.map((i) =>
       [
         i.taskId.padEnd(12),

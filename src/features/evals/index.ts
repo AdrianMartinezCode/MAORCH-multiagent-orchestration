@@ -6,6 +6,7 @@ import { EVALS_CLI } from "./adapters/in/cli/cli.ts";
 import { evalsRoutes } from "./adapters/in/http/route.ts";
 import { EVALS_EXTERNAL } from "./adapters/in/mcp/mcp.ts";
 import { liveRunsHold, recoverRuns } from "./adapters/in/server/recover.ts";
+import { startJudging } from "./adapters/in/timer/judging.ts";
 import { startLabelling } from "./adapters/in/timer/labelling.ts";
 import { startSignalCheck } from "./adapters/in/timer/signal-check.ts";
 import { EVAL_CHECK } from "./adapters/in/turn/eval-check.tool.ts";
@@ -112,7 +113,12 @@ export const evalsModule = (deps: EvalsModuleDeps): EvalsUseCases => {
   return {
     ...runs,
     ...reports,
-    ...evalLabelsModule(deps, runs.judging.getEvalItem, runs.judging.isHeldOut),
+    ...evalLabelsModule(
+      deps,
+      runs.judging.getEvalItem,
+      runs.judging.isHeldOut,
+      runs.judging.getJudgingStatus,
+    ),
     scorecards: evalScorecardsModule(deps, reports.reports),
   };
 };
@@ -179,5 +185,7 @@ export const evals = defineFeature({
     startSignalCheck(deps.features.evals.scorecards.checkSignals, deps.clock);
     // Automatic labelling: a tick now and every 5 minutes; off until switched on.
     startLabelling(deps.features.evals.labelling.dispatchLabelling, deps.clock);
+    // Weekly judging (ADR 0227): the last full week, while labelling is on.
+    startJudging(deps.features.evals.judging.judgeWeek, deps.clock);
   },
 });
