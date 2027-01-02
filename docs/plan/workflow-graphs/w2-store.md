@@ -49,7 +49,9 @@ One feature migration, version 30.
 
 ## Defaults
 
-- Files beside the code, one JSON file per shape, found from the code's own root and never from the working directory. In this epic there are only test files: the eight real ones are W6.
+- Files beside the code in `src/features/workflows/defaults/`, found from the code's own root and never from the working directory: one `<name>.json` per shape, `{ "system": true, "shape": { … } }`, with `system` only for those the server starts. In this epic there are only test files: the eight real ones are W6.
+- What a `system` default nests, at any level, stays on with it. Any other that is on and nests one that is off or skipped is archived too, and comes back with it.
+- A default nests defaults only: a shape of `maorch` resolves its nested names among shapes of `maorch` (`resolveNested`, for the check and for the start of a run).
 - At start, and after a switch: a new file becomes version 1 with the origin `maorch` and scope `global`; a changed file becomes the next version; an unchanged one changes nothing; the shape of a file that is gone is archived.
 - A default that is switched off is archived, and active again when it is switched on. Those marked `system` stay active, and the answer to the switch says so.
 - A file that is broken is reported and skipped. The version in the store stays in use.
