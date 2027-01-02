@@ -291,10 +291,7 @@
       "name": "ask_human",
       "args": {
         "question": "Which?",
-        "options": [
-          "a",
-          "b"
-        ]
+        "options": ["a", "b"]
       },
       "gate": "test/0"
     },
@@ -309,10 +306,7 @@
         "action": "ask_human",
         "args": {
           "question": "Which?",
-          "options": [
-            "a",
-            "b"
-          ],
+          "options": ["a", "b"],
           "multiple": false
         },
         "decision": "allow",
@@ -328,10 +322,7 @@
         "thread": "t1",
         "messageId": "<msg9>",
         "question": "Which?",
-        "options": [
-          "a",
-          "b"
-        ],
+        "options": ["a", "b"],
         "multiple": false
       }
     ],
@@ -1546,9 +1537,7 @@
             "id": "review",
             "template": "review",
             "title": "Review it",
-            "depends_on": [
-              "build"
-            ]
+            "depends_on": ["build"]
           }
         ]
       },
@@ -1579,9 +1568,7 @@
             "id": "review",
             "template": "review",
             "title": "Review it",
-            "depends_on": [
-              "build"
-            ]
+            "depends_on": ["build"]
           }
         ]
       },
@@ -1612,9 +1599,7 @@
             "id": "review",
             "template": "review",
             "title": "Review it",
-            "depends_on": [
-              "build"
-            ]
+            "depends_on": ["build"]
           }
         ]
       },

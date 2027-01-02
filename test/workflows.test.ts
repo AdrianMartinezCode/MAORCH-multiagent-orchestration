@@ -7,12 +7,12 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { FsAgentFolderReader as Agent } from "../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import { loadTeams } from "../src/adapters/out/definitions/teams.ts";
-import { agentFacts } from "../src/adapters/out/swipl/facts.ts";
 import {
   loadWorkflow,
   readWorkflowFile,
   resolveWorkflow,
 } from "../src/adapters/out/definitions/workflows.ts";
+import { agentFacts } from "../src/adapters/out/swipl/facts.ts";
 import type { AgentSpec } from "../src/core/agent/domain/model/agent-spec.ts";
 import { systemMessage } from "../src/core/engine/turn-context.ts";
 import { AgentConfigError } from "../src/core/shared/agent-config.error.ts";
@@ -346,12 +346,14 @@ describe("attaching", () => {
       },
     ]);
     expect(spec("c").workflowContext).toBeUndefined();
-    expect(spec("b").workflows?.find((w) => w.name === "verify-shape")).toEqual({
-      name: "verify-shape",
-      description: "",
-      owner: "team",
-      inPrompt: false,
-    });
+    expect(spec("b").workflows?.find((w) => w.name === "verify-shape")).toEqual(
+      {
+        name: "verify-shape",
+        description: "",
+        owner: "team",
+        inPrompt: false,
+      },
+    );
     const facts = agentFacts([spec("c")]).map((f) => f.name);
     expect(facts).not.toContain("own_workflow");
   });

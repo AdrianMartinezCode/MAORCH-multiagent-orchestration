@@ -22,11 +22,7 @@ export class ReadWorkflowUseCase implements ReadWorkflowPort {
     const dir = def?.dir;
     if (!dir) throw new WorkflowNotFoundError(workflow);
     try {
-      const found = this.workflows.workflowAt(
-        dir,
-        workflow,
-        this.agentsDir,
-      );
+      const found = this.workflows.workflowAt(dir, workflow, this.agentsDir);
       if (!found) throw new WorkflowNotFoundError(workflow);
       return file === undefined
         ? renderRouter(found, workflow)

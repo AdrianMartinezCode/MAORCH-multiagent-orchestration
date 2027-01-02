@@ -211,9 +211,9 @@ describe("dev agents' rules (ADR 0086)", () => {
         reach: "ephemeral",
         call: { action: op },
       }) as unknown as FeatureAction;
-    await expect(
-      decide("planner", workflow("define")),
-    ).resolves.toMatchObject({ decision: "allow" });
+    await expect(decide("planner", workflow("define"))).resolves.toMatchObject({
+      decision: "allow",
+    });
     await expect(decide("planner", workflow("start"))).resolves.toEqual({
       decision: "deny",
       rule: "planner:planner_draws_only",

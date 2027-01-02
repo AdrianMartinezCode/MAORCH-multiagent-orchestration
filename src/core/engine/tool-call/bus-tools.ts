@@ -55,9 +55,7 @@ function specsOf(spec: AgentSpec): ToolSpec[] {
   const memoryless = isMemoryless(spec);
   const offered = [...registry.tools.values()].filter(
     (t) =>
-      !t.retired &&
-      !(memoryless && t.memory) &&
-      t.offered?.(spec) !== false,
+      !t.retired && !(memoryless && t.memory) && t.offered?.(spec) !== false,
   );
   const specOf = ({ name, description, inputSchema }: (typeof offered)[0]) => ({
     name,
