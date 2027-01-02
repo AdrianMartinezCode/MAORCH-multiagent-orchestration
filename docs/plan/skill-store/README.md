@@ -89,17 +89,17 @@ In this order; the slices and what collides with other work are in [epics.md](ep
 | # | Epic | Needs | State |
 |---|---|---|---|
 | S1 | The store: versions, checks, seed from today's folders, CLI, read routes | | Being built |
-| S2 | Core agents load from the store; versions fixed per task, recorded per turn | S1 | |
+| S2 | Core agents load from the store; versions fixed per task, recorded per turn | S1; slices 2d and 2f after the two roots of E12 | Spec done, 2a built |
 | S4 | Changes: agentbus tools, `skill-editor`, approvals | S2 | |
 | S5a | Skills tab, read only | S1, the navigation agreed with the workflow page | |
 | S5b | Edit, publish, roll back and archive on the page | S4, S5a | |
-| S3 | Move the skills to `skills/`, give them tags, remove the copies, refuse writes around the store | S2, W7 of workflow graphs | |
-| S7 | Plugin skills in the store, read only | S2, W7 | |
+| S3 | Move the skills to `skills/`, give them tags, remove the copies, refuse writes around the store | S2, the folder move of E12 | |
+| S7 | Plugin skills in the store, read only | S2 | |
 | S6 | Proof with real changes, an eval before and after, guides | S3, S4, S5b | |
 
 ## Risks
 
-- **Other work in flight.** W7 rewrites agents' texts and skills, and the infrastructure plan moves the root folders and adds a second database. S3 and S7 wait for W7. S1 changes a few shared lists and goldens, which are small merges, and keeps storage behind a repository port.
+- **Other work in flight.** W7 rewrites agents' texts and skills, and the infrastructure plan moves the root folders and adds a second database. W7 is on main since 2027-01-02. S3 waits for the folder move ([E12](../infrastructure/e12-definitions-folder.md)), after which the folder is `agentbus/skills/`. S1 changes a few shared lists and goldens, which are small merges, and keeps storage behind a repository port.
 - **The gate reads definitions on each decision** from a cache signed by files. S2 must add the store's state to that signature, or an edit is not seen.
 - **A bad version reaches many agents at once.** That is why shared skills ask, versions are kept and a rollback takes one action.
 - **Native and Antigravity agents** do not load skills today. Out of scope, but the store makes a `read_skill` tool simple later.
