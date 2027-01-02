@@ -88,6 +88,8 @@ export type StartAnswer =
   | {
       readonly kind: "started";
       readonly run: StoredRun;
+      /** The task that the start opened for the run, outside a task. */
+      readonly task?: string;
       /**
        * A start of the server: the first step, which no message carries yet.
        * Whoever words it records the message that does.
@@ -122,4 +124,10 @@ export type StartAnswer =
       }[];
     }
   /** A dry run that would start. */
-  | { readonly kind: "checked" };
+  | { readonly kind: "checked" }
+  /** The message already opened a task: one message opens one. */
+  | {
+      readonly kind: "opened-before";
+      readonly task: string;
+      readonly run?: string;
+    };

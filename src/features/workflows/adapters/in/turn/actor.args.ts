@@ -62,9 +62,11 @@ export type Requester = ReturnType<typeof requesterOf>;
 export function writerOf(ctx: ChainContext, verb: string): Requester {
   const by = requesterOf(ctx);
   if (!by.task) {
-    throw new NoTaskError(
-      `\`${verb}\` works only in a task, and this thread is none. Use \`check\` to test a graph here, or hand the work to an agent with create_task and let it ${verb} the shape there.`,
-    );
+    const what =
+      verb === "cancel" || verb === "revise"
+        ? `\`${verb}\` works only from the task of the run, and this thread is no task. A run that you started here has a task of its own, where you go on with it; \`status\` with its id shows it here.`
+        : `\`${verb}\` works only in a task, and this thread is none. Use \`check\` to test a graph here, or hand the work to an agent with create_task and let it ${verb} the shape there.`;
+    throw new NoTaskError(what);
   }
   return by;
 }

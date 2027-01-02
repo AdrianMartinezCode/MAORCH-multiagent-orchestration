@@ -1,4 +1,5 @@
 import type { RunValues } from "../../domain/model/run.ts";
+import type { AskingMessage } from "../../domain/model/run-opening.ts";
 import type {
   RunRequester,
   RunSource,
@@ -15,6 +16,26 @@ export class StartRunCommand {
     /** Whether the approval that the start needs was given. */
     readonly approved = false,
     /** Only checks: answers as it would, and stores nothing. */
+    readonly dryRun = false,
+  ) {}
+}
+
+/**
+ * A start in a conversation that is no task: a task of the same agent is opened
+ * for the run. The other fields are those of `StartRunCommand`.
+ */
+export class ConversationStartRunCommand {
+  constructor(
+    readonly by: Pick<RunRequester, "agent" | "project">,
+    /** The message the turn answers. */
+    readonly trigger: AskingMessage,
+    /** Whether the conversation is tainted. */
+    readonly tainted: boolean,
+    readonly source: RunSource,
+    readonly parameters: RunValues = {},
+    readonly budgetUsd?: number,
+    readonly agents: Readonly<Record<string, string>> = {},
+    readonly approved = false,
     readonly dryRun = false,
   ) {}
 }

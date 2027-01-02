@@ -1,7 +1,16 @@
 import { SendMessageCommand } from "../../../message/commands/send-message/send-message.command.ts";
-import type { Message } from "../../../message/domain/model/message.ts";
+import {
+  type Message,
+  SERVER_SENDER,
+} from "../../../message/domain/model/message.ts";
 import type { SendMessagePort } from "../../../message/ports/in/send-message.port.ts";
-import { callerBody, hasInbox } from "../../domain/model/task-notice.ts";
+import { Task } from "../../domain/model/task.ts";
+import {
+  callerBody,
+  conversationBody,
+  hasInbox,
+  openedForConversation,
+} from "../../domain/model/task-notice.ts";
 import type { NotifyTaskCallerPort } from "../../ports/in/notify-task-caller.port.ts";
 import type { NotifyTaskCallerCommand } from "./notify-task-caller.command.ts";
 
@@ -15,9 +24,23 @@ export class NotifyTaskCallerUseCase implements NotifyTaskCallerPort {
   constructor(private readonly sendMessage: SendMessagePort) {}
 
   execute({ task, question, body }: NotifyTaskCallerCommand): Message | null {
-    if (task.notifiesCaller === false || !hasInbox(task.requestedBy)) {
-      return null;
+    if (task.notifiesCaller === false) return null;
+    if (openedForConversation(task)) {
+      // Only its end: a question of it goes to the human as usual.
+      if (question !== undefined || !Task.isFinal(task.state)) return null;
+      return this.sendMessage.execute(
+        new SendMessageCommand({
+          thread: task.replyThread,
+          from: SERVER_SENDER,
+          to: task.agent,
+          kind: "tell",
+          ...(task.cause && { cause: task.cause }),
+          body: conversationBody(task),
+          hops: 0,
+        }),
+      );
     }
+    if (!hasInbox(task.requestedBy)) return null;
     return this.sendMessage.execute(
       new SendMessageCommand({
         thread: task.replyThread ?? task.thread,

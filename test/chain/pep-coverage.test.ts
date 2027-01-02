@@ -315,6 +315,8 @@ const EFFECT_WRITERS: Record<string, string> = {
     "the server's labelling dispatcher and the operator's command create eval-labeller's tasks; no agent asks for one, and the labeller accepts no caller's create_task (L2)",
   "src/features/evals/commands/dispatch-labelling/dispatch-labelling.use-case.ts":
     "the server's labelling dispatcher cancels a labelling task that asked a question, which nobody can answer (L2)",
+  "src/features/workflows/adapters/out/core/core-new-owner-task.gateway.ts":
+    "creates, as the human, the task of the same agent that holds a run begun outside a task, only after the gate allowed workflow start, or the human approved it, in a turn that answers the human or a schedule (W7, decision 12)",
   "src/features/workflows/adapters/out/core/core-node-task.gateway.ts":
     "the engine of workflow runs creates a node's task only after the gate allowed it as the owner's create_task, or the human approved that one; it cancels and taints only tasks of its own runs and their owner (ADR 0221)",
   "src/features/workflows/adapters/out/core/core-step-question.gateway.ts":
