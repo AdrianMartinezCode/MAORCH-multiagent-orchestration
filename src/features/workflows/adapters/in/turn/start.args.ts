@@ -68,7 +68,7 @@ function approvalOf(
       title,
       why: reason,
       at_most: `$${usd.toFixed(2)}`,
-      agents: agents.join(", "),
+      agents: agents.join(", ") || "none",
       parameters,
       graph: [
         drawn(graph),

@@ -100,13 +100,16 @@ describe("cancel", () => {
     reason: "not needed",
   });
 
-  it("cancels a run of its own task", async () => {
-    const w = await held();
-    const out = await w.call(cancel(w.run));
-    expect(out).toContain("canceled");
-    expect(w.status()).toBe("canceled");
-    expect(w.store.approvals.pending()).toEqual([]);
-  });
+  it.each(["native", "agentbus"] as const)(
+    "cancels a run of its own task on the %s path",
+    async (path) => {
+      const w = await held(path);
+      const out = await w.call(cancel(w.run));
+      expect(out).toContain("canceled");
+      expect(w.status()).toBe("canceled");
+      expect(w.store.approvals.pending()).toEqual([]);
+    },
+  );
 
   it("cancels a run of a task below, from the task above", async () => {
     const w = turns();

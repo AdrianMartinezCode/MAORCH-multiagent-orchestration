@@ -40,7 +40,7 @@ describe("the texts of workflow", () => {
       inputSchema: WORKFLOW_TOOL.inputSchema,
     }).toMatchInlineSnapshot(`
       {
-        "description": "Workflow shapes: graphs of steps that agents and the human carry out. Actions: list (query) the shapes you can use, recommended first; get (shape, version) one, as lines and JSON; check (graph) a graph, storing nothing; define (graph, persistent, scope) a new shape, or its next version with shape and version; persist (shape, name, scope) an ephemeral one.",
+        "description": "Workflow shapes: graphs of steps that agents and the human carry out, and their runs. Actions: list (query) the shapes you can use, recommended first; get (shape, version) one, as lines and JSON; check (graph) a graph, storing nothing; define (graph, persistent, scope) a new shape, or its next version with shape and version; persist (shape, name, scope) an ephemeral one; start (shape or graph or both, version, parameters, agents, budget_usd) a run in your task, then end your turn; decide (run, node, item, decision, on, outputs) what to do with a step of your run that waits for you; cancel (run, reason) a run of your task or below.",
         "inputSchema": {
           "properties": {
             "action": {
@@ -50,16 +50,53 @@ describe("the texts of workflow", () => {
                 "check",
                 "define",
                 "persist",
+                "start",
+                "decide",
+                "cancel",
               ],
               "type": "string",
             },
-            "graph": {
-              "description": "check, define: the whole shape as one object: name, title, description, when_to_use, not_for, start, nodes, edges, and parameters and limits when it has them",
+            "agents": {
+              "description": "start: node id to agent id, for a step that lists several agents",
               "type": "object",
+            },
+            "budget_usd": {
+              "description": "start: the most the run may spend, in USD",
+              "exclusiveMinimum": 0,
+              "type": "number",
+            },
+            "decision": {
+              "description": "decide: take an edge, run the step again, skip it, end the run, or fail one item",
+              "type": "string",
+            },
+            "graph": {
+              "description": "check, define, start: the whole shape as one object: name, title, description, when_to_use, not_for, start, nodes, edges, and parameters and limits when it has them; start with \`shape\` takes only the graph part",
+              "type": "object",
+            },
+            "item": {
+              "description": "decide: which item of a \`for_each\` step, 1 for the first",
+              "minimum": 1,
+              "type": "integer",
             },
             "name": {
               "description": "persist: its name, if not the one it has",
               "type": "string",
+            },
+            "node": {
+              "description": "decide: the id of the step",
+              "type": "string",
+            },
+            "on": {
+              "description": "decide take: the outcome to go on by",
+              "type": "string",
+            },
+            "outputs": {
+              "description": "decide take: outputs for a step that returned none",
+              "type": "object",
+            },
+            "parameters": {
+              "description": "start: the values of the shape's parameters, by name",
+              "type": "object",
             },
             "persistent": {
               "description": "define: keep it beyond this task (default false)",
@@ -67,6 +104,14 @@ describe("the texts of workflow", () => {
             },
             "query": {
               "description": "list: words to look for",
+              "type": "string",
+            },
+            "reason": {
+              "description": "cancel: why",
+              "type": "string",
+            },
+            "run": {
+              "description": "decide, cancel: the run's id",
               "type": "string",
             },
             "scope": {

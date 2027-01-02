@@ -12,7 +12,6 @@ import { handleAgentbus } from "../../src/adapters/in/mcp/turn/server.ts";
 import type { CapabilitySession } from "../../src/adapters/out/capabilities/session.ts";
 import { FsAgentFolderReader as Agent } from "../../src/adapters/out/definitions/fs-agent-folder.reader.ts";
 import { EventBus } from "../../src/adapters/out/memory/event-bus.ts";
-import { RegistryToolOfferReader } from "../../src/adapters/out/registry/registry-tool-offer.reader.ts";
 import { systemIds } from "../../src/adapters/out/system/ids.ts";
 import { OpenTurnRegistry } from "../../src/core/engine/open-turn.registry.ts";
 import { possibleToolSpecs } from "../../src/core/engine/tool-call/bus-tools.ts";
@@ -53,6 +52,7 @@ const CALLS: Record<string, [Record<string, unknown>, string]> = {
   list_tasks: [{}, lead],
   read_workflow: [{ workflow: "x" }, lead],
   workflow: [{ action: "list" }, lead],
+  finish_node: [{ outcome: "done" }, lead],
   get_plan: [{ workflow: "x" }, lead],
   set_plan: [{ workflow: "x", steps: [{ step: "build" }] }, lead],
   update_plan: [{ workflow: "x", step: "build", status: "done" }, lead],
@@ -91,6 +91,8 @@ const stored = () => ({
 const lead_spec = world.context(ALLOW).ctx.spec;
 const curator: FeedbackSpec = { ...lead_spec, handlesFeedback: true };
 const names = possibleToolSpecs(curator).map((t) => t.name);
+// What the gate stops is asked here, not which turn a tool is offered in.
+const toolOffers = { isOffered: () => true };
 
 it.each(names)("native %s: a denying gate leaves no effect", async (name) => {
   const [args, thread] = CALLS[name] ?? [{}, "t1"];
@@ -99,7 +101,7 @@ it.each(names)("native %s: a denying gate leaves no effect", async (name) => {
   const before = stored();
   const out = await runTool(
     { id: "c1", name, args },
-    { ...ctx, path: "native", effects },
+    { ...ctx, toolOffers, path: "native", effects },
   );
   expect(out.content).toMatch(/^denied/);
   expect(out.decision?.decision).toBe("deny");
@@ -152,7 +154,7 @@ async function viaAgentbus(
       ...projectDeps(project),
       ids: hostPorts.ids,
       clock: systemClock,
-      toolOffers: new RegistryToolOfferReader(world.store, () => true),
+      toolOffers,
     }),
   };
   const transport = new StreamableHTTPClientTransport(
