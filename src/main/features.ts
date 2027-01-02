@@ -149,7 +149,8 @@ function pluginUseCases(
   workflows: PluginWorkflowReader,
 ) {
   const { pluginsFile, events, projectRoot } = deps;
-  const { serverRoot } = projectRoot;
+  const { serverRoot, definitionsDir } = projectRoot;
+  const coreAgentsDir = join(definitionsDir, "agents");
   let registry: PluginModuleDeps["registry"] = null;
   if (pluginsFile !== undefined) {
     const file = new FsPluginEntryRepository(pluginsFile);
@@ -164,9 +165,9 @@ function pluginUseCases(
   }
   return pluginModule({
     registry,
-    source: diskPluginSource(),
+    source: diskPluginSource(coreAgentsDir),
     landing: new GitPluginLandingGateway(),
-    coreAgents: new FsCoreAgentReader(join(serverRoot, "agents")),
+    coreAgents: new FsCoreAgentReader(coreAgentsDir),
     coreOnlyKeys: coreOnlyKeys(commonFields([...installed.fields.values()])),
     serverRoot,
     clock: deps.clock,

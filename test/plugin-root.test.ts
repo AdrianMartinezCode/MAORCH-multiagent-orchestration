@@ -14,6 +14,7 @@ import { join, resolve } from "node:path";
 import { afterAll, expect, it } from "vitest";
 import {
   corePluginRoot,
+  DEFINITIONS_DIR,
   pluginRootOfAgent,
 } from "../src/core/plugin/domain/model/plugin-root.ts";
 import { entityDeps } from "../src/main/deps.ts";
@@ -47,6 +48,36 @@ it("pluginRootOfAgent gives the root of the agents dir the agent folder is in", 
   expect(pluginRootOfAgent("/x/proj/agents/builder")).toEqual(
     corePluginRoot("/x/proj/agents"),
   );
+});
+
+const nested = {
+  definitionsDir: "/x/proj/agentbus",
+  repoDir: "/x/proj",
+  serverRoot: "/x/proj",
+};
+
+it("DEFINITIONS_DIR names the folder that may hold core's definitions", () => {
+  expect(DEFINITIONS_DIR).toBe("agentbus");
+});
+
+it("corePluginRoot keeps the repo and server root above an agentbus folder", () => {
+  expect(corePluginRoot("/x/proj/agentbus/agents")).toEqual(nested);
+});
+
+it("corePluginRoot reads a relative agentbus/agents from the working directory", () => {
+  expect(corePluginRoot("agentbus/agents")).toEqual({
+    definitionsDir: join(process.cwd(), "agentbus"),
+    repoDir: process.cwd(),
+    serverRoot: process.cwd(),
+  });
+});
+
+it("corePluginRoot puts all three roots in a holding folder of another name", () => {
+  expect(corePluginRoot("/x/defs/agents")).toEqual(only("/x/defs"));
+});
+
+it("pluginRootOfAgent gives the split roots for an agent under agentbus/agents", () => {
+  expect(pluginRootOfAgent("/x/proj/agentbus/agents/a")).toEqual(nested);
 });
 
 it("the server's deps carry the core plugin root of its agents dir", () => {
