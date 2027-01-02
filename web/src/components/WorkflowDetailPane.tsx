@@ -93,8 +93,8 @@ function Attached({
   if (attachedBy.length === 0) {
     return (
       <p className="muted">
-        Not attached to any team or agent, so no agent reads it. Name it in a
-        team's or an agent's <code>workflows:</code>.
+        Not attached to any team or agent. To recommend it, name it in a team's
+        or an agent's <code>workflows:</code>.
       </p>
     );
   }
