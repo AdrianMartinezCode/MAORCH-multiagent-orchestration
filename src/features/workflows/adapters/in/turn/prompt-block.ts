@@ -9,7 +9,7 @@ import type {
   FeatureUseCases,
   TurnBlocks,
 } from "../../../../types.ts";
-import { oneLine } from "../../../domain/model/data-block.ts";
+import { oneLine } from "../../../../../core/shared/data-block.ts";
 import { runLine } from "../../../domain/model/run-status.ts";
 import { ListRunsQuery } from "../../../queries/list-runs/list-runs.query.ts";
 import { ListShapesQuery } from "../../../queries/list-shapes/list-shapes.query.ts";

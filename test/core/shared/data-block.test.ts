@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   oneLine,
   quoted,
-} from "../../../src/features/workflows/domain/model/data-block.ts";
+} from "../../../src/core/shared/data-block.ts";
 
 const BREAKS = /\r\n|[\n\r\u2028\u2029\u0085\v\f]/;
 

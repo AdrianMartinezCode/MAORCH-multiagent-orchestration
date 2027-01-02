@@ -3,7 +3,7 @@
 
 import { StepReadError } from "../errors/step-read.error.ts";
 import type { Attempt } from "./attempt.ts";
-import { oneLine, quoted } from "./data-block.ts";
+import { oneLine, quoted } from "../../../../core/shared/data-block.ts";
 import type { GraphNode, GraphValue } from "./graph.ts";
 import type { RunValues, WorkflowRun } from "./run.ts";
 import { inputsOf } from "./run-inputs.ts";
