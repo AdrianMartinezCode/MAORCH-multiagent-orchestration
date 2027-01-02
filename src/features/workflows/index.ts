@@ -5,6 +5,7 @@ import { WORKFLOWS_CLI } from "../../adapters/in/cli/workflow/workflow.commands.
 import { workflowRoutes } from "../../adapters/in/http/workflow/workflow.routes.ts";
 import { WORKFLOWS_TOOLS } from "../../core/engine/workflow-tools/workflow-tools.ts";
 import type { TaskPlaceReader } from "../../core/task/ports/out/task-place.reader.ts";
+import type { ShapeRunsReader } from "../../core/workflow/ports/out/shape-runs.reader.ts";
 import { defineFeature } from "../adapter-types.ts";
 import { SHAPES_CLI } from "./adapters/in/cli/shapes.commands.ts";
 import { runRoutes } from "./adapters/in/http/run.routes.ts";
@@ -17,6 +18,7 @@ import { SHAPES_MIGRATION } from "./adapters/out/sqlite/migration.ts";
 import { RUNS_MIGRATION } from "./adapters/out/sqlite/run-migration.ts";
 import { SqliteRunRepository } from "./adapters/out/sqlite/sqlite-run.repository.ts";
 import { SqliteShapeRepository } from "./adapters/out/sqlite/sqlite-shape.repository.ts";
+import { SqliteShapeRunsReader } from "./adapters/out/sqlite/sqlite-shape-runs.reader.ts";
 import { SqliteTaskPlaceReader } from "./adapters/out/sqlite/sqlite-task-place.reader.ts";
 import { runsHold, stepHold } from "./domain/model/run-tree.ts";
 import type { RunRepository } from "./ports/out/run.repository.ts";
@@ -28,6 +30,8 @@ declare module "../types.ts" {
     workflowRuns: RunRepository;
     /** What labels, titles, the sweep and the scorecard ask about tasks. */
     taskPlaces: TaskPlaceReader;
+    /** The shapes and runs of the page's workflow routes. */
+    shapeRuns: ShapeRunsReader;
   }
 }
 
@@ -40,6 +44,7 @@ export const workflows = defineFeature({
     shapes: new SqliteShapeRepository(db),
     workflowRuns: new SqliteRunRepository(db),
     taskPlaces: new SqliteTaskPlaceReader(db),
+    shapeRuns: new SqliteShapeRunsReader(db),
   }),
   tools: [...WORKFLOWS_TOOLS, WORKFLOW_TOOL, FINISH_NODE_TOOL],
   // A task is not over while it has an open run.

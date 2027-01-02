@@ -7,15 +7,43 @@ const time = (at: number) => new Date(Date.UTC(2027, 0, 1, 0, 0, at));
 export function runRows(db: Database.Database) {
   /** One shape for each name. */
   const shape = (name: string) => {
-    db.prepare(
-      `INSERT OR IGNORE INTO workflow_shapes
-         (id, name, scope, lifetime, status, latest_version)
-       VALUES (?, ?, 'team:dev', 'persistent', 'active', 1)`,
-    ).run(`shape-${name}`, name);
-    return `shape-${name}`;
+    // A trigger refuses a second insert, even one that is to be ignored.
+    const id = `shape-${name}`;
+    const has = db.prepare("SELECT 1 FROM workflow_shapes WHERE id = ?");
+    if (has.get(id) === undefined) {
+      db.prepare(
+        `INSERT INTO workflow_shapes
+           (id, name, scope, lifetime, status, latest_version)
+         VALUES (?, ?, 'team:dev', 'persistent', 'active', 1)`,
+      ).run(id, name);
+    }
+    return id;
   };
   return {
     shape,
+    /** The shape's version 1, with these nodes. */
+    version(name: string, description: string, nodes: unknown[]) {
+      db.prepare(
+        `INSERT INTO workflow_shape_versions (shape_id, version, title,
+           description, when_to_use, not_for, graph, origin_kind, origin_id,
+           made_at, tainted)
+         VALUES (?, 1, ?, ?, '', '', ?, 'maorch', 'x', ?, 0)`,
+      ).run(
+        shape(name),
+        name,
+        description,
+        JSON.stringify({ nodes }),
+        time(0).toISOString(),
+      );
+    },
+    /** The run's first graph. */
+    graph(run: string, nodes: unknown[]) {
+      db.prepare(
+        `INSERT INTO workflow_run_graphs (run_id, revision, graph, parameters,
+           shapes, made_by, why, made_at)
+         VALUES (?, 1, ?, '{}', '{}', 'lead', 'start', ?)`,
+      ).run(run, JSON.stringify({ nodes }), time(0).toISOString());
+    },
     run(
       id: string,
       name: string,

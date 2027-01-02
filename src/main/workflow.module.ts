@@ -37,6 +37,10 @@ export function workflowModule({
     placesOf: () => new Map(),
     ownersIn: () => new Map(),
   };
+  const shapeRuns = store.shapeRuns ?? {
+    shapes: () => [],
+    shape: () => null,
+  };
   return {
     annotateTasks: new AnnotateTasksUseCase(findRunSteps, places),
     listThreadWorkflows: new ListThreadWorkflowsUseCase(
@@ -44,13 +48,20 @@ export function workflowModule({
       findRunSteps,
       places,
     ),
-    listWorkflows: new ListWorkflowsUseCase(listWorkflowTasks, workflows),
+    listWorkflows: new ListWorkflowsUseCase(
+      listWorkflowTasks,
+      workflows,
+      places,
+      shapeRuns,
+    ),
     findWorkflow: new FindWorkflowUseCase(
       listWorkflowTasks,
       listSubtasks,
       workflows,
       kinds,
       findRunSteps,
+      places,
+      shapeRuns,
     ),
   };
 }

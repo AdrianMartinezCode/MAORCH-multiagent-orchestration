@@ -40,6 +40,9 @@ export const placesFake = (
     ),
 });
 
+/** No shape in the store. */
+export const noShapes = { shapes: () => [], shape: () => null };
+
 export const stepPlace = (shape: string, node: string): TaskPlace => ({
   kind: "step",
   run: `run-${shape}`,

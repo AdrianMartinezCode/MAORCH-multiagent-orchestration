@@ -73,6 +73,26 @@ export function stepOf(
 }
 
 /**
+ * The runs that only the text tells of: a task that is in the run tables is
+ * neither listed as a run of its own nor as the run of another task.
+ */
+export function textRuns(
+  workflowTasks: readonly { task: Task; parent: Task | null }[],
+  places: {
+    placesOf(tasks: readonly string[]): ReadonlyMap<string, TaskPlace>;
+  },
+): { name: string; task: Task }[] {
+  const placed = places.placesOf(
+    workflowTasks.flatMap(({ task, parent }) =>
+      parent ? [task.id, parent.id] : [task.id],
+    ),
+  );
+  return runTasks(
+    workflowTasks.filter(({ task }) => !placed.has(task.id)),
+  ).filter((run) => !placed.has(run.task.id));
+}
+
+/**
  * Every run of every workflow, each once, newest first. A run is the first task
  * of its workflow: the subtasks a lead hands out with the same `Workflow:`
  * header are its steps, not runs of their own. When the lead's own task names

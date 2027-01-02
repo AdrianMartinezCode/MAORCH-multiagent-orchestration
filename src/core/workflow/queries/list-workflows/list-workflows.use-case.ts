@@ -1,34 +1,54 @@
 import { Task } from "../../../task/domain/model/task.ts";
+import type { TaskPlace } from "../../../task/domain/model/task-place.ts";
 import type { ListWorkflowTasksPort } from "../../../task/ports/in/list-workflow-tasks.port.ts";
 import { ListWorkflowTasksQuery } from "../../../task/queries/list-workflow-tasks/list-workflow-tasks.query.ts";
-import { runTasks } from "../../domain/model/workflow-run.ts";
+import { shapeEntry } from "../../domain/model/shape-runs.ts";
+import { textRuns } from "../../domain/model/workflow-run.ts";
 import type {
   ListWorkflowsPort,
   WorkflowsWithRuns,
 } from "../../ports/in/list-workflows.port.ts";
+import type { ShapeRunsReader } from "../../ports/out/shape-runs.reader.ts";
 import type { WorkflowRepository } from "../../ports/out/workflow.repository.ts";
 import type { ListWorkflowsQuery } from "./list-workflows.query.ts";
+
+type Places = {
+  placesOf(tasks: readonly string[]): ReadonlyMap<string, TaskPlace>;
+};
 
 export class ListWorkflowsUseCase implements ListWorkflowsPort {
   constructor(
     private readonly listWorkflowTasks: ListWorkflowTasksPort,
     private readonly workflows: Pick<WorkflowRepository, "workflows">,
+    private readonly places: Places,
+    private readonly shapeRuns: Pick<ShapeRunsReader, "shapes">,
   ) {}
 
   execute(_query: ListWorkflowsQuery): WorkflowsWithRuns {
     const listing = this.workflows.workflows();
     const counts = new Map<string, { runs: number; running: number }>();
-    for (const { name, task } of runTasks(
-      this.listWorkflowTasks.execute(new ListWorkflowTasksQuery()),
-    )) {
+    const count = (name: string, runs: number, running: number) => {
       const c = counts.get(name) ?? { runs: 0, running: 0 };
-      c.runs += 1;
-      if (!Task.isFinal(task.state)) c.running += 1;
-      counts.set(name, c);
+      counts.set(name, {
+        runs: c.runs + runs,
+        running: c.running + running,
+      });
+    };
+    for (const { name, task } of textRuns(
+      this.listWorkflowTasks.execute(new ListWorkflowTasksQuery()),
+      this.places,
+    )) {
+      count(name, 1, Task.isFinal(task.state) ? 0 : 1);
     }
+    const shapes = this.shapeRuns.shapes();
+    for (const s of shapes) count(s.name, s.runs, s.running);
+    const folders = new Set(listing.workflows.map((w) => w.name));
     return {
       ...listing,
-      workflows: listing.workflows.map((w) => ({
+      workflows: [
+        ...listing.workflows,
+        ...shapes.filter((s) => !folders.has(s.name)).map(shapeEntry),
+      ].map((w) => ({
         ...w,
         ...(counts.get(w.name) ?? { runs: 0, running: 0 }),
       })),

@@ -1,4 +1,5 @@
 import { AgentConfigError } from "../../../shared/agent-config.error.ts";
+import type { TaskPlace } from "../../../task/domain/model/task-place.ts";
 import { workflowRequest } from "../../../task/domain/model/workflow-title.ts";
 import type { ListSubtasksPort } from "../../../task/ports/in/list-subtasks.port.ts";
 import type { ListWorkflowTasksPort } from "../../../task/ports/in/list-workflow-tasks.port.ts";
@@ -13,14 +14,16 @@ import {
   loopRun,
   type VerificationLoopView,
 } from "../../domain/model/loop-run.ts";
+import { shapeEntry } from "../../domain/model/shape-runs.ts";
 import type { Workflow } from "../../domain/model/workflow.ts";
 import type { WorkflowListing } from "../../domain/model/workflow-listing.ts";
-import { runTasks, type WorkflowRun } from "../../domain/model/workflow-run.ts";
+import { textRuns, type WorkflowRun } from "../../domain/model/workflow-run.ts";
 import type { FindRunStepsPort } from "../../ports/in/find-run-steps.port.ts";
 import type {
   FindWorkflowPort,
   WorkflowDetail,
 } from "../../ports/in/find-workflow.port.ts";
+import type { ShapeRunsReader } from "../../ports/out/shape-runs.reader.ts";
 import type { WorkflowRepository } from "../../ports/out/workflow.repository.ts";
 import type { WorkflowKindReaders } from "../../ports/out/workflow-kind.reader.ts";
 import { FindRunStepsQuery } from "../find-run-steps/find-run-steps.query.ts";
@@ -36,12 +39,26 @@ export class FindWorkflowUseCase implements FindWorkflowPort {
     >,
     private readonly kinds: WorkflowKindReaders,
     private readonly findRunSteps: FindRunStepsPort,
+    private readonly places: {
+      placesOf(tasks: readonly string[]): ReadonlyMap<string, TaskPlace>;
+    },
+    private readonly shapeRuns: Pick<ShapeRunsReader, "shape">,
   ) {}
 
   execute({ name }: FindWorkflowQuery): WorkflowDetail {
     const listing = this.workflows.workflows();
     const entry = listing.workflows.find((w) => w.name === name);
-    if (!entry) throw new WorkflowNotFoundError(name);
+    const shape = this.shapeRuns.shape(name);
+    if (!entry) {
+      if (!shape) throw new WorkflowNotFoundError(name);
+      return {
+        entry: shapeEntry(shape.summary),
+        errors: [],
+        body: "",
+        steps: shape.steps,
+        runs: shape.runs,
+      };
+    }
     const errors = listing.errors
       .filter((e) => e.dir === entry.dir)
       .map((e) => e.message);
@@ -52,11 +69,19 @@ export class FindWorkflowUseCase implements FindWorkflowPort {
       steps: [],
       runs: this.runs(name, entry.dir, listing),
     };
+    // The folder's own panels are told of the folder's runs alone.
+    const own = detail.runs;
+    // Beside a folder of its name, a shape adds its runs.
+    if (shape) {
+      detail.runs = [...own, ...shape.runs].sort((a, b) =>
+        b.createdAt.localeCompare(a.createdAt),
+      );
+    }
     if (errors.length > 0) return detail;
     const workflow = this.workflows.workflow(entry.dir);
     detail.body = workflow.body;
     detail.steps = this.workflows.workflowSteps(entry.dir);
-    const extra = this.kindView(workflow, detail.runs);
+    const extra = this.kindView(workflow, own);
     if (extra !== undefined) detail.kindView = extra;
     return detail;
   }
@@ -67,8 +92,9 @@ export class FindWorkflowUseCase implements FindWorkflowPort {
     dir: string,
     listing: WorkflowListing,
   ): WorkflowRun[] {
-    const runs = runTasks(
+    const runs = textRuns(
       this.listWorkflowTasks.execute(new ListWorkflowTasksQuery()),
+      this.places,
     ).filter((r) => r.name === name);
     const at = this.findRunSteps.execute(new FindRunStepsQuery(runs, listing));
     let count = 0;
