@@ -79,6 +79,9 @@ describe("status of a run with graph", () => {
     // One part: the whole answer is the JSON.
     const out = await w.call({ action: "status", run: w.run, graph: true });
     expect(JSON.parse(out)).toEqual(graph);
+    expect(out).toMatchInlineSnapshot(
+      `"{"start":"a","nodes":[{"id":"a","kind":"agent","agent":"builder","instructions":"Do it","outcomes":["done"]},{"id":"done","kind":"end","name":"done","result":"success"}],"edges":[{"from":"a","to":"done","on":"done"}]}"`,
+    );
   });
 
   it("gives the revised graph, not the one of the start", async () => {
