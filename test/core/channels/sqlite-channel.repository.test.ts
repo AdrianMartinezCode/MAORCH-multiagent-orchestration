@@ -23,6 +23,7 @@ const state: ReadState = {
   before: 0,
   shown: 0,
   replies: 0,
+  repliesRead: 0,
   delivery: null,
   line: null,
 };

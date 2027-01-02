@@ -44,6 +44,7 @@ CREATE TABLE IF NOT EXISTS channel_reads (
   before_seq     INTEGER NOT NULL,
   shown          INTEGER NOT NULL,
   replies        INTEGER NOT NULL,
+  replies_read   INTEGER NOT NULL,
   delivery       INTEGER,
   line_turn      TEXT,
   line_tool_call INTEGER,
