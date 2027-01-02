@@ -4,4 +4,4 @@ Answer this question about the code:
 
 Say where and how the change lands: the entry points, the flow and the files to read. Change nothing.
 
-Give `map`: your answer, which later steps that read code get.
+Give `map`: your answer, written for someone who has not read the code.

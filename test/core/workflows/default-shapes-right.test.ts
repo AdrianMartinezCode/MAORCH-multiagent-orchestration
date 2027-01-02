@@ -4,8 +4,8 @@ import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { FsDefaultShapeReader } from "../../../src/features/workflows/adapters/out/fs/fs-default-shape.reader.ts";
-import type { ShapeDraft } from "../../../src/features/workflows/domain/model/default-shape.ts";
 import { checkGraph } from "../../../src/features/workflows/domain/model/graph-check.ts";
+import type { ShapeDraft } from "../../../src/features/workflows/domain/model/shape-request.ts";
 
 const root = join(import.meta.dirname, "../../..");
 const folders = (path: string) =>
