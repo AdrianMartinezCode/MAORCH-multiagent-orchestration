@@ -91,6 +91,8 @@ One thing outlives the round: work from outside it that went into a node that tu
 
 Without this, T could start with P's work missing.
 
+A round also gives back what a drop took. When its loop leads back to a `join: all` that dropped its arrivals and has not run since, the join gets back the arrivals from nodes outside the round: their work is done and nobody will do it again. So when `a` fails, `b` passes, and a repaired `a` passes in the second round, the join starts with both.
+
 **When a node ends**, its edges are chosen as above, counts go up, and new arrivals are stored with the result in one transaction.
 
 **At the cap on executions** no further node starts. Its arrivals stay where they are, so nothing behind them starts as if it had run. `end` nodes are still reached. If the human raises the cap while something still runs, the waiting nodes start.
@@ -188,8 +190,8 @@ They ask the caller of the owner's task when there is one, and the human otherwi
 - Nodes that ran, are running or have an arrival keep their id, kind and agent. An active node also keeps the outcomes and outputs it was told of, and its `for_each`. The start stays. An end that was reached keeps its name and result.
 - An agent cannot raise `max_times`, `max_runs` or `max_executions`; the human can. It may draw a new loop, so a limit can be got round by removing and drawing again; the caps on executions and revisions are what bounds the whole run. Leaving out the `max_runs` of a node that no loop enters any more raises nothing.
 - Counts stay. They belong to `from`, `to` and `on`, so an edge that is removed and drawn again goes on counting where it was.
-- Marks stay when their two nodes exist and the first still leads to the second by forward edges, but go when an edge that the first took now leads there. The edge whose work was lost, into the node or join that the mark goes with, does not count as one. The edges that a node took stay taken. A branch that turned away before a join existed is not counted against the new join: its owner saw that when it drew it.
-- A revision cannot cut work off from a `join: all` without saying so. Say a node ended, its work was on its way to the join through nodes that have not ended, and by the new graph that way no longer leads there, while the node itself still can reach the join. Then the join would start as if that work had never been. Such a revision is refused, for the human too, and the problem names the node and the join and says what to do: keep a way, or make the join `some`.
+- Marks stay when their two nodes exist and the first still leads to the second by forward edges, but go when an edge that the first took now leads there and its work is still on the way: with a node that runs, or with an arrival that waits. The edge whose work was lost, into the node or join that the mark goes with, does not count as one. The edges that a node took stay taken. A branch that turned away before a join existed is not counted against the new join: its owner saw that when it drew it.
+- A revision cannot take a branch away from a `join: all` in silence. Take every node that runs, has an arrival, or ran since the join last started. If it led to the join by the old graph, it must lead there by the new one, unless the revision makes the join `some`. Otherwise it is refused, for the human too, and the problem names the nodes and the join and says both ways out. To go on without a branch that is stuck, make the join `some`. The rule asks for more than it strictly needs, on purpose: working out which redrawn branch still carries whose work kept leaving cases out.
 - Because of that, and because a node may run that the first graph did not have, a required input can turn out to have no value when its node is due. Then the node does not start, and the owner decides.
 - A revision that raises the budget above the approval limit needs approval again; meanwhile running nodes finish and nothing new starts.
 
