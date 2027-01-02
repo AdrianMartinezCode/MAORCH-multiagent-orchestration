@@ -36,7 +36,9 @@ An **instance** is an agent working on one task. A **channel** is a shared place
 ## Pending messages
 
 - For each instance, pending are the posts after its read position, without its own. An instance that starts late has the earlier posts pending.
-- **Replies are never pending.** A reply with a mention is delivered to its targets, alone.
+- **Replies are never pending**, except a reply that mentions the instance: for its targets alone it is pending like a post.
+- Mentions are kept as written and matched when an instance reads, so a builder that starts later still gets an `@builder`.
+- One number for each instance and channel, the last message it was given, is the whole read state. Messages are given in their order.
 - The author of a post sees how many new replies it has, as part of the pending line, and never their text. Otherwise a question asked in the channel would seem unanswered.
 
 ## When an instance reads
@@ -45,7 +47,7 @@ A **step** is a point where the server can add text for the agent: the start of 
 
 | State | What is added at the next step |
 |---|---|
-| A mention targets it | All its pending posts in full, and the reply that mentions it. They then count as read |
+| A pending message mentions it | All its pending messages in full. They then count as read |
 | 8 pending posts, or 6,000 characters of them | The same |
 | Pending posts below that, at the start of a turn | The pending line: how many, and each headline with its author |
 | Pending posts below that, inside a turn | The pending line, only when it has not been shown for these posts |

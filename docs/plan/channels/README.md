@@ -1,0 +1,25 @@
+# Plan: channels
+
+What it is: [ADR 0226](../../decisions/0226-channels.md). Exact rules: [semantics.md](semantics.md), which wins where the two differ.
+
+## How an epic runs
+
+The orchestrator is the outside Claude session that wrote this plan. It writes the spec of each epic, gives it to a team through agentbus, checks the branch from the code and not from the report, runs the full `pnpm check`, and merges. Work branch: `claude/channels`.
+
+- No test is weakened, skipped or deleted to get green.
+- The standards win. If one does not fit, stop and ask.
+- Until C5 no agent's text mentions channels, and the tool is offered to nobody, so every epic can be merged alone.
+- The live server is updated only after a sandbox run has worked.
+
+## Epics
+
+| # | Epic | Spec | State |
+|---|---|---|---|
+| C0 | Rules, independent review, ADR | [semantics.md](semantics.md) | Being reviewed |
+| C1 | Domain and store | [c1-store.md](c1-store.md) | |
+| C2 | The tool, gate rules, `channel:` in `agent.md` and `team.md`, subagents kept out | | |
+| C3 | Delivery at each step | | |
+| C4 | `channel` on workflow shapes and runs | | |
+| C5 | Prompts and a shared skill | | |
+| C6 | The page and the CLI | | |
+| C7 | Real runs, comparison of turns and cost, guides, live update | | |
