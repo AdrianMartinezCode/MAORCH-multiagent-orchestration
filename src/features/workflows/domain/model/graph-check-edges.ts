@@ -5,7 +5,7 @@
 import { conditionProblems } from "./condition.ts";
 import { type Graph, type GraphEdge, GraphNode, OWNER } from "./graph.ts";
 import { atEdge, atNode, type GraphProblem } from "./graph-check-problem.ts";
-import { forwardReach, targetsBy, walk } from "./graph-paths.ts";
+import { forwardReach, loopEdges, targetsBy, walk } from "./graph-paths.ts";
 
 /** Taken instead of a loop edge, so never loop edges themselves. */
 const INSTEAD_OF_LOOP = ["exhausted", "unchanged"];
@@ -93,8 +93,16 @@ function loopProblem(
 
 export function edgeRuleProblems(graph: Graph): readonly GraphProblem[] {
   const problems: GraphProblem[] = [];
+  const looped = new Set(loopEdges(graph).map((e) => e.to));
   for (const node of graph.nodes) {
     if (node.kind === "end") continue;
+    if (node.maxRuns !== undefined && !looped.has(node.id)) {
+      problems.push({
+        at: atNode(node.id),
+        problem:
+          "`max_runs` limits how often a loop may lead into a node, and no loop edge enters this one; remove it.",
+      });
+    }
     const edges = graph.edges.filter((e) => e.from === node.id);
     for (const problem of outcomeProblems(node, edges)) {
       problems.push({ at: atNode(node.id), problem });
@@ -112,7 +120,16 @@ export function edgeRuleProblems(graph: Graph): readonly GraphProblem[] {
       const problem = loopProblem(graph, edge, nodes.get(edge.to));
       if (problem) report(problem);
     }
-    if (!edge.when) continue;
+    if (!edge.when) {
+      const always = (e: GraphEdge) =>
+        e.from === edge.from && e.on === edge.on && !e.when && !e.else;
+      if (edge.else && graph.edges.some(always)) {
+        report(
+          `This \`else\` edge is never taken: another edge of \`${edge.on}\` has no \`when\`; give that edge a \`when\`, or remove this one.`,
+        );
+      }
+      continue;
+    }
     if (edge.else) {
       report("An edge has `when` or `else`, not both; remove one.");
     }

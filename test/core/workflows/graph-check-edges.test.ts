@@ -49,6 +49,10 @@ describe("checkGraph of outcomes and their edges", () => {
     expectValid({ ...g, edges });
   });
 
+  it("reports an else edge beside an edge without when", () => {
+    expectOne(second({ else: true }), "b -done-> other", /never taken/);
+  });
+
   it("reports an edge with else together with when", () => {
     expectOne(second({ when, else: true }), "b -done-> other");
   });
