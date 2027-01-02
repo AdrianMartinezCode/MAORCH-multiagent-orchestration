@@ -82,20 +82,43 @@ function agentProblems(
   return problems;
 }
 
-function instructionProblems(graph: Graph, node: GraphNode): readonly string[] {
-  if (node.kind !== "agent" && node.kind !== "human") return [];
-  const text = node.instructions;
+/** A text that an agent reads: only parameters go in braces. */
+function textProblems(
+  graph: Graph,
+  where: string,
+  names: string,
+  text: string,
+): readonly string[] {
   return [
     ...templateProblems(text).map(
       (problem) =>
-        `In the instructions, ${problem}; name a parameter, and pass results as \`inputs\`.`,
+        `In the ${where}, ${problem}; name a parameter, and pass results as \`inputs\`.`,
     ),
     ...templateReferences(text)
       .filter((name) => !parameterOf(graph, name))
       .map(
         (name) =>
-          `The instructions name \`{{${name}}}\`, which is no parameter; declare it, or pass a result as an input.`,
+          `The ${names} \`{{${name}}}\`, which is no parameter; declare it, or pass a result as an input.`,
       ),
+  ];
+}
+
+function instructionProblems(graph: Graph, node: GraphNode): readonly string[] {
+  if (node.kind !== "agent" && node.kind !== "human") return [];
+  const acceptance = node.kind === "agent" ? (node.acceptance ?? "") : "";
+  return [
+    ...textProblems(
+      graph,
+      "instructions",
+      "instructions name",
+      node.instructions,
+    ),
+    ...textProblems(
+      graph,
+      "acceptance criteria",
+      "acceptance criteria name",
+      acceptance,
+    ),
   ];
 }
 
