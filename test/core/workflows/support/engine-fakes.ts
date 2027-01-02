@@ -48,6 +48,7 @@ export class InMemoryOwnerTasks implements OwnerTaskReader {
       thread: "th1",
       topTask: "t1",
       requesters: ["human"],
+      chain: [],
       leftUsd: 5,
       humanBudget: false,
       tainted: false,
@@ -266,7 +267,7 @@ export function runWorld() {
     questions,
     ids,
     finishNode: new FinishNodeUseCase(steps, runs, nodeTasks),
-    decide: new DecideNodeUseCase(steps, runs),
+    decide: new DecideNodeUseCase(steps, runs, json),
     advance,
     advanceOpen: new AdvanceOpenRunsUseCase(runs, advance, (line) => {
       logged.push(line);

@@ -13,6 +13,8 @@ export class DecideNodeCommand {
       readonly item?: number;
       /** The approval that `again` needs was given. */
       readonly approved?: boolean;
+      /** Only checks: answers as it would, and stores nothing. */
+      readonly dryRun?: boolean;
     } = {},
   ) {}
 }

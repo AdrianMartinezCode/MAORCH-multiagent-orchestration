@@ -7,6 +7,7 @@ import { begin, collect } from "../../domain/model/engine-settle.ts";
 import type { DecideNodePort } from "../../ports/in/decide-node.port.ts";
 import type { RunRepository } from "../../ports/out/run.repository.ts";
 import type { RunStepGateway } from "../../ports/out/run-step.gateway.ts";
+import type { ShapeJsonGateway } from "../../ports/out/shape-json.gateway.ts";
 import type { DecideNodeCommand } from "./decide-node.command.ts";
 
 const refused = (problem: string): Decided => ({
@@ -18,6 +19,7 @@ export class DecideNodeUseCase implements DecideNodePort {
   constructor(
     private readonly steps: RunStepGateway,
     private readonly runs: Pick<RunRepository, "get">,
+    private readonly json: Pick<ShapeJsonGateway, "write">,
   ) {}
 
   execute(command: DecideNodeCommand): Decided {
@@ -43,8 +45,13 @@ export class DecideNodeUseCase implements DecideNodePort {
         approved: options.approved === true,
         ...(options.item !== undefined && { item: options.item }),
       });
-      this.steps.write(view, draft.plan(), announcements);
-      return answer;
+      if (!options.dryRun) {
+        this.steps.write(view, draft.plan(), announcements);
+      }
+      // Whoever checks first shows the graph of the approval.
+      return options.dryRun && answer.kind === "needs-approval"
+        ? { ...answer, graph: this.json.write(draft.run.graph) }
+        : answer;
     });
   }
 }

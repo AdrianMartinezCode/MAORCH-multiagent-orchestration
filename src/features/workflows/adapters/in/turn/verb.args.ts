@@ -33,6 +33,13 @@ export type Values = {
   readonly parameters?: Record<string, unknown>;
   readonly agents?: Record<string, unknown>;
   readonly budget_usd?: number;
+  readonly run?: string;
+  readonly node?: string;
+  readonly item?: number;
+  readonly decision?: string;
+  readonly on?: string;
+  readonly outputs?: Record<string, unknown>;
+  readonly reason?: string;
 };
 
 /**

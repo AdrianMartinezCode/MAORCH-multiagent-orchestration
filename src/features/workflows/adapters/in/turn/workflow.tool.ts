@@ -62,7 +62,7 @@ export const WORKFLOW_TOOL: AnyFeatureTool = {
   description: [
     "Workflow shapes: graphs of steps that agents and the human carry out, and their runs.",
     "Actions: list (query) the shapes you can use, recommended first; get (shape, version) one, as lines and JSON; check (graph) a graph, storing nothing; define (graph, persistent, scope) a new shape, or its next version with shape and version; persist (shape, name, scope) an ephemeral one;",
-    "start (shape or graph or both, version, parameters, agents, budget_usd) a run in your task, then end your turn.",
+    "start (shape or graph or both, version, parameters, agents, budget_usd) a run in your task, then end your turn; decide (run, node, item, decision, on, outputs) what to do with a step of your run that waits for you; cancel (run, reason) a run of your task or below.",
   ].join(" "),
   inputSchema: {
     type: "object",

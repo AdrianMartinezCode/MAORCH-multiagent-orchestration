@@ -40,16 +40,19 @@ export class CancelRunUseCase implements CancelRunPort {
   }
 
   private cancel(
-    { runId, by, task }: CancelRunCommand,
+    { runId, by, task, reason, ownTreeOnly }: CancelRunCommand,
     announcements: Announce[],
   ): boolean {
     const run = this.runs.get(runId);
     if (!run) throw new RunNotFoundError(runId);
     const owner = this.ownerTasks.find(run.ownerTask);
     const itself = by === run.ownerAgent && task === run.ownerTask;
-    if (!itself && by !== "human" && !owner?.requesters.includes(by)) {
+    const outside = ownTreeOnly && !owner?.chain.includes(task ?? "");
+    const allowed = by === "human" || owner?.requesters.includes(by);
+    if (!itself && (!allowed || outside)) {
       throw new RunNotFoundError(runId);
     }
+    const why = reason ? `: ${reason}` : "";
     // A nested run may be canceled alone: its outer step is then held.
     if (run.status !== "open") return false;
 
@@ -57,7 +60,7 @@ export class CancelRunUseCase implements CancelRunPort {
     const all = this.runs.ofOwnerTask(run.ownerTask);
     for (const { id, status } of [run, ...runsBelow(all, run.id)]) {
       if (status !== "open") continue;
-      this.endAttempts(id, run.ownerTask, by, at, announcements);
+      this.endAttempts(id, run.ownerTask, by, at, announcements, why);
       const held = this.runs.get(id);
       const saved =
         held && this.runs.save({ ...held, status: "canceled", endedAt: at });
@@ -67,7 +70,7 @@ export class CancelRunUseCase implements CancelRunPort {
     }
     // Whoever cancels its own run knows of it.
     if (!itself && owner) {
-      const body = `Your workflow run \`${run.id}\` was canceled by ${by}. Its tasks are canceled too.`;
+      const body = `Your workflow run \`${run.id}\` was canceled by ${by}${why}. Its tasks are canceled too.`;
       announcements.push(
         this.ownerThreads.send(owner.thread, owner.agent, body),
       );
@@ -81,6 +84,7 @@ export class CancelRunUseCase implements CancelRunPort {
     by: string,
     at: string,
     announcements: Announce[],
+    why: string,
   ): void {
     for (const attempt of this.runs.attempts(runId)) {
       if (attempt.state === "ended") continue;
@@ -91,7 +95,7 @@ export class CancelRunUseCase implements CancelRunPort {
       if (attempt.by?.kind === "task") {
         const { id } = attempt.by;
         announcements.push(
-          this.nodeTasks.cancel(id, by, `the run ${runId} was canceled`),
+          this.nodeTasks.cancel(id, by, `the run ${runId} was canceled${why}`),
         );
         costUsd = this.nodeTasks.state(id)?.costUsd ?? costUsd;
       }

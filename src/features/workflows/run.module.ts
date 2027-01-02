@@ -154,7 +154,7 @@ export function runModule(deps: RunModuleDeps): RunUseCases {
   const advance = new AdvanceRunUseCase(steps, runs, nodeTasks);
   return {
     finishNode: new FinishNodeUseCase(steps, runs, nodeTasks),
-    decideNode: new DecideNodeUseCase(steps, runs),
+    decideNode: new DecideNodeUseCase(steps, runs, json),
     advance,
     advanceOpen: new AdvanceOpenRunsUseCase(runs, advance, (line) =>
       console.error(line),

@@ -21,6 +21,8 @@ export type Decided =
       readonly kind: "needs-approval";
       readonly rule: string;
       readonly reason: string;
+      /** The run's graph as JSON, added by `decide-node`. */
+      readonly graph?: Readonly<Record<string, unknown>>;
     }
   | { readonly kind: "refused"; readonly problems: readonly string[] };
 

@@ -1,7 +1,9 @@
 // The reader of the `workflow` tool's arguments: every problem at once, so a
 // model that guesses learns from one answer.
 
+import { CANCEL } from "./cancel.args.ts";
 import { CHECK } from "./check.args.ts";
+import { DECIDE } from "./decide.args.ts";
 import { DEFINE } from "./define.args.ts";
 import { GET } from "./get.args.ts";
 import { LIST } from "./list.args.ts";
@@ -16,6 +18,8 @@ export const VERBS: readonly Verb[] = [
   DEFINE,
   PERSIST,
   START,
+  DECIDE,
+  CANCEL,
 ];
 
 export type WorkflowCall = Values & { readonly action: string };

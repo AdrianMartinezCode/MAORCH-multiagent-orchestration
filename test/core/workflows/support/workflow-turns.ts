@@ -99,7 +99,7 @@ export function turns(
   const task = (name = "alpha", agentId = "planner", parent?: string) => {
     const made = seedTask(store.tasks, {
       agent: agentId,
-      requestedBy: "human",
+      requestedBy: parent ? "planner" : "human",
       input: "work",
       workspace: repo(name),
       ...(parent && { parentTaskId: parent, replyThread: `task:${parent}` }),
@@ -166,5 +166,6 @@ export function turns(
     return { call, effects };
   };
 
-  return { store, toolOffers, written, task, turn, spec };
+  const { features } = deps;
+  return { store, toolOffers, written, task, turn, spec, features };
 }
