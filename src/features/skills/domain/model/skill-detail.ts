@@ -2,7 +2,11 @@
 // (docs/plan/skill-store/s1-store.md, "Use cases").
 
 import type { Skill } from "./skill.ts";
-import type { SkillSummary, SkillVersionSummary } from "./skill-summary.ts";
+import type {
+  SkillChange,
+  SkillSummary,
+  SkillVersionSummary,
+} from "./skill-summary.ts";
 import type { SkillDecision, SkillVersion } from "./skill-version.ts";
 
 export type SkillDetail = {
@@ -20,4 +24,5 @@ export type SkillDetail = {
 
 export type SkillListing = SkillSummary & {
   readonly usedBy: readonly string[];
+  readonly changed: SkillChange;
 };

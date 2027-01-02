@@ -4,7 +4,13 @@
 import type { Skill } from "./skill.ts";
 import type { SkillScope } from "./skill-scope.ts";
 import type { SkillTag } from "./skill-tag.ts";
-import type { SkillVersion } from "./skill-version.ts";
+import type { SkillAuthor, SkillVersion } from "./skill-version.ts";
+
+/** Who wrote a skill's latest version or made its latest decision, and when. */
+export type SkillChange = {
+  readonly by: SkillAuthor;
+  readonly at: string;
+};
 
 export type SkillSummary = {
   readonly skill: Skill;

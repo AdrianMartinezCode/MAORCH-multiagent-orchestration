@@ -7,6 +7,7 @@ import type { Skill } from "../../../domain/model/skill.ts";
 import type { PublishedSkillVersion } from "../../../domain/model/skill-catalogue.ts";
 import type { SkillScope } from "../../../domain/model/skill-scope.ts";
 import type {
+  SkillChange,
   SkillFileSummary,
   SkillFilter,
   SkillSummary,
@@ -229,6 +230,30 @@ export class SqliteSkillRepository implements SkillRepository {
       description: row.description,
       drafts: row.drafts,
     }));
+  }
+
+  lastChanges(): Map<string, SkillChange> {
+    const rows = this.db
+      .prepare(
+        `SELECT v.skill_id, v.by_kind, v.by_id, v.by_task, v.made_at,
+           0 AS decided
+         FROM skills s JOIN skill_versions v
+           ON v.skill_id = s.id AND v.version = s.latest_version
+         UNION ALL
+         SELECT d.skill_id, d.by_kind, d.by_id, d.by_task, d.made_at, 1
+         FROM skill_decisions d
+         WHERE d.seq = (SELECT max(seq) FROM skill_decisions
+                        WHERE skill_id = d.skill_id)
+         ORDER BY made_at, decided`,
+      )
+      .all() as (AuthorRow & { skill_id: string; made_at: string })[];
+    // The later row of a skill wins.
+    return new Map(
+      rows.map((row) => [
+        row.skill_id,
+        { by: toAuthor(row), at: row.made_at },
+      ]),
+    );
   }
 
   published(): PublishedSkillVersion[] {

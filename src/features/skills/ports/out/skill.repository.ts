@@ -1,6 +1,7 @@
 import type { Skill } from "../../domain/model/skill.ts";
 import type { PublishedSkillVersion } from "../../domain/model/skill-catalogue.ts";
 import type {
+  SkillChange,
   SkillFilter,
   SkillSummary,
   SkillVersionSummary,
@@ -42,6 +43,11 @@ export interface SkillRepository {
   decisions(id: string): readonly SkillDecision[];
   /** By name and scope, without texts. */
   list(filter?: SkillFilter): readonly SkillSummary[];
+  /**
+   * Of every skill by id: the later of its latest version and its latest
+   * decision; the decision at the same time.
+   */
+  lastChanges(): ReadonlyMap<string, SkillChange>;
   /**
    * Every version that was ever published, once each, without texts, by name,
    * scope and version. Archived skills included.

@@ -4,6 +4,7 @@ import { SkillNameTakenError } from "../../../src/features/skills/domain/errors/
 import type { Skill } from "../../../src/features/skills/domain/model/skill.ts";
 import type { PublishedSkillVersion } from "../../../src/features/skills/domain/model/skill-catalogue.ts";
 import type {
+  SkillChange,
   SkillFilter,
   SkillSummary,
   SkillVersionSummary,
@@ -126,6 +127,20 @@ export class InMemorySkillRepository implements SkillRepository {
         };
       })
       .filter((s) => !drafts || s.drafts > 0);
+  }
+
+  lastChanges(): Map<string, SkillChange> {
+    return new Map(
+      [...this.rows.values()].map(({ skill, versions, decisions }) => {
+        const latest = versions.find(
+          (v) => v.version === skill.latestVersion,
+        ) as SkillVersion;
+        const decided = [...decisions].sort((a, b) => a.seq - b.seq).at(-1);
+        const { by, at } =
+          decided && decided.at >= latest.at ? decided : latest;
+        return [skill.id, structuredClone({ by, at })];
+      }),
+    );
   }
 
   published(): PublishedSkillVersion[] {
