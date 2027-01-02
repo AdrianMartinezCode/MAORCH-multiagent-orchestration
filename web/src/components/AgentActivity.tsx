@@ -93,7 +93,10 @@ export function AgentActivity({
         )}
       </section>
 
-      <Instances instances={details.instances} />
+      <Instances
+        instances={details.instances}
+        total={details.instancesTotal}
+      />
 
       {/* Approvals and questions are under "Waiting on you", from the same state as their cards. */}
       <section aria-label="Queued">

@@ -8,8 +8,8 @@ export function findAgentRoute(
   app: Hono,
   findAgentDetails: FindAgentDetailsPort,
 ): void {
-  app.get("/api/agents/:id", (c) => {
-    const found = findAgentDetails.execute(
+  app.get("/api/agents/:id", async (c) => {
+    const found = await findAgentDetails.execute(
       new FindAgentDetailsQuery(c.req.param("id")),
     );
     return c.json(agentDetailsResponse(found));

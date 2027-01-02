@@ -34,8 +34,10 @@ export type AgentDetails = AgentActivity & {
   approvals: Approval[];
   /** The agent's running turns with their latest metrics (ADR 0053). */
   live: LiveTurn[];
-  /** Instance worktrees of an instantiated Claude agent (ADR 0051), without absolute paths. */
+  /** Instance worktrees of an instantiated Claude agent (ADR 0051), without absolute paths; at most 20. */
   instances: Omit<InstanceInfo, "path" | "workspace">[];
+  /** How many instance worktrees there are in all. */
+  instancesTotal: number;
   /** Workflows the agent reads: its own and its team's, by name (ADR 0115). */
   workflows: string[];
 };

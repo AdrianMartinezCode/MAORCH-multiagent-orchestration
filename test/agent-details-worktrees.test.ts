@@ -50,5 +50,6 @@ describe("agent details and --worktrees", () => {
     });
     const details = (await res.json()) as AgentDetails;
     expect(details.instances.map((i) => i.folder)).toEqual(["coder@t-abc"]);
+    expect(details.instancesTotal).toBe(1);
   });
 });

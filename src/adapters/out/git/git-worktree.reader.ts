@@ -2,19 +2,16 @@ import { existsSync } from "node:fs";
 import { relative } from "node:path";
 import type { WorktreeFolder } from "../../../core/worktree/domain/model/worktree-instance.ts";
 import type { WorktreeReader } from "../../../core/worktree/ports/out/worktree.reader.ts";
-import { git, instanceWorktrees } from "./worktree.ts";
+import { git } from "./sweep-exec.ts";
+import { instanceWorktrees } from "./worktree.ts";
 
-const tryGit = (cwd: string, args: string[]): string | null => {
-  try {
-    return git(cwd, args);
-  } catch {
-    return null;
-  }
-};
-
-/** The instance worktrees of `worktreesDir`, read with git. */
+/** The instance worktrees of `worktreesDir`, read with git without blocking. */
 export class GitWorktreeReader implements WorktreeReader {
-  constructor(private readonly worktreesDir: string) {}
+  constructor(
+    private readonly worktreesDir: string,
+    /** How long each git process may take. */
+    private readonly timeoutMs = 10_000,
+  ) {}
 
   instances(): WorktreeFolder[] {
     return instanceWorktrees(this.worktreesDir).map((w) => ({
@@ -24,9 +21,13 @@ export class GitWorktreeReader implements WorktreeReader {
   }
 
   /** From one git process; the commit is null when git cannot say. */
-  state(path: string): { head: string | null; dirty: boolean } {
+  async state(path: string): Promise<{ head: string | null; dirty: boolean }> {
     if (!existsSync(path)) return { head: null, dirty: false };
-    const out = tryGit(path, ["status", "--porcelain=v2", "--branch"]);
+    const out = await this.tryGit(path, [
+      "status",
+      "--porcelain=v2",
+      "--branch",
+    ]);
     // A worktree git cannot read counts as dirty, never as clean.
     if (out === null) return { head: null, dirty: true };
     const lines = out.split("\n");
@@ -37,8 +38,12 @@ export class GitWorktreeReader implements WorktreeReader {
     };
   }
 
-  ahead(workspace: string, head: string, branch: string): number | null {
-    const count = tryGit(workspace, [
+  async ahead(
+    workspace: string,
+    head: string,
+    branch: string,
+  ): Promise<number | null> {
+    const count = await this.tryGit(workspace, [
       "rev-list",
       "--count",
       head,
@@ -47,5 +52,13 @@ export class GitWorktreeReader implements WorktreeReader {
       "HEAD",
     ]);
     return count === null ? null : Number(count);
+  }
+
+  private async tryGit(cwd: string, args: string[]): Promise<string | null> {
+    try {
+      return (await git(cwd, args, undefined, this.timeoutMs)).trim();
+    } catch {
+      return null;
+    }
   }
 }

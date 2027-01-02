@@ -94,6 +94,7 @@ const details: Details = {
       kept: false,
     },
   ],
+  instancesTotal: 1,
   turns: [
     {
       messageId: "m1",
@@ -352,6 +353,23 @@ describe("AgentDetails", () => {
     expect(within(box).getByText("agent/coder@t5")).toBeTruthy();
     expect(within(box).getByText("running")).toBeTruthy();
     expect(within(box).getByText("2")).toBeTruthy();
+  });
+
+  it("says how many instances of the total it shows", async () => {
+    serve({ ...details, instancesTotal: 537 });
+    render(<AgentDetails id="coder" tab="activity" onClose={() => {}} />);
+    const box = await screen.findByRole("region", { name: "Instances" });
+    expect(
+      within(box).getByText(
+        "Showing 1 of 537: the ones with work first, then the most recent.",
+      ),
+    ).toBeTruthy();
+  });
+
+  it("has no Showing line when every instance is listed", async () => {
+    render(<AgentDetails id="coder" tab="activity" onClose={() => {}} />);
+    const box = await screen.findByRole("region", { name: "Instances" });
+    expect(within(box).queryByText(/Showing/)).toBeNull();
   });
 
   it("closes on Escape and on the close button", async () => {
