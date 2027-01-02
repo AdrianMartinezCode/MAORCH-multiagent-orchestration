@@ -224,11 +224,24 @@ export async function shapeStack(scenario: Scenario) {
   async function post(path: string, body: unknown): Promise<void> {
     const res = await fetch(url(path), {
       method: "POST",
-      headers: { "content-type": "application/json", connection: "close" },
+      headers: {
+        "content-type": "application/json",
+        authorization: `Bearer ${stack.token}`,
+        connection: "close",
+      },
       body: JSON.stringify(body),
     });
     if (!res.ok) throw new Error(`${path}: ${res.status} ${await res.text()}`);
   }
+
+  /** A call of the outside session `external:term`, such as `reply_task`. */
+  const outside = (name: string, args: Record<string, unknown>) =>
+    callMcp(
+      url("/mcp/external"),
+      { authorization: `Bearer ${external}` },
+      name,
+      args,
+    );
 
   /** Reads the file as another process would. */
   function sql<Row>(query: string, ...args: unknown[]): Row[] {
@@ -300,12 +313,15 @@ export async function shapeStack(scenario: Scenario) {
     opts: {
       done?: () => boolean;
       replies?: Reply[];
+      /** What `external:term` replies when the owner's task asks it. */
+      caller?: string[];
       waitMs?: number;
     } = {},
   ): Promise<string[]> {
     const done =
       opts.done ?? (() => store.tasks.get(ownerTask)?.state === "completed");
     const replies = [...(opts.replies ?? [])];
+    const caller = [...(opts.caller ?? [])];
     const questions: string[] = [];
     const deadline = Date.now() + (opts.waitMs ?? 25_000);
     while (Date.now() < deadline) {
@@ -320,6 +336,18 @@ export async function shapeStack(scenario: Scenario) {
         questions.push(asked.text);
         await post(`/api/questions/${asked.id}`, reply);
         continue;
+      }
+      if (store.tasks.get(ownerTask)?.state === "input-required") {
+        const message = caller.shift();
+        if (message !== undefined) {
+          questions.push("caller");
+          const out = await outside("reply_task", {
+            task_id: ownerTask,
+            message,
+          });
+          if (out.startsWith("error")) unexpected.push(`reply_task: ${out}`);
+          continue;
+        }
       }
       await sleep(30);
     }
@@ -398,9 +426,7 @@ export async function shapeStack(scenario: Scenario) {
     tasks,
     dump,
     post,
-    /** A call of the outside session `external:term`, as `reply_task`. */
-    external: (name: string, args: Record<string, unknown>) =>
-      callMcp(url("/mcp"), { authorization: `Bearer ${external}` }, name, args),
+    outside,
     /** Closes the stack and the database, and opens both again. */
     async restart(between?: () => void | Promise<void>): Promise<void> {
       await close();
