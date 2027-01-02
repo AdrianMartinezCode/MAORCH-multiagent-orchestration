@@ -504,11 +504,7 @@ const reads: Case[] = [
     "no defaults",
     "/api/workflow-shapes/defaults",
   ),
-  get(
-    "/api/workflow-shapes/:ref",
-    "unknown id",
-    "/api/workflow-shapes/none",
-  ),
+  get("/api/workflow-shapes/:ref", "unknown id", "/api/workflow-shapes/none"),
   get("/api/workflows", "every workflow", "/api/workflows", { keep: 20 }),
   get("/api/workflows/:name", "adaptive", "/api/workflows/adaptive-change", {
     keep: 4,
