@@ -71,6 +71,7 @@
     "approvals",
     "live",
     "instances",
+    "instancesTotal",
     "workflows",
     "sessions",
     "pending",
