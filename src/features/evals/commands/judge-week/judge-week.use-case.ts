@@ -72,23 +72,30 @@ export class JudgeWeekUseCase implements JudgeWeekPort {
     );
     const next = nextWeekItem(items);
     if (next) {
-      const full = weekCapReached(spentUsd + openUsd);
-      const refused = await this.judge(next, until, spentUsd, full);
+      // While a weekly task is open no other starts. It may be any pending
+      // item's, so each is asked until the one that waits on it.
+      const open = openUsd > 0;
+      const startNone = open || weekCapReached(spentUsd);
+      const leftUsd = WEEKLY_CAP_USD - spentUsd - openUsd;
+      const asked = open ? items.filter((i) => i.state === "pending") : [next];
+      for (const item of asked) {
+        if (!(await this.judge(item, until, leftUsd, startNone))) return;
+      }
       // At the cap the week ends once the next item has no verdict to take.
-      if (!refused || !weekCapReached(spentUsd)) return;
+      if (open || !weekCapReached(spentUsd)) return;
     }
     this.judgeWeeks.add({ week, finishedAt: this.now(), ...countWeek(items) });
   }
 
   /**
-   * With `full`, the cap is taken: no task is started. Answers true when that
-   * left the item without a grade.
+   * With `startNone` no task is started. Answers true when that left the item
+   * without a grade.
    */
   private async judge(
     { task, rubric, dim }: WeekItem,
     until: string,
-    spentUsd: number,
-    full: boolean,
+    leftUsd: number,
+    startNone: boolean,
   ): Promise<boolean> {
     const grade = await this.judgeItem.execute(
       new JudgeItemCommand(
@@ -97,12 +104,12 @@ export class JudgeWeekUseCase implements JudgeWeekPort {
         rubric,
         dim,
         WEEKLY_REQUESTER,
-        WEEKLY_CAP_USD - spentUsd,
-        full,
+        leftUsd,
+        startNone,
         until,
       ),
     );
-    if (full && grade.reason === JUDGE_NO_BUDGET) return true;
+    if (startNone && grade.reason === JUDGE_NO_BUDGET) return true;
     if (leftToItsMaker(grade, this.clock.now())) return false;
     if (this.written(task.id, grade, until)) return false;
     this.evalRuns.addResult(

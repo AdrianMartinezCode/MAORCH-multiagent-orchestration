@@ -19,6 +19,7 @@ import { JudgeWeekUseCase } from "../../../src/features/evals/commands/judge-wee
 import { DEFAULT_JUDGE_TIMEOUT_MS } from "../../../src/features/evals/domain/model/judge.ts";
 import { WEEKLY_REQUESTER } from "../../../src/features/evals/domain/model/judge-week.ts";
 import { ListSamplePicksUseCase } from "../../../src/features/evals/queries/list-sample-picks/list-sample-picks.use-case.ts";
+import { ListWeekItemsQuery } from "../../../src/features/evals/queries/list-week-items/list-week-items.query.ts";
 import { ListWeekItemsUseCase } from "../../../src/features/evals/queries/list-week-items/list-week-items.use-case.ts";
 import { aTask } from "../fakes/a-task.ts";
 import { FakeClock } from "../fakes/fake-clock.ts";
@@ -780,5 +781,119 @@ describe("a judge task that times out with two callers waiting", () => {
     await ticks(6);
     expect(made).toEqual(["a", "a", "a"]);
     expect(week()).toMatchObject({ failed: 1 });
+  });
+});
+
+describe("an open weekly task", () => {
+  /**
+   * The server stops while it waits on b's judge task; then "a" shows up, which
+   * is picked before "b", so the open task is not the next item's.
+   */
+  async function openTaskBehindAnotherItem() {
+    seed("b");
+    await startHeld(server().tick);
+    seed("a");
+    const items = new ListWeekItemsUseCase(
+      new ListSamplePicksUseCase(
+        repos.judgedItems,
+        rubrics,
+        {
+          all: () => [
+            {
+              name: "writer",
+              description: "writer",
+              scorecard: [],
+              dimensions: [],
+              rubrics: ["overall"],
+            },
+          ],
+        },
+        {
+          execute: ({ id }: { id: string }) =>
+            ({ id, evalProfile: "writer" }) as unknown as AgentSpec,
+        },
+      ),
+      repos.judgedItems,
+      rubrics,
+    ).execute(
+      new ListWeekItemsQuery(
+        "2026-12-14T00:00:00.000Z",
+        "2026-12-21T00:00:00.000Z",
+      ),
+    );
+    expect(items.map((i) => i.task.id)).toEqual(["a", "b"]);
+  }
+
+  it("starts no second one when the rubric is edited, and the week finishes after it ends", async () => {
+    seed("a");
+    await startHeld(server().tick); // the server stops while this one waits
+    sha = "sha2";
+    const restarted = await startHeld(server().tick);
+    expect(made).toEqual(["a"]);
+    expect(rows()).toEqual([]);
+
+    endJudgeTask();
+    for (const release of held.slice(1)) release();
+    await restarted.done;
+    await ticks(3);
+    expect(made).toEqual(["a", "a"]);
+    expect(week()).toMatchObject({ items: 1, done: 1, failed: 0 });
+  });
+
+  it("is waited on when another item is next, and the week then goes on", async () => {
+    await openTaskBehindAnotherItem();
+    hold = false;
+    await server().tick();
+    expect(made).toEqual(["b"]);
+    expect(rows()).toMatchObject([{ task_id: "b", verdict: "pass" }]);
+
+    await ticks(3);
+    expect(made).toEqual(["b", "a"]);
+    expect(week()).toMatchObject({ items: 2, done: 2, failed: 0 });
+  });
+
+  it("is canceled at its timeout when another item is next, and the week goes on", async () => {
+    await openTaskBehindAnotherItem();
+    stuck = true;
+    const restarted = await startHeld(server().tick);
+    expect(made).toEqual(["b"]);
+
+    clock.time += DEFAULT_JUDGE_TIMEOUT_MS;
+    hold = false;
+    held[1]?.();
+    await restarted.done;
+    const open = db
+      .prepare("SELECT id, state FROM tasks WHERE id LIKE 't_judge_%'")
+      .get() as { id: string; state: string };
+    expect(open.state).toBe("canceled");
+    expect(rows()).toMatchObject([
+      {
+        task_id: "b",
+        verdict: "unknown",
+        reason: `judge task ${open.id} working`,
+      },
+    ]);
+
+    stuck = false;
+    await ticks(4);
+    expect(made).toEqual(["b", "a", "b"]);
+    expect(week()).toMatchObject({ items: 2, done: 2, failed: 0 });
+  });
+
+  it("starts no other under the cap while it belongs to no item", async () => {
+    seed("a");
+    spent(4.5);
+    insertTask({
+      id: "t_open",
+      agent: "eval-judge",
+      requestedBy: WEEKLY_REQUESTER,
+      input: "another item",
+      state: "working",
+      budgetUsd: 0.35,
+    });
+    await server().tick();
+    expect(made).toEqual([]);
+    expect(rows()).toEqual([]);
+    expect(week()).toBeNull();
   });
 });
