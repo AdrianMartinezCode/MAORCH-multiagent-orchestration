@@ -14,6 +14,7 @@ import {
   type WorkflowRun,
   withExecution,
 } from "./run.ts";
+import { failNode } from "./run-finish.ts";
 import { inputsOf, type NodeInput } from "./run-inputs.ts";
 import {
   endIfDone,
@@ -66,7 +67,8 @@ export function giveItems(run: WorkflowRun, node: string): WorkflowRun {
 
 /**
  * Starts the waiting items that have a place, in their order. At the cap on
- * executions, those that never ran are left out and the run is cut short.
+ * executions, those that never ran are left out and the run is cut short; a node
+ * of which all were left out fails.
  */
 export function startItems(run: WorkflowRun, node: string): StartedItems {
   const { found, execution, items } = givenItems(run, node);
@@ -103,6 +105,10 @@ export function startItems(run: WorkflowRun, node: string): StartedItems {
   });
   const marked: WorkflowRun =
     cut < list.length ? { ...next, stopped: "cap" } : next;
+  if (cut === 0 && list.length > 0) {
+    const error = `the cap of ${maxExecutionsOf(run.graph)} executions in a run left out every item of its for_each, so nothing was done`;
+    return { run: failNode(marked, node, error), started };
+  }
   return { run: endIfDone(marked, found), started };
 }
 
