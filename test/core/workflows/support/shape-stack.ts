@@ -92,7 +92,11 @@ function sandbox(): string {
   git(root, "init", "-q");
   git(root, "add", ".");
   git(root, "commit", "-q", "-m", "sandbox");
-  mkdirSync(join(root, "data"));
+  // `researcher` and `advocate` work in `data/sandbox`, a repo of its own.
+  const scratch = join(root, "data", "sandbox");
+  mkdirSync(scratch, { recursive: true });
+  git(scratch, "init", "-q");
+  git(scratch, "commit", "-q", "--allow-empty", "-m", "sandbox");
   return root;
 }
 
