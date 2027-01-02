@@ -9,20 +9,28 @@ import { SHAPES_CLI } from "./adapters/in/cli/shapes.commands.ts";
 import { shapeRoutes } from "./adapters/in/http/shape.routes.ts";
 import { syncDefaultsAtStart } from "./adapters/in/server/sync-defaults.ts";
 import { SHAPES_MIGRATION } from "./adapters/out/sqlite/migration.ts";
+import { RUNS_MIGRATION } from "./adapters/out/sqlite/run-migration.ts";
+import { SqliteRunRepository } from "./adapters/out/sqlite/sqlite-run.repository.ts";
 import { SqliteShapeRepository } from "./adapters/out/sqlite/sqlite-shape.repository.ts";
+import type { RunRepository } from "./ports/out/run.repository.ts";
 import type { ShapeRepository } from "./ports/out/shape.repository.ts";
 
 declare module "../types.ts" {
   interface FeatureRepositories {
     shapes: ShapeRepository;
+    workflowRuns: RunRepository;
   }
 }
 
 export const workflows = defineFeature({
   id: "workflows",
-  // The tables of workflow shapes (docs/plan/workflow-graphs/w2-store.md).
-  migrations: [SHAPES_MIGRATION],
-  stores: (db) => ({ shapes: new SqliteShapeRepository(db) }),
+  // The tables of workflow shapes (docs/plan/workflow-graphs/w2-store.md) and
+  // of runs (w4-engine.md).
+  migrations: [SHAPES_MIGRATION, RUNS_MIGRATION],
+  stores: (db) => ({
+    shapes: new SqliteShapeRepository(db),
+    workflowRuns: new SqliteRunRepository(db),
+  }),
   tools: WORKFLOWS_TOOLS,
   // The workflows it may start, read from the folders when its spec is loaded (ADR 0108).
   context: (spec) => spec.workflowContext ?? "",
