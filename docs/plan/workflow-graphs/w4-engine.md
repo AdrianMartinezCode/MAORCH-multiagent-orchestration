@@ -19,7 +19,7 @@ Attempts are never deleted. With the run and its graphs they are the record of w
 
 ## Tables
 
-One feature migration, version 31.
+One feature migration, version 32 (31 is the core's mark of taint).
 
 | Table | Holds |
 |---|---|
