@@ -14,6 +14,8 @@ Needs C1. The rules are in [semantics.md](semantics.md). After this epic an agen
 | `thread` | `id` | The post with its replies |
 
 - A field that the action does not take is refused by name. Every problem is answered at once, with what to do.
+- **Messages are named by their number in the channel**, which is what every text shows (`Message 5`). `to` and `id` take that number, and `post` and `reply` answer with it. The internal id never reaches an agent. An instance in two channels names the channel too; without it, the call is refused and lists both.
+- A tainted message that a step only announced counts as given in the read state, so it is no longer pending. `read` must still return it: it also gives the tainted messages that the instance was told of and has not read. This needs its own mark in the read state, or a rule as simple; a test covers it: announced in a step, then `read` shows its text and taints the task.
 - `read` or `thread` with nothing new since the last one in this turn says so, and that nobody waits on a channel.
 - `offeredIn`: the turn's task has a channel (`find-channels`), and the agent takes part. `offered`: never a toolless agent.
 - The description is short, since each offered tool costs tokens in each turn: what a channel is, and that help comes with the prompt block (C5).
