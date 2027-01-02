@@ -1,0 +1,24 @@
+// The shapes a plugin's `workflows/` holds (docs/plan/workflow-graphs/
+// w7-cutover.md, decisions 5 and 6). A shape of a plugin is named
+// `<plugin>.<name>`, as its folder workflows are, so it hides no shape of anyone.
+
+import type { GraphProblem } from "./graph-check-problem.ts";
+import type { ShapeDraft } from "./shape-request.ts";
+
+/** One workflow of a plugin: its shape, or why there is none. */
+export type PluginShapeFile = {
+  /** As the plugin writes it: the file or folder name. */
+  readonly name: string;
+  /** What it is called in the store: `<plugin>.<name>`. */
+  readonly ref: string;
+  /** The file or folder it is read from. */
+  readonly path: string;
+} & (
+  | { readonly draft: ShapeDraft }
+  | { readonly problems: readonly GraphProblem[] }
+);
+
+export type PluginShapes = {
+  readonly plugin: string;
+  readonly files: readonly PluginShapeFile[];
+};
