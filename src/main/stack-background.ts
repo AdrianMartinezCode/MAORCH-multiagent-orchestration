@@ -83,6 +83,7 @@ export function startBackground(
       ...tasks,
       ...kept,
       ...threadReads,
+      taskPlaces: store.taskPlaces,
       listSpecs: entities.agents.listSpecs,
       worktreesDir,
       ...opts.sweep,

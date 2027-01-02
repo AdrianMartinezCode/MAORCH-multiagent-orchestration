@@ -16,6 +16,7 @@ import { openReadOnlyDatabase } from "../adapters/out/sqlite/sqlite-database.ts"
 import { lockDatabase } from "../adapters/out/system/server-lock.ts";
 import { systemClock } from "../adapters/out/system/system-clock.ts";
 import { entitiesOf } from "./cli-entities.ts";
+import { SqliteTaskPlaceReader } from "../features/workflows/adapters/out/sqlite/sqlite-task-place.reader.ts";
 import { threadReadsModule } from "./message.module.ts";
 import { taskReadsModule } from "./task-lifecycle.module.ts";
 import {
@@ -58,6 +59,7 @@ export async function worktreesCommand(
         ...taskReads,
         ...keptAfterTimeoutModule(taskReads),
         ...threadReads,
+        taskPlaces: new SqliteTaskPlaceReader(store.db),
         listSpecs: entities.agents.listSpecs,
         worktreesDir:
           values.worktrees ?? defaultWorktreesDir(entities.agentsDir),

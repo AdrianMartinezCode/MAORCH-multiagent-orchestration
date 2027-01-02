@@ -65,7 +65,7 @@ export class SqliteTaskPlaceReader implements TaskPlaceReader {
 
   placesOf(tasks: readonly string[]): ReadonlyMap<string, TaskPlace> {
     const places = new Map<string, TaskPlace>();
-    if (tasks.length === 0) return places;
+    if (tasks.length === 0 || !this.hasRuns()) return places;
     const asked = JSON.stringify(tasks);
 
     const owned = new Map<string, [TaskRunRef, ...TaskRunRef[]]>();
@@ -108,12 +108,21 @@ export class SqliteTaskPlaceReader implements TaskPlaceReader {
   }
 
   ownersIn(threads: readonly string[]): ReadonlyMap<string, ThreadOwnerTask> {
-    if (threads.length === 0) return new Map();
+    if (threads.length === 0 || !this.hasRuns()) return new Map();
     return new Map(
       this.rows<{ thread: string; task: string; createdAt: string }>(
         OWNERS,
         JSON.stringify(threads),
       ).map(({ thread, task, createdAt }) => [thread, { task, createdAt }]),
+    );
+  }
+
+  /** A database opened read only may be older than the run tables. */
+  private hasRuns(): boolean {
+    return (
+      this.db
+        .prepare("SELECT 1 FROM sqlite_master WHERE name = 'workflow_runs'")
+        .get() !== undefined
     );
   }
 
