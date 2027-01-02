@@ -5,6 +5,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { expect, it, onTestFinished } from "vitest";
+import { GitWorkspaceGateway } from "../../../src/adapters/out/git/git-workspace.gateway.ts";
 import { EventBus } from "../../../src/adapters/out/memory/event-bus.ts";
 import { SqliteDatabase } from "../../../src/adapters/out/sqlite/sqlite-database.ts";
 import { systemIds } from "../../../src/adapters/out/system/ids.ts";
@@ -71,6 +72,7 @@ it("allows every agent step of every default shape to its owner", {
     project: fsProject(agentsDir, [], join(root, "memory")),
     gate,
     events: new EventBus(),
+    workspace: new GitWorkspaceGateway(),
     clock: systemClock,
     ids: systemIds,
   });
@@ -100,7 +102,9 @@ it("allows every agent step of every default shape to its owner", {
         decision: string;
         rule?: string;
       };
-      table.push(`${shape} | ${owner} | ${id} | ${agent} | ${decision} ${rule}`);
+      table.push(
+        `${shape} | ${owner} | ${id} | ${agent} | ${decision} ${rule}`,
+      );
     }
   }
   console.log(table.join("\n"));

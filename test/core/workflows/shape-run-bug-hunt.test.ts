@@ -90,7 +90,10 @@ it("bug-hunt: a hunt, the human picks, one package passes and one is parked", {
   const nested = h.runs().filter((r) => r.parent);
   expect(nested.map((r) => [r.status, h.attempts(r.id)])).toEqual([
     ["ended", ["fix fixed", "review pass"]],
-    ["ended", ["fix fixed", "review fail", "repair repaired", "repair_check fail"]],
+    [
+      "ended",
+      ["fix fixed", "review fail", "repair repaired", "repair_check fail"],
+    ],
   ]);
   // Both at once: the second started before the first ended.
   const [first, second] = nested;

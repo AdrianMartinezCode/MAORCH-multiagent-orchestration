@@ -1,7 +1,7 @@
 // The owner's thread. `post-server-message` announces at once, so the engine
 // sends as the server itself and leaves the announcing to after its commit.
 import type { AgentId } from "../../../../../core/agent/domain/model/agent-id.ts";
-import { SendMessageCommand } from"../../../../../core/message/commands/send-message/send-message.command.ts";
+import { SendMessageCommand } from "../../../../../core/message/commands/send-message/send-message.command.ts";
 import { SERVER_SENDER } from "../../../../../core/message/domain/model/message.ts";
 import type { SendMessagePort } from "../../../../../core/message/ports/in/send-message.port.ts";
 import type { ThreadReader } from "../../../../../core/message/ports/out/thread.reader.ts";

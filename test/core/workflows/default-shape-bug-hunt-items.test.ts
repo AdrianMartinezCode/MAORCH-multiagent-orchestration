@@ -13,9 +13,9 @@ it("says that every value of a package is text, a decision number too", () => {
   const { shape } = JSON.parse(
     readFileSync(join(defaults, "bug-hunt-package.json"), "utf8"),
   ) as { shape: { parameters: { name: string; type: string }[] } };
-  expect(
-    shape.parameters.find((p) => p.name === "decision_number")?.type,
-  ).toBe("text");
+  expect(shape.parameters.find((p) => p.name === "decision_number")?.type).toBe(
+    "text",
+  );
 
   expect(readFileSync(join(defaults, "bug-hunt/merge.md"), "utf8")).toContain(
     "Every value is text, `decision_number` too",

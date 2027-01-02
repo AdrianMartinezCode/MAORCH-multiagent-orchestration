@@ -84,10 +84,7 @@ function sandbox(): string {
     cpSync(join(REPO, dir), join(root, dir), { recursive: true, filter });
   }
   mkdirSync(join(root, "config"), { recursive: true });
-  cpSync(
-    join(REPO, "config/models.json"),
-    join(root, "config", "models.json"),
-  );
+  cpSync(join(REPO, "config/models.json"), join(root, "config", "models.json"));
   writeFileSync(join(root, ".gitignore"), "data/\n");
   git(root, "init", "-q");
   git(root, "add", ".");
@@ -378,9 +375,7 @@ export async function shapeStack(scenario: Scenario) {
   }
 
   const attempts = (id: string) =>
-    store.workflowRuns
-      .attempts(id)
-      .map((a) => `${a.node} ${a.outcome ?? "-"}`);
+    store.workflowRuns.attempts(id).map((a) => `${a.node} ${a.outcome ?? "-"}`);
 
   /**
    * The check of the whole, at the end of a test: the result, each step's

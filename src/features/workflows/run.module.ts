@@ -10,7 +10,6 @@ import type { AnnounceEndedThreadsPort } from "../../core/message/ports/in/annou
 import type { GetThreadContextPort } from "../../core/message/ports/in/get-thread-context.port.ts";
 import type { SendMessagePort } from "../../core/message/ports/in/send-message.port.ts";
 import type { ThreadReader } from "../../core/message/ports/out/thread.reader.ts";
-import type { TurnReader } from "../../core/turn/ports/out/turn.reader.ts";
 import type { AskQuestionsPort } from "../../core/question/ports/in/ask-questions.port.ts";
 import type { FindQuestionPort } from "../../core/question/ports/in/find-question.port.ts";
 import type { WithdrawQuestionPort } from "../../core/question/ports/in/withdraw-question.port.ts";
@@ -26,6 +25,7 @@ import type { FindTaskChainPort } from "../../core/task/ports/in/find-task-chain
 import type { ListTaskEventsOfTypePort } from "../../core/task/ports/in/list-task-events-of-type.port.ts";
 import type { WithdrawTaskQuestionPort } from "../../core/task/ports/in/withdraw-task-question.port.ts";
 import type { TaskHoldReader } from "../../core/task/ports/out/task-hold.reader.ts";
+import type { TurnReader } from "../../core/turn/ports/out/turn.reader.ts";
 import { CoreAgentPowerReader } from "./adapters/out/core/core-agent-power.reader.ts";
 import { CoreNodeTaskGateway } from "./adapters/out/core/core-node-task.gateway.ts";
 import { CoreOwnerTaskReader } from "./adapters/out/core/core-owner-task.reader.ts";

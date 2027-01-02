@@ -63,15 +63,19 @@ const ROWS: Row[] = [
   },
 ];
 
-it.each(ROWS)("$shape runs its one step and reports", {
-  timeout: 60_000,
-}, async ({ shape, node, finish, parameters, end }) => {
-  const h = await shapeStack({ steps: { [node]: finish } });
-  h.start("lead", { shape, parameters, budget_usd: 3 });
-  await h.drive();
-  h.whole({
-    result: h.run()?.result as string,
-    steps: [`${node} ${finish.outcome}`],
-    report: [`Ends reached: \`${end}\``],
-  });
-});
+it.each(ROWS)(
+  "$shape runs its one step and reports",
+  {
+    timeout: 60_000,
+  },
+  async ({ shape, node, finish, parameters, end }) => {
+    const h = await shapeStack({ steps: { [node]: finish } });
+    h.start("lead", { shape, parameters, budget_usd: 3 });
+    await h.drive();
+    h.whole({
+      result: h.run()?.result as string,
+      steps: [`${node} ${finish.outcome}`],
+      report: [`Ends reached: \`${end}\``],
+    });
+  },
+);
