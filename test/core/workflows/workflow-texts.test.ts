@@ -147,6 +147,10 @@ describe("the texts of workflow", () => {
               "minimum": 1,
               "type": "integer",
             },
+            "workspace": {
+              "description": "start: the git repo the run works in, as create_task takes it; in a task, only the task's own",
+              "type": "string",
+            },
           },
           "required": [
             "action",

@@ -80,7 +80,6 @@ function sandbox(): string {
     "agents",
     "shared/skills",
     "teams",
-    "workflows",
     "rules",
   ]) {
     cpSync(join(REPO, dir), join(root, dir), { recursive: true, filter });
