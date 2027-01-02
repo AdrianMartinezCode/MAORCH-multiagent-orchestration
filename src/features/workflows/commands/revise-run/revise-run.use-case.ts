@@ -6,6 +6,7 @@ import type { Clock } from "../../../../core/shared/clock.ts";
 import { Task } from "../../../../core/task/domain/model/task.ts";
 import { ShapeRefusedError } from "../../domain/errors/shape-refused.error.ts";
 import { UnreadableShapeError } from "../../domain/errors/unreadable-shape.error.ts";
+import { budgetShares } from "../../domain/model/budget-shares.ts";
 import { USED } from "../../domain/model/engine-limits.ts";
 import { money } from "../../domain/model/engine-money.ts";
 import { EngineDraft } from "../../domain/model/engine-plan.ts";
@@ -497,9 +498,21 @@ export class ReviseRunUseCase implements ReviseRunPort {
     const all = this.runs
       .ofOwnerTask(run.ownerTask)
       .filter((r) => r.status === "open");
+    // Hours that are over take the place of the budget as the reason, so a run
+    // that waits for them may be out of money too.
+    const outOfMoney = (id: string): boolean => {
+      const reasons = this.runs.attempts(id).map((a) => a.reason);
+      if (reasons.includes(USED.budget)) return true;
+      const budgetUsd = this.runs.get(id)?.budgetUsd;
+      if (budgetUsd === undefined || !reasons.includes(USED.hours)) {
+        return false;
+      }
+      const spentUsd = this.spentUsd(id);
+      const none = { promisedUsd: 0, waiting: [] };
+      return budgetShares({ budgetUsd, spentUsd, ...none }).ranOut;
+    };
     const ranOut = (id: string): boolean =>
-      this.runs.attempts(id).some((a) => a.reason === USED.budget) ||
-      all.some((r) => r.parent?.runId === id && ranOut(r.id));
+      outOfMoney(id) || all.some((r) => r.parent?.runId === id && ranOut(r.id));
     const give = (parent: string, usd: number) => {
       const out = all.filter((r) => r.parent?.runId === parent && ranOut(r.id));
       const above = out.length > 0 ? this.runs.get(parent) : null;
