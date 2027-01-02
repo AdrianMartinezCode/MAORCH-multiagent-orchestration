@@ -3,7 +3,10 @@ import {
   taskLineResponse,
   taskResponse,
 } from "../../../../core/engine/task-tools/task.response.ts";
+import type { Question } from "../../../../core/question/domain/model/question.ts";
+import { ListPendingQuestionsQuery } from "../../../../core/question/queries/list-pending-questions/list-pending-questions.query.ts";
 import type { Caller } from "../../../../core/shared/caller.ts";
+import { Task } from "../../../../core/task/domain/model/task.ts";
 import { askedQuestion } from "../../../../core/task/domain/model/task-event.ts";
 import { GetTaskQuery } from "../../../../core/task/queries/get-task/get-task.query.ts";
 import { ListSubtasksQuery } from "../../../../core/task/queries/list-subtasks/list-subtasks.query.ts";
@@ -26,6 +29,15 @@ const featureTaskView = (
     ...registry.externalParts.map((p) => p.taskView?.(deps, caller, id) ?? {}),
   );
 
+/** What the task's agent asks the human, whole: a notice clips it to one line. */
+const pendingQuestionResponse = (q: Question) => ({
+  question_id: q.id,
+  agent: q.agent,
+  question: q.question,
+  options: q.options,
+  multiple: q.multiple,
+});
+
 export const getTaskTool = {
   name: "get_task",
   description:
@@ -38,10 +50,16 @@ export const getTaskTool = {
       new GetTaskQuery(caller, task_id),
     );
     const question = askedQuestion(events);
+    const pending = deps.tasks.listPendingQuestions
+      .execute(new ListPendingQuestionsQuery())
+      .filter((q) => Task.idOf(q.thread) === task.id);
     return {
       ...taskResponse(task),
       ...(task.state === "input-required" &&
         question !== undefined && { question }),
+      ...(pending.length > 0 && {
+        pending_questions: pending.map(pendingQuestionResponse),
+      }),
       // What features show for the task (ADR 0128).
       ...featureTaskView(deps, caller, task.id),
       subtasks: deps.tasks.listSubtasks

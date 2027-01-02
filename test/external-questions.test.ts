@@ -184,6 +184,45 @@ describe("answer_question proposes (ADR 0144)", () => {
   });
 });
 
+describe("get_task shows the human questions its task waits on", () => {
+  it("returns a long question whole, not clipped", async () => {
+    const long = `Proposal: ${"review this file line by line. ".repeat(100)}`;
+    seedQuestion(h.store.questions, {
+      id: "q-long",
+      agent: "worker",
+      thread: "task:t_a",
+      messageId: "m-long",
+      question: long,
+      options: ["Approve", "Change"],
+      multiple: false,
+    });
+    const out = (await tool("get_task", { task_id: "t_a" })) as Record<
+      string,
+      unknown
+    >;
+    expect(out.pending_questions).toEqual([
+      {
+        question_id: "q-long",
+        agent: "worker",
+        question: long,
+        options: ["Approve", "Change"],
+        multiple: false,
+      },
+    ]);
+  });
+
+  it("leaves out answered questions and those of other tasks", async () => {
+    ask("task:t_b", "q-other");
+    ask("task:t_a", "q-done");
+    resolveQuestion(h.store.questions, "q-done", "Yes");
+    const out = (await tool("get_task", { task_id: "t_a" })) as Record<
+      string,
+      unknown
+    >;
+    expect(out).not.toHaveProperty("pending_questions");
+  });
+});
+
 describe("reply_task to a working task (ADR 0146)", () => {
   it("queues the message when nothing waits on the human", async () => {
     const out = await tool("reply_task", { task_id: "t_c", message: "Go on" });
