@@ -267,6 +267,7 @@
       },
       "id": "builder",
       "instances": [],
+      "instancesTotal": 0,
       "live": [],
       "memory": {
         "dir": "<root>/data/memory/builder",
@@ -490,6 +491,7 @@
       },
       "id": "lead",
       "instances": [],
+      "instancesTotal": 0,
       "live": [],
       "memory": {
         "dir": "<root>/data/memory/lead",
@@ -703,6 +705,7 @@
       },
       "id": "audio.mixer",
       "instances": [],
+      "instancesTotal": 0,
       "live": [],
       "memory": {
         "dir": "<root>/data/memory/audio.mixer",
