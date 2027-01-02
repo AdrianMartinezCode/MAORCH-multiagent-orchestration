@@ -87,6 +87,21 @@ export function decideStep(
   if (!open && (attempt.state !== "held" || active.heldFor !== "owner")) {
     return stands(draft, attempt);
   }
+  // Nobody approved or refused, so the owner does not go past the question.
+  const unanswered =
+    found.kind === "human" &&
+    attempt.by?.kind === "question" &&
+    attempt.outcome === undefined &&
+    attempt.outputs === undefined;
+  if (
+    unanswered &&
+    !human &&
+    (decision.kind === "take" || decision.kind === "skip")
+  ) {
+    return refused(
+      `The question of step \`${node}\` was closed without an answer. You may only decide \`again\` or \`end\`.`,
+    );
+  }
   let taken = decision;
   if (found.kind === "human" && decision.kind === "take") {
     const { outcome, outputs } = attempt;

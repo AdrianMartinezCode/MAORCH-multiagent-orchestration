@@ -205,6 +205,61 @@ describe.each(KINDS)("advance-run: human steps, asking the %s", (to, from) => {
     expect(toOwner(w)).toHaveLength(1);
   });
 
+  const dismissed = async () => {
+    const w = await going(one(), from);
+    w.questions.dismiss();
+    await advance(w);
+    return w;
+  };
+
+  // With outputs, so that only the dismissal can be why a `take` is refused.
+  const approval: Decision = {
+    kind: "take",
+    on: "approve",
+    outputs: { text: "fine" },
+  };
+
+  it.each([approval, { kind: "skip" } as const])(
+    "refuses the owner $kind on a dismissed question",
+    async (decision) => {
+      const w = await dismissed();
+      expect(decide(w, decision)).toBe("refused");
+      expect(last(w)?.state).toBe("held");
+    },
+  );
+
+  it("lets the owner ask a dismissed question again", async () => {
+    const w = await dismissed();
+    expect(decide(w, { kind: "again" })).toBe("decided");
+    await advance(w);
+    expect(w.questions.asked).toHaveLength(2);
+    expect(w.questions.open()).toHaveLength(1);
+  });
+
+  it("lets the owner end the run on a dismissed question", async () => {
+    const w = await dismissed();
+    expect(decide(w, { kind: "end" })).toBe("decided");
+    await advance(w);
+    expect(run(w).status).toBe("ended");
+  });
+
+  it.each([approval, { kind: "skip" } as const])(
+    "lets the human $kind on a dismissed question",
+    async (decision) => {
+      const w = await dismissed();
+      expect(decide(w, decision, "a", "human")).toBe("decided");
+    },
+  );
+
+  it("offers the owner only again and end on a dismissed question", async () => {
+    const w = await dismissed();
+    const body = toOwner(w).at(-1)?.body;
+    expect(body).toContain('decision: "again"');
+    expect(body).toContain('decision: "end"');
+    expect(body).not.toContain('decision: "take"');
+    expect(body).not.toContain('decision: "skip"');
+  });
+
   it.each(["canceled", "completed"] as const)(
     "cancels the run and takes the question back when the task is %s",
     async (state) => {
