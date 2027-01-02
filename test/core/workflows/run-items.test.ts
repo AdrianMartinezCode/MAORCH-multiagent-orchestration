@@ -66,10 +66,7 @@ function each({
     ...after.map((id) => edge(id, "done")),
     // `max_runs` is allowed only on a node that a loop edge enters.
     ...("maxRuns" in node
-      ? [
-          edge("f", "f", "bad", { maxTimes: 1 }),
-          edge("f", "done", "exhausted"),
-        ]
+      ? [edge("f", "f", "bad", { maxTimes: 1 }), edge("f", "done", "exhausted")]
       : []),
   ];
   const graph: Graph = {

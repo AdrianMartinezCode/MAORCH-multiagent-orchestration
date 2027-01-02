@@ -97,7 +97,7 @@ describe("approvalReason", () => {
   });
   const ask = (
     nested: readonly Shape[],
-    actor = builder,
+    actor: ShapeActor = builder,
     specialPowers = true,
   ) => approvalReason(persistent(), { actor, specialPowers, nested });
 

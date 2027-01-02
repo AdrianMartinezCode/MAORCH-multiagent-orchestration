@@ -181,7 +181,7 @@ describe("checkGraph of efforts", () => {
 
   it("reports a default passed on as an effort that is no effort", () => {
     const g = nesting({ with: { title: { parameter: "name" } } });
-    const parameters = g.parameters?.map((p) =>
+    const parameters = (g.parameters ?? []).map((p) =>
       p.name === "name" ? { ...p, default: "huge" } : p,
     );
     expectOne({ ...g, parameters }, "parameter name", undefined, chooses);
