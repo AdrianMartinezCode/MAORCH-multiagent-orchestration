@@ -184,11 +184,12 @@ They ask the caller of the owner's task when there is one, and the human otherwi
 
 ## Revising
 
-- A new version needs a reason and passes all checks. A parameter it adds takes the value given for it, or its default.
+- A new version needs a reason and passes all checks. A parameter without a value takes the one given for it, or its default, also when the revision only makes it required.
 - Nodes that ran, are running or have an arrival keep their id, kind and agent. An active node also keeps the outcomes and outputs it was told of, and its `for_each`. The start stays. An end that was reached keeps its name and result.
-- An agent cannot raise `max_times`, `max_runs` or `max_executions`; the human can. It may draw a new loop, so a limit can be got round by removing and drawing again; the caps on executions and revisions are what bounds the whole run.
+- An agent cannot raise `max_times`, `max_runs` or `max_executions`; the human can. It may draw a new loop, so a limit can be got round by removing and drawing again; the caps on executions and revisions are what bounds the whole run. Leaving out the `max_runs` of a node that no loop enters any more raises nothing.
 - Counts stay. They belong to `from`, `to` and `on`, so an edge that is removed and drawn again goes on counting where it was.
 - Marks stay when their two nodes exist and the first still leads to the second by forward edges, but go when an edge that the first took now leads there. The edge whose work was lost, into the node or join that the mark goes with, does not count as one. The edges that a node took stay taken. A branch that turned away before a join existed is not counted against the new join: its owner saw that when it drew it.
+- A revision cannot cut work off from a `join: all` without saying so. Say a node ended, its work was on its way to the join through nodes that have not ended, and by the new graph that way no longer leads there, while the node itself still can reach the join. Then the join would start as if that work had never been. Such a revision is refused, for the human too, and the problem names the node and the join and says what to do: keep a way, or make the join `some`.
 - Because of that, and because a node may run that the first graph did not have, a required input can turn out to have no value when its node is due. Then the node does not start, and the owner decides.
 - A revision that raises the budget above the approval limit needs approval again; meanwhile running nodes finish and nothing new starts.
 

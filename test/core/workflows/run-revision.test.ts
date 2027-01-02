@@ -14,6 +14,8 @@ import type {
 } from "../../../src/features/workflows/domain/model/run.ts";
 import { finishNode } from "../../../src/features/workflows/domain/model/run-finish.ts";
 import { holdNode } from "../../../src/features/workflows/domain/model/run-hold.ts";
+import { instructionsOf } from "../../../src/features/workflows/domain/model/run-inputs.ts";
+import { giveItems } from "../../../src/features/workflows/domain/model/run-items.ts";
 import {
   isOver,
   runResult,
@@ -22,6 +24,7 @@ import {
   type Revision,
   reviseRun,
 } from "../../../src/features/workflows/domain/model/run-revision.ts";
+import { raisedProblems } from "../../../src/features/workflows/domain/model/run-revision-graph.ts";
 import {
   startDue,
   startRun,
@@ -515,6 +518,35 @@ describe("reviseRun", () => {
     expect(running(run)).toEqual(["c"]);
   });
 
+  it("keeps the edges that a node took", () => {
+    const forking = (onDone: string, onOther: string): Graph => ({
+      start: "a",
+      nodes: [
+        agent("a", { outcomes: ["done", "other"] }),
+        agent("b"),
+        agent("c"),
+        end("done"),
+      ],
+      edges: [
+        edge("a", onDone),
+        edge("a", onOther, "other"),
+        edge("b", "done"),
+        edge("c", "done"),
+      ],
+    });
+    const old = forking("b", "c");
+    expectValid(old);
+    const finished = finishNode(begin(old), "a", "done", {});
+
+    const run = go(accepted(finished, forking("c", "b")));
+
+    expect(running(run)).toEqual(["b"]);
+    expect(run.executions.map((e) => e.node)).toEqual(["a", "b"]);
+    expect(run.executions.find((e) => e.node === "a")?.took).toEqual([
+      { to: "b", on: "done" },
+    ]);
+  });
+
   it("runs a join that a new edge reaches from a running node", () => {
     const old: Graph = {
       start: "a",
@@ -609,6 +641,139 @@ describe("reviseRun", () => {
   });
 });
 
+describe("raisedProblems and max_runs of a node that loop edges enter", () => {
+  const limited = (graph: Graph, maxRuns?: number): Graph =>
+    changed(graph, "a", { maxRuns });
+  const noLoop: Graph = changed(
+    { ...looped, edges: [edge("a", "b"), edge("b", "done")] },
+    "b",
+    { outcomes: ["done"] },
+  );
+  const twoLoops: Graph = changed(
+    added(looped, [], [edge("b", "a", "redo", { maxTimes: 2 })]),
+    "b",
+    { outcomes: ["done", "again", "redo"] },
+  );
+
+  it("lets max_runs be left out when the last loop edge into the node goes", () => {
+    expect(raisedProblems(limited(looped, 3), noLoop)).toEqual([]);
+  });
+
+  it("reports max_runs left out while a loop edge still enters", () => {
+    expectValid(twoLoops);
+    expectValid(looped);
+
+    const found = raisedProblems(limited(twoLoops, 3), looped);
+
+    expect(found.map((p) => p.at)).toEqual(["node a"]);
+    expect(found[0]?.problem).toContain("`max_runs` from 3 to 10");
+  });
+});
+
+describe("reviseRun and the default of an added parameter", () => {
+  const withDefault = (
+    graph: Graph,
+    parameter: Pick<GraphParameter, "name" | "type" | "default">,
+  ): Graph => ({
+    ...graph,
+    parameters: [{ description: "", required: false, ...parameter }],
+  });
+  const mode = { name: "mode", type: "text", default: "fast" } as const;
+
+  it("puts it into the instructions unless a value is given", () => {
+    const next = withDefault(
+      changed(line, "b", { instructions: "Use {{mode}}." }),
+      mode,
+    );
+    const read = (values: RunValues) => {
+      const revised = accepted(begin(line), next, { values });
+      const b = revised.graph.nodes.find((n) => n.id === "b");
+      return b && instructionsOf(revised, b);
+    };
+
+    expect(read({ mode: "slow" })).toBe("Use slow.");
+    expect(read({})).toBe("Use fast.");
+  });
+
+  it("is what a when reads", () => {
+    const when = {
+      op: "eq",
+      ref: { parameter: "mode" },
+      value: "fast",
+    } as const;
+    const next = withDefault(
+      {
+        start: "a",
+        nodes: [agent("a"), agent("b"), agent("c"), end("done")],
+        edges: [
+          edge("a", "c", "done", { when }),
+          edge("a", "b", "done", { else: true }),
+          edge("b", "done"),
+          edge("c", "done"),
+        ],
+      },
+      mode,
+    );
+
+    const run = done(accepted(begin(line), next), "a");
+
+    expect(running(run)).toEqual(["c"]);
+  });
+
+  it("is the list of a for_each", () => {
+    const next = withDefault(
+      changed(line, "b", { forEach: { over: { parameter: "items" } } }),
+      { name: "items", type: "list", default: ["x", "y"] },
+    );
+    const run = done(accepted(begin(line), next), "a");
+
+    const b = giveItems(run, "b").executions.find((e) => e.node === "b");
+
+    expect(b?.items?.map((i) => i.item)).toEqual(["x", "y"]);
+  });
+});
+
+describe("reviseRun and the cap on executions", () => {
+  /** s forks to a, b and c, which meet at j; three nodes may run. */
+  const threeWays: Graph = {
+    start: "s",
+    nodes: [
+      agent("s"),
+      agent("a"),
+      agent("b"),
+      agent("c"),
+      agent("j", { join: "all" }),
+      end("done"),
+    ],
+    edges: [
+      edge("s", "a"),
+      edge("s", "b"),
+      edge("s", "c"),
+      edge("a", "j"),
+      edge("b", "j"),
+      edge("c", "j"),
+      edge("j", "done"),
+    ],
+    limits: { maxExecutions: 3 },
+  };
+
+  it("starts the node held back once the human raises the cap", () => {
+    const capped = done(begin(threeWays), "s");
+    const raised = { ...threeWays, limits: { maxExecutions: 10 } };
+
+    let run = go(accepted(capped, raised, { by: "human" }));
+
+    expect(running(run)).toEqual(["a", "b", "c"]);
+    run = done(done(run, "a"), "b");
+    expect(running(run)).toEqual(["c"]);
+    run = done(run, "c");
+    expect(running(run)).toEqual(["j"]);
+    const j = run.executions.find((e) => e.node === "j");
+    expect([...(j?.arrivedFrom ?? [])].sort()).toEqual(["a", "b", "c"]);
+    expect(runResult(done(run, "j"))).toBe("success");
+  });
+});
+
 describe("reviseRun and the marks of turned-away branches", () => {
   /** s forks to x and y; x leads to j only on pass, y always. */
   const meeting = (join: "all" | "some"): Graph => ({
@@ -682,6 +847,24 @@ describe("reviseRun and the marks of turned-away branches", () => {
 
     expect(revised.marks).not.toContainEqual(mark);
     expect(running(done(revised, "y"))).toEqual(["j"]);
+  });
+
+  it("keeps the marks that a dropped join made further on", () => {
+    const all = meeting("all");
+    const g: Graph = added(
+      { ...all, edges: all.edges.filter((e) => e.from !== "j") },
+      [agent("z"), agent("k", { join: "all" })],
+      [edge("s", "z"), edge("j", "k"), edge("z", "k"), edge("k", "done")],
+    );
+    const dropped = done(turned(g), "y");
+    const further = { at: "k", from: "y", via: "j" };
+    expect(dropped.marks).toContainEqual(further);
+
+    const revised = accepted(dropped, g);
+    const run = done(revised, "z");
+
+    expect(revised.marks).toContainEqual(further);
+    expect(run.dropped.map((d) => d.at)).toEqual(["j", "k"]);
   });
 
   it("removes the marks at a node that was join some and becomes all", () => {

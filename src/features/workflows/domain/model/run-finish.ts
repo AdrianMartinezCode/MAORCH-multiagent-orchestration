@@ -11,7 +11,7 @@ import {
   withExecution,
 } from "./run.ts";
 import { chooseEdges, takeEdges } from "./run-edges.ts";
-import { outputProblems } from "./run-outputs.ts";
+import { outcomeProblems, outputProblems } from "./run-outputs.ts";
 
 function running(run: WorkflowRun, node: string): Execution {
   const found = activeExecutions(run).find((e) => e.node === node);
@@ -59,9 +59,7 @@ export function finishNode(
   // A `for_each` of which every item failed, where that is allowed.
   const outcomes = everyItemFailed(execution) ? ["error"] : found.outcomes;
   const problems = [
-    ...(outcomes.includes(outcome)
-      ? []
-      : [`it has no outcome ${outcome} (use one of: ${outcomes.join(", ")})`]),
+    ...outcomeProblems(outcomes, outcome),
     ...outputProblems(found, outputs),
   ];
   if (problems.length > 0) {

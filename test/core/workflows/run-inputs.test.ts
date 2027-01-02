@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  type AgentNode,
   type Graph,
   type GraphEdge,
   type GraphInput,
@@ -16,6 +17,7 @@ import {
   finishNode,
 } from "../../../src/features/workflows/domain/model/run-finish.ts";
 import {
+  acceptanceOf,
   inputsOf,
   instructionsOf,
   missingInputs,
@@ -174,6 +176,19 @@ describe("missingInputs", () => {
     expect(missingInputs(begin(), end, [])).toEqual([]);
   });
 
+  it("names an output that a workflow node ended without", () => {
+    const sub: GraphNode = {
+      id: "a",
+      kind: "workflow",
+      shape: "sub",
+      outcomes: ["done", "fail"],
+      outputs: [{ name: "v", type: "text" }],
+    };
+    const graph: Graph = { start: "a", nodes: [sub, agent("b")], edges };
+    const run = go(finishNode(go(startRun(graph, {})), "a", "done", {}));
+    expect(missingInputs(run, last, [])).toEqual(["a.v"]);
+  });
+
   const output = { node: "a", output: "v" };
   const wanted = { type: "text", description: "", required: true } as const;
 
@@ -261,4 +276,38 @@ describe("instructionsOf and data parameters", () => {
     expect(instructionsOf(run, ask)).toBe("Fix see the input `bug` in web.");
     expect(inputsOf(run, ask)).toEqual([bug]);
   });
+
+  const judged = (acceptance: string, instructions = ""): GraphNode => ({
+    ...(agent("c", instructions) as AgentNode),
+    acceptance,
+  });
+
+  it("fills the acceptance, naming the input for a data parameter", () => {
+    const node = judged("{{bug}} is gone from {{repo}}.");
+    expect(acceptanceOf(run, node)).toBe(
+      "see the input `bug` is gone from web.",
+    );
+  });
+
+  it("has no acceptance without criteria or for a node not an agent", () => {
+    const ask: GraphNode = {
+      id: "h",
+      kind: "human",
+      instructions: text,
+      outcomes: ["done"],
+    };
+    expect(acceptanceOf(run, agent("c", text))).toBe("");
+    expect(acceptanceOf(run, ask)).toBe("");
+  });
+
+  it.each([
+    ["only the acceptance", "Look at {{repo}}."],
+    ["the instructions too", text],
+  ])(
+    "gives once as an input a data parameter that %s names",
+    (_, instructions) => {
+      const node = judged("{{bug}} is gone.", instructions);
+      expect(inputsOf(run, node)).toEqual([bug]);
+    },
+  );
 });

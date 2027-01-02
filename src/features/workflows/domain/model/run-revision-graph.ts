@@ -161,8 +161,16 @@ export function raisedProblems(
     const problem = raised("max_executions", most, executions);
     problems.push({ at: "graph", problem });
   }
-  for (const { id } of graph.nodes) {
+  for (const node of graph.nodes) {
+    const { id } = node;
     if (!old.nodes.some((n) => n.id === id)) continue;
+    // Only a node that a loop edge enters may have `max_runs`, so leaving it
+    // out of one that none enters any more raises nothing.
+    const leftOut = node.kind === "end" || node.maxRuns === undefined;
+    const looped = graph.edges.some(
+      (e) => e.to === id && e.maxTimes !== undefined,
+    );
+    if (leftOut && !looped) continue;
     const from = maxRunsOf(old, id);
     const to = maxRunsOf(graph, id);
     if (to <= from) continue;

@@ -8,10 +8,12 @@ import {
   type GraphOutput,
   OWNER,
 } from "../../../src/features/workflows/domain/model/graph.ts";
-import type {
-  RunResult,
-  RunValues,
-  WorkflowRun,
+import {
+  countExecutions,
+  executionsUsed,
+  type RunResult,
+  type RunValues,
+  type WorkflowRun,
 } from "../../../src/features/workflows/domain/model/run.ts";
 import {
   failNode,
@@ -1027,13 +1029,75 @@ describe("caps", () => {
     limits: { maxExecutions },
   });
 
-  it("does not start a node past the cap and stops the run", () => {
+  it("keeps the arrival of a node past the cap and is over", () => {
     const run = done(begin(capped(1)), "a");
     expect(ran(run, "b")).toBe(0);
-    expect(run.arrivals).toEqual([]);
-    expect(run.stopped).toBe("cap");
+    expect(run.arrivals).toEqual([{ to: "b", from: "a", loop: false }]);
+    expect(run.stopped).toBeUndefined();
     expect(isOver(run)).toBe(true);
     expect(runResult(run)).toBe("stopped");
+  });
+
+  it("does not start a join whose branch the cap holds back", () => {
+    const g = graph(
+      "s a b c j ok",
+      [
+        edge("s", "a"),
+        edge("s", "b"),
+        edge("s", "c"),
+        edge("a", "j"),
+        edge("b", "j"),
+        edge("c", "j"),
+        edge("j", "ok"),
+      ],
+      { nodes: { j: { join: "all" } }, limits: { maxExecutions: 3 } },
+    );
+    const run = done(done(done(begin(g), "s"), "a"), "b");
+    expect(ran(run, "c")).toBe(0);
+    expect(run.arrivals).toContainEqual({ to: "c", from: "s", loop: false });
+    expect(ran(run, "j")).toBe(0);
+    expect(run.stopped).toBeUndefined();
+    expect(isOver(run)).toBe(true);
+    expect(runResult(run)).toBe("stopped");
+  });
+
+  it.each([
+    ["ok", "stopped"],
+    ["no", "failed"],
+  ])("reaches the end %s past a node held back, and is %s", (last, result) => {
+    const g = graph(
+      `s a b c ${last}`,
+      [
+        edge("s", "a"),
+        edge("s", "b"),
+        edge("a", last),
+        edge("b", "c"),
+        edge("c", last),
+      ],
+      { limits: { maxExecutions: 3 } },
+    );
+    const run = done(done(done(begin(g), "s"), "b"), "a");
+    expect(run.arrivals).toEqual([{ to: "c", from: "b", loop: false }]);
+    expect(run.ends).toEqual([last]);
+    expect(isOver(run)).toBe(true);
+    expect(runResult(run)).toBe(result);
+  });
+
+  it("adds up the executions counted elsewhere", () => {
+    const run = countExecutions(countExecutions(begin(line), 2), 3);
+    expect(executionsUsed(run)).toBe(6);
+  });
+
+  it("holds a node back at the cap with the executions counted", () => {
+    const run = done(countExecutions(begin(capped(2)), 1), "a");
+    expect(ran(run, "b")).toBe(0);
+    expect(run.arrivals).toEqual([{ to: "b", from: "a", loop: false }]);
+    expect(runResult(run)).toBe("stopped");
+  });
+
+  it.each([0, -1, 1.5, Number.NaN])("refuses to count %s executions", (n) => {
+    const run = begin(line);
+    expect(() => countExecutions(run, n)).toThrow(InvalidRunStepError);
   });
 
   it("still reaches an end once the cap is used up", () => {
@@ -1057,6 +1121,8 @@ describe("caps", () => {
       run = done(run, running(run)[0] ?? "", "fail");
     }
     expect(run.executions).toHaveLength(100);
-    expect(run.stopped).toBe("cap");
+    expect(run.arrivals).toHaveLength(1);
+    expect(run.stopped).toBeUndefined();
+    expect(runResult(run)).toBe("stopped");
   });
 });
