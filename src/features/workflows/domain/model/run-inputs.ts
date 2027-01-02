@@ -58,12 +58,18 @@ function fromNode(
   return { name, node, output, rounds, entries };
 }
 
-/** The data parameters that the instructions of `node` name. */
+/** The texts of `node` that may name parameters. */
+function textsOf(node: GraphNode): readonly string[] {
+  if (node.kind === "agent") {
+    return [node.instructions, node.acceptance ?? ""];
+  }
+  return node.kind === "human" ? [node.instructions] : [];
+}
+
+/** The data parameters that the texts of `node` name. */
 function dataNamed(run: WorkflowRun, node: GraphNode): readonly string[] {
-  if (node.kind !== "agent" && node.kind !== "human") return [];
-  return templateReferences(node.instructions).filter((name) =>
-    run.dataParameters.includes(name),
-  );
+  const named = new Set(textsOf(node).flatMap(templateReferences));
+  return [...named].filter((name) => run.dataParameters.includes(name));
 }
 
 /** The inputs of a node that starts, and the outputs of an end. */
@@ -121,15 +127,25 @@ export function missingInputs(
   return [...inputs, ...parameters];
 }
 
-/** The instructions with the parameters in, except those that are data. */
-export function instructionsOf(run: WorkflowRun, node: GraphNode): string {
-  if (node.kind !== "agent" && node.kind !== "human") return "";
+/** `text` with the parameters in, except those that are data. */
+function filled(run: WorkflowRun, node: GraphNode, text: string): string {
   const places = dataNamed(run, node).map((name) => [
     name,
     `see the input \`${name}\``,
   ]);
-  return fillTemplate(node.instructions, {
+  return fillTemplate(text, {
     ...run.parameters,
     ...Object.fromEntries(places),
   });
+}
+
+export function instructionsOf(run: WorkflowRun, node: GraphNode): string {
+  if (node.kind !== "agent" && node.kind !== "human") return "";
+  return filled(run, node, node.instructions);
+}
+
+/** The acceptance criteria, filled like the instructions. */
+export function acceptanceOf(run: WorkflowRun, node: GraphNode): string {
+  if (node.kind !== "agent") return "";
+  return filled(run, node, node.acceptance ?? "");
 }
