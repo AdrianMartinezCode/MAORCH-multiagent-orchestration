@@ -109,7 +109,9 @@ describe("PostMessageUseCase", () => {
     world.out.add("head");
     const { reach } = await post(
       "a",
-      "@lead @b @sub @c @spare @head @nobody @a",
+      "@lead @b @sub @c @n @spare @head @nobody @a",
+      {},
+      [{ taskId: "n", agent: "worker" }],
     );
     const states = Object.fromEntries(
       reach.map((r) => [r.mention, r.reached.map((x) => x.state)]),
@@ -119,6 +121,7 @@ describe("PostMessageUseCase", () => {
       b: ["idle"],
       sub: ["takes no part"],
       c: ["not started"],
+      n: ["not started"],
       spare: ["not started"],
       head: ["takes no part"],
     });
@@ -171,6 +174,15 @@ describe("PostMessageUseCase", () => {
   it("reaches a created task in the channel its author owns", async () => {
     const { post } = setup();
     const { reach } = await post("sub", "@n hi", { channel: "task:sub" }, [
+      { taskId: "n", agent: "worker" },
+    ]);
+    const reached = reach.find((r) => r.mention === "n")?.reached ?? [];
+    expect(reached.map((r) => r.taskId)).toContain("n");
+  });
+
+  it("reaches a created task in the lead channel its author names", async () => {
+    const { post } = setup();
+    const { reach } = await post("a", "@n hi", { channel: CHANNEL }, [
       { taskId: "n", agent: "worker" },
     ]);
     const reached = reach.find((r) => r.mention === "n")?.reached ?? [];
