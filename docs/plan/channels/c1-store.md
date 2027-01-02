@@ -20,6 +20,7 @@ Tables `channels`, `channel_messages`, `channel_reads`, in one migration with th
 
 One port, `ports/out/channel.repository.ts`, with as few methods as the use cases need. Another session will write Postgres and DynamoDB adapters for it, so:
 
+- each method is one whole step, such as "store this post with its mentions, opening the channel if it is the first", and none lends out a transaction;
 - no method needs a join with tasks or runs;
 - contract tests in `test/support/` run against the port, not the SQLite class.
 
