@@ -25,3 +25,5 @@ The orchestrator is the outside Claude session that wrote this plan. It writes t
 | C7 | Real runs, comparison of turns and cost, guides, live update | | |
 
 C1 is first. C2 needs C1, C3 needs C2, C5 needs C3. A first sandbox run with real models, which compares turns and cost, comes right after C5 and before the rest. C4 needs C1, and C6 needs only C1.
+
+**Before each merge with a migration:** read the highest version on `main` again, and the open branches of the other sessions. A migration at or below a database's version is skipped without an error. Agreed on 2027-01-02: weekly judging 33, skill store 34, channels 35 or later.
