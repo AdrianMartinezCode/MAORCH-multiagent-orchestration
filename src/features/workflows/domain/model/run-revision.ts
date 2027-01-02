@@ -12,6 +12,7 @@ import {
 import { fits, isOneOf, parameterOf } from "./graph-check-values.ts";
 import { forwardReach } from "./graph-paths.ts";
 import {
+  activeExecutions,
   joinsAll,
   leadsTo,
   type Mark,
@@ -119,18 +120,51 @@ function valueProblems(
 }
 
 /**
+ * Whether work that an edge of `from` carries, and that `graph` leads to `at`,
+ * is still on the way: it is followed through the edges taken since, to a node
+ * that runs or has an arrival. The edge into `via` is the one whose work was
+ * lost.
+ */
+function stillComes(
+  run: WorkflowRun,
+  graph: Graph,
+  { at, from, via }: Mark,
+): boolean {
+  const lastRun = (node: string) =>
+    run.executions.findLastIndex((e) => e.node === node);
+  const since = lastRun(from);
+  const working = new Set([
+    ...activeExecutions(run).map((e) => e.node),
+    ...run.arrivals.map((a) => a.to),
+  ]);
+  const ways = new Set(
+    edgesKept(run, from, via)
+      .filter((e) => leadsTo(graph, e.to, at))
+      .map((e) => e.to),
+  );
+  // A set is walked in insertion order, additions included.
+  for (const node of ways) {
+    if (working.has(node) && leadsTo(graph, node, at)) return true;
+    // One that has not run since `from` did cannot have passed its work on.
+    if (lastRun(node) <= since) continue;
+    for (const e of edgesKept(run, node)) ways.add(e.to);
+  }
+  return false;
+}
+
+/**
  * A mark stays while its first node still leads to the second, but not at a join
  * that did not exist when the branch turned away, nor when an edge that the first
- * node took now leads there. The mark a drop made at its own join never counts
- * against it and records the lost edge, so it stays.
+ * node took now leads there with its work still to come. The mark a drop made at
+ * its own join never counts against it and records the lost edge, so it stays.
  */
 function keptMarks(run: WorkflowRun, graph: Graph): readonly Mark[] {
-  return run.marks.filter(({ at, from, via }) => {
+  return run.marks.filter((mark) => {
+    const { at, from, via } = mark;
     if (!forwardReach(graph, from).has(at)) return false;
     if (via === at) return true;
     if (joinsAll(graph, at) && !joinsAll(run.graph, at)) return false;
-    // The edge into `via` is the one whose work was lost.
-    return !edgesKept(run, from, via).some((e) => leadsTo(graph, e.to, at));
+    return !stillComes(run, graph, mark);
   });
 }
 
