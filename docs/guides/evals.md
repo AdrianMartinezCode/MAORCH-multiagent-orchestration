@@ -160,7 +160,7 @@ Judge rows of real tasks show on the scorecard as one tile per judge dimension o
 While [automatic labelling](#automatic-labelling) is on, the server judges the real tasks by itself ([ADR 0227](../decisions/0227-evals-weekly-judging.md)). Labelling is its only switch: there is no other setting.
 
 - **What.** The last full ISO week (Monday 00:00 UTC to the next Monday): the same pick as `evals judge`, from the tasks created inside that week, then the pairs that were stale when it ended. Earlier weeks are never caught up, and a week not finished before the next Monday is left as it is.
-- **When.** As soon as the server sees that the last full week is not done (it looks when it starts and every 10 seconds). It judges one item at a time, with no pause between them. A restart goes on where it was.
+- **When.** As soon as the server sees that the last full week is not done (it looks when it starts and every 10 seconds). It judges one item at a time; the next one starts at the next 10-second tick. A restart goes on where it was.
 - **Failures.** An item whose judge task failed or was never made is tried again after the others, 3 tries in all. An `unknown` that the judge answered, or an item that cannot be built, is not retried that week.
 - **Cap.** $5 a week, apart from the $5 of a hand-made call and from the daily cap of labelling. A judge task that did not complete is charged its whole budget. The 40-item limit of one call does not apply. A week that reaches the cap ends with items not done.
 - **Switched off**, no new judge task starts and the week stays not done; switched on again, it goes on.

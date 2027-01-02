@@ -27,7 +27,7 @@ All under `src/features/evals/`.
 - **Pure logic.** `domain/model/judge-week.ts`: `WEEKLY_REQUESTER`, the $5 cap, the 3 tries, the week's bounds, how far each item is, which is next, and the status. `pickSample` and `periodPicks` take an `until`.
 - **Picks.** `queries/list-sample-picks/` is the item gathering of `judge-sample`, moved out so the week uses it too; `queries/list-week-items/` adds how far each pick of a week is.
 - **One item.** `commands/judge-item/` waits on a task already open on the same input, and for the week also reads one that ended with no row. The cost of another call's task is not this call's (`heldBy` on the grade).
-- **The loop.** `commands/judge-week/`: one call judges at most one item, and a call made while one runs returns at once. The row of another caller's judge task is left to that caller for a minute (`OWN_ROW_MS`), then written by the week. At the cap an open task is still waited on, and no new one starts.
+- **The loop.** `commands/judge-week/`: one call judges at most one item, and a call made while one runs returns at once. The row of another caller's judge task is left to that caller for a minute (`OWN_ROW_MS`), then written by the week. At the cap an open task is still waited on, and no new one starts. While any weekly task is open no new one starts either: every pending item is asked, so the one that holds it waits on it.
 - **Server.** `adapters/in/timer/judging.ts`: a tick at start and every 10 seconds, errors logged; started in `onStart`.
 - **View.** `queries/get-judging-status/`: the stored row of the last full week; else, with labelling on, the live counts; else the latest stored week. `queries/list-labelling-items` carries it as `judging`, and the CLI prints one line for it.
 
