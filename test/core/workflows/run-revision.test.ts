@@ -24,6 +24,7 @@ import {
   type Revision,
   reviseRun,
 } from "../../../src/features/workflows/domain/model/run-revision.ts";
+import { raisedProblems } from "../../../src/features/workflows/domain/model/run-revision-graph.ts";
 import {
   startDue,
   startRun,
@@ -330,7 +331,18 @@ describe("reviseRun", () => {
       e.maxTimes === undefined ? e : { ...e, maxTimes },
     ),
   });
-  const runsOfB = (maxRuns?: number): Graph => changed(line, "b", { maxRuns });
+  /** `graph` with a loop edge into `b`, which may then have `max_runs`. */
+  const loopedB = (graph: Graph): Graph =>
+    added(
+      changed(graph, "b", { outcomes: ["done", "again"] }),
+      [],
+      [
+        edge("b", "b", "again", { maxTimes: 2 }),
+        edge("b", "done", "exhausted"),
+      ],
+    );
+  const runsOfB = (maxRuns?: number): Graph =>
+    changed(loopedB(line), "b", { maxRuns });
   const executions = (maxExecutions?: number): Graph => ({
     ...line,
     limits: maxExecutions === undefined ? {} : { maxExecutions },
@@ -464,9 +476,8 @@ describe("reviseRun", () => {
   );
 
   it("reports all problems at once", () => {
-    const old = changed(line, "b", { maxRuns: 3 });
-    const run = done(begin(old), "a");
-    const next = changed(fromB, "b", { maxRuns: 4 });
+    const run = done(begin(runsOfB(3)), "a");
+    const next = changed(loopedB(fromB), "b", { maxRuns: 4 });
 
     const found = problemsOf(run, next, { reason: "" });
 
@@ -625,6 +636,38 @@ describe("reviseRun", () => {
     expect(times(run)).toBe(2);
     expect(run.executions.filter((e) => e.node === "a")).toHaveLength(3);
     expect(isOver(run)).toBe(true);
+  });
+});
+
+describe("raisedProblems and max_runs of a node that loop edges enter", () => {
+  const limited = (graph: Graph, maxRuns?: number): Graph =>
+    changed(graph, "a", { maxRuns });
+  const noLoop: Graph = changed(
+    { ...looped, edges: [edge("a", "b"), edge("b", "done")] },
+    "b",
+    { outcomes: ["done"] },
+  );
+  const twoLoops: Graph = changed(
+    added(looped, [], [edge("b", "a", "redo", { maxTimes: 2 })]),
+    "b",
+    { outcomes: ["done", "again", "redo"] },
+  );
+
+  it("lets max_runs be left out when the last loop edge into the node goes", () => {
+    expect(raisedProblems(limited(looped, 3), noLoop)).toEqual([]);
+  });
+
+  it.each([
+    ["left out while a loop edge still enters", twoLoops, looped, 10],
+    ["written higher with no loop edge left", looped, limited(noLoop, 5), 5],
+  ])("reports max_runs %s", (_, old, next, to) => {
+    expectValid(old);
+    expectValid(next);
+
+    const found = raisedProblems(limited(old, 3), next);
+
+    expect(found.map((p) => p.at)).toEqual(["node a"]);
+    expect(found[0]?.problem).toContain(`\`max_runs\` from 3 to ${to}`);
   });
 });
 
