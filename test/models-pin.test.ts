@@ -89,7 +89,7 @@ describe("CatalogModelGatewayFactory, pinned", () => {
 
   it("throws the exact message for a fixed model without its key", () => {
     expect(() => catalog().get("g")).toThrow(
-      new Error("GROQ_API_KEY is not set (see .env.example)"),
+      new Error("GROQ_API_KEY is not set (see config/env.example)"),
     );
   });
 
@@ -102,7 +102,7 @@ describe("CatalogModelGatewayFactory, pinned", () => {
         reason: "auth",
         ms: expect.any(Number),
         status: 401,
-        error: "GROQ_API_KEY is not set (see .env.example)",
+        error: "GROQ_API_KEY is not set (see config/env.example)",
       },
       { model: "b", outcome: "ok", ms: expect.any(Number) },
     ]);
