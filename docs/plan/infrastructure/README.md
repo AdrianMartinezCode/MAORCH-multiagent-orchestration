@@ -2,7 +2,7 @@
 
 Decision: [ADR 0225](../../decisions/0225-one-core-two-stacks.md) (proposed). What the human decided first: [brief.md](brief.md). The picture: [alternatives.html](../../research/infrastructure/alternatives.html). Where the brief differs from the ADR or an epic plan, they win; the ADR lists [where the brief does not hold](../../decisions/0225-one-core-two-stacks.md#where-the-brief-does-not-hold).
 
-Nothing is built. Accepting the ADR decides its decisions 1 to 5. Each epic has its own file in this folder, named below.
+E1 and slices 2a to 2d of E2 are built; the measurements (2e) are pending. Accepting the ADR decides its decisions 1 to 5. Each epic has its own file in this folder, named below.
 
 ## Requirements for every epic
 
@@ -34,8 +34,8 @@ The orchestrator is the outside Claude session that runs this plan. It works on 
 
 | # | Epic and file | Contents | Needs | State | Core | Can start before W7 | Runs beside |
 |---|---|---|---|---|---|---|---|
-| E1 | Clean root, [`e1-clean-root.md`](e1-clean-root.md) | Three files leave the root; `infra/` is the place for new ones | | Can start | No | Yes | W7 |
-| E2 | Containers and baseline, [`e2-containers-baseline.md`](e2-containers-baseline.md) | Compose files, an image of today's server, the local products, a measured baseline, Claude's login in a container | E1 | Can start after E1 | No | Yes | W7 |
+| E1 | Clean root, [`e1-clean-root.md`](e1-clean-root.md) | Three files leave the root; `infra/` is the place for new ones | | Built | No | Yes | W7 |
+| E2 | Containers and baseline, [`e2-containers-baseline.md`](e2-containers-baseline.md) | Compose files, an image of today's server, the local products, a measured baseline, Claude's login in a container | E1 | 2a to 2d built; 2e (measurements) pending | No | Yes | W7 |
 | E3 | Turn steps as ports, [`e3-turn-steps.md`](e3-turn-steps.md) | The port for claim, renew, records, finish and release, its contract tests, SQLite first, the engine on it | W7; E2 (slice 3d) | Waits for W7 | Yes | No | E4, once slice 3a is merged |
 | E4 | Thin slice, [`e4-thin-slice.md`](e4-thin-slice.md) | The same port on Postgres with NATS and on ExtendDB with ElasticMQ, with injected failures; the guard against real AWS; not wired to `serve` | E2, slice 3a | Waits | No (new adapters only) | No | The rest of E3 |
 | E5 | The other ports, [`e5-other-ports.md`](e5-other-ports.md) | The remaining transactions become asynchronous ports; `UnitOfWork` goes | E3, E4 | Not started | Yes | No | |
@@ -47,7 +47,7 @@ The orchestrator is the outside Claude session that runs this plan. It works on 
 | E11 | Channels on both stacks, [`e11-channels-on-both-stacks.md`](e11-channels-on-both-stacks.md) | The storage port and adapters for the channels that the separate work has built by then | E6, E9, the channels work | Waits for the channels work | Yes (store) | No | |
 | E12 | Definitions folder, [`e12-definitions-folder.md`](e12-definitions-folder.md) | `agents/`, `teams/` and the like under one folder (decision 6) | E1, W7 | Waits for W7 | No (path code only) | No | Nothing: runs alone |
 
-E1 and E2 can start now. Both edit `package.json` and `CLAUDE.md`, so E2 follows E1. W7 edits `CLAUDE.md` and the README too: whoever merges second rebases those lines. No other epic depends on E12. It moves files all over the repo, so nothing runs beside it: its plan names [the window](e12-definitions-folder.md#slices). E9 runs beside E7 and E8 only where they [share no file](e9-aws-stack.md#running-beside-e7-and-e8).
+E1 and E2 did not wait for W7. Both edit `package.json` and `CLAUDE.md`, so E2 follows E1. W7 edits `CLAUDE.md` and the README too: whoever merges second rebases those lines. No other epic depends on E12. It moves files all over the repo, so nothing runs beside it: its plan names [the window](e12-definitions-folder.md#slices). E9 runs beside E7 and E8 only where they [share no file](e9-aws-stack.md#running-beside-e7-and-e8).
 
 ## The check after the thin slice
 

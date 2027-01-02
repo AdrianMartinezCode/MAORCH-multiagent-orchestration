@@ -69,6 +69,8 @@ Research on 2026-12-10 ([docs/research/adaptive-architecture](docs/research/adap
 
 Entity first since 2027-01 ([ADR 0206](docs/decisions/0206-entity-first-code-standards.md), [standards](docs/standards/README.md), [plan](docs/plan/entity-first/README.md)), on top of the hexagonal move of [ADR 0142](docs/decisions/0142-full-hexagonal.md): `src/core/<entity>/{domain,ports,commands,queries}`, `src/core/engine` (dispatcher, runners, tool-call chain, watchdog), `src/core/shared`, `src/features/<id>` (the same inside, plus its own `adapters/`), `src/adapters/{in,out}/<tech>`, `src/main` (builds everything by hand, one `<entity>.module.ts` each), `src/contract` (the page's types), `src/sdk` (`defineAgent`). The entities are listed in [docs/architecture.md](docs/architecture.md#layers). Use cases get time, ids and storage only through ports. `test/layers.test.ts` fails on a file in the wrong place, with the wrong name or with a forbidden import. Move files with `pnpm move-files old=new` so imports and test path strings follow.
 
+New infrastructure files (compose files, Dockerfiles, emulator settings) go in `infra/`, not at the root.
+
 ## Gate rules layout
 
 Built 2026-12-17 ([ADR 0147](docs/decisions/0147-rules-by-feature-team-agent.md), [ADR 0148](docs/decisions/0148-layered-rule-strengths.md), [guide](docs/guides/rules-and-approvals.md)): the gate's Prolog is `rules/core/` (`gate.pl`, `limits.pl`, `reach.pl`), `rules/features/<feature>.pl` (`feature_rule/5`, tried in `feature_order/1`) and `rules/lib/` (helpers and library rules); agent folders declare library rules with `uses(...)` in `agents/<id>/rules/`, and a team holds rules for its members in `teams/<id>/rules/` (module `team:<id>`). Rules have a strength (`default`, `firm`, `invariant`; core ones in `rule_strength/3`) and resolve core, then team, then agent; `restrict/3` and `uses` only tighten, `rule/4` is the only way to loosen and shows as `<source>:<name>[loosens:<rule>]` in the rule name. `test/rules-golden.test.ts` holds every agent's decision over about 300 actions (re-record with `pnpm golden:record test/rules-golden.test.ts` only for an intended change), and `rules/inventory.json` lists every rule and fact with its strength. A broken team or agent file is `rules_error/0` for its members. `rules/core/trace.pl` and `trace_steps.pl` trace a decision for `/api/gate/*` and `pnpm cli gate` ([ADR 0153](docs/decisions/0153-gate-decision-traces.md), [guide](docs/guides/rules-and-approvals.md#decision-traces)): they only read, and a tracer error never changes a decision.
@@ -91,7 +93,7 @@ Decided on 2026-12-19 ([ADR 0162](docs/decisions/0162-evals.md), [plan](docs/pla
 
 ## One core, two stacks (proposed)
 
-[ADR 0225](docs/decisions/0225-one-core-two-stacks.md) ([plan](docs/plan/infrastructure/README.md), [brief](docs/plan/infrastructure/brief.md)): the core will call ports, and one file per stack will pick the adapters, for an open stack (Postgres, NATS, Garage, Docker) and an AWS one (DynamoDB, SQS, S3, run only through local emulators, never on real AWS), in epics E1 to E12 (E10 dropped). Nothing is built, the ADR is not accepted, and SQLite stays the only stack. Work on the engine and the store waits for the workflow graphs cutover (W7).
+[ADR 0225](docs/decisions/0225-one-core-two-stacks.md) ([plan](docs/plan/infrastructure/README.md), [brief](docs/plan/infrastructure/brief.md)): the core will call ports, and one file per stack will pick the adapters, for an open stack (Postgres, NATS, Garage, Docker) and an AWS one (DynamoDB, SQS, S3, run only through local emulators, never on real AWS), in epics E1 to E12 (E10 dropped). E1 and slices 2a to 2d of E2 are built, the measurements (2e) are pending, the ADR is not accepted, and SQLite stays the only stack. The workflow graphs cutover is on main, so E12 (the folders) and then E3 (the turn steps) come next.
 
 ## Antigravity agents (built)
 
@@ -125,7 +127,7 @@ Follow [docs/guides/adding-an-agent.md](docs/guides/adding-an-agent.md) ([ADR 00
 - `pnpm cli shapes …`: shapes and their runs: list, show, import, export, switch the defaults, decide, revise and cancel ([guide](docs/guides/workflows.md#from-the-terminal)).
 - `pnpm cli plan <task_id> [--json]`: the stored plan of an old adaptive run, only read, as `GET /api/tasks/:id/plan` returns it; `no plan for <task_id>` and exit 1 when there is none ([ADR 0120](docs/decisions/0120-adaptive-workflows.md)).
 - `pnpm smoke:capability [url]`: start the browser capability as a native turn would (no model), open the URL, take a screenshot.
-- `pnpm smoke:model [alias]`: one real model call with a tool; needs `.env` (copy `.env.example`) or a running Ollama.
+- `pnpm smoke:model [alias]`: one real model call with a tool; needs `.env` (`cp config/env.example .env`) or a running Ollama.
 - `pnpm sandbox`: build the page and serve on port 7799 with a fresh `data/sandbox/` database; the page URL (with its token) is written to `data/sandbox/url`.
 - `pnpm sandbox:demo`: the same, with a seeded database showing every page state (threads, tree, subagent, metrics, a question, an approval, failures); no model calls.
 - `pnpm sandbox:live`: the demo database, with Claude agents run by a slow scripted stand-in for `claude` (`serve --claude-bin`), so messages to them show live turns at no cost.
@@ -134,6 +136,11 @@ Follow [docs/guides/adding-an-agent.md](docs/guides/adding-an-agent.md) ([ADR 00
 - `pnpm sandbox:ui [port] [minutes]`: the live demo page on another port (default 7798), URL in `data/sandbox-ui-<port>/url`, stopping itself after 30 minutes; started by the caller for the `ui` agents' browsers.
 - `pnpm cli mcp-stdio <name>`: the agentbus task tools over stdio as `external:<name>`, for Claude Desktop on Windows (`pnpm cli external add <name> --save` stores the token and prints the `claude_desktop_config.json` entry; `pnpm skill:zip` packages the `orchestrate` skill) ([ADR 0072](docs/decisions/0072-desktop-stdio-bridge.md)).
 - `pnpm browser:install`: download the headless Chromium the `browser` MCP server uses (once per machine).
+- `pnpm infra:open`: start the open stack (Postgres, NATS, Garage) in Docker and wait for it ([infra/README.md](infra/README.md)).
+- `pnpm infra:aws`: the same for the AWS stack's local stand-ins (ExtendDB, ElasticMQ, NATS, Garage); never real AWS.
+- `pnpm infra:down`: stop both product stacks, keeping their data.
+- `pnpm infra:server`: build and start today's server in a container, on port 7877.
+- `pnpm infra:baseline <command>`: measure today's server (`scripts/infra-baseline.ts`).
 
 ## Claude Code plugins
 

@@ -155,7 +155,9 @@ export class CatalogModelGatewayFactory
     if (!adapter) {
       const leaf = this.leaf(name, 1);
       if (!leaf) {
-        throw new Error(`${this.unsetEnv(name)} is not set (see .env.example)`);
+        throw new Error(
+          `${this.unsetEnv(name)} is not set (see config/env.example)`,
+        );
       }
       adapter = leaf;
       this.direct.set(name, adapter);
