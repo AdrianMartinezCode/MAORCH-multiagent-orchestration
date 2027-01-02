@@ -87,6 +87,10 @@ va(cancel_task(R)) :- va_rel(R).
 va(get_task(R)) :- va_rel(R).
 va(list_tasks(M)) :- memberchk(M, [mine, all]).
 va(read_workflow(P)) :- va_atom(P).
+va(workflow(Op, [R, C])) :-  % workflow graphs: ADR 0221
+    va_atom(Op), va_text(C), va_text(R), atom_string(A, R),
+    memberchk(A, [read, ephemeral, project, wide, approval]).
+va(finish_node(O)) :- va_atom(O).
 va(plan(Op, W)) :- memberchk(Op, [get, set, update]), va_atom(W).
 va(feedback(Op)) :- memberchk(Op, [get, list, resolve]).
 va(rate_task(T)) :- va_atom(T).
@@ -117,6 +121,7 @@ va_info(capability(C, T, G)) :- va_atom(C), va_atom(T), va_atom(G).
 va_info(none).
 
 va_atom(A) :- ( atom(A) ; number(A) ).
+va_text(T) :- ( atom(T) ; string(T) ), !.
 va_scope(S) :- memberchk(S, [role, project]).
 va_rel(R) :- memberchk(R, [own, below, other]).
 

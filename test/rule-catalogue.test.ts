@@ -278,11 +278,16 @@ describe("rule catalogue to uses/1", () => {
   });
 
   it("covers every catalogue entry with a sample, or one no agent uses yet", () => {
-    // edit_except is in the library but no agent declares it today
+    // edit_except and no_workflows are in the library, but no agent declares them
     expect(
       uses("edit_except", { name: "keep_out", paths: ["/src/ui", "/docs"] }),
     ).toBe("uses(edit_except(keep_out, ['/src/ui', '/docs'])).");
-    const covered = new Set([...SAMPLES.map(([rule]) => rule), "edit_except"]);
+    expect(uses("no_workflows", {})).toBe("uses(no_workflows).");
+    const covered = new Set([
+      ...SAMPLES.map(([rule]) => rule),
+      "edit_except",
+      "no_workflows",
+    ]);
     expect(covered).toEqual(new Set(Object.keys(catalogue)));
   });
 
