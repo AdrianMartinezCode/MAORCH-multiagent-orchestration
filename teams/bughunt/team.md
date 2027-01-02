@@ -6,9 +6,9 @@ lead: bughunt-lead
 members: [bug-crawler]
 workflows: [bug-hunt]
 ---
-A task names the repo, the scope and the budget. The lead routes each step to the agent that owns it and asks the human only for the scope and budget and for which bugs to fix, when the task does not say. The members have not seen the conversation, so the lead gives each the full input.
+A task names the repo, the scope and the budget. The lead runs it as the shape `bug-hunt` and asks the human only for the scope and budget and for which bugs to fix, when the task does not say. A step's agent sees only its brief.
 
 - `bug-crawler` reads one area for bugs and writes each finding to a file. It changes no code and hands work to no one.
-- `scout`, `verifier`, `debugger`, `builder`, `reviewer` and `ux-evaluator` are not members: the lead hands them tasks to map, prove, check, fix, review and use the pages.
+- `scout`, `verifier`, `debugger`, `builder`, `reviewer` and `ux-evaluator` are not members: they take steps to map, prove, check, fix, review and use the pages.
 
 The files the lead and the crawler write are under `bughunt/<task id>/` in the writer's own worktree; `ux-evaluator` writes its report to `runs/<id>/UX-REPORT.md` in its own. The target's checkout is never edited, and the team pushes nothing and merges nothing into its branches. The server's worktree sweep, when the human switches it on, may push a hunt's commits only to a repository GitHub confirms is private.
