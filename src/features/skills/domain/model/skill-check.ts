@@ -13,6 +13,7 @@ import {
   warningAt,
 } from "./skill-check-problem.ts";
 import { isSkillName } from "./skill-ref.ts";
+import { scopesClash } from "./skill-scope.ts";
 import { LIKENESS_LIMIT, likeness } from "./skill-similarity.ts";
 
 export type {
@@ -70,12 +71,9 @@ function scopeProblems(
   skill: CheckedSkill,
   others: readonly OtherSkill[],
 ): SkillProblem[] {
-  const clashes = (a: string, b: string) =>
-    a === "global" && b.startsWith("project:");
   const clash = others.some(
     (other) =>
-      other.name === skill.name &&
-      (clashes(skill.scope, other.scope) || clashes(other.scope, skill.scope)),
+      other.name === skill.name && scopesClash(skill.scope, other.scope),
   );
   return clash
     ? [

@@ -5,7 +5,10 @@ import { SkillConflictError } from "../../../domain/errors/skill-conflict.error.
 import { SkillNameTakenError } from "../../../domain/errors/skill-name-taken.error.ts";
 import type { Skill } from "../../../domain/model/skill.ts";
 import type { PublishedSkillVersion } from "../../../domain/model/skill-catalogue.ts";
-import type { SkillScope } from "../../../domain/model/skill-scope.ts";
+import {
+  type SkillScope,
+  scopesClash,
+} from "../../../domain/model/skill-scope.ts";
 import type {
   SkillChange,
   SkillFileSummary,
@@ -122,6 +125,9 @@ export class SqliteSkillRepository implements SkillRepository {
           skill.seedHash,
           skill.rev,
         );
+      // After the insert, which holds the write lock: no other writer can put
+      // the name in a clashing scope between this read and the commit.
+      this.refuseClash(skill);
       this.insertVersion(first);
       if (decision) this.insertDecision(decision);
     });
@@ -299,6 +305,17 @@ export class SqliteSkillRepository implements SkillRepository {
         throw new SkillNameTakenError(skill.name, skill.scope);
       }
       throw e;
+    }
+  }
+
+  /** The unique index covers one scope; this covers those that clash. */
+  private refuseClash({ name, scope }: Skill): void {
+    const holder = this.findByName(name).find((s) =>
+      scopesClash(scope, s.scope),
+    );
+    if (holder) {
+      const archived = holder.status === "archived";
+      throw new SkillNameTakenError(name, holder.scope, archived);
     }
   }
 

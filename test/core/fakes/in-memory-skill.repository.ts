@@ -3,6 +3,7 @@ import { SkillConflictError } from "../../../src/features/skills/domain/errors/s
 import { SkillNameTakenError } from "../../../src/features/skills/domain/errors/skill-name-taken.error.ts";
 import type { Skill } from "../../../src/features/skills/domain/model/skill.ts";
 import type { PublishedSkillVersion } from "../../../src/features/skills/domain/model/skill-catalogue.ts";
+import { scopesClash } from "../../../src/features/skills/domain/model/skill-scope.ts";
 import type {
   SkillChange,
   SkillFilter,
@@ -49,6 +50,7 @@ export class InMemorySkillRepository implements SkillRepository {
   add(skill: Skill, first: SkillVersion, decision?: SkillDecision): void {
     if (this.rows.has(skill.id)) throw new Error(`skill ${skill.id} exists`);
     this.checkName(skill);
+    this.checkScopes(skill);
     this.rows.set(skill.id, {
       skill: structuredClone(skill),
       versions: [stored(first)],
@@ -184,5 +186,15 @@ export class InMemorySkillRepository implements SkillRepository {
       (s) => s.id !== id && s.name === name && s.scope === scope,
     );
     if (taken) throw new SkillNameTakenError(name, scope);
+  }
+
+  private checkScopes({ name, scope }: Skill): void {
+    const holder = this.heads().find(
+      (s) => s.name === name && scopesClash(scope, s.scope),
+    );
+    if (holder) {
+      const archived = holder.status === "archived";
+      throw new SkillNameTakenError(name, holder.scope, archived);
+    }
   }
 }
