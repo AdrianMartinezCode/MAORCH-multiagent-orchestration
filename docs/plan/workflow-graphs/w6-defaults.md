@@ -72,7 +72,7 @@ A file "kept word for word" is the body of the old file without its front matter
 | `workflows/verify-change/make.md` | node `make` |
 | `workflows/verify-change/run-checks.md` | node `run_checks` |
 | `workflows/verify-change/review.md` | node `review` |
-| `workflows/verify-change/finish.md` | the outputs of the ends `passed`, `accepted` and `stopped`. Rounds and cost are the server's report of a run |
+| `workflows/verify-change/finish.md` | the outputs of the ends `passed`, `accepted` and `stopped`. Cost is the server's report of a run. Not kept: one line per round with the findings that are new, fixed and still there |
 | `workflows/adaptive-change/WORKFLOW.md` | not a shape: choosing steps is drawing a graph (the skills of W5). Its steps are the seven `step-…` shapes |
 | `workflows/adaptive-change/plan.md` | not a shape: drawing and approving a graph (W5) |
 | `workflows/adaptive-change/scout.md` | `step-scout` |
