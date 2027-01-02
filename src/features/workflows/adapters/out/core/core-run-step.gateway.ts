@@ -232,7 +232,12 @@ export class CoreRunStepGateway implements RunStepGateway {
   private above(run: StoredRun): Nesting["above"] {
     if (!run.parent) return;
     const chain = this.chain(run);
-    const deadline = firstLimit(chain.slice(1).map(timeLimitOf));
+    const deadline = firstLimit(
+      chain.slice(1).map((above) => {
+        const limit = timeLimitOf(above);
+        return limit && { ...limit, of: above.id };
+      }),
+    );
     const parent = chain[1];
     const top = chain.at(-1);
     const mine = this.runs.attemptOfRun(run.id);

@@ -213,10 +213,16 @@ function limits(draft: EngineDraft): void {
   if (told) return;
   const { run } = draft.view;
   const ref = draft.ref();
+  const over = timeLimit(draft);
   draft.tell(
     usedUpMessage(
       why === "hours"
-        ? { ...ref, limit: why, hours: timeLimit(draft)?.hours ?? 0 }
+        ? {
+            ...ref,
+            limit: why,
+            hours: over?.hours ?? 0,
+            ...(over?.of !== undefined && { of: over.of }),
+          }
         : {
             ...ref,
             limit: why,

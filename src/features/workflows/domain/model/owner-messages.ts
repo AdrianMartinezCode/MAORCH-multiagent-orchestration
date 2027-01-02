@@ -236,13 +236,26 @@ export type UsedUp = RunRef &
         readonly spentUsd: number;
         readonly budgetUsd?: number;
       }
-    | { readonly limit: "hours"; readonly hours: number }
+    | {
+        readonly limit: "hours";
+        readonly hours: number;
+        /** The run above whose hours are over, not the run's own. */
+        readonly of?: string;
+      }
   );
 
 export function usedUpMessage(used: UsedUp): string {
   const stops = "Nothing new starts. Steps that run now go on.";
   const cancel = `end the run with ${call(used, "cancel")}`;
   if (used.limit === "hours") {
+    if (used.of !== undefined) {
+      const run = oneLine(used.of);
+      const above = call({ workflow: used.workflow, run }, "revise");
+      return [
+        `${runLabel(used)}: the time of run \`${run}\` above it is over, ${used.hours} hours. ${stops}`,
+        `You can give run \`${run}\` more hours (\`limits.hours\`) with ${above}. Or ${cancel}.`,
+      ].join("\n\n");
+    }
     return [
       `${runLabel(used)}: its time is over, ${used.hours} hours. ${stops}`,
       `You can give it more hours (\`limits.hours\`) with ${call(used, "revise")}. Or ${cancel}.`,

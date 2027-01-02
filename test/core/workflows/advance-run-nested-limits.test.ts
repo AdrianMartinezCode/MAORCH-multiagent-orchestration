@@ -148,7 +148,15 @@ describe("the hours of every run above", () => {
     w.clock.pass(61);
     finish(w, child, "a");
     await tick(w);
-    const told = toOwner(w).map((m) => m.body);
-    expect(told.join("\n")).toContain("its time is over, 1 hours");
+    const told = toOwner(w)
+      .map((m) => m.body)
+      .join("\n");
+    expect(told).toContain(
+      `the time of run \`${top}\` above it is over, 1 hours`,
+    );
+    expect(told).toContain(
+      `give run \`${top}\` more hours (\`limits.hours\`) with \`workflow\` (\`action: "revise"\`, \`run: "${top}"\`)`,
+    );
+    expect(told).not.toContain("give it more hours");
   });
 });
