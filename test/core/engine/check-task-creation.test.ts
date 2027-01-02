@@ -126,6 +126,15 @@ describe("CheckTaskCreationUseCase", () => {
     expect(await check(to)).toMatchObject({ decision: "deny", passes: false });
   });
 
+  it("denies to act in a task that does not exist", async () => {
+    const { check } = creation();
+    expect(await check("worker", "gone")).toMatchObject({
+      decision: "deny",
+      reason: "no task gone",
+      passes: false,
+    });
+  });
+
   it("asks in a tainted thread", async () => {
     const { check } = creation(true);
     expect(await check()).toMatchObject({

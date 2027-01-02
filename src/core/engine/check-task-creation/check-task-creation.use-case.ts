@@ -12,6 +12,7 @@ import type { ThreadReader } from "../../message/ports/out/thread.reader.ts";
 import { GetThreadContextQuery } from "../../message/queries/get-thread-context/get-thread-context.query.ts";
 import { DomainError } from "../../shared/domain.error.ts";
 import { Task } from "../../task/domain/model/task.ts";
+import { FindTaskChainQuery } from "../../task/queries/find-task-chain/find-task-chain.query.ts";
 import type { TurnAgentQueries } from "../entity-use-cases.ts";
 import { createFields } from "../task-tools/create-fields.ts";
 import {
@@ -55,6 +56,10 @@ export class CheckTaskCreationUseCase implements CheckTaskCreationPort {
     const { agent, to, input, workspace } = query;
     const spec = this.agents.find.execute(new FindAgentQuery(agent));
     if (!spec) return refused(`unknown agent '${agent}'`);
+    const chain = new FindTaskChainQuery(query.taskId);
+    if (this.tasks.findTaskChain.execute(chain).length === 0) {
+      return refused(`no task ${query.taskId}`);
+    }
     const thread = Task.threadOf(query.taskId);
     // The message the agent's turns in this thread answer.
     const latest = this.threads
