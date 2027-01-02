@@ -1,6 +1,6 @@
 // A temporary `serve` with the scripted Claude (scripts/demo-claude.mjs), and
 // the memory and CPU of its whole process tree, read from /proc (Linux only).
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import {
   cpSync,
   existsSync,
@@ -150,6 +150,8 @@ function makeRoot(dir: string, agents: readonly string[]): void {
     cpSync(join(ROOT, folder), join(dir, folder), { recursive: true });
   }
   for (const folder of ["data", "home"]) mkdirSync(join(dir, folder));
+  // A Claude agent's workspace has to be a git repository.
+  execFileSync("git", ["init", "--quiet", dir]);
   for (const id of agents) {
     mkdirSync(join(dir, "agents", id), { recursive: true });
     writeFileSync(
@@ -158,8 +160,12 @@ function makeRoot(dir: string, agents: readonly string[]): void {
         "---",
         `name: ${id}`,
         "description: Answers a scripted message for the infrastructure baseline.",
-        "runner: claude-sdk",
+        // Not claude-sdk: the scripted CLI reads stdin to its end, which the
+        // SDK leaves open, so the turn would never finish.
+        "runner: claude-cli",
         "model: sonnet",
+        // The runner needs one: the agent's own folder, inside the temporary one.
+        "workspace: .",
         "can_message: []",
         "bash: []",
         "---",
@@ -184,6 +190,8 @@ export type Server = {
   url: string;
   token: string;
   pid: number;
+  /** The last of what it printed. */
+  output: () => string;
   stop: () => Promise<void>;
 };
 
@@ -288,6 +296,7 @@ export async function startServer(
       url: url.origin,
       token: url.searchParams.get("token") ?? "",
       pid: pid as number,
+      output: () => output.join("").replace(/token=[\w-]+/g, "token=..."),
       stop,
     };
   } catch (error) {

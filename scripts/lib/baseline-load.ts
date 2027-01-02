@@ -35,6 +35,8 @@ type Seen = {
   started?: number;
   ended?: number;
   status?: string;
+  /** The type of its latest event. */
+  last?: string;
 };
 
 type Event = {
@@ -61,6 +63,7 @@ async function watch(url: string, headers: Record<string, string>) {
     const entry = seen.get(id) ?? {};
     seen.set(id, entry);
     const at = performance.now();
+    entry.last = event.type;
     if (event.type === "message_queued") entry.queued ??= at;
     if (event.type === "turn_started") entry.started ??= at;
     // A released turn is delivered again: wait for its last end.
@@ -94,7 +97,10 @@ async function watch(url: string, headers: Record<string, string>) {
       while (!ids.every((id) => seen.get(id)?.ended !== undefined)) {
         if (closed) throw new Error("the event stream ended");
         if (Date.now() > deadline) {
-          throw new Error(`turns not finished after ${timeoutSeconds} s`);
+          const got = ids.map((id) => seen.get(id)?.last ?? "nothing");
+          throw new Error(
+            `turns not finished after ${timeoutSeconds} s; last events: ${got.join(", ")}`,
+          );
         }
         await sleep(50);
       }
@@ -201,6 +207,10 @@ export async function runLoad(
     } finally {
       await events.close();
     }
+  } catch (error) {
+    // Only of the temporary server: why it failed is nowhere else.
+    if (server) log(`the server printed:\n${server.output()}`);
+    throw error;
   } finally {
     await server?.stop();
   }

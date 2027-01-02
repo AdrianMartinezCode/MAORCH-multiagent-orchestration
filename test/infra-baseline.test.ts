@@ -78,7 +78,7 @@ async function run(...argv: string[]) {
     (l) => out.push(l),
     (l) => log.push(l),
   );
-  return { code, out, text: out.join("\n") };
+  return { code, out, text: out.join("\n"), log: log.join("\n") };
 }
 
 const times = (n: number, row: string): string[] => Array(n).fill(row);
@@ -387,9 +387,11 @@ describe("infra baseline", () => {
       "1",
       "--idle-seconds",
       "1",
+      "--timeout-seconds",
+      "60",
       "--json",
     );
-    console.log(result.text);
+    console.log(result.log, result.text);
     expect(result.code).toBe(0);
     const [level] = JSON.parse(result.text).levels;
     expect(level).toMatchObject({ done: 1, failed: 0 });
