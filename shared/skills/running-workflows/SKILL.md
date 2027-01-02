@@ -77,7 +77,13 @@ What one step returned, whole:
 { "action": "revise", "run": "the run's id", "budget_usd": 9, "reason": "The second fix round needs more." }
 ```
 
-A new `graph` is the whole graph: take it from `get` or `status` and change it. Steps that ran or run keep their id, kind and agent; you cannot raise `max_times`, `max_runs` or `max_executions` (the human can). `parameters` only fills those that have no value.
+A new `graph` is the whole graph. Take the one that the run follows now and change it; `get` gives only the stored shape:
+
+```json workflow
+{ "action": "status", "run": "the run's id", "graph": true }
+```
+
+Steps that ran or run keep their id, kind and agent; you cannot raise `max_times`, `max_runs` or `max_executions` (the human can). `parameters` only fills those that have no value.
 
 - **Start anew** when the goal or the first steps were wrong: `cancel` with a `reason`, then `start`. A task starts at most 5 runs.
 

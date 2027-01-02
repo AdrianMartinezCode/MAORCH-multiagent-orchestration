@@ -40,7 +40,7 @@ describe("the texts of workflow", () => {
       inputSchema: WORKFLOW_TOOL.inputSchema,
     }).toMatchInlineSnapshot(`
       {
-        "description": "Workflow shapes: graphs of steps that agents and the human carry out, and their runs. Actions: help (topic) the guides, \`defining\` and \`running\`; list (query) the shapes you can use, recommended first; get (shape, version) one, as lines and JSON; check (graph) a graph, storing nothing; define (graph, persistent, scope) a new shape, or its next version with shape and version; persist (shape, name, scope) an ephemeral one; start (shape or graph or both, version, parameters, agents, budget_usd) a run in your task, then end your turn; status (run) how a run stands, or without run the runs of this task, or (run, node, item, execution) what one step returned, whole; revise (run, graph, parameters, budget_usd, reason) an open run of yours, then end your turn; decide (run, node, item, decision, on, outputs) what to do with a step of your run that waits for you; cancel (run, reason) a run of your task or below.",
+        "description": "Workflow shapes: graphs of steps that agents and the human carry out, and their runs. Actions: help (topic) the guides, \`defining\` and \`running\`; list (query) the shapes you can use, recommended first; get (shape, version) one, as lines and JSON; check (graph) a graph, storing nothing; define (graph, persistent, scope) a new shape, or its next version with shape and version; persist (shape, name, scope) an ephemeral one; start (shape or graph or both, version, parameters, agents, budget_usd) a run in your task, then end your turn; status (run) how a run stands, or (run, graph: true) the graph it follows now, as revise takes it, or without run the runs of this task, or (run, node, item, execution) what one step returned, whole; revise (run, graph, parameters, budget_usd, reason) an open run of yours, then end your turn; decide (run, node, item, decision, on, outputs) what to do with a step of your run that waits for you; cancel (run, reason) a run of your task or below.",
         "inputSchema": {
           "properties": {
             "action": {
@@ -78,8 +78,11 @@ describe("the texts of workflow", () => {
               "type": "integer",
             },
             "graph": {
-              "description": "check, define, start: the whole shape as one object: name, title, description, when_to_use, not_for, start, nodes, edges, and parameters and limits when it has them; start with \`shape\` takes only the graph part",
-              "type": "object",
+              "description": "check, define, start: the whole shape as one object: name, title, description, when_to_use, not_for, start, nodes, edges, and parameters and limits when it has them; start with \`shape\` takes only the graph part; status: \`true\`, for the graph that the run follows now",
+              "type": [
+                "object",
+                "boolean",
+              ],
             },
             "item": {
               "description": "status, decide: which item of a \`for_each\` step, 1 for the first",
@@ -107,7 +110,7 @@ describe("the texts of workflow", () => {
               "type": "object",
             },
             "part": {
-              "description": "status with node: which part of a long answer",
+              "description": "status with node or graph: which part of a long answer",
               "minimum": 1,
               "type": "integer",
             },

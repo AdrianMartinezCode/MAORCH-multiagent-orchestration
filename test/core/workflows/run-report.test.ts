@@ -148,4 +148,24 @@ describe("runReport", () => {
     expect(text).toMatch(/shortened|not shown|cut|more/i);
     expect(text).toContain("`status`");
   });
+
+  // `status` of the run only names outputs; the end gives their values.
+  it("names the call that gives the outputs it leaves out whole", () => {
+    const outputs = Array.from({ length: 50 }, (_, i) => ({
+      name: `output-${i}`,
+      value: "v",
+    }));
+    const left = (ends: Report["ends"]) =>
+      runReport({ ...report, ends, outputs })
+        .split("\n")
+        .find((line) => line.includes("more outputs not shown"));
+    const call =
+      '`workflow` (`action: "status"`, `run: "r_owner1"`, `node: "shipped"`)';
+
+    expect(left(report.ends)).toMatch(/^\(\d+ more outputs not shown\. /);
+    expect(left(report.ends)).toContain(`${call} gives them whole.)`);
+    expect(
+      left([...report.ends, { name: "told", result: "success" }]),
+    ).toContain(`${call}, or with another end reached, gives them whole.)`);
+  });
 });

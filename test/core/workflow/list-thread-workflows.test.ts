@@ -68,6 +68,25 @@ describe("ListThreadWorkflowsUseCase", () => {
     });
   });
 
+  // A step of a folder workflow is in no run: its parent and agent tell of it.
+  it("labels an old step's task by its text and agent", () => {
+    const got = list(
+      [
+        task("step", {
+          thread: "step",
+          agent: "reviewer",
+          parentTaskId: "run",
+          input: "Workflow: dev-change, file: review.md\nCheck it",
+        }),
+        task("run", { thread: "run" }),
+      ],
+      ["step"],
+    );
+    expect(Object.fromEntries(got)).toStrictEqual({
+      step: { workflow: "dev-change", step: "review" },
+    });
+  });
+
   it("gives each thread the workflow and step of its newest workflow task", () => {
     const got = list(
       [
