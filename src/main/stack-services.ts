@@ -183,6 +183,7 @@ export async function stackServices(core: StackCore, opts: StackOptions) {
       checkApprovalGrant: approvals.checkGrant,
       store,
       gate,
+      reach: reachReader,
     }),
     runApprovalLimitUsd: opts.runApprovalLimitUsd,
   });

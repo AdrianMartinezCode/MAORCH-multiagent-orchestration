@@ -1,5 +1,10 @@
 import type { FindAgentPort } from "../../../../../core/agent/ports/in/find-agent.port.ts";
 import { FindAgentQuery } from "../../../../../core/agent/queries/find-agent/find-agent.query.ts";
+import type { CheckAgentFolderPort } from "../../../../../core/gate/ports/in/check-agent-folder.port.ts";
+import { CheckAgentFolderQuery } from "../../../../../core/gate/queries/check-agent-folder/check-agent-folder.query.ts";
+import { DomainError } from "../../../../../core/shared/domain.error.ts";
+import type { ResolveTaskWorkspacePort } from "../../../../../core/task/ports/in/resolve-task-workspace.port.ts";
+import { ResolveTaskWorkspaceQuery } from "../../../../../core/task/queries/resolve-task-workspace/resolve-task-workspace.query.ts";
 import type { FindMessagePort } from "../../../../../core/message/ports/in/find-message.port.ts";
 import { FindMessageQuery } from "../../../../../core/message/queries/find-message/find-message.query.ts";
 import type { Clock } from "../../../../../core/shared/clock.ts";
@@ -25,8 +30,33 @@ export class CoreNewOwnerTaskGateway implements NewOwnerTaskGateway {
     private readonly applyTaskChanges: ApplyTaskChangesPort,
     private readonly ids: Pick<IdGenerator, "taskId">,
     private readonly clock: Pick<Clock, "now">,
-    private readonly events?: Pick<EventPublisher, "publish">,
+    private readonly events: Pick<EventPublisher, "publish"> | undefined,
+    private readonly resolveWorkspace: ResolveTaskWorkspacePort,
+    private readonly checkFolder: CheckAgentFolderPort,
   ) {}
+
+  repo(agent: string, folder: string | undefined) {
+    const asked =
+      folder ??
+      this.findAgent.execute(new FindAgentQuery(agent))?.workspace ??
+      undefined;
+    if (asked === undefined) {
+      return { problem: `\`${agent}\` has no default workspace.` };
+    }
+    try {
+      const found = this.resolveWorkspace.execute(
+        new ResolveTaskWorkspaceQuery(agent, asked),
+      );
+      return { repo: found.workspace ?? asked };
+    } catch (e) {
+      if (e instanceof DomainError) return { problem: e.message };
+      throw e;
+    }
+  }
+
+  mayWorkIn(agent: string, repo: string): boolean {
+    return this.checkFolder.execute(new CheckAgentFolderQuery(agent, repo));
+  }
 
   message(id: string) {
     return this.findMessage.execute(new FindMessageQuery(id));
@@ -37,7 +67,8 @@ export class CoreNewOwnerTaskGateway implements NewOwnerTaskGateway {
   }
 
   toBe(ask: Parameters<NewOwnerTaskGateway["toBe"]>[0]): NewOwnerTask {
-    const { agent, thread, cause, tainted } = ask;
+    const { agent, thread, cause, tainted, workspace } = ask;
+    const repo = workspace === undefined ? {} : { workspace };
     const spec = this.findAgent.execute(new FindAgentQuery(agent));
     const budgetUsd = newTaskBudget(spec?.maxBudgetUsd, {});
     const money = budgetUsd === undefined ? {} : { budgetUsd };
@@ -51,6 +82,7 @@ export class CoreNewOwnerTaskGateway implements NewOwnerTaskGateway {
         input: "A workflow run.",
         replyThread: thread,
         cause,
+        ...repo,
         ...money,
         ...(tainted && { tainted: true }),
       },
@@ -66,6 +98,7 @@ export class CoreNewOwnerTaskGateway implements NewOwnerTaskGateway {
         topTask: id,
         requesters: ["human"],
         chain: [id],
+        ...repo,
         ...money,
         ...(budgetUsd !== undefined && { leftUsd: budgetUsd }),
         humanBudget: false,
@@ -86,6 +119,7 @@ export class CoreNewOwnerTaskGateway implements NewOwnerTaskGateway {
           requestedBy: "human",
           ...(task.replyThread && { replyThread: task.replyThread }),
           ...(task.cause && { cause: task.cause }),
+          ...(task.workspace && { workspace: task.workspace }),
           ...(task.budgetUsd !== undefined && { budgetUsd: task.budgetUsd }),
           ...(task.tainted && { tainted: true }),
           opening,

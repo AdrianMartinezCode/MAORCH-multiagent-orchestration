@@ -42,7 +42,13 @@ function opener(w: () => World) {
   const gateway: NewOwnerTaskGateway = {
     message: (id) => messages.get(id) ?? null,
     openedFrom: (thread) => opened.filter((t) => t.replyThread === thread),
-    toBe: ({ agent, thread, cause, tainted }) => {
+    // The agent's own repo is `/own`; `/gone` is no repo, `/shut` is not its.
+    repo: (_, folder) =>
+      folder === "/gone"
+        ? { problem: "`/gone` is not a git repository" }
+        : { repo: (folder ?? "/own").replace(/\/sub$/, "") },
+    mayWorkIn: (_, repo) => repo !== "/shut",
+    toBe: ({ agent, thread, cause, tainted, workspace }) => {
       const id = `t_new${++made}`;
       const task = Task.create(
         {
@@ -54,6 +60,7 @@ function opener(w: () => World) {
           cause,
           budgetUsd: 50,
           ...(tainted && { tainted: true }),
+          ...(workspace && { workspace }),
         },
         "2027-01-01T00:00:00.000Z",
       );
@@ -72,6 +79,7 @@ function opener(w: () => World) {
           humanBudget: false,
           tainted,
           turns: 0,
+          ...(workspace && { workspace }),
         },
       };
     },
@@ -110,7 +118,13 @@ type Options = {
   budget?: number;
   approved?: boolean;
   dryRun?: boolean;
+  /** A shape's name, instead of a drawn graph. */
+  ref?: string;
+  folder?: string;
 };
+
+/** The project of a repo is its folder's name: `/own` is `p1`. */
+const projectOf = (repo: string) => (repo === "/own" ? "p1" : repo.slice(1));
 
 const start = (w: World, o: Options = {}) =>
   w.start.execute(
@@ -118,12 +132,15 @@ const start = (w: World, o: Options = {}) =>
       { agent: "builder", project: "p1" },
       o.trigger ?? message(),
       o.tainted ?? false,
-      { kind: "drawn", content: o.content ?? graph() },
+      o.ref
+        ? { kind: "shape", ref: o.ref }
+        : { kind: "drawn", content: o.content ?? graph() },
       {},
       o.budget,
       {},
       o.approved ?? false,
       o.dryRun ?? false,
+      o.folder === undefined ? undefined : { folder: o.folder, projectOf },
     ),
   );
 
@@ -302,6 +319,148 @@ describe("a start outside a task", () => {
     expect(said(answer)).toContain("create_task");
     expect(opened).toEqual([]);
   });
+
+  it("gives the new task the repo asked for, and its project", async () => {
+    const { w, opened } = world();
+    w.nodeTasks.answers.set("reviewer", {
+      decision: "never",
+      reason: "no",
+      rule: "r",
+    });
+
+    const refused = await start(w, {
+      content: graph({ agent: "reviewer" }),
+      folder: "/x/sub",
+    });
+    expect(refused.kind).toBe("refused");
+    expect(w.nodeTasks.asked[0]?.opens?.workspace).toBe("/x");
+
+    const answer = await start(w, { folder: "/x/sub" });
+
+    if (answer.kind !== "started") throw new Error(said(answer));
+    expect(opened[0]?.workspace).toBe("/x");
+    expect(answer.workspace).toBe("/x");
+    expect(w.shapes.get(answer.run.shape.id)?.scope).toBe("project:x");
+  });
+
+  it.each([
+    ["/gone", "`/gone` is not a git repository"],
+    ["/shut", "may not work in `/shut`"],
+  ])("refuses %s with the reason and stores nothing", async (folder, why) => {
+    const { w, opened } = world();
+
+    const answer = await start(w, { folder });
+
+    expect(answer).toMatchObject({
+      kind: "refused",
+      problems: [{ at: "workspace" }],
+    });
+    expect(said(answer)).toContain(why);
+    expect(opened).toEqual([]);
+    expect(w.runs.ofOwnerTask("t_new1")).toEqual([]);
+    expect(w.shapes.list()).toEqual([]);
+  });
+
+  it("shows the repo in an approval", async () => {
+    const { w } = world();
+    const content = { ...graph(), limits: { budget_usd: 20 } };
+
+    const answer = await start(w, { content, folder: "/x/sub" });
+
+    expect(answer).toMatchObject({ kind: "approval", workspace: "/x" });
+  });
+
+  /** A persistent shape of one project, under the graph's name. */
+  function kept(w: World, id: string, scope: `project:${string}` | "global") {
+    w.shapes.add({
+      ...w.shape(graph()),
+      id,
+      scope,
+      lifetime: "persistent",
+      status: "active",
+    });
+  }
+
+  it.each([
+    ["by name, with nothing else of that name", "flow", []],
+    ["by id", "s-own", []],
+    ["by name, with a global one to fall back to", "flow", ["s-global"]],
+  ])(
+    "says that a shape of the conversation's project is not that of another repo: %s",
+    async (_, ref, also) => {
+      const { w, opened } = world();
+      kept(w, "s-own", "project:p1");
+      for (const id of also) kept(w, id, "global");
+
+      const answer = await start(w, { ref, folder: "/x" });
+
+      expect(answer.kind).toBe("refused");
+      expect(said(answer)).toContain("a shape of this conversation's project");
+      expect(opened).toEqual([]);
+    },
+  );
+
+  it("takes the shape that the other repo's project has under the name", async () => {
+    const { w } = world();
+    kept(w, "s-own", "project:p1");
+    kept(w, "s-theirs", "project:x");
+
+    const answer = await start(w, { ref: "flow", folder: "/x" });
+
+    if (answer.kind !== "started") throw new Error(said(answer));
+    expect(answer.run.shape.id).toBe("s-theirs");
+  });
+
+  it("takes a shape of the project when the repo is the agent's own", async () => {
+    const { w } = world();
+    kept(w, "s-own", "project:p1");
+
+    const answer = await start(w, { ref: "flow", folder: "/own" });
+
+    if (answer.kind !== "started") throw new Error(said(answer));
+    expect(answer.run.shape.id).toBe("s-own");
+  });
+
+  it.each([
+    ["/other", "/repo"],
+    ["/gone", "/repo"],
+    ["/other", undefined],
+  ])("refuses %s in a task of the repo %s", async (folder, workspace) => {
+    const { w } = world();
+    w.ownerTasks.put({ workspace });
+
+    const answer = await startInTask(w, folder);
+
+    expect(answer).toMatchObject({
+      kind: "refused",
+      problems: [{ at: "workspace" }],
+    });
+    expect(w.runs.ofOwnerTask("t1")).toEqual([]);
+  });
+
+  it.each([
+    ["/repo/sub", "/repo"],
+    ["/own", undefined],
+  ])("takes %s in a task of the repo %s", async (folder, workspace) => {
+    const { w } = world();
+    w.ownerTasks.put({ workspace });
+
+    expect((await startInTask(w, folder)).kind).toBe("started");
+  });
+
+  const startInTask = (w: World, folder: string) =>
+    w.start.execute(
+      new StartRunCommand(
+        { agent: "builder", task: "t1", project: "p1" },
+        { kind: "drawn", content: graph() },
+        {},
+        undefined,
+        {},
+        false,
+        false,
+        folder,
+      ),
+    );
 
   it("opens one task for one message, and another for the next", async () => {
     const { w, opened } = world();

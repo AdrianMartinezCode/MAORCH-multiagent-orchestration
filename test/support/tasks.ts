@@ -431,6 +431,8 @@ const noRun = (): never => {
 /** For a test that runs no workflow. */
 export const noRunEngine: RunEnginePorts = {
   checkTaskCreation: { execute: noRun },
+  resolveTaskWorkspace: { execute: noRun },
+  checkAgentFolder: { execute: noRun },
   checkThreadQuiet: { execute: noRun },
   checkThreadEnded: { execute: noRun },
   checkApprovalGrant: { execute: noRun },
@@ -492,6 +494,8 @@ export const withTasks = <D extends Parameters<typeof taskApi>[0]>(
         checkApprovalGrant: approvals.checkGrant,
         store: deps.store,
         gate: deps.gate,
+        // No test here names a repo at a run's start.
+        reach: { mayWorkIn: noRun },
       }),
       ...deps,
     }),

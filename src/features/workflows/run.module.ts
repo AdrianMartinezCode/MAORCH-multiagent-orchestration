@@ -6,6 +6,8 @@ import type { ListAgentsPort } from "../../core/agent/ports/in/list-agents.port.
 import type { ListTeamsPort } from "../../core/agent/ports/in/list-teams.port.ts";
 import type { CheckApprovalGrantPort } from "../../core/approval/ports/in/check-approval-grant.port.ts";
 import type { CheckTaskCreationPort } from "../../core/engine/check-task-creation/check-task-creation.port.ts";
+import type { CheckAgentFolderPort } from "../../core/gate/ports/in/check-agent-folder.port.ts";
+import type { ResolveTaskWorkspacePort } from "../../core/task/ports/in/resolve-task-workspace.port.ts";
 import type { AnnounceEndedThreadsPort } from "../../core/message/ports/in/announce-ended-threads.port.ts";
 import type { FindMessagePort } from "../../core/message/ports/in/find-message.port.ts";
 import type { GetThreadContextPort } from "../../core/message/ports/in/get-thread-context.port.ts";
@@ -100,6 +102,9 @@ export type RunModuleDeps = {
   listOpenedTasks: ListOpenedTasksPort;
   listTaskEventsOfType: ListTaskEventsOfTypePort;
   checkTaskCreation: CheckTaskCreationPort;
+  /** The repo a start in a conversation may name, and whether the agent may. */
+  resolveTaskWorkspace: ResolveTaskWorkspacePort;
+  checkAgentFolder: CheckAgentFolderPort;
   applyTaskChanges: ApplyTaskChangesPort;
   checkThreadQuiet: CheckThreadQuietPort;
   checkThreadEnded: CheckThreadEndedPort;
@@ -236,6 +241,8 @@ export function runModule(deps: RunModuleDeps): RunUseCases {
         ids,
         clock,
         deps.events,
+        deps.resolveTaskWorkspace,
+        deps.checkAgentFolder,
       ),
     ),
     opened: deps.listOpenedTasks,

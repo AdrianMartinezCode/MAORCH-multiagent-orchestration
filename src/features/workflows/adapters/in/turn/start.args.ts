@@ -11,7 +11,13 @@ import type {
   RunSource,
   StartAnswer,
 } from "../../../domain/model/run-request.ts";
-import { drawn, lines, requesterOf, textsInFull } from "./actor.args.ts";
+import {
+  drawn,
+  lines,
+  projectOfRepo,
+  requesterOf,
+  textsInFull,
+} from "./actor.args.ts";
 import { GET } from "./get.args.ts";
 import type { Checked, Values, Verb } from "./verb.args.ts";
 
@@ -30,6 +36,7 @@ function start(
 ): Promise<StartAnswer> {
   const { actor, task, tainted } = requesterOf(ctx);
   const { agent, project } = actor;
+  const workspace = values.workspace as string | undefined;
   const asked = [
     sourceOf(values),
     values.parameters as StartRunCommand["parameters"],
@@ -41,13 +48,21 @@ function start(
   const { start } = ctx.features.runs;
   // Outside a task, the start opens one for the run.
   return task
-    ? start.execute(new StartRunCommand({ agent, task, project }, ...asked))
+    ? start.execute(
+        new StartRunCommand({ agent, task, project }, ...asked, workspace),
+      )
     : start.execute(
         new ConversationStartRunCommand(
           { agent, project },
           ctx.trigger,
           tainted,
           ...asked,
+          workspace === undefined
+            ? undefined
+            : {
+                folder: workspace,
+                projectOf: (repo) => projectOfRepo(ctx, repo),
+              },
         ),
       );
 }
@@ -58,8 +73,8 @@ const openedBefore = ({
 }: Extract<StartAnswer, { kind: "opened-before" }>): string =>
   `Not started: this message already opened the task \`${task}\`${run ? ` for the run \`${run}\`` : ""}, and one message opens one task. Its result is told here. Tell the person, then end your turn.`;
 
-const inNewTask = (task: string, run: string): string =>
-  `Opened the task \`${task}\` and started the run \`${run}\` in it. You go on with it in that task, not here, and its result is told in this conversation when it ends. Tell the person now that it has started, then end your turn.`;
+const inNewTask = (task: string, run: string, repo?: string): string =>
+  `Opened the task \`${task}\` and started the run \`${run}\` in it.${repo ? ` Its repo is \`${repo}\`.` : ""} You go on with it in that task, not here, and its result is told in this conversation when it ends. Tell the person now that it has started, then end your turn.`;
 
 /** Why this turn starts nothing any more: it has ended its task. */
 function ended(ctx: ChainContext): string | undefined {
@@ -85,11 +100,14 @@ function approvalOf(
     content: {
       ...values,
       version: answer.version,
+      // Resolved, so that a grant for one repo is none for another.
+      workspace: answer.workspace,
       nested: nested.map((n) => [n.id, n.version]),
     },
     shown: {
       title,
       why: reason,
+      ...(answer.workspace && { repo: answer.workspace }),
       at_most: `$${usd.toFixed(2)}`,
       agents: agents.join(", ") || "none",
       parameters,
@@ -135,6 +153,11 @@ export const START: Verb = {
       type: "amount",
       description: "start, revise: the most the run may spend, in USD",
     },
+    workspace: {
+      type: "text",
+      description:
+        "start: the git repo the run works in, as create_task takes it; in a task, only the task's own",
+    },
   },
   problems({ shape, version, graph, agents }) {
     return [
@@ -172,7 +195,7 @@ export const START: Verb = {
       return "Not started: since it was checked it needs an approval. Call `start` again with the same arguments.";
     }
     return answer.task
-      ? inNewTask(answer.task, answer.run.id)
+      ? inNewTask(answer.task, answer.run.id, answer.workspace)
       : `Started the run \`${answer.run.id}\`. ${WAIT}`;
   },
 };

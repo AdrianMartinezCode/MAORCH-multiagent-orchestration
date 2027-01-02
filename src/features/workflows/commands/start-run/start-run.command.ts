@@ -17,6 +17,8 @@ export class StartRunCommand {
     readonly approved = false,
     /** Only checks: answers as it would, and stores nothing. */
     readonly dryRun = false,
+    /** The repo the caller names: refused unless it is the task's own. */
+    readonly workspace?: string,
   ) {}
 }
 
@@ -37,6 +39,12 @@ export class ConversationStartRunCommand {
     readonly agents: Readonly<Record<string, string>> = {},
     readonly approved = false,
     readonly dryRun = false,
+    /** The repo of the task to open, as `create_task` takes it. */
+    readonly workspace?: {
+      readonly folder: string;
+      /** The project of the repo: the one of the run's shapes. */
+      projectOf(repo: string): string | null;
+    },
   ) {}
 }
 
