@@ -201,11 +201,11 @@ export function runOptions(values: CliValues) {
   };
 }
 
-/** `--workflow-tool a,b` or `*`. */
+/** `--workflow-tool a,b`, `*` (as without it) or `none`. */
 function workflowTool(raw: string | undefined): { workflowTool?: string[] } {
   if (raw === undefined) return {};
   const named = raw.split(",").map((id) => id.trim());
-  return { workflowTool: named.filter((id) => id !== "") };
+  return { workflowTool: named.filter((id) => id !== "" && id !== "none") };
 }
 
 /** What `serve` takes. */
