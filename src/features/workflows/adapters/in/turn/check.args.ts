@@ -30,7 +30,7 @@ export const CHECK: Verb = {
     graph: {
       type: "graph",
       description:
-        "check, define, start: the whole shape as one object: name, title, description, when_to_use, not_for, start, nodes, edges, and parameters and limits when it has them; start with `shape` takes only the graph part",
+        "check, define, start: the whole shape as one object: name, title, description, when_to_use, not_for, start, nodes, edges, and parameters and limits when it has them; start with `shape` takes only the graph part; status: `true`, for the graph that the run follows now",
       required: true,
     },
   },

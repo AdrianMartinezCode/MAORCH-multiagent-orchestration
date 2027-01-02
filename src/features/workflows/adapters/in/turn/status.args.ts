@@ -8,6 +8,7 @@ import {
   statusLines,
   type Viewer,
 } from "../../../domain/model/run-status.ts";
+import { jsonParts } from "../../../domain/model/step-read.ts";
 import { GetRunQuery } from "../../../queries/get-run/get-run.query.ts";
 import { ListRunsQuery } from "../../../queries/list-runs/list-runs.query.ts";
 import { ReadStepQuery } from "../../../queries/read-step/read-step.query.ts";
@@ -16,7 +17,27 @@ import type { Values, Verb } from "./verb.args.ts";
 
 const SHOWN = 10;
 
-/** One part of a step, with the call that gets the next. */
+/** One part of a long answer, with the call that gets the next. */
+function onePart(
+  parts: readonly string[],
+  part: number,
+  args: readonly string[],
+  note = "",
+): string {
+  const text = parts[part - 1];
+  if (text === undefined) {
+    return `The answer has ${parts.length} ${parts.length === 1 ? "part" : "parts"}.`;
+  }
+  if (parts.length === 1) return text;
+  const call = ['action: "status"', ...args, `part: ${part + 1}`];
+  const next =
+    part < parts.length
+      ? ` Next: \`workflow\` (${call.map((a) => `\`${a}\``).join(", ")}).`
+      : "";
+  return `${text}\nPart ${part} of ${parts.length}.${note}${next}`;
+}
+
+/** What one step returned. */
 function step(values: Values, ctx: ChainContext): string {
   const { run, node, item, execution, part = 1 } = values;
   const { actor, task } = requesterOf(ctx);
@@ -27,24 +48,27 @@ function step(values: Values, ctx: ChainContext): string {
       ...(execution !== undefined && { execution }),
     }),
   );
-  const text = parts[part - 1];
-  if (text === undefined) {
-    return `The answer has ${parts.length} ${parts.length === 1 ? "part" : "parts"}.`;
-  }
-  if (parts.length === 1) return text;
-  const args = [
-    'action: "status"',
+  return onePart(parts, part, [
     `run: "${run}"`,
     `node: "${node}"`,
     ...(item === undefined ? [] : [`item: ${item}`]),
     ...(execution === undefined ? [] : [`execution: ${execution}`]),
-    `part: ${part + 1}`,
-  ];
-  const next =
-    part < parts.length
-      ? ` Next: \`workflow\` (${args.map((a) => `\`${a}\``).join(", ")}).`
-      : "";
-  return `${text}\nPart ${part} of ${parts.length}.${next}`;
+  ]);
+}
+
+/** The graph that the run follows now, as the JSON that `revise` takes. */
+function presentGraph(values: Values, ctx: ChainContext): string {
+  const { run, part = 1 } = values;
+  const { actor, task } = requesterOf(ctx);
+  const { revisions } = ctx.features.runs.get.execute(
+    new GetRunQuery(run as string, actor.agent, task),
+  );
+  return onePart(
+    jsonParts(JSON.stringify(revisions.at(-1)?.json)),
+    part,
+    [`run: "${run}"`, "graph: true"],
+    " Join the parts with nothing between them.",
+  );
 }
 
 export const STATUS: Verb = {
@@ -61,18 +85,28 @@ export const STATUS: Verb = {
     },
     part: {
       type: "count",
-      description: "status with node: which part of a long answer",
+      description: "status with node or graph: which part of a long answer",
     },
+    // A flag here, a graph in `check`, which says what the field is.
+    graph: { type: "flag", description: "" },
   },
-  problems({ run, node, item, execution, part }) {
-    const more = [item, execution, part].some((v) => v !== undefined);
+  problems({ run, node, item, execution, part, graph }) {
+    const ofStep = [item, execution].some((v) => v !== undefined);
+    if (graph) {
+      if (node !== undefined || ofStep) {
+        return ["`graph` does not go with `node`, `item` or `execution`."];
+      }
+      return run === undefined ? ["`graph` goes with `run`."] : [];
+    }
     if (node === undefined) {
-      return more ? ["`item`, `execution` and `part` go with `node`."] : [];
+      return ofStep || part !== undefined
+        ? ["`item`, `execution` and `part` go with `node`."]
+        : [];
     }
     return run === undefined ? ["`node` goes with `run`."] : [];
   },
   run(values, ctx) {
-    const { run, node } = values;
+    const { run, node, graph } = values;
     if (node !== undefined) return step(values, ctx);
     const { actor, task } = requesterOf(ctx);
     const viewer: Viewer = { agent: actor.agent, ...(task && { task }) };
@@ -81,6 +115,7 @@ export const STATUS: Verb = {
       const look = (id: string) =>
         get.execute(new GetRunQuery(id, actor.agent, task));
       try {
+        if (graph) return presentGraph(values, ctx);
         const record = look(run);
         const nested = record.nested
           .filter((n) => n.status === "open")

@@ -158,6 +158,22 @@ export function inputsText(
 const PART_CHARS = 20_000;
 
 /**
+ * `json` in parts that give it back when joined with nothing between: a long
+ * string in it cannot be cut by lines.
+ */
+export function jsonParts(json: string): readonly string[] {
+  const parts: string[] = [];
+  for (let from = 0, to = 0; from < json.length; from = to) {
+    to = Math.min(from + PART_CHARS, json.length);
+    // A character of two units stays whole.
+    const last = json.charCodeAt(to - 1);
+    if (to < json.length && last >= 0xd800 && last <= 0xdbff) to -= 1;
+    parts.push(json.slice(from, to));
+  }
+  return parts;
+}
+
+/**
  * `text` in parts of whole lines. A longer line is cut in pieces, and the pieces
  * of a quoted line keep their mark.
  */

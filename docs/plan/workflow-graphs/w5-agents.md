@@ -15,7 +15,7 @@ One tool, with an `action`. Offered to an agent when one of its turns is in a ta
 | `define` | `graph` with its texts, `persistent`, `scope`, or `shape` for a new version | The id, or every problem |
 | `persist` | `shape` or `run`, `name`, `scope` | The name |
 | `start` | `shape` or `graph` or both, `version`, `parameters`, `agents`, `budget_usd` | The run's id and what happens next, or every problem |
-| `status` | `run`; without it, the runs of this task | The steps with state, outcome, cost and loops, and what waits for whom |
+| `status` | `run`, `graph`; without `run`, the runs of this task | The steps with state, outcome, cost and loops, and what waits for whom. With `graph: true`, the graph that the run follows now, as `revise` takes it |
 | `revise` | `run`, `graph`, `parameters`, `reason` | What changed |
 | `decide` | `run`, `node`, `item`, `decision` (`take`, `again`, `skip`, `end`, `fail`), `on`, `outputs` | What happens next |
 | `cancel` | `run`, `reason` | |
