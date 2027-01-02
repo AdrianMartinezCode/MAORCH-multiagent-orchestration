@@ -1,8 +1,9 @@
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { FsAgentRepository } from "../../../src/adapters/out/definitions/fs-agent.repository.ts";
+import { AgentListing } from "../../../src/core/agent/domain/model/agent-listing.ts";
 import type { AgentSpec } from "../../../src/core/agent/domain/model/agent-spec.ts";
-import { ListAgentSpecsUseCase } from "../../../src/core/agent/queries/list-agent-specs/list-agent-specs.use-case.ts";
+import { ListAgentListingsUseCase } from "../../../src/core/agent/queries/list-agent-listings/list-agent-listings.use-case.ts";
 import { CoreSkillUserReader } from "../../../src/features/skills/adapters/out/core/core-skill-user.reader.ts";
 import type { SkillScope } from "../../../src/features/skills/domain/model/skill-scope.ts";
 import { anAgentSpec } from "../fakes/an-agent-spec.ts";
@@ -21,16 +22,22 @@ const skill = (id: string, name: string, scope: SkillScope = "global") => ({
   scope,
 });
 
-const reader = (...specs: AgentSpec[]) => {
+const listing = (id: string, loaded: { spec: AgentSpec } | { error: Error }) =>
+  AgentListing.of({ id, dir: id, memoryRoot: id }, loaded);
+
+const listed = (listings: AgentListing[]) => {
   const port = {
     calls: 0,
     execute() {
       this.calls++;
-      return specs;
+      return listings;
     },
   };
   return { port, users: new CoreSkillUserReader(port) };
 };
+
+const reader = (...specs: AgentSpec[]) =>
+  listed(specs.map((spec) => listing(spec.id, { spec })));
 
 const review = skill("s1", "review");
 const acmeReview = skill("s2", "review", "plugin:acme");
@@ -109,10 +116,28 @@ describe("CoreSkillUserReader", () => {
       "---\nrunner: nope\nskills: [review]\n---\n",
     );
     const users = new CoreSkillUserReader(
-      new ListAgentSpecsUseCase(new FsAgentRepository(agentsDir)),
+      new ListAgentListingsUseCase(new FsAgentRepository(agentsDir)),
     );
 
     expect(users.usersOf(review)).toEqual(["amy"]);
+    expect(users.unloadable()).toEqual(["broken"]);
+  });
+
+  it("names the agents that do not load, sorted", () => {
+    const error = new Error("bad definition");
+    const { users } = listed([
+      listing("zed", { error }),
+      listing("bob", { spec: uses("bob", []) }),
+      listing("amy", { error }),
+    ]);
+
+    expect(users.unloadable()).toEqual(["amy", "zed"]);
+  });
+
+  it("names no agent when all load", () => {
+    const { users } = reader(uses("amy", ["review"]));
+
+    expect(users.unloadable()).toEqual([]);
   });
 
   it("answers for each skill given and reads the agents once", () => {

@@ -1,6 +1,6 @@
 // The users of a skill, read off the agent definitions that load.
-import type { ListAgentSpecsPort } from "../../../../../core/agent/ports/in/list-agent-specs.port.ts";
-import { ListAgentSpecsQuery } from "../../../../../core/agent/queries/list-agent-specs/list-agent-specs.query.ts";
+import type { ListAgentListingsPort } from "../../../../../core/agent/ports/in/list-agent-listings.port.ts";
+import { ListAgentListingsQuery } from "../../../../../core/agent/queries/list-agent-listings/list-agent-listings.query.ts";
 import { usesSkill } from "../../../domain/model/skill-use.ts";
 import type {
   SkillKey,
@@ -8,7 +8,7 @@ import type {
 } from "../../../ports/out/skill-user.reader.ts";
 
 export class CoreSkillUserReader implements SkillUserReader {
-  constructor(private readonly listSpecs: ListAgentSpecsPort) {}
+  constructor(private readonly listAgents: ListAgentListingsPort) {}
 
   usersOf(skill: SkillKey): readonly string[] {
     return this.usersOfEach([skill]).get(skill.id) ?? [];
@@ -17,7 +17,7 @@ export class CoreSkillUserReader implements SkillUserReader {
   usersOfEach(
     skills: readonly SkillKey[],
   ): ReadonlyMap<string, readonly string[]> {
-    const specs = this.listSpecs.execute(new ListAgentSpecsQuery());
+    const specs = this.listings().flatMap((l) => (l.spec ? [l.spec] : []));
     return new Map(
       skills.map((skill) => [
         skill.id,
@@ -29,5 +29,16 @@ export class CoreSkillUserReader implements SkillUserReader {
           .sort(),
       ]),
     );
+  }
+
+  unloadable(): readonly string[] {
+    return this.listings()
+      .filter((l) => !l.spec)
+      .map((l) => l.id)
+      .sort();
+  }
+
+  private listings() {
+    return this.listAgents.execute(new ListAgentListingsQuery());
   }
 }

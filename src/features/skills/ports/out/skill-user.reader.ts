@@ -4,7 +4,8 @@ export type SkillKey = Pick<Skill, "id" | "name" | "scope">;
 
 /**
  * Which agents list a skill (docs/plan/skill-store/epics.md, "Resolving a
- * name"). An agent whose definition does not load is not counted.
+ * name"). An agent whose definition does not load is not counted: `unloadable`
+ * names those.
  */
 export interface SkillUserReader {
   /** Agent ids, sorted. */
@@ -13,4 +14,6 @@ export interface SkillUserReader {
   usersOfEach(
     skills: readonly SkillKey[],
   ): ReadonlyMap<string, readonly string[]>;
+  /** Ids of the agents whose definition does not load, sorted. */
+  unloadable(): readonly string[];
 }
