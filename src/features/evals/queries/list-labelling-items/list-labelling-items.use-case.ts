@@ -16,6 +16,7 @@ import {
   withAttempts,
 } from "../../domain/model/labelling-item.ts";
 import { startOfDay } from "../../domain/model/utc-day.ts";
+import type { GetJudgingStatusPort } from "../../ports/in/get-judging-status.port.ts";
 import type { IsHeldOutPort } from "../../ports/in/is-held-out.port.ts";
 import type { ListLabellingItemsPort } from "../../ports/in/list-labelling-items.port.ts";
 import type { EvalTaskReader } from "../../ports/out/eval-task.reader.ts";
@@ -23,6 +24,7 @@ import type { JudgedItemReader } from "../../ports/out/judged-item.reader.ts";
 import type { LabelRepository } from "../../ports/out/label.repository.ts";
 import type { LabelJobRepository } from "../../ports/out/label-job.repository.ts";
 import type { RubricRepository } from "../../ports/out/rubric.repository.ts";
+import { GetJudgingStatusQuery } from "../get-judging-status/get-judging-status.query.ts";
 import { IsHeldOutQuery } from "../is-held-out/is-held-out.query.ts";
 import type { ListLabellingItemsQuery } from "./list-labelling-items.query.ts";
 
@@ -40,12 +42,18 @@ export class ListLabellingItemsUseCase implements ListLabellingItemsPort {
     private readonly isHeldOut: IsHeldOutPort,
     private readonly findAgent: FindAgentPort,
     private readonly clock: Pick<Clock, "now">,
+    private readonly getJudgingStatus: GetJudgingStatusPort,
   ) {}
 
   execute({ filter }: ListLabellingItemsQuery): LabellingView {
     const { rubric, state, limit, offset } = filter;
     const all = this.allItems(rubric);
     const settings = this.labelJobs.settings();
+    // The whole list is what labelling itself asks for: no week is counted.
+    const judging =
+      limit === "all"
+        ? undefined
+        : this.getJudgingStatus.execute(new GetJudgingStatusQuery());
     return {
       settings,
       today: {
@@ -61,6 +69,7 @@ export class ListLabellingItemsUseCase implements ListLabellingItemsPort {
               ...(limit !== undefined && { limit }),
               ...(offset !== undefined && { offset }),
             }),
+      ...(judging && { judging }),
     };
   }
 

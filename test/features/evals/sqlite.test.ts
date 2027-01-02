@@ -258,18 +258,24 @@ describe("the weekly sample: sampleTasks and sampledGrades", () => {
         dimension: "overall",
         grader: "judge:overall@aaa",
         verdict: "unknown",
+        reason: null,
+        createdAt: "2026-12-07T10:05:00.000Z",
       },
       {
         taskId: "b2",
         dimension: "overall",
         grader: "judge:sources@aaa",
         verdict: "pass",
+        reason: null,
+        createdAt: "2026-12-07T10:05:00.000Z",
       },
       {
         taskId: "b1",
         dimension: "overall",
         grader: "judge:overall@bbb",
         verdict: "fail",
+        reason: null,
+        createdAt: "2026-12-07T10:09:00.000Z",
       },
     ]);
   });

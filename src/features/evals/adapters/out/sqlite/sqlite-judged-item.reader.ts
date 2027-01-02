@@ -85,7 +85,8 @@ export class SqliteJudgedItemReader implements JudgedItemReader {
   realRows(): RealJudgeRow[] {
     return this.db
       .prepare(
-        `SELECT task_id AS taskId, dimension, grader, verdict FROM eval_results
+        `SELECT task_id AS taskId, dimension, grader, verdict, reason,
+                created_at AS createdAt FROM eval_results
          WHERE run_id IS NULL AND grader LIKE 'judge:%'
          ORDER BY created_at, rowid`,
       )
