@@ -126,7 +126,7 @@ Follow [docs/guides/adding-an-agent.md](docs/guides/adding-an-agent.md) ([ADR 00
 - `pnpm cli workflows [--json]`: each workflow folder (owner, files, who attaches it), broken ones with their error, and `workflows:` names that resolve nowhere ([guide](docs/guides/workflows.md)).
 - `pnpm cli plan <task_id> [--json]`: the stored plan of an adaptive workflow run (workflow, version, size, approval, rationale, each step's status, agent and dependencies, revisions with their reason), as `GET /api/tasks/:id/plan` returns it; `no plan for <task_id>` and exit 1 when there is none ([ADR 0120](docs/decisions/0120-adaptive-workflows.md)).
 - `pnpm smoke:capability [url]`: start the browser capability as a native turn would (no model), open the URL, take a screenshot.
-- `pnpm smoke:model [alias]`: one real model call with a tool; needs `.env` (copy `.env.example`) or a running Ollama.
+- `pnpm smoke:model [alias]`: one real model call with a tool; needs `.env` (`cp config/env.example .env`) or a running Ollama.
 - `pnpm sandbox`: build the page and serve on port 7799 with a fresh `data/sandbox/` database; the page URL (with its token) is written to `data/sandbox/url`.
 - `pnpm sandbox:demo`: the same, with a seeded database showing every page state (threads, tree, subagent, metrics, a question, an approval, failures); no model calls.
 - `pnpm sandbox:live`: the demo database, with Claude agents run by a slow scripted stand-in for `claude` (`serve --claude-bin`), so messages to them show live turns at no cost.

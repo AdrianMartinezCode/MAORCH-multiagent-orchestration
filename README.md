@@ -111,7 +111,7 @@ Needs Node 24, pnpm (`corepack enable pnpm` if you don't have it), and Claude Co
 git clone https://github.com/AdrianMartinezCode/MAORCH-multiagent-orchestration.git
 cd MAORCH-multiagent-orchestration
 pnpm install
-cp .env.example .env        # optional: OPENROUTER_API_KEY for native agents
+cp config/env.example .env  # optional: OPENROUTER_API_KEY for native agents
 cp user/README.md user/USER.md   # optional: your preferences, read by every agent
 pnpm check                  # typecheck, lint, page build and tests; no model needed
 ```

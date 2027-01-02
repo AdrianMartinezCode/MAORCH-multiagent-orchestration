@@ -13,7 +13,7 @@ Install MAORCH, connect a model, send the agents a message from the CLI and read
 
 ```sh
 pnpm install
-cp .env.example .env        # add OPENROUTER_API_KEY, or set OLLAMA_BASE_URL
+cp config/env.example .env  # add OPENROUTER_API_KEY, or set OLLAMA_BASE_URL
 pnpm check                  # typecheck, lint, page build and tests; no model needed
 ```
 
