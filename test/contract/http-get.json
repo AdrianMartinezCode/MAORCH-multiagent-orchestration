@@ -3109,6 +3109,33 @@
           "version": null
         },
         {
+          "name": "eval-investigate",
+          "neededBy": [],
+          "offFor": null,
+          "status": "missing",
+          "switchedOn": true,
+          "system": true,
+          "version": null
+        },
+        {
+          "name": "eval-review",
+          "neededBy": [],
+          "offFor": null,
+          "status": "missing",
+          "switchedOn": true,
+          "system": false,
+          "version": null
+        },
+        {
+          "name": "onboard-repo",
+          "neededBy": [],
+          "offFor": null,
+          "status": "missing",
+          "switchedOn": true,
+          "system": false,
+          "version": null
+        },
+        {
           "name": "quick-change",
           "neededBy": [],
           "offFor": null,
@@ -3127,35 +3154,8 @@
           "version": null
         },
         {
-          "name": "step-build",
-          "neededBy": [],
-          "offFor": null,
-          "status": "missing",
-          "switchedOn": true,
-          "system": false,
-          "version": null
-        },
-        {
-          "name": "step-debug",
-          "neededBy": [],
-          "offFor": null,
-          "status": "missing",
-          "switchedOn": true,
-          "system": false,
-          "version": null
-        },
-        {
-          "name": "step-research",
-          "neededBy": [],
-          "offFor": null,
-          "status": "missing",
-          "switchedOn": true,
-          "system": false,
-          "version": null
-        },
-        {
-          "<more>": 5,
-          "<digest>": "7f74ca2457b1b283"
+          "<more>": 8,
+          "<digest>": "f749ae06120402fb"
         }
       ]
     },

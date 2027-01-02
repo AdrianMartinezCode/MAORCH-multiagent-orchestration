@@ -9,11 +9,7 @@ const defaults = join(root, "src/features/workflows/defaults");
 const read = (path: string) => readFileSync(path, "utf8");
 
 /** Folders that a later slice converts. Take one out when its rows are added. */
-const OPEN = [
-  "workflows/onboard-repo",
-  "workflows/eval-review",
-  "workflows/eval-investigate",
-];
+const OPEN: string[] = [];
 
 const workflowsIn = (path: string): string[] =>
   existsSync(join(root, path))

@@ -1,0 +1,197 @@
+{
+  "shape": {
+    "name": "eval-review",
+    "title": "Review how an agent or team is doing",
+    "description": "Reads the scorecards, has the failures of the weakest targets labelled and turned into cases, runs the suites, brings the human one batch of proposals and case changes, and confirms a change that lands with a new run. Start it as the eval lead.",
+    "when_to_use": "A review of how an agent or team is doing, the weakest by scorecard, or the weekly review.",
+    "not_for": "One behaviour report to investigate (use eval-investigate). A change to code (use dev-change or quick-change).",
+    "start": "pick",
+    "limits": { "budget_usd": 10 },
+    "parameters": [
+      {
+        "name": "target",
+        "type": "text",
+        "description": "What to review: an agent id, team:<id>, or the weakest by scorecard.",
+        "required": false,
+        "default": "the weakest by scorecard"
+      },
+      {
+        "name": "period",
+        "type": "text",
+        "description": "The period to review.",
+        "required": false,
+        "default": "the past week"
+      },
+      {
+        "name": "trials",
+        "type": "number",
+        "description": "The most trials a run of a suite may take.",
+        "required": false,
+        "default": 3
+      }
+    ],
+    "documents": [
+      { "name": "held-out", "text": { "$file": "eval-review/held-out.md" } },
+      { "name": "runs", "text": { "$file": "eval-review/runs.md" } }
+    ],
+    "nodes": [
+      {
+        "id": "pick",
+        "kind": "agent",
+        "agent": "$owner",
+        "instructions": { "$file": "eval-review/pick.md" },
+        "outcomes": ["picked", "no_target"],
+        "outputs": [
+          { "name": "targets", "type": "list" },
+          { "name": "scorecards", "type": "text" },
+          { "name": "report", "type": "text" }
+        ],
+        "documents": ["held-out"],
+        "retry": 1
+      },
+      {
+        "id": "error_analysis",
+        "kind": "agent",
+        "agent": "eval-designer",
+        "instructions": { "$file": "eval-review/error-analysis.md" },
+        "outcomes": ["labelled"],
+        "outputs": [
+          { "name": "findings", "type": "text" },
+          { "name": "notes", "type": "text" }
+        ],
+        "documents": ["held-out"],
+        "for_each": {
+          "over": { "node": "pick", "output": "targets" },
+          "max": 2,
+          "at_once": 1,
+          "allow_failed_items": true
+        },
+        "retry": 1
+      },
+      {
+        "id": "findings",
+        "kind": "agent",
+        "agent": "$owner",
+        "instructions": { "$file": "eval-review/findings.md" },
+        "inputs": [
+          { "node": "pick", "output": "targets" },
+          { "node": "pick", "output": "scorecards" },
+          { "node": "error_analysis", "output": "results" },
+          { "node": "error_analysis", "output": "failed_items" }
+        ],
+        "outcomes": ["kept", "none_kept"],
+        "outputs": [{ "name": "kept", "type": "text" }],
+        "documents": ["held-out"],
+        "retry": 1
+      },
+      {
+        "id": "cases",
+        "kind": "agent",
+        "agent": "eval-designer",
+        "instructions": { "$file": "eval-review/cases.md" },
+        "inputs": [
+          { "node": "pick", "output": "targets" },
+          { "node": "findings", "output": "kept" }
+        ],
+        "outcomes": ["written"],
+        "outputs": [
+          { "name": "branch", "type": "text" },
+          { "name": "files", "type": "text" }
+        ],
+        "documents": ["held-out"],
+        "retry": 1,
+        "tags": ["writes"]
+      },
+      {
+        "id": "propose",
+        "kind": "agent",
+        "agent": "$owner",
+        "instructions": { "$file": "eval-review/propose.md" },
+        "inputs": [
+          { "node": "pick", "output": "targets" },
+          { "node": "pick", "output": "scorecards" },
+          { "node": "findings", "output": "kept" },
+          { "node": "cases", "output": "branch" },
+          { "node": "cases", "output": "files" }
+        ],
+        "outcomes": ["proposed", "cases_only", "nothing", "rejected"],
+        "outputs": [
+          { "name": "report", "type": "text" },
+          { "name": "proposals", "type": "text" }
+        ],
+        "documents": ["held-out", "runs"],
+        "retry": 1
+      },
+      {
+        "id": "confirm",
+        "kind": "agent",
+        "agent": "$owner",
+        "instructions": { "$file": "eval-review/confirm.md" },
+        "inputs": [
+          { "node": "propose", "output": "report" },
+          { "node": "propose", "output": "proposals" }
+        ],
+        "outcomes": ["checked"],
+        "outputs": [{ "name": "report", "type": "text" }],
+        "documents": ["held-out", "runs"],
+        "retry": 1
+      },
+      {
+        "id": "reviewed",
+        "kind": "end",
+        "name": "reviewed",
+        "result": "success",
+        "outputs": [{ "name": "report", "node": "confirm", "output": "report" }]
+      },
+      {
+        "id": "cases_only",
+        "kind": "end",
+        "name": "cases_only",
+        "result": "success",
+        "outputs": [{ "name": "report", "node": "propose", "output": "report" }]
+      },
+      {
+        "id": "no_target",
+        "kind": "end",
+        "name": "no_target",
+        "result": "success",
+        "outputs": [{ "name": "report", "node": "pick", "output": "report" }]
+      },
+      {
+        "id": "no_proposal",
+        "kind": "end",
+        "name": "no_proposal",
+        "result": "success",
+        "outputs": [
+          { "name": "kept", "node": "findings", "output": "kept" },
+          {
+            "name": "report",
+            "node": "propose",
+            "output": "report",
+            "optional": true
+          }
+        ]
+      },
+      {
+        "id": "rejected",
+        "kind": "end",
+        "name": "rejected",
+        "result": "stopped",
+        "outputs": [{ "name": "report", "node": "propose", "output": "report" }]
+      }
+    ],
+    "edges": [
+      { "from": "pick", "to": "error_analysis", "on": "picked" },
+      { "from": "pick", "to": "no_target", "on": "no_target" },
+      { "from": "error_analysis", "to": "findings", "on": "labelled" },
+      { "from": "findings", "to": "cases", "on": "kept" },
+      { "from": "findings", "to": "no_proposal", "on": "none_kept" },
+      { "from": "cases", "to": "propose", "on": "written" },
+      { "from": "propose", "to": "confirm", "on": "proposed" },
+      { "from": "propose", "to": "cases_only", "on": "cases_only" },
+      { "from": "propose", "to": "no_proposal", "on": "nothing" },
+      { "from": "propose", "to": "rejected", "on": "rejected" },
+      { "from": "confirm", "to": "reviewed", "on": "checked" }
+    ]
+  }
+}
